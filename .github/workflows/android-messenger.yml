@@ -57,6 +57,7 @@ jobs:
           [[ "$HOST" =~ ^[a-z0-9.-]+$ ]] || { echo "::error::MESSAGES_HOST : un nom de domaine, sans https:// ni chemin"; exit 1; }
           npm ci
           VITE_API_URL="https://$HOST" npm run build
+          node scripts/app-bundle.mjs dist # its version, compared with the server's for live updates
           npx cap sync android
       - uses: actions/setup-java@v4
         with:

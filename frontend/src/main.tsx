@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { NotificationsProvider } from "./app/notifications";
 import { AuthProvider } from "./features/auth/AuthContext";
+import { startLiveUpdates } from "./lib/appUpdate";
 import { handleBackButtonNatively, openExternalLinksNatively } from "./lib/native";
 import { registerServiceWorker } from "./registerSW";
 import "./styles/global.css";
@@ -23,6 +24,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 registerServiceWorker();
 openExternalLinksNatively();
 handleBackButtonNatively();
+startLiveUpdates();
 
 // After a new release, an open tab may ask for a page file that no longer exists: reload once to get the new ones.
 window.addEventListener("vite:preloadError", (event) => {

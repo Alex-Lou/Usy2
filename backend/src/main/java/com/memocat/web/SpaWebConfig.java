@@ -39,8 +39,9 @@ public class SpaWebConfig implements WebMvcConfigurer {
                         if (requested.exists() && requested.isReadable()) {
                             return requested;
                         }
-                        // Do not shadow the API or WebSocket endpoint.
-                        if (resourcePath.startsWith("api/") || resourcePath.startsWith("ws")) {
+                        // Do not shadow the API or WebSocket endpoint, nor MemoChat's update files
+                        // (a missing one is a 404 the app understands, never index.html).
+                        if (resourcePath.startsWith("api/") || resourcePath.startsWith("ws") || resourcePath.startsWith("app/")) {
                             return null;
                         }
                         // SPA fallback.
