@@ -20,5 +20,6 @@ public record PostDto(
         List<ReactionSummaryDto> reactions,
         long commentCount,
         Long albumId,
-        String albumTitle) {
+        String albumTitle,
+        boolean linkImageHidden) {
 }
