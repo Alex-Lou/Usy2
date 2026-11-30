@@ -1,3 +1,5 @@
+import { isCapacitorApp } from "../../lib/native";
+import { clearNativeNotifications } from "./nativePush";
 import { ensurePushSubscription, pushActive } from "./push";
 
 /**
@@ -46,6 +48,7 @@ const isConversationTag = (tag: string) => tag === "chat" || tag.startsWith("mes
  * others (posts, dates…) stay until opened.
  */
 export async function clearConversationNotifications(): Promise<void> {
+  if (isCapacitorApp()) return clearNativeNotifications(isConversationTag); // shown by Android for MemoChat
   if (!systemNotificationsSupported()) return;
   try {
     const reg = await navigator.serviceWorker.getRegistration();

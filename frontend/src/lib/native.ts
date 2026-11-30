@@ -7,14 +7,17 @@ function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-/** Capacitor's native bridge defines window.Capacitor before the page runs (no import: the website stays lighter). */
-function isCapacitor(): boolean {
+/**
+ * MemoChat, the Android app (Capacitor): its native bridge defines window.Capacitor
+ * before the page runs (no import: the website stays lighter).
+ */
+export function isCapacitorApp(): boolean {
   const capacitor = typeof window !== "undefined" ? (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor : undefined;
   return capacitor?.isNativePlatform?.() === true;
 }
 
 export function isNativeApp(): boolean {
-  return isTauri() || isCapacitor();
+  return isTauri() || isCapacitorApp();
 }
 
 /**
@@ -24,7 +27,7 @@ export function isNativeApp(): boolean {
  * Loaded only inside the app, so the website does not carry the plugin.
  */
 export function handleBackButtonNatively(): void {
-  if (!isCapacitor()) return;
+  if (!isCapacitorApp()) return;
   void import("@capacitor/app")
     .then(({ App }) => App.addListener("backButton", ({ canGoBack }) => (canGoBack ? window.history.back() : void App.minimizeApp())))
     .catch(() => {});

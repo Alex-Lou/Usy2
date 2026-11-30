@@ -1,8 +1,10 @@
 package com.memocat.push;
 
+import com.memocat.domain.AppDevice;
 import com.memocat.domain.PushSubscription;
 import com.memocat.domain.User;
 import com.memocat.push.dto.PushSubscribeRequest;
+import com.memocat.repository.AppDeviceRepository;
 import com.memocat.repository.PushSubscriptionRepository;
 import com.memocat.repository.UserRepository;
 import com.memocat.web.ContentValidationException;
@@ -19,18 +21,42 @@ public class PushSubscriptionService {
     private static final int AUTH_SECRET_BYTES = 16;
 
     private final PushSubscriptionRepository subscriptions;
+    private final AppDeviceRepository appDevices;
     private final UserRepository users;
 
-    public PushSubscriptionService(PushSubscriptionRepository subscriptions, UserRepository users) {
+    public PushSubscriptionService(PushSubscriptionRepository subscriptions, AppDeviceRepository appDevices,
+                                   UserRepository users) {
         this.subscriptions = subscriptions;
+        this.appDevices = appDevices;
         this.users = users;
     }
 
-    /** "Log out all my devices": no device gets this account's notifications any more. */
+    /** "Log out all my devices": no device (browser or MemoChat app) gets this account's notifications any more. */
     @Transactional
     public void removeAllOf(String username) {
-        users.findByUsername(username).ifPresent(user ->
-                subscriptions.deleteAll(subscriptions.findByUserIdOrderByCreatedAtAsc(user.getId())));
+        users.findByUsername(username).ifPresent(user -> {
+            subscriptions.deleteAll(subscriptions.findByUserIdOrderByCreatedAtAsc(user.getId()));
+            appDevices.deleteAll(appDevices.findByUserIdOrderByCreatedAtAsc(user.getId()));
+        });
+    }
+
+    /**
+     * Registers this MemoChat app (its Firebase token) for the user, the same way as a
+     * browser: idempotent per token, re-bound when another account logs in on it, at most
+     * {@value #MAX_DEVICES_PER_USER} apps per user (oldest dropped).
+     */
+    @Transactional
+    public void registerApp(String username, String fcmToken) {
+        User user = users.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        appDevices.findByFcmToken(fcmToken).ifPresentOrElse(
+                existing -> existing.rebind(user),
+                () -> appDevices.save(new AppDevice(user, fcmToken)));
+
+        List<AppDevice> apps = appDevices.findByUserIdOrderByCreatedAtAsc(user.getId());
+        if (apps.size() > MAX_DEVICES_PER_USER) {
+            appDevices.deleteAll(apps.subList(0, apps.size() - MAX_DEVICES_PER_USER));
+        }
     }
 
     /**

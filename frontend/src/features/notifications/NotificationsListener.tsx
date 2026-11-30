@@ -13,6 +13,8 @@ import type { NotificationEntry } from "./api";
 import { emitToast } from "./liveToast";
 import { refreshUnread } from "../chat/unread";
 import { createNotifClient, isLooking, markActive, reportPresence } from "./notifClient";
+import { isCapacitorApp } from "../../lib/native";
+import { ensureNativePush, onNativeNotificationTap } from "./nativePush";
 import { ensurePushSubscription } from "./push";
 import { showSystemNotification } from "./systemNotify";
 
@@ -41,18 +43,24 @@ export function NotificationsListener() {
   const navigate = useNavigate();
   const myId = user?.id ?? -1;
 
-  // Web Push: re-sync this device's subscription, and open the right page when
-  // a notification is tapped while the app is already open (see sw.js).
+  // Re-sync this device with the server (Web Push, or Firebase in the MemoChat app),
+  // and open the right page when a notification is tapped (see sw.js, nativePush.ts).
   useEffect(() => {
-    void ensurePushSubscription();
-    if (!("serviceWorker" in navigator)) return;
-    const onSwMessage = (e: MessageEvent<{ type?: string; url?: string } | null>) => {
-      const url = e.data?.url;
-      if (!(e.data?.type === "memocat:navigate" && url && /^\/(?!\/)/.test(url))) return; // in-app paths only
+    const open = (url: string) => {
+      if (!/^\/(?!\/)/.test(url)) return; // in-app paths only
       // Already in Messages and going to the conversation: in place, so « back » leaves instead
       // of walking through every message a notification once opened.
       const inConversation = (path: string) => path.startsWith("/messages") || path.startsWith("/chat");
       navigate(url, { replace: inConversation(window.location.pathname) && inConversation(url) });
+    };
+    if (isCapacitorApp()) {
+      void ensureNativePush();
+      return onNativeNotificationTap(open);
+    }
+    void ensurePushSubscription();
+    if (!("serviceWorker" in navigator)) return;
+    const onSwMessage = (e: MessageEvent<{ type?: string; url?: string } | null>) => {
+      if (e.data?.type === "memocat:navigate" && e.data.url) open(e.data.url);
     };
     navigator.serviceWorker.addEventListener("message", onSwMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onSwMessage);

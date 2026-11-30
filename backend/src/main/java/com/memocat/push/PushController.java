@@ -1,6 +1,7 @@
 package com.memocat.push;
 
 import com.memocat.domain.User;
+import com.memocat.push.dto.AppDeviceRequest;
 import com.memocat.push.dto.PublicKeyDto;
 import com.memocat.push.dto.PushSubscribeRequest;
 import com.memocat.repository.UserRepository;
@@ -51,6 +52,13 @@ public class PushController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void subscribe(Principal principal, @Valid @RequestBody PushSubscribeRequest request) {
         subscriptionService.subscribe(principal.getName(), request);
+    }
+
+    /** The MemoChat app on this phone: its Firebase token, sent again at each start. */
+    @PostMapping("/app-devices")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void registerApp(Principal principal, @Valid @RequestBody AppDeviceRequest request) {
+        subscriptionService.registerApp(principal.getName(), request.token());
     }
 
     public record TestDto(int devices, long inSeconds) {

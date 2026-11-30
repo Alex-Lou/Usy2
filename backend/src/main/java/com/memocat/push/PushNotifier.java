@@ -10,12 +10,14 @@ import com.memocat.chat.ThoughtAnswered;
 import com.memocat.couple.CoupleActivity;
 import com.memocat.couple.EventAdded;
 import com.memocat.couple.EventReminder;
+import com.memocat.domain.AppDevice;
 import com.memocat.domain.PushSubscription;
 import com.memocat.domain.User;
 import com.memocat.feed.FeedActivity;
 import com.memocat.feed.ReactionAdded;
 import com.memocat.notification.NotificationService;
 import com.memocat.push.dto.PushPayload;
+import com.memocat.repository.AppDeviceRepository;
 import com.memocat.repository.PushSubscriptionRepository;
 import com.memocat.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +30,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -58,9 +61,11 @@ public class PushNotifier {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH);
 
     private final PushSubscriptionRepository subscriptions;
+    private final AppDeviceRepository appDevices;
     private final UserRepository users;
     private final PresenceRegistry presence;
     private final WebPushSender sender;
+    private final FcmSender fcm;
     private final Previews previews;
     private final NotificationService notifications;
     private final ChatReceipts receipts;
@@ -83,26 +88,30 @@ public class PushNotifier {
     });
 
     @Autowired
-    public PushNotifier(PushSubscriptionRepository subscriptions, UserRepository users, PresenceRegistry presence,
-                        WebPushSender sender, Previews previews, NotificationService notifications,
-                        ChatReceipts receipts, ObjectMapper json) {
-        this(subscriptions, users, presence, sender, previews, notifications, receipts, json, Clock.systemUTC());
+    public PushNotifier(PushSubscriptionRepository subscriptions, AppDeviceRepository appDevices, UserRepository users,
+                        PresenceRegistry presence, WebPushSender sender, FcmSender fcm, Previews previews,
+                        NotificationService notifications, ChatReceipts receipts, ObjectMapper json) {
+        this(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts, json,
+                Clock.systemUTC());
     }
 
-    PushNotifier(PushSubscriptionRepository subscriptions, UserRepository users, PresenceRegistry presence,
-                 WebPushSender sender, Previews previews, NotificationService notifications, ChatReceipts receipts,
-                 ObjectMapper json, Clock clock) {
-        this(subscriptions, users, presence, sender, previews, notifications, receipts, json, clock,
+    PushNotifier(PushSubscriptionRepository subscriptions, AppDeviceRepository appDevices, UserRepository users,
+                 PresenceRegistry presence, WebPushSender sender, FcmSender fcm, Previews previews,
+                 NotificationService notifications, ChatReceipts receipts, ObjectMapper json, Clock clock) {
+        this(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts, json, clock,
                 (delay, task) -> LATER.schedule(task, delay.toMillis(), TimeUnit.MILLISECONDS));
     }
 
-    PushNotifier(PushSubscriptionRepository subscriptions, UserRepository users, PresenceRegistry presence,
-                 WebPushSender sender, Previews previews, NotificationService notifications, ChatReceipts receipts,
-                 ObjectMapper json, Clock clock, BiConsumer<Duration, Runnable> later) {
+    PushNotifier(PushSubscriptionRepository subscriptions, AppDeviceRepository appDevices, UserRepository users,
+                 PresenceRegistry presence, WebPushSender sender, FcmSender fcm, Previews previews,
+                 NotificationService notifications, ChatReceipts receipts, ObjectMapper json, Clock clock,
+                 BiConsumer<Duration, Runnable> later) {
         this.subscriptions = subscriptions;
+        this.appDevices = appDevices;
         this.users = users;
         this.presence = presence;
         this.sender = sender;
+        this.fcm = fcm;
         this.previews = previews;
         this.notifications = notifications;
         this.receipts = receipts;
@@ -348,33 +357,50 @@ public class PushNotifier {
         notifications.publish(recipient.getUsername(), notifications.record(recipient.getId(), alert.text(), alert.excerpt(), alert.url(), alert.tag()));
     }
 
-    /** @return true when at least one device's push service accepted it. */
+    /**
+     * To every browser (Web Push) and every MemoChat app (Firebase) of the recipient;
+     * the ones that are gone for good (unsubscribed, uninstalled) are dropped.
+     * @return true when at least one device's push service accepted it.
+     */
     private boolean push(User recipient, Alert alert, boolean urgent) {
+        PushPayload payload = alert.push();
         byte[] bytes;
         try {
-            bytes = json.writeValueAsBytes(alert.push());
+            bytes = json.writeValueAsBytes(payload);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Cannot serialize push payload", e);
         }
-        int delivered = 0;
-        int gone = 0;
-        int failed = 0;
+        int[] tally = new int[3]; // delivered, gone, failed
         for (PushSubscription device : subscriptions.findByUserIdOrderByCreatedAtAsc(recipient.getId())) {
-            WebPushSender.Outcome outcome = sender.send(device, bytes, urgent);
-            if (outcome == WebPushSender.Outcome.GONE) {
-                subscriptions.delete(device);
-            }
-            if (outcome == WebPushSender.Outcome.DELIVERED) {
-                delivered++;
-            } else if (outcome == WebPushSender.Outcome.GONE) {
-                gone++;
-            } else {
-                failed++;
-            }
+            count(tally, sender.send(device, bytes, urgent), () -> subscriptions.delete(device));
         }
-        // One line per decision: when a phone stays silent, the log says whether it was sent.
-        log.info("push tag={} to={} delivered={} gone={} failed={}", alert.tag(), recipient.getUsername(), delivered, gone, failed);
-        return delivered > 0;
+        int apps = 0;
+        for (AppDevice app : appsOf(recipient)) {
+            WebPushSender.Outcome outcome = fcm.send(app.getFcmToken(), payload, urgent);
+            count(tally, outcome, () -> appDevices.delete(app));
+            if (outcome == WebPushSender.Outcome.DELIVERED) apps++;
+        }
+        // One line per decision: when a phone stays silent, the log says whether it was sent
+        // (app: how many of the delivered went to MemoChat apps).
+        log.info("push tag={} to={} delivered={} gone={} failed={} app={}", alert.tag(), recipient.getUsername(),
+                tally[0], tally[1], tally[2], apps);
+        return tally[0] > 0;
+    }
+
+    private static void count(int[] tally, WebPushSender.Outcome outcome, Runnable drop) {
+        if (outcome == WebPushSender.Outcome.DELIVERED) {
+            tally[0]++;
+        } else if (outcome == WebPushSender.Outcome.GONE) {
+            drop.run();
+            tally[1]++;
+        } else {
+            tally[2]++;
+        }
+    }
+
+    /** The recipient's MemoChat apps, none while Firebase is not configured. */
+    private List<AppDevice> appsOf(User recipient) {
+        return fcm.isEnabled() ? appDevices.findByUserIdOrderByCreatedAtAsc(recipient.getId()) : List.of();
     }
 
     /** How long a test notification waits: time to leave the app or lock the phone. */
@@ -386,7 +412,7 @@ public class PushNotifier {
      * @return how many devices it will be sent to
      */
     public int test(User me) {
-        int devices = subscriptions.findByUserIdOrderByCreatedAtAsc(me.getId()).size();
+        int devices = subscriptions.findByUserIdOrderByCreatedAtAsc(me.getId()).size() + appsOf(me).size();
         Alert alert = alert("🔔 Test : les notifications arrivent bien sur ce téléphone.", "/messages", "test");
         later.accept(TEST_AFTER, () -> push(me, alert, true));
         return devices;

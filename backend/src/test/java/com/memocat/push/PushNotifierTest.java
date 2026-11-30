@@ -5,10 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.memocat.chat.ChatMessageSent;
 import com.memocat.couple.CoupleActivity;
 import com.memocat.couple.EventReminder;
+import com.memocat.domain.AppDevice;
 import com.memocat.domain.PushSubscription;
 import com.memocat.domain.User;
 import com.memocat.feed.FeedActivity;
 import com.memocat.feed.ReactionAdded;
+import com.memocat.push.dto.PushPayload;
+import com.memocat.repository.AppDeviceRepository;
 import com.memocat.repository.PushSubscriptionRepository;
 import com.memocat.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +43,8 @@ import static org.mockito.Mockito.when;
 class PushNotifierTest {
 
     @Mock private PushSubscriptionRepository subscriptions;
+    @Mock private AppDeviceRepository appDevices;
+    @Mock private FcmSender fcm; // off unless a test turns it on
     @Mock private UserRepository users;
     @Mock private WebPushSender sender;
     @Mock private Previews previews; // no excerpt unless a test says so
@@ -63,7 +68,7 @@ class PushNotifierTest {
 
     @BeforeEach
     void setUp() {
-        notifier = new PushNotifier(subscriptions, users, presence, sender, previews, notifications, receipts, json);
+        notifier = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts, json);
         lenient().when(users.findAll()).thenReturn(List.of(lou, sam));
         lenient().when(subscriptions.findByUserIdOrderByCreatedAtAsc(2L)).thenReturn(List.of(phone, oldLaptop));
     }
@@ -88,6 +93,44 @@ class PushNotifierTest {
         verify(subscriptions).delete(oldLaptop);
         verify(subscriptions, never()).delete(phone);
         verify(subscriptions, never()).findByUserIdOrderByCreatedAtAsc(1L); // never notify the sender
+    }
+
+    @Test
+    void aMessageAlsoReachesTheMemoChatAppAndDropsAnUninstalledOne() {
+        AppDevice samsPhone = new AppDevice(sam, "token-phone");
+        AppDevice uninstalled = new AppDevice(sam, "token-old");
+        when(fcm.isEnabled()).thenReturn(true);
+        when(appDevices.findByUserIdOrderByCreatedAtAsc(2L)).thenReturn(List.of(samsPhone, uninstalled));
+        when(sender.send(any(), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
+        when(fcm.send(eq("token-phone"), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
+        when(fcm.send(eq("token-old"), any(), eq(true))).thenReturn(WebPushSender.Outcome.GONE);
+
+        notifier.onChatMessage(new ChatMessageSent(1L, "Lou", 40L));
+
+        ArgumentCaptor<PushPayload> sent = ArgumentCaptor.forClass(PushPayload.class);
+        verify(fcm).send(eq("token-phone"), sent.capture(), eq(true));
+        assertThat(sent.getValue()).isEqualTo(new PushPayload("MemoCat", "Lou t'a envoyé un message 💬", "/chat", "chat"));
+        verify(appDevices).delete(uninstalled);
+        verify(appDevices, never()).delete(samsPhone);
+        verify(appDevices, never()).findByUserIdOrderByCreatedAtAsc(1L); // never notify the sender
+    }
+
+    @Test
+    void withoutAFirebaseKeyTheAppsAreLeftAlone() {
+        when(sender.send(any(), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
+
+        notifier.onChatMessage(new ChatMessageSent(1L, "Lou", 40L));
+
+        verify(appDevices, never()).findByUserIdOrderByCreatedAtAsc(any());
+        verify(fcm, never()).send(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void theTestCountsTheMemoChatAppsToo() {
+        when(fcm.isEnabled()).thenReturn(true);
+        when(appDevices.findByUserIdOrderByCreatedAtAsc(2L)).thenReturn(List.of(new AppDevice(sam, "token-phone")));
+
+        assertThat(notifier.test(sam)).isEqualTo(3); // the phone, the old laptop, the app
     }
 
     @Test
@@ -131,7 +174,7 @@ class PushNotifierTest {
     @Test
     void lookingButStillUnreadALittleLaterRingsAnyway() throws Exception {
         java.util.List<Runnable> scheduled = new java.util.ArrayList<>();
-        PushNotifier withLater = new PushNotifier(subscriptions, users, presence, sender, previews, notifications, receipts,
+        PushNotifier withLater = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts,
                 json, java.time.Clock.systemUTC(), (delay, task) -> {
                     assertThat(delay).isEqualTo(PushNotifier.UNSEEN_AFTER);
                     scheduled.add(task);
@@ -151,7 +194,7 @@ class PushNotifierTest {
     @Test
     void aTestReachesMyOwnDevicesALittleLaterEvenWhileLooking() throws Exception {
         java.util.List<Runnable> scheduled = new java.util.ArrayList<>();
-        PushNotifier withLater = new PushNotifier(subscriptions, users, presence, sender, previews, notifications, receipts,
+        PushNotifier withLater = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts,
                 json, java.time.Clock.systemUTC(), (delay, task) -> {
                     assertThat(delay).isEqualTo(PushNotifier.TEST_AFTER);
                     scheduled.add(task);
@@ -169,7 +212,7 @@ class PushNotifierTest {
     @Test
     void lookingAndReadMeansNoPushLater() {
         java.util.List<Runnable> scheduled = new java.util.ArrayList<>();
-        PushNotifier withLater = new PushNotifier(subscriptions, users, presence, sender, previews, notifications, receipts,
+        PushNotifier withLater = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts,
                 json, java.time.Clock.systemUTC(), (delay, task) -> scheduled.add(task));
         presence.report("session", "sam", true);
         when(receipts.isUnread(40L)).thenReturn(false); // seen on screen meanwhile
@@ -322,7 +365,7 @@ class PushNotifierTest {
     @Test
     void listBurstNotifiesOnceThenAgainAfterAQuietWhile() {
         MutableClock clock = new MutableClock(Instant.parse("2026-09-23T10:00:00Z"));
-        PushNotifier throttled = new PushNotifier(subscriptions, users, presence, sender, previews, notifications, receipts, json, clock);
+        PushNotifier throttled = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts, json, clock);
         when(sender.send(any(), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
         CoupleActivity added = new CoupleActivity(CoupleActivity.LIST, 1L, "Lou", "Courses", 3L);
 
