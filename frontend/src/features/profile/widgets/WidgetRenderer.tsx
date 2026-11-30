@@ -12,15 +12,10 @@ import { SvgWidget } from "./SvgWidget";
 // `ownerId` is the profile's user: the mood widget shows their live mood.
 export function WidgetRenderer({ widget, ownerId }: { widget: Widget; ownerId?: number }) {
   switch (widget.type) {
-    case "marquee":
-      return (
-        <div className="mc-marquee rounded-token border border-border bg-surface py-2 text-primary">
-          <span className="mc-marquee__inner font-semibold">{widget.text}</span>
-        </div>
-      );
     case "quote":
+      // Stays still and reads well: several lines kept as written.
       return (
-        <blockquote className="rounded-token border-l-4 border-primary bg-surface px-4 py-3 italic text-text">
+        <blockquote className="whitespace-pre-line rounded-token border-l-4 border-primary bg-surface px-4 py-3 italic text-text">
           “{widget.text}”
         </blockquote>
       );

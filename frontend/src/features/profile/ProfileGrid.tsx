@@ -12,9 +12,9 @@ export const GAPS: { id: WidgetGap; label: string; rem: number }[] = [
 ];
 const ROW_REM = 6.5; // one grid row
 
-/** Width in cells out of 4: its own, else a marquee spans the row and the rest take half. */
+/** Width in cells out of 4: its own, else half. */
 export function widthOf(w: Widget): number {
-  return w.w ?? (w.type === "marquee" ? MAX_CELLS : 2);
+  return w.w ?? 2;
 }
 
 /** Phones show 2 columns: 1 cell stays small, anything wider takes the whole row. */

@@ -15,13 +15,11 @@ import { SVG_GROUPS, SVG_LABELS, WIDGET_LABELS } from "./registry";
  */
 
 export const WIDGET_TYPES: WidgetType[] = [
-  "richtext", "quote", "marquee", "mood", "clock", "countdown", "image", "svg", "pins",
+  "richtext", "quote", "mood", "clock", "countdown", "image", "svg", "pins",
 ];
 
 export function defaultWidget(type: WidgetType): Widget {
   switch (type) {
-    case "marquee":
-      return { type: "marquee", text: "Bienvenue sur mon espace 💕" };
     case "quote":
       return { type: "quote", text: "Une citation" };
     case "richtext":
@@ -62,15 +60,20 @@ export function WidgetEditor({
   onUpload: (file: File) => void;
 }) {
   switch (widget.type) {
-    case "marquee":
+    case "quote":
+      // A free text that stays put: a quote, a few words about you, on several lines if needed.
       return (
         <div>
-          <Input value={widget.text} maxLength={280} onChange={(e) => onPatch({ text: e.target.value })} />
-          <p className="mt-1 text-[11px] text-text-muted">Petit bandeau qui défile en haut de ton profil (mot de bienvenue, humeur du moment…).</p>
+          <textarea
+            value={widget.text}
+            maxLength={280}
+            rows={3}
+            onChange={(e) => onPatch({ text: e.target.value })}
+            className="w-full resize-none rounded-token border border-border bg-surface px-3 py-2 text-sm focus:border-primary focus:outline-none"
+          />
+          <p className="mt-1 text-[11px] text-text-muted">{widget.text.length}/280 · taille, police et couleurs dans « Plus d'options ».</p>
         </div>
       );
-    case "quote":
-      return <Input value={widget.text} maxLength={280} onChange={(e) => onPatch({ text: e.target.value })} />;
     case "richtext":
       return (
         <div>

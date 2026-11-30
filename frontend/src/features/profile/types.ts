@@ -69,7 +69,6 @@ export interface SidebarPrefs {
 export type Glass = "off" | "light" | "medium" | "strong";
 
 export type Widget = (
-  | { type: "marquee"; text: string }
   | { type: "quote"; text: string }
   | { type: "richtext"; text: string }
   | { type: "mood"; emoji?: string; label?: string } // shows the live mood; fields are legacy
@@ -80,7 +79,7 @@ export type Widget = (
   | { type: "pins"; label?: string; pins: Pin[] }
 ) & {
   home?: boolean; // also shown at the top of the home feed
-  w?: number; // width on the profile grid, 1..4 cells (default: half, marquee full)
+  w?: number; // width on the profile grid, 1..4 cells (default: half)
   h?: number; // height, 1..4 rows (default: follows the content)
   style?: PartStyle; // its own look on the profile, over the frames' default
   sidebar?: boolean; // also in both side menus, for as long as it is on the profile

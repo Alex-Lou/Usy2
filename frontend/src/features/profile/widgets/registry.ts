@@ -24,7 +24,6 @@ export const SVG_GROUPS: { group: string; items: string[] }[] = [
 
 // Human labels for the widget picker (kept here so renderer + editor agree).
 export const WIDGET_LABELS: Record<WidgetType, string> = {
-  marquee: "Bandeau défilant",
   quote: "Citation",
   richtext: "Texte enrichi",
   mood: "Humeur",

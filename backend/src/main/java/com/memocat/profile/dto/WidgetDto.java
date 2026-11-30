@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * A single curated widget. Fields used depend on {@code type}:
- * - marquee / quote / richtext: {@code text}
+ * - quote / richtext: {@code text}
  * - mood: {@code emoji} (+ optional {@code label})
  * - clock: optional {@code label}
  * - countdown: {@code date} (ISO) (+ optional {@code label})

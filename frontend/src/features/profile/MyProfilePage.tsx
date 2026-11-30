@@ -41,7 +41,6 @@ const BLOCKS: { type: WidgetType; label: string; icon: IconName }[] = [
   { type: "countdown", label: "Rebours", icon: "calendar" },
   { type: "clock", label: "Horloge", icon: "clock" },
   { type: "mood", label: "Humeur", icon: "smile" },
-  { type: "marquee", label: "Bandeau", icon: "menu" },
   { type: "svg", label: "Animation", icon: "sparkles" },
 ];
 

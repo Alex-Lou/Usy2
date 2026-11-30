@@ -27,7 +27,6 @@ class WidgetValidatorTest {
     @Test
     void acceptsValidWidgets() {
         List<WidgetDto> widgets = List.of(
-                text("marquee", "Bienvenue"),
                 text("quote", "Carpe diem"),
                 text("richtext", "**Coucou** mon amour"),
                 mood("😻", "amoureuse"),
@@ -56,8 +55,14 @@ class WidgetValidatorTest {
     }
 
     @Test
-    void rejectsEmptyMarqueeText() {
-        assertThatThrownBy(() -> validator.validate(List.of(text("marquee", "  "))))
+    void rejectsEmptyQuoteText() {
+        assertThatThrownBy(() -> validator.validate(List.of(text("quote", "  "))))
+                .isInstanceOf(ContentValidationException.class);
+    }
+
+    @Test
+    void theScrollingBannerIsGone() {
+        assertThatThrownBy(() -> validator.validate(List.of(text("marquee", "Bienvenue"))))
                 .isInstanceOf(ContentValidationException.class);
     }
 

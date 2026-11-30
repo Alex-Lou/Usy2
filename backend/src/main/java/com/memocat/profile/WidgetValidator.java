@@ -62,7 +62,7 @@ public class WidgetValidator {
         validateCells(widget.h(), "height");
         StyleValidator.validate(widget.style(), false);
         switch (widget.type()) {
-            case "marquee", "quote" -> requireText(widget, MAX_TEXT);
+            case "quote" -> requireText(widget, MAX_TEXT); // the scrolling "marquee" is gone (V54)
             case "richtext" -> requireText(widget, MAX_RICHTEXT);
             case "mood" -> validateMood(widget);
             case "clock" -> validateLabel(widget);
