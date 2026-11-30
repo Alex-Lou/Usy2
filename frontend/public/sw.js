@@ -12,11 +12,11 @@
  * - Share target: Android's "Share" menu POSTs to /share-target; the content is
  *   parked in SHARE_CACHE and the app opens a pre-filled post with it.
  */
-const CACHE = "memocat-v4"; // v4: the night icon, plain cat head (new file names, so phones fetch them)
+const CACHE = "memocat-v5"; // v5: the chibi cat back, on the grey-blue gradient (new file names, so phones fetch them)
 const MAX_FILES = 120; // oldest first out: files of past releases do not pile up on the phone
 const SHARE_CACHE = "memocat-share";
 const MAX_SHARED_FILE = 15 * 1024 * 1024;
-const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192-v4.png", "/icons/icon-512-v4.png"];
+const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192-v5.png", "/icons/icon-512-v5.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
