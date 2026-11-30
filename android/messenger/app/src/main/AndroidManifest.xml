@@ -37,4 +37,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Voice messages: Android asks once when the page opens the microphone (getUserMedia). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- No CAMERA: photos go through the phone's camera app, which needs no permission here. -->
 </manifest>

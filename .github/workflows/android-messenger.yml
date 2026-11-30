@@ -1,12 +1,12 @@
-# L'app Android « Messages β » (android/messenger) : une vraie app (Capacitor), sans Chrome.
+# L'app Android « MemoChat » (android/messenger) : une vraie app (Capacitor), sans Chrome.
 # L'interface web (frontend/) est construite avec l'adresse du serveur puis embarquée dans l'APK ;
 # elle s'ouvre directement sur /messages (voir frontend/capacitor.config.ts).
 #   - Sur une PR qui touche l'app : vérifie qu'elle se construit (APK non signée, non publiée).
-#   - À la main (Actions → App Messages β (Android) → Run workflow) : APK signée, publiée dans une
+#   - À la main (Actions → App MemoChat (Android) → Run workflow) : APK signée, publiée dans une
 #     pré-release « messenger-vN ». Jamais « latest » : le lien « Installer l'app » de MemoCat
 #     (releases/latest/download/Messages.apk) doit rester sur l'app actuelle (android-messages.yml).
 # Réglages : les mêmes que l'app « Messages » (MESSAGES_HOST, ANDROID_KEYSTORE_*), voir android-messages.yml.
-name: App Messages β (Android)
+name: App MemoChat (Android)
 
 on:
   pull_request:
@@ -103,7 +103,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: messenger-v${{ github.run_number }}
         run: |
-          mv app-release.apk "Messages-beta-$TAG.apk"
-          gh release create "$TAG" "Messages-beta-$TAG.apk" --prerelease --latest=false --target "$GITHUB_SHA" \
-            --title "Messages β $TAG" \
-            --notes "APK Android de Messages β (vraie app, sans Chrome). Sur le téléphone : télécharge le fichier .apk ci-dessous, ouvre-le, autorise l'installation. Elle s'installe à côté de l'app Messages actuelle."
+          mv app-release.apk "MemoChat-$TAG.apk"
+          gh release create "$TAG" "MemoChat-$TAG.apk" --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "MemoChat $TAG" \
+            --notes "APK Android de MemoChat (vraie app, sans Chrome). Sur le téléphone : télécharge le fichier .apk ci-dessous, ouvre-le, autorise l'installation. Elle s'installe à côté de l'app Messages actuelle."
