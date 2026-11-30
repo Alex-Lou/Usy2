@@ -1,5 +1,6 @@
 import { apiRequest } from "../../lib/api/client";
-import { isNativeApp } from "../../lib/native";
+import { isCapacitorApp, isNativeApp } from "../../lib/native";
+import { unregisterNativePush } from "./nativePush";
 
 /**
  * Web Push: lets the server reach this device even when MemoCat is closed.
@@ -68,6 +69,7 @@ export async function ensurePushSubscription(): Promise<boolean> {
  */
 export async function unsubscribeThisDevice(): Promise<void> {
   active = false;
+  if (isCapacitorApp()) return unregisterNativePush(); // MemoChat: its Firebase token instead
   if (!pushSupported()) return;
   try {
     const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();

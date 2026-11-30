@@ -1,8 +1,10 @@
 package com.memocat.push;
 
+import com.memocat.domain.AppDevice;
 import com.memocat.domain.PushSubscription;
 import com.memocat.domain.User;
 import com.memocat.push.dto.PushSubscribeRequest;
+import com.memocat.repository.AppDeviceRepository;
 import com.memocat.repository.PushSubscriptionRepository;
 import com.memocat.repository.UserRepository;
 import com.memocat.web.ContentValidationException;
@@ -33,6 +35,7 @@ class PushSubscriptionServiceTest {
     private static final String ENDPOINT = "https://fcm.googleapis.com/fcm/send/device-1";
 
     @Mock private PushSubscriptionRepository subscriptions;
+    @Mock private AppDeviceRepository appDevices;
     @Mock private UserRepository users;
     @InjectMocks private PushSubscriptionService service;
 
@@ -115,5 +118,59 @@ class PushSubscriptionServiceTest {
         assertThatThrownBy(() -> service.subscribe("lou", request(ENDPOINT, "%%%", WebPushCrypto.b64url(secret))))
                 .isInstanceOf(ContentValidationException.class);
         verify(subscriptions, never()).save(any());
+    }
+
+    @Test
+    void storesANewMemoChatApp() {
+        when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
+        when(appDevices.findByFcmToken("token-1")).thenReturn(Optional.empty());
+
+        service.registerApp("lou", "token-1");
+
+        ArgumentCaptor<AppDevice> saved = ArgumentCaptor.forClass(AppDevice.class);
+        verify(appDevices).save(saved.capture());
+        assertThat(saved.getValue().getFcmToken()).isEqualTo("token-1");
+        assertThat(saved.getValue().getUser()).isSameAs(lou);
+    }
+
+    @Test
+    void theSameAppIsReboundWhenAnotherAccountLogsIn() {
+        AppDevice existing = new AppDevice(withId(new User("sam", "hash", "Sam"), 2L), "token-1");
+        when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
+        when(appDevices.findByFcmToken("token-1")).thenReturn(Optional.of(existing));
+
+        service.registerApp("lou", "token-1");
+
+        verify(appDevices, never()).save(any());
+        assertThat(existing.getUser()).isSameAs(lou);
+    }
+
+    @Test
+    void keepsOnlyTheNewestApps() {
+        List<AppDevice> apps = new ArrayList<>();
+        for (int i = 0; i < PushSubscriptionService.MAX_DEVICES_PER_USER + 1; i++) {
+            apps.add(new AppDevice(lou, "token-" + i));
+        }
+        when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
+        when(appDevices.findByFcmToken("token-new")).thenReturn(Optional.empty());
+        when(appDevices.findByUserIdOrderByCreatedAtAsc(1L)).thenReturn(apps);
+
+        service.registerApp("lou", "token-new");
+
+        verify(appDevices).deleteAll(apps.subList(0, 1));
+    }
+
+    @Test
+    void loggingOutEverywhereForgetsBrowsersAndApps() {
+        List<PushSubscription> browsers = List.of(new PushSubscription(lou, ENDPOINT, "k", "s"));
+        List<AppDevice> apps = List.of(new AppDevice(lou, "token-1"));
+        when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
+        when(subscriptions.findByUserIdOrderByCreatedAtAsc(1L)).thenReturn(browsers);
+        when(appDevices.findByUserIdOrderByCreatedAtAsc(1L)).thenReturn(apps);
+
+        service.removeAllOf("lou");
+
+        verify(subscriptions).deleteAll(browsers);
+        verify(appDevices).deleteAll(apps);
     }
 }

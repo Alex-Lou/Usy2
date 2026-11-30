@@ -23,6 +23,18 @@
 
         </activity>
 
+        <!-- Notifications shown by Firebase (see FcmSender on the server): white status bar
+             icon, turquoise accent, and the channel the app creates (nativePush.ts). -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_memochat" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/amber" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="memochat" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -41,4 +53,6 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- No CAMERA: photos go through the phone's camera app, which needs no permission here. -->
+    <!-- Notifications: Android 13+ asks once (from the banner in Messages, see NotifPrompt). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>
