@@ -121,6 +121,30 @@ public class MessageService {
     }
 
     /**
+     * « Moi aussi » on the other one's « je pense à toi » cloud: the cloud says so
+     * for both, and they get a notification. Once per cloud; again changes nothing.
+     * The new version goes out live on /topic/message-edited (see MessageController).
+     */
+    @Transactional
+    public MessageDto answerThought(String username, Long messageId) {
+        User me = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        Message message = messageRepository.findById(messageId)
+                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+        if (!Message.THINKING.equals(message.getKind())) {
+            throw new ContentValidationException("Seul un « je pense à toi » se répond ainsi");
+        }
+        if (message.getSender().getId().equals(me.getId())) {
+            throw new ForbiddenException("Only the one it was sent to can answer it");
+        }
+        if (message.getAnsweredAt() == null) {
+            message.answer(Instant.now());
+            events.publishEvent(new ThoughtAnswered(me.getId(), me.getDisplayName(), message.getId()));
+        }
+        return MessageDto.from(message);
+    }
+
+    /**
      * {@code username} has the conversation on screen up to {@code upToId}: the
      * other one's messages until then are seen. Null when nothing new was seen
      * (nothing to tell), else what to broadcast.

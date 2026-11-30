@@ -6,6 +6,7 @@ import com.memocat.web.PageResponse;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -40,6 +41,14 @@ public class MessageController {
         MessageDto edited = messageService.edit(principal.getName(), id, request.content());
         messaging.convertAndSend(EDITED_TOPIC, edited); // the change is committed by now
         return edited;
+    }
+
+    /** « Moi aussi » on their « je pense à toi » cloud; both screens see it live. */
+    @PostMapping("/{id}/me-too")
+    public MessageDto meToo(Principal principal, @PathVariable Long id) {
+        MessageDto answered = messageService.answerThought(principal.getName(), id);
+        messaging.convertAndSend(EDITED_TOPIC, answered); // the change is committed by now
+        return answered;
     }
 
     /** Messages from the other one not seen yet (the red bubble on the chat tab). */

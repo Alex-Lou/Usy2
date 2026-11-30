@@ -71,6 +71,10 @@ public class Message {
 
     public static final String THINKING = "thinking";
 
+    /** « Moi aussi » from the other one on a « je pense à toi » cloud (null until then). */
+    @Column(name = "answered_at")
+    private Instant answeredAt;
+
     protected Message() {
         // for JPA
     }
@@ -101,6 +105,15 @@ public class Message {
 
     public String getKind() {
         return kind;
+    }
+
+    public Instant getAnsweredAt() {
+        return answeredAt;
+    }
+
+    /** The other one answered « moi aussi » to this cloud (once). */
+    public void answer(Instant when) {
+        this.answeredAt = when;
     }
 
     public String getStyle() {

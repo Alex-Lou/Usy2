@@ -297,4 +297,36 @@ class MessageServiceTest {
         assertThatThrownBy(() -> messageService.edit("lou", 9L, "   "))
                 .isInstanceOf(com.memocat.web.ContentValidationException.class);
     }
+
+    @Test
+    void meTooAnswersTheOthersCloudOnce() {
+        User lou = user(1, "lou");
+        User sam = user(2, "sam");
+        Message cloud = Message.thought(lou);
+        ReflectionTestUtils.setField(cloud, "id", 70L);
+        when(userRepository.findByUsername("sam")).thenReturn(Optional.of(sam));
+        when(messageRepository.findById(70L)).thenReturn(Optional.of(cloud));
+
+        MessageDto answered = messageService.answerThought("sam", 70L);
+        java.time.Instant first = answered.answeredAt();
+        assertThat(first).isNotNull();
+        verify(events).publishEvent(new ThoughtAnswered(2L, "sam", 70L));
+
+        assertThat(messageService.answerThought("sam", 70L).answeredAt()).isEqualTo(first); // again: nothing new
+        verify(events, org.mockito.Mockito.times(1)).publishEvent(any(ThoughtAnswered.class));
+    }
+
+    @Test
+    void onlyTheOtherOneAnswersAndOnlyACloud() {
+        User lou = user(1, "lou");
+        Message cloud = Message.thought(lou);
+        Message words = new Message(lou, "Coucou", null);
+        when(userRepository.findByUsername("lou")).thenReturn(Optional.of(lou));
+        when(messageRepository.findById(70L)).thenReturn(Optional.of(cloud));
+        when(messageRepository.findById(71L)).thenReturn(Optional.of(words));
+
+        assertThatThrownBy(() -> messageService.answerThought("lou", 70L)).isInstanceOf(com.memocat.web.ForbiddenException.class);
+        assertThatThrownBy(() -> messageService.answerThought("lou", 71L)).isInstanceOf(ContentValidationException.class);
+        verify(events, never()).publishEvent(any(ThoughtAnswered.class));
+    }
 }

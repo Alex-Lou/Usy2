@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.memocat.chat.ChatMessageSent;
 import com.memocat.chat.ChatReceipts;
+import com.memocat.chat.ThoughtAnswered;
 import com.memocat.couple.CoupleActivity;
 import com.memocat.couple.EventAdded;
 import com.memocat.couple.EventReminder;
@@ -141,6 +142,16 @@ public class PushNotifier {
                         : FeedActivity.REACTION.equals(a.kind()) ? "post-" + a.postId() + "-reactions" : "post-" + a.postId();
                 notify(recipient, alert(body, excerpt, url, tag), true);
             }
+        }
+    }
+
+    /** « Moi aussi » on my « je pense à toi »: I hear it, and the link opens that cloud. */
+    @Async(PushConfig.EXECUTOR)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onThoughtAnswered(ThoughtAnswered event) {
+        Alert alert = alert(event.answererName() + " pense à toi aussi 💞", "/messages?m=" + event.messageId(), "thinking");
+        for (User recipient : othersThan(event.answererId())) {
+            notify(recipient, alert, true);
         }
     }
 

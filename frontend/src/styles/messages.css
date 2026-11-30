@@ -147,3 +147,22 @@
   left: 14px;
   bottom: -16px;
 }
+
+/* The discreet ↩ inside their cloud: answers « moi aussi ». */
+.msg-thought-answer {
+  color: var(--msg-accent);
+  background: color-mix(in srgb, var(--msg-accent) 14%, transparent);
+  transition: background 0.15s;
+}
+.msg-thought-answer:hover {
+  background: color-mix(in srgb, var(--msg-accent) 26%, transparent);
+}
+/* An answer from my side: its puffs trail on the right. */
+.msg-thought--right::before {
+  left: auto;
+  right: 22px;
+}
+.msg-thought--right::after {
+  left: auto;
+  right: 14px;
+}
