@@ -51,6 +51,11 @@ public class AssetController {
         return assetService.uploadAudioFile(principal.getName(), file);
     }
 
+    @PostMapping("/videos")
+    public AssetDto uploadVideo(Principal principal, @RequestParam("file") MultipartFile file) {
+        return assetService.uploadVideo(principal.getName(), file);
+    }
+
     @GetMapping("/usage")
     public StorageUsageDto usage() {
         return assetService.usage();

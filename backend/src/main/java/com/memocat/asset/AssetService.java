@@ -35,6 +35,7 @@ public class AssetService {
     private final ImageUploadValidator imageUploadValidator;
     private final DocumentUploadValidator documentUploadValidator;
     private final AudioUploadValidator audioUploadValidator;
+    private final VideoUploadValidator videoUploadValidator;
     private final long quotaBytes;
 
     public AssetService(AssetRepository assetRepository,
@@ -42,7 +43,7 @@ public class AssetService {
                         UserRepository userRepository,
                         ImageUploadValidator imageUploadValidator,
                         DocumentUploadValidator documentUploadValidator,
-                        AudioUploadValidator audioUploadValidator,
+                        AudioUploadValidator audioUploadValidator, VideoUploadValidator videoUploadValidator,
                         @Value("${memocat.storage.quota-mb:800}") long quotaMb) {
         this.assetRepository = assetRepository;
         this.assetContentRepository = assetContentRepository;
@@ -50,6 +51,7 @@ public class AssetService {
         this.imageUploadValidator = imageUploadValidator;
         this.documentUploadValidator = documentUploadValidator;
         this.audioUploadValidator = audioUploadValidator;
+        this.videoUploadValidator = videoUploadValidator;
         this.quotaBytes = quotaMb * 1024 * 1024;
     }
 
@@ -76,6 +78,13 @@ public class AssetService {
     @Transactional
     public AssetDto uploadAudioFile(String username, MultipartFile file) {
         AudioUploadValidator.AudioType type = audioUploadValidator.validateFile(file);
+        return store(username, file, file.getOriginalFilename(), type.extension(), type.contentType(), null);
+    }
+
+    /** A video picked on the device (up to 50 MB); keeps its name. */
+    @Transactional
+    public AssetDto uploadVideo(String username, MultipartFile file) {
+        VideoUploadValidator.VideoType type = videoUploadValidator.validate(file);
         return store(username, file, file.getOriginalFilename(), type.extension(), type.contentType(), null);
     }
 

@@ -1,12 +1,25 @@
 import { fetchBlobUrl } from "../../lib/api/client";
-import { uploadAudioFile, uploadDocument, uploadImage, type Asset } from "../../lib/api/assets";
+import { uploadAudioFile, uploadDocument, uploadImage, uploadVideo, type Asset } from "../../lib/api/assets";
 
 /** What the document picker offers (the server checks the real content). */
 export const DOCUMENT_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv";
 
-/** Audio files the « Fichier » picker also offers. */
+/** What each choice of the ＋ menu opens the phone's picker on. */
 const AUDIO_EXTENSIONS = [".mp3", ".m4a", ".aac", ".wav", ".ogg", ".oga", ".opus", ".flac"];
-export const FILE_ACCEPT = `${DOCUMENT_ACCEPT},audio/*,${AUDIO_EXTENSIONS.join(",")}`;
+export const AUDIO_ACCEPT = `audio/*,${AUDIO_EXTENSIONS.join(",")}`;
+export const PDF_ACCEPT = ".pdf,application/pdf";
+const VIDEO_EXTENSIONS = [".mp4", ".mov", ".webm", ".3gp", ".m4v"];
+export const VIDEO_ACCEPT = `video/*,${VIDEO_EXTENSIONS.join(",")}`;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
+export function isVideo(asset: Pick<Asset, "contentType">): boolean {
+  return asset.contentType.startsWith("video/");
+}
+
+function isVideoFile(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return file.type.startsWith("video/") || VIDEO_EXTENSIONS.some((ext) => name.endsWith(ext));
+}
 
 function isAudioFile(file: File): boolean {
   const name = file.name.toLowerCase();
@@ -41,6 +54,7 @@ export function formatSize(bytes: number): string {
 
 /** Early, friendly check before a long upload (the server re-checks everything). */
 export function checkFile(file: File): string | null {
+  if (isVideoFile(file)) return file.size > MAX_VIDEO_BYTES ? "Vidéo trop lourde (max 50 Mo)" : null;
   if (!isImageFile(file) && file.size > MAX_DOCUMENT_BYTES) return "Fichier trop lourd (max 10 Mo)";
   return null;
 }
@@ -48,6 +62,7 @@ export function checkFile(file: File): string | null {
 /** Photos are compressed on the device (GIFs kept animated); audio and documents go as-is. */
 export function uploadAttachment(file: File, effect: string | null = null): Promise<Asset> {
   if (isImageFile(file)) return uploadImage(file, effect);
+  if (isVideoFile(file)) return uploadVideo(file);
   return isAudioFile(file) ? uploadAudioFile(file) : uploadDocument(file);
 }
 

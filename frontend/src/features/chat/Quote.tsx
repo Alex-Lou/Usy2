@@ -13,10 +13,11 @@ export function plainText(text: string): string {
 export function quoteText(m: Pick<Message, "content" | "attachment"> | ReplyPreview): string {
   const text = plainText("excerpt" in m ? m.excerpt : m.content);
   const type = "excerpt" in m ? null : m.attachment?.contentType;
-  const kind = "excerpt" in m ? m.attachment : !type ? null : type.startsWith("image/") ? "image" : type.startsWith("audio/") ? "audio" : "file";
+  const kind = "excerpt" in m ? m.attachment
+    : !type ? null : type.startsWith("image/") ? "image" : type.startsWith("audio/") ? "audio" : type.startsWith("video/") ? "video" : "file";
   if (text) return text;
   if (type === "image/gif") return "🎞️ GIF";
-  return kind === "image" ? "📷 Photo" : kind === "audio" ? "🎤 Message vocal" : kind === "file" ? "📎 Fichier" : "…";
+  return kind === "image" ? "📷 Photo" : kind === "audio" ? "🎤 Message vocal" : kind === "video" ? "🎬 Vidéo" : kind === "file" ? "📎 Fichier" : "…";
 }
 
 /** The quoted message above a reply; a tap scrolls to the original when it is loaded. */
