@@ -3,7 +3,7 @@ import type { Client } from "@stomp/stompjs";
 import type { Asset } from "../../lib/api/assets";
 import { useNotifications } from "../../app/notifications";
 import { feel } from "../../lib/feel";
-import { editMessage, getHistory, reactToMessage } from "../chat/api";
+import { answerThought, editMessage, getHistory, reactToMessage } from "../chat/api";
 import { createChatClient, sendMessage, sendRead, sendTyping } from "../chat/chatClient";
 import type { Message, MessageReaction } from "../chat/types";
 import { refreshUnread } from "../chat/unread";
@@ -67,7 +67,9 @@ export function useConversation(myId: number | undefined) {
 
   // A rewritten message keeps what this screen knows better (ticks that moved since).
   const replace = useCallback((edited: Message) => {
-    setMessages((prev) => prev.map((m) => (m.id === edited.id ? { ...m, content: edited.content, editedAt: edited.editedAt, reactions: edited.reactions } : m)));
+    setMessages((prev) =>
+      prev.map((m) => (m.id === edited.id ? { ...m, content: edited.content, editedAt: edited.editedAt, reactions: edited.reactions, answeredAt: edited.answeredAt } : m)),
+    );
   }, []);
   const setReactions = useCallback((messageId: number, reactions: MessageReaction[]) => {
     setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, reactions } : m)));
@@ -272,5 +274,16 @@ export function useConversation(myId: number | undefined) {
     sendTyping(client);
   }, []);
 
-  return { messages, loaded, failed, connected, slow, outbox, hasOlder, typing, loadLatest, loadOlder, send, react, edit, notifyTyping };
+  // « Moi aussi » on their cloud: shown at once, taken back if the server refuses.
+  const meToo = useCallback(
+    (cloud: Message) => {
+      replace({ ...cloud, answeredAt: new Date().toISOString() });
+      answerThought(cloud.id)
+        .then(replace)
+        .catch(() => replace(cloud));
+    },
+    [replace],
+  );
+
+  return { messages, loaded, failed, connected, slow, outbox, hasOlder, typing, loadLatest, loadOlder, send, react, edit, meToo, notifyTyping };
 }

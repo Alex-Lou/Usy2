@@ -230,6 +230,7 @@ function ConversationScreen() {
             partnerName={partnerName}
             onOpenImage={(photos, index) => setViewing({ photos, index })}
             onReact={chat.react}
+            onMeToo={chat.meToo}
             onReply={(m) => {
               setEditing(null);
               setReplyTo(m);

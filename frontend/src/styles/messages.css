@@ -147,3 +147,9 @@
   left: 14px;
   bottom: -16px;
 }
+
+/* The « ↩ Moi aussi » inside their cloud: a small pill in the accent. */
+.msg-thought-answer {
+  background: color-mix(in srgb, var(--msg-accent) 30%, transparent);
+  color: var(--msg-text);
+}

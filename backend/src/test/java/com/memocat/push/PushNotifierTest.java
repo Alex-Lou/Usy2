@@ -309,6 +309,17 @@ class PushNotifierTest {
     }
 
     @Test
+    void meTooReachesWhoThoughtOfThem() throws Exception {
+        when(sender.send(any(), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
+
+        notifier.onThoughtAnswered(new com.memocat.chat.ThoughtAnswered(1L, "Lou", 70L));
+
+        JsonNode payload = sentPayload(phone);
+        assertThat(payload.get("body").asText()).isEqualTo("Lou pense à toi aussi 💞");
+        assertThat(payload.get("url").asText()).isEqualTo("/messages?m=70");
+    }
+
+    @Test
     void listBurstNotifiesOnceThenAgainAfterAQuietWhile() {
         MutableClock clock = new MutableClock(Instant.parse("2026-09-23T10:00:00Z"));
         PushNotifier throttled = new PushNotifier(subscriptions, users, presence, sender, previews, notifications, receipts, json, clock);

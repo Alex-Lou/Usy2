@@ -53,7 +53,7 @@ function Ticks({ m }: { m: Message }) {
  * A long press opens the reactions and the actions; a swipe answers. The
  * bubble styles and screen effects sent from MemoCat show as plain messages.
  */
-export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onReply, onEdit }: {
+export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onReply, onEdit, onMeToo }: {
   messages: Message[];
   myId: number | undefined;
   partnerName: string;
@@ -62,6 +62,8 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
   onReact: (messageId: number, emoji: string | null) => void;
   onReply: (m: Message) => void;
   onEdit: (m: Message) => void;
+  /** « Moi aussi » on their « je pense à toi » cloud. */
+  onMeToo: (m: Message) => void;
 }) {
   const [menu, setMenu] = useState<{ message: Message; anchor: DOMRect } | null>(null);
   const [more, setMore] = useState<Message | null>(null); // every emoji, for this message
@@ -93,14 +95,26 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
           </div>
         );
         if (m.kind === "thinking") {
-          // « Je pense à toi »: a little cloud in the middle, not a bubble to answer.
+          // « Je pense à toi »: a little cloud in the middle. Theirs has a « Moi aussi » to
+          // send back; once answered, the same cloud says so for both.
+          const answered = !!m.answeredAt;
           return (
             <Fragment key={m.id}>
               {day}
               <div id={`msg-${m.id}`} className="my-3 flex flex-col items-center">
-                <div className="msg-thought px-4 py-2 text-[14px]">
-                  <span className="mr-1.5" aria-hidden="true">💭</span>
-                  {mine ? <>Tu as pensé à <b>{partnerName}</b></> : <><b>{partnerName}</b> pense à toi</>}
+                <div className="msg-thought flex items-center gap-2 py-2 pl-4 pr-2 text-[14px]">
+                  <span>
+                    <span className="mr-1.5" aria-hidden="true">💭</span>
+                    {mine ? <>Tu as pensé à <b>{partnerName}</b></> : <><b>{partnerName}</b> pense à toi</>}
+                    {answered && <> · {mine ? <><b>{partnerName}</b> aussi</> : "toi aussi"} <span aria-hidden="true">💞</span></>}
+                  </span>
+                  {!mine && !answered ? (
+                    <button type="button" onClick={() => onMeToo(m)} className="msg-thought-answer shrink-0 rounded-full px-2.5 py-1 text-[12.5px] font-semibold press" aria-label={`Répondre « moi aussi » à ${partnerName}`}>
+                      ↩ Moi aussi
+                    </button>
+                  ) : (
+                    <span className="w-2" aria-hidden="true" />
+                  )}
                 </div>
                 <span className="msg-meta mt-1.5 text-[11px]">{time(m.createdAt)}</span>
               </div>
