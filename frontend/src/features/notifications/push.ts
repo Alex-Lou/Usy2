@@ -1,4 +1,5 @@
 import { apiRequest } from "../../lib/api/client";
+import { isNativeApp } from "../../lib/native";
 
 /**
  * Web Push: lets the server reach this device even when MemoCat is closed.
@@ -6,7 +7,8 @@ import { apiRequest } from "../../lib/api/client";
  * signs requests with its own VAPID key (fetched here, never configured).
  */
 export function pushSupported(): boolean {
-  return typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  // Not inside a native app: its service worker is never registered (see registerSW.ts).
+  return typeof window !== "undefined" && !isNativeApp() && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
 /** On iPhone/iPad, notifications only exist once MemoCat is added to the home screen. */
