@@ -124,6 +124,16 @@ public class PostService {
         return postMapper.toDto(postRepository.save(post), user.getId());
     }
 
+    /** The author hides or shows the picture of the link preview; not an edit of the post. */
+    @Transactional
+    public PostDto setLinkImageHidden(String username, Long postId, boolean hidden) {
+        User user = requireUser(username);
+        Post post = requirePost(postId);
+        requireOwner(post, user);
+        post.setLinkImageHidden(hidden);
+        return postMapper.toDto(postRepository.save(post), user.getId());
+    }
+
     @Transactional
     public void delete(String username, Long postId) {
         User user = requireUser(username);

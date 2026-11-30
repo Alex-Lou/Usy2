@@ -7,7 +7,7 @@ import { Icon } from "../../components/ui/Icon";
 import { ProfileLink } from "../../components/ui/ProfileLink";
 import { ImageViewer } from "../../components/photo/ImageViewer";
 import { ReactionBar } from "../chat/MessageReactions";
-import { deletePost, react, unreact, updatePost } from "./api";
+import { deletePost, react, setLinkImageHidden, unreact, updatePost } from "./api";
 import { Comments } from "./Comments";
 import { usePeople, withMentions } from "./mentions";
 import { PhotoCarousel } from "./PhotoCarousel";
@@ -111,6 +111,17 @@ export function PostCard({
     }, 260);
   }
 
+  // The author hides or shows the link's picture: at once on screen, undone if the server refuses.
+  async function toggleLinkImage() {
+    const hidden = !post.linkImageHidden;
+    onChanged({ ...post, linkImageHidden: hidden });
+    try {
+      onChanged(await setLinkImageHidden(post.id, hidden));
+    } catch {
+      onChanged(post);
+    }
+  }
+
   async function saveEdit() {
     if (!editText.trim()) return;
     setBusy(true);
@@ -179,7 +190,14 @@ export function PostCard({
         </p>
       )}
 
-      {!editing && !post.imageAssetId && firstUrl(post.text) && <LinkPreview url={firstUrl(post.text)!} className="mt-3" />}
+      {!editing && !post.imageAssetId && firstUrl(post.text) && (
+        <LinkPreview
+          url={firstUrl(post.text)!}
+          className="mt-3"
+          imageHidden={post.linkImageHidden}
+          onToggleImage={isOwn ? toggleLinkImage : undefined}
+        />
+      )}
 
       {photos.length > 0 && (
         // Edge to edge in the card, like a photo post should be; several: a carousel.

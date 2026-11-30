@@ -21,6 +21,10 @@ public final class PostRequests {
     public record UpdatePost(String text, Long imageAssetId, List<Long> imageAssetIds) {
     }
 
+    /** Hide or show the picture of the link preview under my post. */
+    public record LinkImage(boolean hidden) {
+    }
+
     /**
      * {@code parentId}: the comment it answers (a reply to a reply joins the same thread), or null;
      * {@code imageAssetId}: a photo or GIF, or null.

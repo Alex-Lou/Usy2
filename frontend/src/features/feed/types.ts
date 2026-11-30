@@ -36,6 +36,7 @@ export interface Post {
   edited: boolean;
   reactions: ReactionSummary[];
   commentCount: number;
+  linkImageHidden?: boolean; // the author hid the picture of the link preview
 }
 
 export interface Comment {

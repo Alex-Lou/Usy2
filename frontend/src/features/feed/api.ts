@@ -19,6 +19,11 @@ export function createPost(text: string, imageAssetIds: number[], album: AlbumCh
   });
 }
 
+/** The author hides or shows the picture of the link preview under their post. */
+export function setLinkImageHidden(id: number, hidden: boolean): Promise<Post> {
+  return apiRequest<Post>(`/api/posts/${id}/link-image`, { method: "PUT", body: { hidden } });
+}
+
 export function updatePost(id: number, text: string, imageAssetIds: number[]): Promise<Post> {
   return apiRequest<Post>(`/api/posts/${id}`, {
     method: "PUT",

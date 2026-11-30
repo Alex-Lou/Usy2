@@ -60,6 +60,10 @@ public class Post {
     @Column(nullable = false)
     private boolean edited;
 
+    /** The author hid the picture of the link preview (the card stays). */
+    @Column(name = "link_image_hidden", nullable = false)
+    private boolean linkImageHidden;
+
     protected Post() {
         // for JPA
     }
@@ -134,5 +138,13 @@ public class Post {
 
     public void setEdited(boolean edited) {
         this.edited = edited;
+    }
+
+    public boolean isLinkImageHidden() {
+        return linkImageHidden;
+    }
+
+    public void setLinkImageHidden(boolean linkImageHidden) {
+        this.linkImageHidden = linkImageHidden;
     }
 }

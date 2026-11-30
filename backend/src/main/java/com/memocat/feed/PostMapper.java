@@ -48,7 +48,8 @@ public class PostMapper {
                 summaries,
                 commentRepository.countByPostId(post.getId()),
                 post.getAlbum() == null ? null : post.getAlbum().getId(),
-                post.getAlbum() == null ? null : post.getAlbum().getTitle());
+                post.getAlbum() == null ? null : post.getAlbum().getTitle(),
+                post.isLinkImageHidden());
     }
 
     private ReactionSummaryDto summaryFor(String emoji, List<Reaction> reactions, Long currentUserId) {

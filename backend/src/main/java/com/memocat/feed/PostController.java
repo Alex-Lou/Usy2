@@ -60,6 +60,12 @@ public class PostController {
         return postService.update(principal.getName(), id, request.text(), request.imageAssetId(), request.imageAssetIds());
     }
 
+    /** Only the author: hides or shows the picture of the link preview under the post. */
+    @PutMapping("/{id}/link-image")
+    public PostDto linkImage(Principal principal, @PathVariable Long id, @RequestBody PostRequests.LinkImage request) {
+        return postService.setLinkImageHidden(principal.getName(), id, request.hidden());
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Principal principal, @PathVariable Long id) {

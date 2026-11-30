@@ -87,7 +87,7 @@ class PostServiceTest {
         when(userRepository.findByUsername("lou")).thenReturn(Optional.of(author));
         when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
         when(postMapper.toDto(any(Post.class), anyLong()))
-                .thenReturn(new PostDto(null, null, "hi", null, null, null, null, List.of(), null, null, false, List.of(), 0, null, null));
+                .thenReturn(new PostDto(null, null, "hi", null, null, null, null, List.of(), null, null, false, List.of(), 0, null, null, false));
 
         postService.create("lou", "hi", null, null);
 
@@ -105,6 +105,35 @@ class PostServiceTest {
 
         assertThatThrownBy(() -> postService.update("lou", 9L, "hacked", null, null))
                 .isInstanceOf(ForbiddenException.class);
+        verify(postRepository, never()).save(any());
+    }
+
+    @Test
+    void theAuthorHidesTheLinkPictureWithoutMarkingThePostEdited() {
+        User author = user(1L, "lou");
+        Post post = new Post(author, "regarde https://example.com", null);
+        when(userRepository.findByUsername("lou")).thenReturn(Optional.of(author));
+        when(postRepository.findById(9L)).thenReturn(Optional.of(post));
+        when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        postService.setLinkImageHidden("lou", 9L, true);
+        assertThat(post.isLinkImageHidden()).isTrue();
+        assertThat(post.isEdited()).isFalse();
+
+        postService.setLinkImageHidden("lou", 9L, false);
+        assertThat(post.isLinkImageHidden()).isFalse();
+    }
+
+    @Test
+    void onlyTheAuthorChoosesForTheLinkPicture() {
+        User other = user(1L, "lou");
+        Post post = new Post(user(2L, "alex"), "regarde https://example.com", null);
+        when(userRepository.findByUsername("lou")).thenReturn(Optional.of(other));
+        when(postRepository.findById(9L)).thenReturn(Optional.of(post));
+
+        assertThatThrownBy(() -> postService.setLinkImageHidden("lou", 9L, true))
+                .isInstanceOf(ForbiddenException.class);
+        assertThat(post.isLinkImageHidden()).isFalse();
         verify(postRepository, never()).save(any());
     }
 
