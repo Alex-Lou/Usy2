@@ -35,6 +35,11 @@ export function uploadAudioFile(file: File): Promise<Asset> {
   return uploadFile<Asset>("/api/assets/audio-files", file);
 }
 
+/** A video picked on the device (up to 50 MB; the server checks the real format). */
+export function uploadVideo(file: File): Promise<Asset> {
+  return uploadFile<Asset>("/api/assets/videos", file);
+}
+
 export interface StorageUsage {
   usedBytes: number;
   quotaBytes: number;

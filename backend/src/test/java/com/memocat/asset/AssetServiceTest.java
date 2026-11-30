@@ -38,7 +38,7 @@ class AssetServiceTest {
     @BeforeEach
     void setUp() {
         service = new AssetService(assets, contents, users, new ImageUploadValidator(), new DocumentUploadValidator(),
-                new AudioUploadValidator(), 1);
+                new AudioUploadValidator(), new VideoUploadValidator(), 1);
         lenient().when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
     }
 

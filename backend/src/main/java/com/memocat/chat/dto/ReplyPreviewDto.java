@@ -17,7 +17,8 @@ public record ReplyPreviewDto(Long id, Long senderId, String senderName, String 
         String excerpt = shortened == null ? "" : shortened;
         String type = m.getAttachment() == null ? null : m.getAttachment().getContentType();
         String attachment = type == null ? null
-                : type.startsWith("image/") ? "image" : type.startsWith("audio/") ? "audio" : "file";
+                : type.startsWith("image/") ? "image" : type.startsWith("audio/") ? "audio"
+                : type.startsWith("video/") ? "video" : "file";
         return new ReplyPreviewDto(m.getId(), m.getSender().getId(), m.getSender().getDisplayName(), excerpt, attachment);
     }
 }

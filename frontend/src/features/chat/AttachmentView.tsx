@@ -3,7 +3,8 @@ import { AssetImage } from "../../components/AssetImage";
 import { EffectLayer } from "../../components/photo/EffectLayer";
 import { Icon } from "../../components/ui/Icon";
 import type { Asset } from "../../lib/api/assets";
-import { formatSize, isAudio, isImage, openDocument } from "./attachments";
+import { formatSize, isAudio, isImage, isVideo, openDocument } from "./attachments";
+import { VideoNote } from "./VideoNote";
 import { VoiceNote } from "./VoiceNote";
 
 /** A photo/GIF (tap to enlarge), a voice message, or a document card (tap to open/download). */
@@ -21,6 +22,7 @@ export function AttachmentView({ asset, onOpenImage, mine }: { asset: Asset; onO
   }
 
   if (isAudio(asset)) return <VoiceNote asset={asset} mine={mine} />;
+  if (isVideo(asset)) return <VideoNote asset={asset} mine={mine} />;
 
   const ext = asset.originalFilename.split(".").pop()?.toUpperCase().slice(0, 4) ?? "";
   return (

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { GifPicker } from "../../components/rich/GifPicker";
 import { isSendKey, useAutoGrow } from "../../components/rich/useRichInput";
 import { Icon } from "../../components/ui/Icon";
 import { uploadAudio, type Asset } from "../../lib/api/assets";
-import { checkFile, FILE_ACCEPT, uploadAttachment } from "../chat/attachments";
+import { AUDIO_ACCEPT, checkFile, DOCUMENT_ACCEPT, PDF_ACCEPT, uploadAttachment, VIDEO_ACCEPT } from "../chat/attachments";
 import { takeForChat } from "../feed/sharedContent";
 import { quoteText } from "../chat/Quote";
 import type { Message } from "../chat/types";
@@ -54,6 +54,15 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
   const cameraInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   useAutoGrow(ref, text);
+
+  /** Opens the phone's picker on one kind of file (videos, audio, PDF…); the menu closes at once. */
+  function openPicker(accept: string) {
+    setMenu(false);
+    const input = fileInput.current;
+    if (!input) return;
+    input.accept = accept;
+    input.click();
+  }
 
   // Rewriting a message: its text comes into the box; leaving it empties the box
   // (what was being typed before a reply stays).
@@ -180,7 +189,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
 
       {pending.length === 1 && (
         <div className="msg-field mx-1 mb-1.5 flex items-center gap-3 rounded-2xl p-2">
-          {pending[0].preview ? <img src={pending[0].preview} alt="" className="h-14 w-14 rounded-xl object-cover" /> : <Icon name="file" size={28} className="mx-3 text-text-muted" />}
+          {pending[0].preview ? <img src={pending[0].preview} alt="" className="h-14 w-14 rounded-xl object-cover" /> : <span className="mx-3 text-text-muted"><KindIcon file={pending[0].file} size={28} /></span>}
           <span className="min-w-0 flex-1 truncate text-sm">{pending[0].file.name}</span>
           <button type="button" onClick={() => setPending([])} aria-label="Retirer" className="grid h-8 w-8 place-items-center rounded-full text-text-muted press">
             <Icon name="x" size={16} />
@@ -197,7 +206,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
                   <img src={p.preview} alt="" className="h-full w-full rounded-xl object-cover" />
                 ) : (
                   <span className="flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-xl bg-surface px-1 text-center">
-                    <Icon name="file" size={20} className="text-text-muted" />
+                    <span className="text-text-muted"><KindIcon file={p.file} size={20} /></span>
                     <span className="w-full truncate text-[10px] text-text-muted">{p.file.name}</span>
                   </span>
                 )}
@@ -226,10 +235,13 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
       )}
       {menu && (
         <div className="msg-sheet absolute bottom-full left-3 z-30 mb-1 flex flex-col overflow-hidden rounded-2xl text-[14.5px] shadow-lg">
-          <MenuItem icon="images" label="Photo" onClick={() => photoInput.current?.click()} />
-          <MenuItem icon="camera" label="Appareil photo" onClick={() => cameraInput.current?.click()} />
-          <MenuItem icon="smile" label="GIF" onClick={() => { setMenu(false); setGifs(true); }} />
-          <MenuItem icon="file" label="Fichier" onClick={() => fileInput.current?.click()} />
+          <MenuItem icon={<Icon name="images" size={20} />} label="Photos" onClick={() => { setMenu(false); photoInput.current?.click(); }} />
+          <MenuItem icon={<Icon name="camera" size={20} />} label="Appareil photo" onClick={() => { setMenu(false); cameraInput.current?.click(); }} />
+          <MenuItem icon={<Icon name="smile" size={20} />} label="GIF" onClick={() => { setMenu(false); setGifs(true); }} />
+          <MenuItem icon={<MsgIcon name="video" size={20} />} label="Vidéo" onClick={() => openPicker(VIDEO_ACCEPT)} />
+          <MenuItem icon={<Icon name="music" size={20} />} label="Audio" onClick={() => openPicker(AUDIO_ACCEPT)} />
+          <MenuItem icon={<Icon name="file" size={20} />} label="PDF" onClick={() => openPicker(PDF_ACCEPT)} />
+          <MenuItem icon={<Icon name="paperclip" size={20} />} label="Autre fichier" hint="Word, Excel…" onClick={() => openPicker(DOCUMENT_ACCEPT)} />
         </div>
       )}
 
@@ -274,17 +286,27 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
 
       <input ref={photoInput} type="file" accept="image/*" multiple hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
-      <input ref={fileInput} type="file" accept={FILE_ACCEPT} multiple hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+      <input ref={fileInput} type="file" accept={DOCUMENT_ACCEPT} multiple hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       {gifs && <GifPicker onPick={(asset) => onSend("", [asset])} onClose={() => setGifs(false)} />}
     </form>
   );
 }
 
-function MenuItem({ icon, label, onClick }: { icon: "images" | "camera" | "smile" | "file"; label: string; onClick: () => void }) {
+function MenuItem({ icon, label, hint, onClick }: { icon: ReactNode; label: string; hint?: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex items-center gap-3 px-4 py-3 text-left press hover:bg-surface">
-      <Icon name={icon} size={20} className="text-primary" />
-      {label}
+    <button type="button" onClick={onClick} className="flex items-center gap-3 px-4 py-2.5 text-left press hover:bg-surface">
+      <span className="text-primary">{icon}</span>
+      <span>
+        {label}
+        {hint && <span className="ml-1.5 text-xs text-text-muted">{hint}</span>}
+      </span>
     </button>
   );
+}
+
+/** What a picked file looks like before it goes: a video, a sound, or a document. */
+function KindIcon({ file, size }: { file: File; size: number }) {
+  if (file.type.startsWith("video/")) return <MsgIcon name="video" size={size} />;
+  if (file.type.startsWith("audio/")) return <Icon name="music" size={size} />;
+  return <Icon name="file" size={size} />;
 }
