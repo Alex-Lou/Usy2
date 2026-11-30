@@ -18,6 +18,19 @@ export function isNativeApp(): boolean {
 }
 
 /**
+ * In the Android app (Capacitor), the phone's back button works as in a browser:
+ * one page back (e.g. from Anya's profile to Messages), and from the first page the
+ * app goes to the background. Messages relies on it (see closeView in MessagesApp).
+ * Loaded only inside the app, so the website does not carry the plugin.
+ */
+export function handleBackButtonNatively(): void {
+  if (!isCapacitor()) return;
+  void import("@capacitor/app")
+    .then(({ App }) => App.addListener("backButton", ({ canGoBack }) => (canGoBack ? window.history.back() : void App.minimizeApp())))
+    .catch(() => {});
+}
+
+/**
  * In the Tauri app, web links meant for another tab (target=_blank or another site)
  * open in the phone's browser or the matching app, instead of doing nothing.
  * Only http(s) links are handed over.
