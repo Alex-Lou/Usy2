@@ -164,7 +164,11 @@ public class AssetService {
                 .orElseThrow(() -> new ResourceNotFoundException("Asset not found"));
         AssetContent content = assetContentRepository.findById(assetId)
                 .orElseThrow(() -> new ResourceNotFoundException("Asset content not found"));
-        return new ServedFile(content.getBytes(), asset.getContentType(), asset.getOriginalFilename());
+        byte[] bytes = content.getBytes();
+        if ("image/gif".equals(asset.getContentType())) {
+            bytes = GifLoops.limit(bytes, GifLoops.REPEATS); // a few times, then it rests
+        }
+        return new ServedFile(bytes, asset.getContentType(), asset.getOriginalFilename());
     }
 
     public record ServedFile(byte[] content, String contentType, String filename) {
