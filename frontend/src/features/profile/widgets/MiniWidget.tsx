@@ -13,7 +13,7 @@ import { SCENES } from "./scenes";
 /** Text-like widgets take the whole row; the others are small square-ish tiles. */
 export function isWideMini(widget: Widget): boolean {
   // The living companions need room to wander.
-  return ["marquee", "quote", "richtext", "pins"].includes(widget.type) || (widget.type === "svg" && livingKindOf(widget.variant) !== null);
+  return ["quote", "richtext", "pins"].includes(widget.type) || (widget.type === "svg" && livingKindOf(widget.variant) !== null);
 }
 
 const TILE = "flex h-full min-h-16 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-2xl bg-surface-2/60 p-1.5 text-center";
@@ -24,7 +24,6 @@ const TILE = "flex h-full min-h-16 flex-col items-center justify-center gap-0.5 
  */
 export function MiniWidget({ widget, ownerId }: { widget: Widget; ownerId?: number }) {
   switch (widget.type) {
-    case "marquee":
     case "quote":
     case "richtext":
       return (
