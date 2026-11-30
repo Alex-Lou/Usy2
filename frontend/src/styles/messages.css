@@ -148,8 +148,21 @@
   bottom: -16px;
 }
 
-/* The « ↩ Moi aussi » inside their cloud: a small pill in the accent. */
+/* The discreet ↩ inside their cloud: answers « moi aussi ». */
 .msg-thought-answer {
-  background: color-mix(in srgb, var(--msg-accent) 30%, transparent);
-  color: var(--msg-text);
+  color: var(--msg-accent);
+  background: color-mix(in srgb, var(--msg-accent) 14%, transparent);
+  transition: background 0.15s;
+}
+.msg-thought-answer:hover {
+  background: color-mix(in srgb, var(--msg-accent) 26%, transparent);
+}
+/* An answer from my side: its puffs trail on the right. */
+.msg-thought--right::before {
+  left: auto;
+  right: 22px;
+}
+.msg-thought--right::after {
+  left: auto;
+  right: 14px;
 }
