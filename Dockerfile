@@ -9,6 +9,14 @@ COPY frontend/ ./
 ARG VITE_API_URL=""
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
+# The same screens for MemoChat, the Android app (live updates, see frontend/src/lib/appUpdate.ts):
+# API at https://DOMAIN, zipped with its version into app-bundle/ (served under /app/). No DOMAIN: none.
+ARG DOMAIN=""
+RUN mkdir -p app-bundle && if [ -n "$DOMAIN" ]; then \
+      apk add --no-cache zip >/dev/null && \
+      VITE_API_URL="https://$DOMAIN" npx vite build --outDir dist-app && \
+      node scripts/app-bundle.mjs dist-app app-bundle; \
+    fi
 
 # 2) Build the backend, embedding the frontend build as static resources.
 FROM maven:3.9-eclipse-temurin-21 AS backend
@@ -16,6 +24,7 @@ WORKDIR /app/backend
 COPY backend/pom.xml ./
 COPY backend/src ./src
 COPY --from=frontend /app/frontend/dist ./src/main/resources/static
+COPY --from=frontend /app/frontend/app-bundle ./src/main/resources/static/app
 RUN mvn -q -B -DskipTests package
 
 # 3) Runtime: a small JRE image serving both the SPA and the API.
