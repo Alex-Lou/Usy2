@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LiveToast } from "../../components/layout/LiveToast";
 import { useNewVersion } from "../../components/layout/UpdateBanner";
+import { useApkUpdate } from "../../lib/appUpdate";
 import { ImageViewer } from "../../components/photo/ImageViewer";
 import { NotificationsListener } from "../notifications/NotificationsListener";
 import { Avatar } from "../../components/ui/Avatar";
@@ -87,6 +88,7 @@ function ConversationScreen() {
   }, { replace: true }), [setParams]);
   const chat = useConversation(user?.id);
   const newVersion = useNewVersion();
+  const newApk = useApkUpdate(); // MemoChat only: a new app to install
   const [partner, setPartner] = useState<Profile | null>(null);
   const [viewing, setViewing] = useState<{ photos: Asset[]; index: number } | null>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -201,6 +203,14 @@ function ConversationScreen() {
             <Icon name="refresh" size={16} />
             Nouvelle version · Actualiser
           </button>
+        </div>
+      )}
+      {newApk && (
+        <div className="flex shrink-0 justify-center px-3 pt-2" role="status">
+          <a href={newApk} className="msg-cta flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold shadow-lg animate-pop press">
+            <Icon name="download" size={16} />
+            Nouvelle version de MemoChat · Installer
+          </a>
         </div>
       )}
 

@@ -12,6 +12,11 @@ const config: CapacitorConfig = {
   webDir: "dist",
   server: { appStartPath: "/messages" },
   android: { path: "../android/messenger" },
+  plugins: {
+    // Live updates from our own server only (see src/lib/appUpdate.ts): no automatic checks,
+    // and nothing sent to Capgo's servers (no update, channel or statistics calls).
+    CapacitorUpdater: { autoUpdate: false, updateUrl: "", channelUrl: "", statsUrl: "" },
+  },
 };
 
 export default config;

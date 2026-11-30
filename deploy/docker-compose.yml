@@ -30,6 +30,9 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+      args:
+        # MemoChat's screens are built for https://DOMAIN too (live updates of the Android app).
+        DOMAIN: ${DOMAIN}
     image: memocat-app:latest
     restart: unless-stopped
     depends_on:
