@@ -1,0 +1,109 @@
+# L'app Android « Messages β » (android/messenger) : une vraie app (Capacitor), sans Chrome.
+# L'interface web (frontend/) est construite avec l'adresse du serveur puis embarquée dans l'APK ;
+# elle s'ouvre directement sur /messages (voir frontend/capacitor.config.ts).
+#   - Sur une PR qui touche l'app : vérifie qu'elle se construit (APK non signée, non publiée).
+#   - À la main (Actions → App Messages β (Android) → Run workflow) : APK signée, publiée dans une
+#     pré-release « messenger-vN ». Jamais « latest » : le lien « Installer l'app » de MemoCat
+#     (releases/latest/download/Messages.apk) doit rester sur l'app actuelle (android-messages.yml).
+# Réglages : les mêmes que l'app « Messages » (MESSAGES_HOST, ANDROID_KEYSTORE_*), voir android-messages.yml.
+name: App Messages β (Android)
+
+on:
+  pull_request:
+    paths:
+      - "android/messenger/**"
+      - "frontend/capacitor.config.ts"
+      - "frontend/package.json"
+      - ".github/workflows/android-messenger.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-messenger-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      RELEASE: ${{ github.event_name == 'workflow_dispatch' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Réglages présents
+        if: env.RELEASE == 'true'
+        env:
+          HOST: ${{ vars.MESSAGES_HOST }}
+          KEY: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          [ -n "$HOST" ] || { echo "::error::Variable MESSAGES_HOST manquante (ton domaine)"; exit 1; }
+          [ -n "$KEY" ] || { echo "::error::Secret ANDROID_KEYSTORE_B64 manquant (voir deploy/README.md)"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Interface web embarquée
+        working-directory: frontend
+        env:
+          HOST: ${{ env.RELEASE == 'true' && vars.MESSAGES_HOST || 'memocat.example' }}
+        run: |
+          [[ "$HOST" =~ ^[a-z0-9.-]+$ ]] || { echo "::error::MESSAGES_HOST : un nom de domaine, sans https:// ni chemin"; exit 1; }
+          npm ci
+          VITE_API_URL="https://$HOST" npm run build
+          npx cap sync android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Clé de signature
+        if: env.RELEASE == 'true'
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          printf '%s' "$KEY" | base64 -d > "$RUNNER_TEMP/messages.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/messages.jks" >> "$GITHUB_ENV"
+      - name: APK
+        working-directory: android/messenger
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease "-PversionCode=${{ github.run_number }}" --no-daemon
+      - name: Ménage
+        if: always()
+        run: rm -f "$RUNNER_TEMP/messages.jks"
+      - uses: actions/upload-artifact@v4
+        if: env.RELEASE == 'true'
+        with:
+          name: apk
+          path: android/messenger/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Pré-release
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # publier la pré-release avec l'APK
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: messenger-v${{ github.run_number }}
+        run: |
+          mv app-release.apk "Messages-beta-$TAG.apk"
+          gh release create "$TAG" "Messages-beta-$TAG.apk" --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "Messages β $TAG" \
+            --notes "APK Android de Messages β (vraie app, sans Chrome). Sur le téléphone : télécharge le fichier .apk ci-dessous, ouvre-le, autorise l'installation. Elle s'installe à côté de l'app Messages actuelle."

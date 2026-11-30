@@ -1,19 +1,29 @@
 /**
- * MemoCat also ships as an Android app (Tauri, see src-tauri/). The same web
- * code runs inside it; these helpers cover the few places where the app must
- * behave differently from the browser/PWA.
+ * The same web code also runs inside native apps: MemoCat (Tauri, see src-tauri/)
+ * and « Messages » on Android (Capacitor, see capacitor.config.ts). These helpers
+ * cover the few places where an app must behave differently from the browser/PWA.
  */
-export function isNativeApp(): boolean {
+function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+/** Capacitor's native bridge defines window.Capacitor before the page runs (no import: the website stays lighter). */
+function isCapacitor(): boolean {
+  const capacitor = typeof window !== "undefined" ? (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor : undefined;
+  return capacitor?.isNativePlatform?.() === true;
+}
+
+export function isNativeApp(): boolean {
+  return isTauri() || isCapacitor();
+}
+
 /**
- * In the app, web links meant for another tab (target=_blank or another site)
+ * In the Tauri app, web links meant for another tab (target=_blank or another site)
  * open in the phone's browser or the matching app, instead of doing nothing.
  * Only http(s) links are handed over.
  */
 export function openExternalLinksNatively(): void {
-  if (!isNativeApp()) return;
+  if (!isTauri()) return;
   document.addEventListener(
     "click",
     (e) => {
