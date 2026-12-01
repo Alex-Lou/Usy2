@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../../lib/api/client";
+import { checkForNewScreens, restartOnNewScreens, useLiveUpdate } from "../../lib/appUpdate";
+import { isCapacitorApp } from "../../lib/native";
 import { sendTestPush } from "../notifications/push";
 import { Avatar } from "../../components/ui/Avatar";
 import { Icon } from "../../components/ui/Icon";
@@ -68,6 +70,7 @@ export function InfoView({ partner, onBack, onSearch, onOpenPhotos, onOpenMessag
         )}
         <MediaGallery partnerName={name} picked={picked} onPick={setPicked} onOpenPhotos={onOpenPhotos} onOpenMessage={onOpenMessage} />
         {!picked && <NotifTest />}
+        {!picked && isCapacitorApp() && <AppVersion />}
       </div>
     </>
   );
@@ -79,6 +82,44 @@ function Action({ to, icon, label }: { to: string; icon: "user" | "home"; label:
       <Icon name={icon} size={21} className="text-primary" />
       {label}
     </Link>
+  );
+}
+
+const UPDATE_STATUS = {
+  idle: "…",
+  upToDate: "à jour",
+  downloading: "téléchargement de la nouvelle version…",
+  ready: "nouvelle version prête",
+  unreachable: "serveur injoignable",
+  failed: "échec",
+} as const;
+
+/**
+ * MemoChat only, discreet: the app's number, the version of its screens and the server's,
+ * so an update is seen arriving (see appUpdate.ts). « Vérifier » asks the server now.
+ */
+function AppVersion() {
+  const live = useLiveUpdate();
+  const short = (version: string | null) => version?.slice(0, 7) ?? "?";
+  return (
+    <div className="mt-6 w-full max-w-sm text-center text-[11px] leading-relaxed text-text-muted">
+      <p>
+        MemoChat{live.apk ? ` v${live.apk}` : ""} · écrans {short(live.running)} · serveur {short(live.latest)}
+      </p>
+      <p role="status">
+        {UPDATE_STATUS[live.status]}
+        {live.error && ` : ${live.error}`}
+      </p>
+      {live.status === "ready" ? (
+        <button type="button" onClick={() => void restartOnNewScreens()} className="mt-1 font-semibold text-primary press">
+          Redémarrer
+        </button>
+      ) : (
+        <button type="button" onClick={checkForNewScreens} disabled={live.status === "downloading"} className="mt-1 font-semibold text-primary press disabled:opacity-50">
+          Vérifier
+        </button>
+      )}
+    </div>
   );
 }
 

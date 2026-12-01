@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LiveToast } from "../../components/layout/LiveToast";
 import { useNewVersion } from "../../components/layout/UpdateBanner";
-import { useApkUpdate } from "../../lib/appUpdate";
+import { restartOnNewScreens, useApkUpdate, useLiveUpdate } from "../../lib/appUpdate";
 import { ImageViewer } from "../../components/photo/ImageViewer";
 import { NotificationsListener } from "../notifications/NotificationsListener";
 import { Avatar } from "../../components/ui/Avatar";
@@ -89,6 +89,7 @@ function ConversationScreen() {
   const chat = useConversation(user?.id);
   const newVersion = useNewVersion();
   const newApk = useApkUpdate(); // MemoChat only: a new app to install
+  const live = useLiveUpdate(); // MemoChat only: new screens downloaded
   const [partner, setPartner] = useState<Profile | null>(null);
   const [viewing, setViewing] = useState<{ photos: Asset[]; index: number } | null>(null);
   useEffect(() => setViewing(null), [view]); // a photo opened from Infos closes with it (back)
@@ -217,6 +218,14 @@ function ConversationScreen() {
           <button type="button" onClick={() => window.location.reload()} className="msg-cta flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold shadow-lg animate-pop press">
             <Icon name="refresh" size={16} />
             Nouvelle version · Actualiser
+          </button>
+        </div>
+      )}
+      {live.status === "ready" && (
+        <div className="flex shrink-0 justify-center px-3 pt-2" role="status">
+          <button type="button" onClick={() => void restartOnNewScreens()} className="msg-cta flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold shadow-lg animate-pop press">
+            <Icon name="refresh" size={16} />
+            Nouvelle version · Redémarrer
           </button>
         </div>
       )}
