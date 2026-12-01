@@ -27,7 +27,7 @@
 
 .msg-app {
   font-family: var(--msg-font);
-  background: var(--msg-bg);
+  background: var(--msg-app-glass), var(--msg-bg);
   color: var(--msg-text);
   height: 100dvh;
   display: flex;
