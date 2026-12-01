@@ -51,8 +51,14 @@
   --pal-emerald-300: #7dffc4;
   --pal-emerald-400: #2bd48c;
   --pal-emerald-700: #0f6b47;
+  --pal-emerald-800: #0d3f2d;
   --pal-emerald-900: #04241a;
+  --pal-emerald-950: #020c08;
   --pal-emerald-990: #010604;
+  /* Dark lagoon glass (the other one's bubbles in Messages) */
+  --pal-lagoon-700: #123a40;
+  --pal-lagoon-850: #0a262b;
+  --pal-lagoon-950: #041316;
   --pal-steel-400: #6f8fb0;
   --pal-coral-300: #f59ba0;
   --pal-coral-400: #e5666d;
@@ -186,6 +192,17 @@
   --msg-on-accent: var(--pal-teal-950);
   --msg-danger: var(--pal-coral-400);
   --msg-veil: rgba(0, 0, 0, 0.6);
+  /* The bubbles, in glass: mine dark emerald (black at the edge, the light rising from the bottom),
+     the other one's dark lagoon; a fine highlight on top fading at both ends. */
+  --msg-out-glass: radial-gradient(140% 110% at 65% 128%, color-mix(in srgb, var(--pal-emerald-400) 34%, transparent), transparent 62%),
+    radial-gradient(70% 60% at 22% 18%, color-mix(in srgb, var(--pal-emerald-700) 28%, transparent), transparent 70%),
+    linear-gradient(165deg, var(--pal-emerald-800), var(--pal-emerald-900) 60%, var(--pal-emerald-950));
+  --msg-out-glass-edge: inset 0 0 0 1px color-mix(in srgb, var(--pal-emerald-300) 7%, transparent),
+    inset 0 -2px 6px color-mix(in srgb, var(--pal-emerald-400) 16%, transparent), 0 3px 10px rgba(0, 0, 0, 0.35);
+  --msg-in-glass: radial-gradient(140% 110% at 35% 128%, color-mix(in srgb, var(--pal-teal-400) 26%, transparent), transparent 62%),
+    linear-gradient(195deg, var(--pal-lagoon-700), var(--pal-lagoon-850) 60%, var(--pal-lagoon-950));
+  --msg-in-glass-edge: inset 0 0 0 1px rgba(150, 230, 240, 0.08), 0 3px 10px rgba(0, 0, 0, 0.3);
+  --msg-glass-sheen: rgba(255, 255, 255, 0.28);
   --msg-font: "Inter", system-ui, sans-serif;
 
   /* 📞 Calls (features/calls): glass buttons, glossy paws (accept / decline), the call screen */
