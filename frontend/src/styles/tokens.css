@@ -41,11 +41,15 @@
   --pal-slate-800: #252d36;
   --pal-fog-50: #e6ebef;
   --pal-fog-400: #8b97a3;
+  --pal-teal-300: #7fd9e3;
   --pal-teal-400: #3fb6c4;
+  --pal-teal-600: #22808c;
   --pal-teal-800: #1b3c43;
   --pal-teal-950: #06181b;
   --pal-steel-400: #6f8fb0;
+  --pal-coral-300: #f59ba0;
   --pal-coral-400: #e5666d;
+  --pal-coral-600: #b0434a;
 
   /* Shapes & type */
   --radius: 14px;
@@ -176,4 +180,31 @@
   --msg-danger: var(--pal-coral-400);
   --msg-veil: rgba(0, 0, 0, 0.6);
   --msg-font: "Inter", system-ui, sans-serif;
+
+  /* 📞 Calls (features/calls): glass buttons, glossy paws (accept / decline), the call screen */
+  --call-glass-from: rgba(255, 255, 255, 0.26);
+  --call-glass-to: rgba(255, 255, 255, 0.06);
+  --call-glass-edge: rgba(255, 255, 255, 0.26);
+  --call-glass-light: rgba(255, 255, 255, 0.45);
+  --call-glass-shine: rgba(255, 255, 255, 0.3);
+  --call-glass-depth: rgba(0, 0, 0, 0.2);
+  --call-shadow: rgba(0, 0, 0, 0.3);
+  --call-glass-on: var(--pal-fog-50);
+  --call-glass-on-ink: var(--pal-slate-950);
+  --call-paw-shine: var(--pal-white);
+  --call-paw-edge: rgba(255, 255, 255, 0.45);
+  --call-accept-hi: var(--pal-teal-300);
+  --call-accept: var(--pal-teal-400);
+  --call-accept-lo: var(--pal-teal-600);
+  --call-accept-ink: var(--pal-teal-950);
+  --call-accept-glow: rgba(63, 182, 196, 0.35);
+  --call-decline-hi: var(--pal-coral-300);
+  --call-decline: var(--pal-coral-400);
+  --call-decline-lo: var(--pal-coral-600);
+  --call-decline-ink: var(--pal-white);
+  --call-decline-glow: rgba(229, 102, 109, 0.35);
+  --call-on-video: var(--pal-fog-50);
+  --call-video-top: rgba(0, 0, 0, 0.55);
+  --call-video-bottom: rgba(0, 0, 0, 0.6);
+  --call-video-bg: var(--pal-black);
 }

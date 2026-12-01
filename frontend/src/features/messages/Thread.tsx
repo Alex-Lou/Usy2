@@ -7,6 +7,7 @@ import { flashElement } from "../../lib/flash";
 import { Icon } from "../../components/ui/Icon";
 import { AttachmentView } from "../chat/AttachmentView";
 import { isImage } from "../chat/attachments";
+import { CallBubble } from "../calls/CallBubble";
 import { MsgIcon } from "./icons";
 import { MediaGrid } from "./MediaGrid";
 import { LongPress, ReactionBar, ReactionPills } from "../chat/MessageReactions";
@@ -69,7 +70,7 @@ function Ticks({ m }: { m: Message }) {
  * A long press opens the reactions and the actions; a swipe answers. The
  * bubble styles and screen effects sent from MemoCat show as plain messages.
  */
-export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onReply, onEdit, onMeToo }: {
+export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onReply, onEdit, onMeToo, onCall }: {
   messages: Message[];
   myId: number | undefined;
   partnerName: string;
@@ -80,6 +81,8 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
   onEdit: (m: Message) => void;
   /** « Moi aussi » on their « je pense à toi » cloud. */
   onMeToo: (m: Message) => void;
+  /** « Rappeler » on a missed call. */
+  onCall: (video: boolean) => void;
 }) {
   const [menu, setMenu] = useState<{ message: Message; anchor: DOMRect } | null>(null);
   const [more, setMore] = useState<Message | null>(null); // every emoji, for this message
@@ -111,6 +114,14 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
             <span className="msg-day rounded-full px-3 py-1 text-[11px] font-semibold first-letter:uppercase">{dayLabel(m.createdAt)}</span>
           </div>
         );
+        if (m.kind === "call") {
+          return (
+            <Fragment key={m.id}>
+              {day}
+              <CallBubble m={m} mine={mine} partnerName={partnerName} onCall={onCall} />
+            </Fragment>
+          );
+        }
         if (m.kind === "thinking") {
           // « Je pense à toi »: a little cloud in the middle. Theirs carries a discreet ↩ to
           // answer « moi aussi »; the answer is a smaller cloud just below, leaning to the

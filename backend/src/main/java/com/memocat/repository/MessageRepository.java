@@ -30,4 +30,7 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     /** The quoted messages come in the same query (no extra query per reply). */
     @EntityGraph(attributePaths = {"replyTo", "replyTo.sender", "replyTo.attachment"})
     Page<Message> findAllByOrderByCreatedAtDesc(Pageable pageable);
+
+    /** The calls in these states (ringing, ongoing: a handful at most). */
+    java.util.List<Message> findByCallStateIn(java.util.Collection<String> states);
 }

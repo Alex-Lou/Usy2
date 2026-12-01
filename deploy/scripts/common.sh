@@ -19,6 +19,8 @@ need_env() {
   [ -n "${POSTGRES_PASSWORD:-}" ] || die "POSTGRES_PASSWORD est vide dans deploy/.env."
   [ -n "${MEMOCAT_JWT_SECRET:-}" ] || die "MEMOCAT_JWT_SECRET est vide dans deploy/.env."
   [ "${#MEMOCAT_JWT_SECRET}" -ge 32 ] || die "MEMOCAT_JWT_SECRET doit faire au moins 32 caractères."
+  local turn="${MEMOCAT_TURN_SECRET:-}"
+  [ "${#turn}" -ge 32 ] || die "MEMOCAT_TURN_SECRET (le relais des appels) manque dans deploy/.env : ajoute la ligne MEMOCAT_TURN_SECRET=\$(openssl rand -hex 32)."
 }
 
 # La base du serveur prête à répondre (elle démarre si besoin).

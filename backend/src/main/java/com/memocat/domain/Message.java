@@ -65,13 +65,31 @@ public class Message {
     @Column(length = 16)
     private String effect;
 
-    /** Null for a usual message; {@link #THINKING} for « … pense à toi 💭 » (no text). */
+    /** Null for a usual message; {@link #THINKING} for « … pense à toi 💭 », {@link #CALL} for a call (no text). */
     @Column(length = 16)
     private String kind;
 
     public static final String THINKING = "thinking";
+    /** A voice or video call (MemoChat), see CallService. */
+    public static final String CALL = "call";
 
-    /** « Moi aussi » from the other one on a « je pense à toi » cloud (null until then). */
+    /** A call: ringing, then ongoing once picked up; at last ended, missed (no answer) or declined. */
+    public static final String RINGING = "ringing";
+    public static final String ONGOING = "ongoing";
+    public static final String ENDED = "ended";
+    public static final String MISSED = "missed";
+    public static final String DECLINED = "declined";
+
+    @Column(name = "call_video")
+    private Boolean callVideo;
+
+    @Column(name = "call_state", length = 12)
+    private String callState;
+
+    @Column(name = "call_ended_at")
+    private Instant callEndedAt;
+
+    /** « Moi aussi » from the other one on a « je pense à toi » cloud; when a call was picked up (null until then). */
     @Column(name = "answered_at")
     private Instant answeredAt;
 
@@ -107,8 +125,46 @@ public class Message {
         return m;
     }
 
+    /** A call from {@code caller}, ringing (its sender is the caller). */
+    public static Message call(User caller, boolean video) {
+        Message m = new Message(caller, "", null);
+        m.kind = CALL;
+        m.callVideo = video;
+        m.callState = RINGING;
+        return m;
+    }
+
     public String getKind() {
         return kind;
+    }
+
+    public Boolean getCallVideo() {
+        return callVideo;
+    }
+
+    public String getCallState() {
+        return callState;
+    }
+
+    public Instant getCallEndedAt() {
+        return callEndedAt;
+    }
+
+    /** Ringing or going on. */
+    public boolean isActiveCall() {
+        return RINGING.equals(callState) || ONGOING.equals(callState);
+    }
+
+    /** The call was picked up. */
+    public void pickUp(Instant at) {
+        this.callState = ONGOING;
+        this.answeredAt = at;
+    }
+
+    /** The call is over: {@code state} is ENDED, MISSED or DECLINED. */
+    public void closeCall(String state, Instant at) {
+        this.callState = state;
+        this.callEndedAt = at;
     }
 
     public Instant getAnsweredAt() {

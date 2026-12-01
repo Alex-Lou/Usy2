@@ -1,13 +1,13 @@
 import { Client, type IMessage } from "@stomp/stompjs";
 import { getToken } from "../../lib/api/client";
 import { wsUrl } from "../../lib/api/ws";
-import type { ChatDelivered, ChatRead, Message, MessageReactions, Typing } from "./types";
+import type { CallSignal, ChatDelivered, ChatRead, Message, MessageReactions, Typing } from "./types";
 import { NO_LOOK, type MessageLook } from "./looks";
 
 /**
  * Opens a STOMP-over-WebSocket connection authenticated with the JWT (sent in
  * the CONNECT frame), subscribes to /topic/messages (and reactions,
- * the ✓✓ of received and read messages, "… écrit"), and auto-reconnects.
+ * the ✓✓ of received and read messages, "… écrit", the calls' signals), and auto-reconnects.
  */
 export function createChatClient(
   onMessage: (m: Message) => void,
@@ -17,6 +17,7 @@ export function createChatClient(
   onTyping?: (t: Typing) => void,
   onDelivered?: (d: ChatDelivered) => void,
   onEdited?: (m: Message) => void,
+  onCallSignal?: (s: CallSignal) => void,
 ): Client {
   const token = getToken();
   const client = new Client({
@@ -35,6 +36,7 @@ export function createChatClient(
       if (onEdited) client.subscribe("/topic/message-edited", (frame: IMessage) => onEdited(JSON.parse(frame.body) as Message));
       if (onDelivered) client.subscribe("/topic/chat-delivered", (frame: IMessage) => onDelivered(JSON.parse(frame.body) as ChatDelivered));
       if (onTyping) client.subscribe("/topic/chat-typing", (frame: IMessage) => onTyping(JSON.parse(frame.body) as Typing));
+      if (onCallSignal) client.subscribe("/topic/call-signal", (frame: IMessage) => onCallSignal(JSON.parse(frame.body) as CallSignal));
     },
     onWebSocketClose: () => onStatus(false),
     onStompError: () => onStatus(false),
@@ -66,4 +68,11 @@ export function sendRead(client: Client, upToId: number): void {
 /** I am typing (the server passes it on at most once a second). */
 export function sendTyping(client: Client): void {
   if (client.connected) client.publish({ destination: "/app/chat.typing", body: "{}" });
+}
+
+/** To the other phone, during a call (offer, answer, network paths, camera on/off). */
+export function sendCallSignal(client: Client, signal: CallSignal): boolean {
+  if (!client.connected) return false;
+  client.publish({ destination: "/app/call.signal", body: JSON.stringify(signal) });
+  return true;
 }

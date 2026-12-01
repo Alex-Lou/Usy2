@@ -57,13 +57,22 @@ const isConversationTag = (tag: string) => tag === "chat" || tag.startsWith("mes
  * notification shade have nothing left to say, so they go. Only those: the
  * others (posts, dates…) stay until opened.
  */
-export async function clearConversationNotifications(): Promise<void> {
-  if (isCapacitorApp()) return clearNativeNotifications(isConversationTag); // shown by Android for MemoChat
+export function clearConversationNotifications(): Promise<void> {
+  return clearShown(isConversationTag);
+}
+
+/** A call picked up or over: its « … t'appelle » banner goes (tag "call", see PushNotifier). */
+export function clearCallNotifications(): Promise<void> {
+  return clearShown((tag) => tag === "call");
+}
+
+async function clearShown(matches: (tag: string) => boolean): Promise<void> {
+  if (isCapacitorApp()) return clearNativeNotifications(matches); // shown by Android in the apps
   if (!systemNotificationsSupported()) return;
   try {
     const reg = await navigator.serviceWorker.getRegistration();
     const shown = (await reg?.getNotifications()) ?? [];
-    shown.filter((n) => isConversationTag(n.tag)).forEach((n) => n.close());
+    shown.filter((n) => matches(n.tag)).forEach((n) => n.close());
   } catch {
     /* best-effort */
   }

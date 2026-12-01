@@ -13,6 +13,7 @@
 @import "./chat-fx.css";
 @import "./crossword.css";
 @import "./messages.css";
+@import "./calls.css";
 
 @tailwind base;
 @tailwind components;
