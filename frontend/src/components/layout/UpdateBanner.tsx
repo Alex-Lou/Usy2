@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { restartOnNewScreens, useApkUpdate, useLiveUpdate } from "../../lib/appUpdate";
 
 const CHECK_EVERY_MS = 10 * 60_000;
 
@@ -42,20 +43,26 @@ export function useNewVersion(): boolean {
 
 /**
  * After a deployment, a phone that kept the app open still runs the old one:
- * « Nouvelle version » appears, one tap reloads.
+ * « Nouvelle version » appears, one tap reloads. In the MemoCat app (Android): new screens
+ * downloaded (one tap restarts on them), or, rarely, a new app to install.
  */
 export function UpdateBanner() {
   const fresh = useNewVersion();
-  if (!fresh) return null;
+  const live = useLiveUpdate();
+  const apk = useApkUpdate();
+  const pill = "flex items-center gap-2 rounded-full btn-brand px-4 py-2.5 text-sm font-semibold shadow-glow animate-pop press";
+  let action: JSX.Element | null = null;
+  if (apk) {
+    action = <a href={apk} className={pill}>✨ Nouvelle version de l'appli · Installer</a>;
+  } else if (live.status === "ready") {
+    action = <button type="button" onClick={() => void restartOnNewScreens()} className={pill}>✨ Nouvelle version · Redémarrer</button>;
+  } else if (fresh) {
+    action = <button type="button" onClick={() => window.location.reload()} className={pill}>✨ Nouvelle version de MemoCat · Actualiser</button>;
+  }
+  if (!action) return null;
   return (
     <div className="fixed inset-x-0 bottom-[calc(var(--tabbar-h)+0.75rem)] z-[55] flex justify-center px-4 lg:bottom-4" role="status">
-      <button
-        type="button"
-        onClick={() => window.location.reload()}
-        className="flex items-center gap-2 rounded-full btn-brand px-4 py-2.5 text-sm font-semibold shadow-glow animate-pop press"
-      >
-        ✨ Nouvelle version de MemoCat · Actualiser
-      </button>
+      {action}
     </div>
   );
 }

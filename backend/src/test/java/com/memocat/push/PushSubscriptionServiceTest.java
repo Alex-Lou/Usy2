@@ -125,7 +125,7 @@ class PushSubscriptionServiceTest {
         when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
         when(appDevices.findByFcmToken("token-1")).thenReturn(Optional.empty());
 
-        service.registerApp("lou", "token-1");
+        service.registerApp("lou", "token-1", AppDevice.MEMOCHAT);
 
         ArgumentCaptor<AppDevice> saved = ArgumentCaptor.forClass(AppDevice.class);
         verify(appDevices).save(saved.capture());
@@ -139,7 +139,7 @@ class PushSubscriptionServiceTest {
         when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
         when(appDevices.findByFcmToken("token-1")).thenReturn(Optional.of(existing));
 
-        service.registerApp("lou", "token-1");
+        service.registerApp("lou", "token-1", AppDevice.MEMOCHAT);
 
         verify(appDevices, never()).save(any());
         assertThat(existing.getUser()).isSameAs(lou);
@@ -155,7 +155,7 @@ class PushSubscriptionServiceTest {
         when(appDevices.findByFcmToken("token-new")).thenReturn(Optional.empty());
         when(appDevices.findByUserIdOrderByCreatedAtAsc(1L)).thenReturn(apps);
 
-        service.registerApp("lou", "token-new");
+        service.registerApp("lou", "token-new", AppDevice.MEMOCHAT);
 
         verify(appDevices).deleteAll(apps.subList(0, 1));
     }

@@ -41,17 +41,17 @@ public class PushSubscriptionService {
     }
 
     /**
-     * Registers this MemoChat app (its Firebase token) for the user, the same way as a
-     * browser: idempotent per token, re-bound when another account logs in on it, at most
-     * {@value #MAX_DEVICES_PER_USER} apps per user (oldest dropped).
+     * Registers one of the apps on this phone ({@code app}: MemoChat or MemoCat, with its Firebase
+     * token) for the user, the same way as a browser: idempotent per token, re-bound when another
+     * account logs in on it, at most {@value #MAX_DEVICES_PER_USER} apps per user (oldest dropped).
      */
     @Transactional
-    public void registerApp(String username, String fcmToken) {
+    public void registerApp(String username, String fcmToken, String app) {
         User user = users.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         appDevices.findByFcmToken(fcmToken).ifPresentOrElse(
                 existing -> existing.rebind(user),
-                () -> appDevices.save(new AppDevice(user, fcmToken)));
+                () -> appDevices.save(new AppDevice(user, fcmToken, app)));
 
         List<AppDevice> apps = appDevices.findByUserIdOrderByCreatedAtAsc(user.getId());
         if (apps.size() > MAX_DEVICES_PER_USER) {

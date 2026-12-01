@@ -116,6 +116,36 @@ class PushNotifierTest {
     }
 
     @Test
+    void withBothAppsAMessageRingsOnlyInMemoChat() {
+        AppDevice memoChat = new AppDevice(sam, "token-chat", AppDevice.MEMOCHAT);
+        AppDevice memoCat = new AppDevice(sam, "token-cat", AppDevice.MEMOCAT);
+        when(fcm.isEnabled()).thenReturn(true);
+        when(appDevices.findByUserIdOrderByCreatedAtAsc(2L)).thenReturn(List.of(memoCat, memoChat));
+        when(sender.send(any(), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
+        when(fcm.send(eq("token-chat"), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
+
+        notifier.onChatMessage(new ChatMessageSent(1L, "Lou", 40L));
+
+        verify(fcm).send(eq("token-chat"), any(), eq(true));
+        verify(fcm, never()).send(eq("token-cat"), any(), anyBoolean());
+    }
+
+    @Test
+    void eachNotificationRingsInOneAppOrInTheOnlyOneThere() {
+        AppDevice memoChat = new AppDevice(sam, "token-chat", AppDevice.MEMOCHAT);
+        AppDevice memoCat = new AppDevice(sam, "token-cat", AppDevice.MEMOCAT);
+        List<AppDevice> both = List.of(memoChat, memoCat);
+
+        assertThat(PushNotifier.ringing(both, "/chat?m=4")).containsExactly(memoChat);
+        assertThat(PushNotifier.ringing(both, "/messages?m=4")).containsExactly(memoChat);
+        assertThat(PushNotifier.ringing(both, "/posts/12")).containsExactly(memoCat);
+        assertThat(PushNotifier.ringing(both, null)).containsExactly(memoCat);
+        assertThat(PushNotifier.ringing(List.of(memoChat), "/posts/12")).containsExactly(memoChat); // the only app: all
+        assertThat(PushNotifier.ringing(List.of(memoCat), "/chat?m=4")).containsExactly(memoCat);
+        assertThat(PushNotifier.ringing(List.of(), "/chat")).isEmpty();
+    }
+
+    @Test
     void withoutAFirebaseKeyTheAppsAreLeftAlone() {
         when(sender.send(any(), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
 

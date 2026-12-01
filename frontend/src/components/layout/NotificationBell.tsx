@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useNotifications } from "../../app/notifications";
 import { needsHomeScreenInstall } from "../../features/notifications/push";
-import { enableSystemNotifications, systemPermission } from "../../features/notifications/systemNotify";
+import { currentPermission, enableSystemNotifications, systemPermission } from "../../features/notifications/systemNotify";
+import { isCapacitorApp } from "../../lib/native";
 import { Icon } from "../ui/Icon";
 
 function timeLabel(iso: string): string {
@@ -24,6 +25,10 @@ export function NotificationBell({ inline = false }: { inline?: boolean }) {
   const navigate = useNavigate();
   const [permission, setPermission] = useState(systemPermission);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    void currentPermission().then(setPermission).catch(() => {}); // in the apps: Android's answer
+  }, []);
 
   async function enableAlerts() {
     setPermission(await enableSystemNotifications());
@@ -90,7 +95,9 @@ export function NotificationBell({ inline = false }: { inline?: boolean }) {
           )}
           {permission === "denied" && (
             <p className="border-b border-border px-3 py-2 text-[11px] text-text-muted">
-              Alertes bloquées pour ce site : réautorise-les dans les réglages du navigateur.
+              {isCapacitorApp()
+                ? "Alertes bloquées : réautorise-les dans Réglages › Applis › MemoCat › Notifications."
+                : "Alertes bloquées pour ce site : réautorise-les dans les réglages du navigateur."}
             </p>
           )}
           {items.length === 0 ? (

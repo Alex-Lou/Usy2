@@ -1,39 +1,63 @@
-# L'app Android « MemoChat » (android/messenger) : une vraie app (Capacitor), sans Chrome.
-# L'interface web (frontend/) est construite avec l'adresse du serveur puis embarquée dans l'APK ;
-# elle s'ouvre directement sur /messages (voir frontend/capacitor.config.ts).
-#   - Sur une PR qui touche l'app : vérifie qu'elle se construit (APK non signée, non publiée).
-#   - À la main (Actions → App MemoChat (Android) → Run workflow) : APK signée, publiée dans une
-#     pré-release « messenger-vN ». Jamais « latest » : le lien « Installer l'app » de MemoCat
-#     (releases/latest/download/Messages.apk) doit rester sur l'app actuelle (android-messages.yml).
+# Les apps Android « MemoChat » (android/messenger) et « MemoCat » (android/memocat) : de vraies
+# apps (Capacitor), sans Chrome. L'interface web (frontend/) est construite avec l'adresse du serveur
+# puis embarquée dans l'APK ; seule la page de départ change (voir frontend/capacitor.config.ts).
+#   - Sur une PR qui touche les apps : vérifie que les deux se construisent (APK non signées, non publiées).
+#   - À la main (Actions → Apps Android → Run workflow, choisir l'app) : APK signée, publiée dans une
+#     pré-release « messenger-vN » (MemoChat) ou « memocat-vN » (MemoCat). Jamais « latest » : le lien
+#     « Installer l'app » du site (releases/latest/download/Messages.apk) reste sur android-messages.yml.
+#     N : le numéro de l'exécution, aussi le numéro de version de l'APK (il ne fait que monter : garder
+#     ce fichier, un nouveau fichier repartirait de 1).
 # Réglages : les mêmes que l'app « Messages » (MESSAGES_HOST, ANDROID_KEYSTORE_*), voir android-messages.yml,
-# et le secret GOOGLE_SERVICES_JSON : le contenu du fichier google-services.json de Firebase (notifications).
-name: App MemoChat (Android)
+# et le secret GOOGLE_SERVICES_JSON : le fichier google-services.json de Firebase, où chaque app est déclarée
+# (com.memocat.messenger, com.memocat.mobile).
+name: Apps Android (MemoChat, MemoCat)
 
 on:
   pull_request:
     paths:
       - "android/messenger/**"
+      - "android/memocat/**"
       - "frontend/capacitor.config.ts"
       - "frontend/package.json"
       - ".github/workflows/android-messenger.yml"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "L'app à publier"
+        type: choice
+        options: [memochat, memocat]
+        default: memochat
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-messenger-${{ github.ref }}
+  group: android-${{ inputs.app || 'pr' }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: APK
+    name: APK ${{ matrix.app }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      matrix:
+        # À la main : l'app choisie ; sur une PR : les deux.
+        app: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.app) || '["memochat","memocat"]') }}
     env:
       RELEASE: ${{ github.event_name == 'workflow_dispatch' }}
+      MEMOCAT_APP: ${{ matrix.app }} # lu par frontend/capacitor.config.ts
     steps:
       - uses: actions/checkout@v4
+      - name: L'app
+        run: |
+          case "$MEMOCAT_APP" in
+            memochat) echo "DIR=android/messenger" >> "$GITHUB_ENV"; echo "PACKAGE=com.memocat.messenger" >> "$GITHUB_ENV"
+                      echo "APK=MemoChat-messenger-v${{ github.run_number }}.apk" >> "$GITHUB_ENV" ;;
+            memocat)  echo "DIR=android/memocat" >> "$GITHUB_ENV"; echo "PACKAGE=com.memocat.mobile" >> "$GITHUB_ENV"
+                      echo "APK=MemoCat-memocat-v${{ github.run_number }}.apk" >> "$GITHUB_ENV" ;;
+            *) echo "::error::App inconnue : $MEMOCAT_APP"; exit 1 ;;
+          esac
       - name: Réglages présents
         if: env.RELEASE == 'true'
         env:
@@ -44,6 +68,8 @@ jobs:
           [ -n "$HOST" ] || { echo "::error::Variable MESSAGES_HOST manquante (ton domaine)"; exit 1; }
           [ -n "$KEY" ] || { echo "::error::Secret ANDROID_KEYSTORE_B64 manquant (voir deploy/README.md)"; exit 1; }
           [ -n "$FIREBASE" ] || { echo "::error::Secret GOOGLE_SERVICES_JSON manquant (le fichier google-services.json de Firebase)"; exit 1; }
+          grep -q "\"package_name\": *\"$PACKAGE\"" <<< "$FIREBASE" || {
+            echo "::error::google-services.json ne connaît pas $PACKAGE : ajoute cette app Android dans Firebase, puis remets le nouveau fichier dans le secret GOOGLE_SERVICES_JSON"; exit 1; }
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -68,7 +94,7 @@ jobs:
         if: env.RELEASE == 'true'
         env:
           FIREBASE: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: printf '%s' "$FIREBASE" > android/messenger/app/google-services.json
+        run: printf '%s' "$FIREBASE" > "$DIR/app/google-services.json"
       - name: Clé de signature
         if: env.RELEASE == 'true'
         env:
@@ -77,7 +103,7 @@ jobs:
           printf '%s' "$KEY" | base64 -d > "$RUNNER_TEMP/messages.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/messages.jks" >> "$GITHUB_ENV"
       - name: APK
-        working-directory: android/messenger
+        working-directory: ${{ env.DIR }}
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -86,11 +112,14 @@ jobs:
       - name: Ménage
         if: always()
         run: rm -f "$RUNNER_TEMP/messages.jks"
+      - name: Nom de l'APK
+        if: env.RELEASE == 'true'
+        run: mv "$DIR/app/build/outputs/apk/release/app-release.apk" "$APK"
       - uses: actions/upload-artifact@v4
         if: env.RELEASE == 'true'
         with:
           name: apk
-          path: android/messenger/app/build/outputs/apk/release/app-release.apk
+          path: ${{ env.APK }}
           if-no-files-found: error
           retention-days: 7
 
@@ -110,9 +139,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: messenger-v${{ github.run_number }}
         run: |
-          mv app-release.apk "MemoChat-$TAG.apk"
-          gh release create "$TAG" "MemoChat-$TAG.apk" --prerelease --latest=false --target "$GITHUB_SHA" \
-            --title "MemoChat $TAG" \
-            --notes "APK Android de MemoChat (vraie app, sans Chrome). Sur le téléphone : télécharge le fichier .apk ci-dessous, ouvre-le, autorise l'installation. Elle s'installe à côté de l'app Messages actuelle."
+          apk=$(ls *.apk)          # <App>-<tag>.apk, nommée par le build
+          name=${apk%%-*}; tag=${apk#*-}; tag=${tag%.apk}
+          gh release create "$tag" "$apk" --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "$name $tag" \
+            --notes "APK Android de $name (vraie app, sans Chrome). Sur le téléphone : télécharge le fichier .apk ci-dessous, ouvre-le, autorise l'installation."

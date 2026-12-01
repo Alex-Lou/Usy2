@@ -1,9 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { apiUrl } from "./api/client";
-import { isCapacitorApp } from "./native";
+import { appInfo, isCapacitorApp, phoneApp, type PhoneApp } from "./native";
 
 /**
- * MemoChat (the Android app) keeps itself up to date, in two ways:
+ * The Android apps (MemoChat, MemoCat) keep themselves up to date, in two ways:
  * - its screens (the web build inside the APK) come from our own server, in the background:
  *   a new version is downloaded, then used at « Redémarrer » or the next time the app is left
  *   (useLiveUpdate() tells where it stands, shown in Infos)
@@ -50,7 +50,7 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-/** MemoChat's update state (always idle on the website). */
+/** The app's update state (always idle on the website). */
 export function useLiveUpdate(): LiveUpdate {
   return useSyncExternalStore(subscribe, () => state);
 }
@@ -127,14 +127,14 @@ export async function restartOnNewScreens(): Promise<void> {
 export function startLiveUpdates(): void {
   if (!isCapacitorApp()) return;
   void import("@capgo/capacitor-updater").then(({ CapacitorUpdater }) => CapacitorUpdater.notifyAppReady()).catch(() => {});
-  void import("@capacitor/app").then(({ App }) => App.getInfo()).then((info) => setState({ apk: info.build })).catch(() => {});
+  void appInfo().then((info) => setState({ apk: info?.build ?? null }));
   void fetchNewScreens();
   document.addEventListener("visibilitychange", () => void fetchNewScreens());
 }
 
-/** MemoChat's APKs, published by .github/workflows/android-messenger.yml (tag messenger-v<versionCode>). */
+/** The apps' APKs, published by .github/workflows/android-messenger.yml (tag <app>-v<versionCode>). */
 const RELEASES = "https://api.github.com/repos/Alex-Lou/Usy2/releases?per_page=20";
-const APK_TAG = /^messenger-v(\d+)$/;
+const APK_TAG: Record<PhoneApp, RegExp> = { memochat: /^messenger-v(\d+)$/, memocat: /^memocat-v(\d+)$/ };
 
 interface Release {
   tag_name?: string;
@@ -147,15 +147,15 @@ let newerApk: Promise<string | null> | null = null;
 function findNewerApk(): Promise<string | null> {
   newerApk ??= (async () => {
     try {
-      const { App } = await import("@capacitor/app");
-      const installed = Number((await App.getInfo()).build);
+      const [info, app] = await Promise.all([appInfo(), phoneApp()]);
+      if (!info || !app) return null;
       const response = await fetch(RELEASES, { headers: { Accept: "application/vnd.github+json" } });
       if (!response.ok) return null;
       for (const release of (await response.json()) as Release[]) {
-        const tag = APK_TAG.exec(release.tag_name ?? "");
-        if (!tag) continue; // another release (the website's Messages app)
+        const tag = APK_TAG[app].exec(release.tag_name ?? "");
+        if (!tag) continue; // another app's release
         const apk = release.assets?.find((a) => a.name.endsWith(".apk"));
-        return Number(tag[1]) > installed && apk ? apk.browser_download_url : null; // the newest MemoChat one
+        return Number(tag[1]) > Number(info.build) && apk ? apk.browser_download_url : null; // this app's newest
       }
       return null;
     } catch {
@@ -165,7 +165,7 @@ function findNewerApk(): Promise<string | null> {
   return newerApk;
 }
 
-/** In MemoChat, the address of a newer APK to install, else null (always null on the website). */
+/** In the apps, the address of a newer APK of this one to install, else null (always null on the website). */
 export function useApkUpdate(): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
