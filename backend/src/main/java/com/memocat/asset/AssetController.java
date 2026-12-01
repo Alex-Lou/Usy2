@@ -61,6 +61,16 @@ public class AssetController {
         return assetService.usage();
     }
 
+    /** A small copy of a photo, for the media gallery's grid (only images). */
+    @GetMapping("/{id}/thumb")
+    public ResponseEntity<byte[]> thumbnail(@PathVariable Long id) {
+        AssetService.ServedFile served = assetService.thumbnail(id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(served.contentType()))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePrivate())
+                .body(served.content());
+    }
+
     /**
      * Images are shown inline. Documents are always downloads, sandboxed in
      * case one is opened directly, so their content can never run in the app.

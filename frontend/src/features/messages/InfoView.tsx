@@ -1,37 +1,73 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../../lib/api/client";
 import { sendTestPush } from "../notifications/push";
 import { Avatar } from "../../components/ui/Avatar";
 import { Icon } from "../../components/ui/Icon";
+import type { Asset } from "../../lib/api/assets";
 import type { Profile } from "../profile/types";
+import { MediaGallery } from "./MediaGallery";
+import type { MediaItem } from "./mediaApi";
 
 /**
  * The other one's card, from their name in the conversation: their MemoCat
- * profile, the search, and MemoCat itself, one tap each.
+ * profile, the search, and MemoCat itself, one tap each; below, the media
+ * of the conversation (see MediaGallery), which can be picked to download
+ * or delete: the card then makes room for them.
  */
-export function InfoView({ partner, onBack, onSearch }: { partner: Profile | null; onBack: () => void; onSearch: () => void }) {
+export function InfoView({ partner, onBack, onSearch, onOpenPhotos, onOpenMessage }: {
+  partner: Profile | null;
+  onBack: () => void;
+  onSearch: () => void;
+  onOpenPhotos: (photos: Asset[], index: number) => void;
+  onOpenMessage: (messageId: number) => void;
+}) {
   const name = partner?.displayName ?? "…";
+  const [picked, setPicked] = useState<MediaItem[] | null>(null); // null: not selecting
+  const selecting = picked !== null;
+  const scroller = useRef<HTMLDivElement>(null);
+  // The card makes room for the media (or comes back): start from the top.
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0 }); // (recent browsers return a promise: not a cleanup)
+  }, [selecting]);
   return (
     <>
       <header className="msg-bar flex shrink-0 items-center gap-2 px-2 py-2">
-        <button type="button" onClick={onBack} aria-label="Retour" className="grid h-10 w-10 place-items-center rounded-full press">
-          <Icon name="chevronLeft" size={22} />
-        </button>
-        <h1 className="text-[15px] font-bold">Infos</h1>
+        {picked ? (
+          <>
+            <button type="button" onClick={() => setPicked(null)} aria-label="Annuler la sélection" className="grid h-10 w-10 place-items-center rounded-full press">
+              <Icon name="x" size={22} />
+            </button>
+            <h1 className="text-[15px] font-bold" aria-live="polite">
+              {picked.length === 0 ? "Sélectionne des médias" : `${picked.length} sélectionné${picked.length > 1 ? "s" : ""}`}
+            </h1>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={onBack} aria-label="Retour" className="grid h-10 w-10 place-items-center rounded-full press">
+              <Icon name="chevronLeft" size={22} />
+            </button>
+            <h1 className="text-[15px] font-bold">Infos</h1>
+          </>
+        )}
       </header>
-      <div className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto px-4 pt-8">
-        {partner && <Avatar name={partner.displayName} size={96} assetId={partner.avatarAssetId} framing={partner.avatarFraming} />}
-        <h2 className="mt-3 text-[22px] font-bold tracking-tight">{name}</h2>
-        <div className="mt-6 grid w-full max-w-sm grid-cols-3 gap-2.5">
-          {partner && <Action to={`/profile/${partner.userId}`} icon="user" label="Son profil" />}
-          <button type="button" onClick={onSearch} className="msg-field flex flex-col items-center gap-1 rounded-2xl px-1 py-3 text-xs font-semibold press">
-            <Icon name="search" size={21} className="text-primary" />
-            Rechercher
-          </button>
-          <Action to="/" icon="home" label="MemoCat" />
-        </div>
-        <NotifTest />
+      <div ref={scroller} className={"flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto px-4 pb-8 " + (picked ? "pt-1" : "pt-8")}>
+        {!picked && (
+          <>
+            {partner && <Avatar name={partner.displayName} size={96} assetId={partner.avatarAssetId} framing={partner.avatarFraming} />}
+            <h2 className="mt-3 text-[22px] font-bold tracking-tight">{name}</h2>
+            <div className="mt-6 grid w-full max-w-sm grid-cols-3 gap-2.5">
+              {partner && <Action to={`/profile/${partner.userId}`} icon="user" label="Son profil" />}
+              <button type="button" onClick={onSearch} className="msg-field flex flex-col items-center gap-1 rounded-2xl px-1 py-3 text-xs font-semibold press">
+                <Icon name="search" size={21} className="text-primary" />
+                Rechercher
+              </button>
+              <Action to="/" icon="home" label="MemoCat" />
+            </div>
+          </>
+        )}
+        <MediaGallery partnerName={name} picked={picked} onPick={setPicked} onOpenPhotos={onOpenPhotos} onOpenMessage={onOpenMessage} />
+        {!picked && <NotifTest />}
       </div>
     </>
   );

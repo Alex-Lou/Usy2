@@ -186,6 +186,16 @@ public class MessageService {
         return MessageDto.from(message, reactions, extrasOf(List.of(messageId)).getOrDefault(messageId, List.of()));
     }
 
+    /** A message as both screens show it (its reactions and all its files), e.g. to send it again live. */
+    @Transactional(readOnly = true)
+    public MessageDto view(Long messageId) {
+        Message message = messageRepository.findById(messageId)
+                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+        List<MessageReactionDto> reactions = reactionRepository.findByMessageIdInOrderByCreatedAtAsc(List.of(messageId))
+                .stream().map(MessageReactionDto::from).toList();
+        return MessageDto.from(message, reactions, extrasOf(List.of(messageId)).getOrDefault(messageId, List.of()));
+    }
+
     /** How many of the other one's messages {@code username} has not seen yet. */
     @Transactional(readOnly = true)
     public long unreadCount(String username) {

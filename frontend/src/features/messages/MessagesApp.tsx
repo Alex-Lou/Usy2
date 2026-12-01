@@ -91,6 +91,7 @@ function ConversationScreen() {
   const newApk = useApkUpdate(); // MemoChat only: a new app to install
   const [partner, setPartner] = useState<Profile | null>(null);
   const [viewing, setViewing] = useState<{ photos: Asset[]; index: number } | null>(null);
+  useEffect(() => setViewing(null), [view]); // a photo opened from Infos closes with it (back)
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -157,6 +158,13 @@ function ConversationScreen() {
   }, [notice]);
 
   const partnerName = partner?.displayName ?? "…";
+  const viewer = viewing && (
+    <ImageViewer
+      asset={viewing.photos[viewing.index]}
+      onClose={() => setViewing(null)}
+      gallery={viewing.photos.length > 1 ? { index: viewing.index, count: viewing.photos.length, onGo: (index) => setViewing({ ...viewing, index }) } : undefined}
+    />
+  );
 
   if (view === "search") {
     return (
@@ -168,7 +176,14 @@ function ConversationScreen() {
   if (view === "info") {
     return (
       <div className="msg-app">
-        <InfoView partner={partner} onBack={closeView} onSearch={() => setParams({ v: "search" }, { replace: true })} />
+        <InfoView
+          partner={partner}
+          onBack={closeView}
+          onSearch={() => setParams({ v: "search" }, { replace: true })}
+          onOpenPhotos={(photos, index) => setViewing({ photos, index })}
+          onOpenMessage={openFound}
+        />
+        {viewer}
       </div>
     );
   }
@@ -286,13 +301,7 @@ function ConversationScreen() {
         />
       </div>
 
-      {viewing && (
-        <ImageViewer
-          asset={viewing.photos[viewing.index]}
-          onClose={() => setViewing(null)}
-          gallery={viewing.photos.length > 1 ? { index: viewing.index, count: viewing.photos.length, onGo: (index) => setViewing({ ...viewing, index }) } : undefined}
-        />
-      )}
+      {viewer}
     </div>
   );
 }

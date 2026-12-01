@@ -20,7 +20,7 @@ import java.util.List;
 public record MessageDto(Long id, UserDto sender, String content, AssetDto attachment, Instant createdAt,
                          List<MessageReactionDto> reactions, ReplyPreviewDto replyTo, String style, String effect,
                          Instant deliveredAt, Instant readAt, Instant editedAt, String kind,
-                         List<AssetDto> attachments, Instant answeredAt) {
+                         List<AssetDto> attachments, Instant answeredAt, List<String> removedMedia) {
 
     public static MessageDto from(Message message) {
         return from(message, List.of());
@@ -55,6 +55,7 @@ public record MessageDto(Long id, UserDto sender, String content, AssetDto attac
                 message.getEditedAt(),
                 message.getKind(),
                 all,
-                message.getAnsweredAt());
+                message.getAnsweredAt(),
+                message.getRemovedMedia() == null ? List.of() : List.of(message.getRemovedMedia().split(",")));
     }
 }

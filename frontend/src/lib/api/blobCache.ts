@@ -13,21 +13,30 @@ const MAX_ENTRIES = 60;
  * they cached for 30 days.
  */
 const SERVED_AS = "v=2";
-const cache = new Map<number, Promise<string>>(); // insertion order = recency
+const cache = new Map<string, Promise<string>>(); // by address; insertion order = recency
 
 export function getAssetUrl(assetId: number): Promise<string> {
-  const hit = cache.get(assetId);
+  return cached(`/api/assets/${assetId}?${SERVED_AS}`);
+}
+
+/** A small copy of a photo, for the media gallery's grid (the photo itself when none can be made). */
+export function getThumbUrl(assetId: number): Promise<string> {
+  return cached(`/api/assets/${assetId}/thumb`);
+}
+
+function cached(path: string): Promise<string> {
+  const hit = cache.get(path);
   if (hit) {
-    cache.delete(assetId);
-    cache.set(assetId, hit); // mark as recently used
+    cache.delete(path);
+    cache.set(path, hit); // mark as recently used
     return hit;
   }
-  const pending = fetchBlobUrl(`/api/assets/${assetId}?${SERVED_AS}`);
-  cache.set(assetId, pending);
-  pending.catch(() => cache.delete(assetId)); // retry next time
+  const pending = fetchBlobUrl(path);
+  cache.set(path, pending);
+  pending.catch(() => cache.delete(path)); // retry next time
   while (cache.size > MAX_ENTRIES) {
-    const [oldestId, oldest] = cache.entries().next().value as [number, Promise<string>];
-    cache.delete(oldestId);
+    const [oldestPath, oldest] = cache.entries().next().value as [string, Promise<string>];
+    cache.delete(oldestPath);
     oldest.then((url) => URL.revokeObjectURL(url)).catch(() => {});
   }
   return pending;

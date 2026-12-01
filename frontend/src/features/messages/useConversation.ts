@@ -66,9 +66,13 @@ export function useConversation(myId: number | undefined) {
   useEffect(loadLatest, [loadLatest]);
 
   // A rewritten message keeps what this screen knows better (ticks that moved since).
+  // Its files may have changed too: its sender deleted some (media gallery).
   const replace = useCallback((edited: Message) => {
     setMessages((prev) =>
-      prev.map((m) => (m.id === edited.id ? { ...m, content: edited.content, editedAt: edited.editedAt, reactions: edited.reactions, answeredAt: edited.answeredAt } : m)),
+      prev.map((m) => (m.id === edited.id ? {
+        ...m, content: edited.content, editedAt: edited.editedAt, reactions: edited.reactions, answeredAt: edited.answeredAt,
+        attachment: edited.attachment, attachments: edited.attachments, removedMedia: edited.removedMedia,
+      } : m)),
     );
   }, []);
   const setReactions = useCallback((messageId: number, reactions: MessageReaction[]) => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useInView } from "../hooks/useInView";
-import { getAssetUrl } from "../lib/api/blobCache";
+import { getAssetUrl, getThumbUrl } from "../lib/api/blobCache";
 import { BACKDROP_STYLE, framingStyle, needsBackdrop, type Framing } from "../lib/framing";
 
 // Loads a protected image (authenticated fetch -> object URL) only once it
@@ -8,16 +8,19 @@ import { BACKDROP_STYLE, framingStyle, needsBackdrop, type Framing } from "../li
 // `framing`: which part shows in the frame (the parent must clip: overflow-hidden).
 // `ratio`: width / height kept by the placeholder while loading, where nothing else sizes it
 // (the photo's size when the server knows it, else a default shape).
+// `thumbnail`: a small copy is enough (a grid of tiles).
 export function AssetImage({
   assetId,
   className,
   framing,
   ratio,
+  thumbnail,
 }: {
   assetId: number;
   className?: string;
   framing?: Framing | null;
   ratio?: number;
+  thumbnail?: boolean;
 }) {
   const [ref, inView] = useInView<HTMLDivElement>();
   const [src, setSrc] = useState<string | null>(null);
@@ -25,7 +28,7 @@ export function AssetImage({
   useEffect(() => {
     if (!inView || src) return;
     let cancelled = false;
-    getAssetUrl(assetId)
+    (thumbnail ? getThumbUrl : getAssetUrl)(assetId)
       .then((url) => !cancelled && setSrc(url))
       .catch(() => {
         /* leave placeholder */
@@ -33,7 +36,7 @@ export function AssetImage({
     return () => {
       cancelled = true;
     };
-  }, [assetId, inView, src]);
+  }, [assetId, inView, src, thumbnail]);
 
   if (!src) return <div ref={ref} className={`animate-pulse bg-border ${className ?? ""}`} style={ratio ? { aspectRatio: String(ratio) } : undefined} />;
   if (needsBackdrop(framing)) {

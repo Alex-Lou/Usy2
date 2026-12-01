@@ -111,6 +111,19 @@
   background: var(--msg-accent);
   color: var(--msg-on-accent);
 }
+/* Media gallery (Infos): a picked tile, and the two actions of selection mode. */
+.msg-picked {
+  outline: 3px solid var(--msg-accent);
+  outline-offset: -3px;
+}
+.msg-soft {
+  background: color-mix(in srgb, var(--msg-accent) 16%, transparent);
+  color: var(--msg-accent);
+}
+.msg-danger {
+  background: color-mix(in srgb, var(--msg-danger) 16%, transparent);
+  color: var(--msg-danger);
+}
 .msg-hl {
   background: color-mix(in srgb, var(--msg-accent) 28%, transparent);
   color: inherit;
