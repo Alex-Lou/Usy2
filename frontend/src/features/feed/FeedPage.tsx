@@ -10,6 +10,7 @@ import { getNewsPrefs } from "../news/api";
 import { NewsTab } from "../news/NewsTab";
 import { getAllProfiles } from "../profile/api";
 import { onFeedActivity } from "./activity";
+import { appendPage, saveFeedPosition, scrollToFeedPosition, takeFeedPosition, withLatest, type FeedPosition } from "./feedPosition";
 import { getReactionEmojis, listPosts } from "./api";
 import { Composer, type ComposerSeed } from "./Composer";
 import { CoupleStrip } from "./CoupleStrip";
@@ -84,7 +85,7 @@ export function FeedPage() {
       const p = await listPosts(pageNum, 10);
       setTotalPages(p.totalPages);
       setPage(p.page);
-      setItems((prev) => (pageNum === 0 || !prev ? p.content : [...prev, ...p.content]));
+      setItems((prev) => (pageNum === 0 || !prev ? p.content : appendPage(prev, p.content)));
     } finally {
       setLoading(false);
     }
@@ -98,15 +99,65 @@ export function FeedPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // Where the reader is, saved when the page is hidden or unloaded (see feedPosition.ts).
+  const count = useRef(0);
+  count.current = items?.length ?? 0;
   useEffect(() => {
-    load(0);
-  }, [load]);
+    const onHidden = () => document.visibilityState === "hidden" && saveFeedPosition(count.current);
+    const onUnload = () => saveFeedPosition(count.current); // a reload (« Actualiser »)
+    document.addEventListener("visibilitychange", onHidden);
+    window.addEventListener("pagehide", onUnload);
+    return () => {
+      document.removeEventListener("visibilitychange", onHidden);
+      window.removeEventListener("pagehide", onUnload);
+    };
+  }, []);
 
-  // Back in the app after a while: the latest posts, without asking.
+  // First display: the latest posts, or (the page was reloaded on the feed) the posts down to
+  // where the reader was, then back to that very post.
+  const backTo = useRef<FeedPosition | null>(takeFeedPosition());
+  useEffect(() => {
+    const target = backTo.current;
+    if (!target) {
+      void load(0);
+      return;
+    }
+    void (async () => {
+      setLoading(true);
+      try {
+        let p = await listPosts(0, 10);
+        let loaded: Post[] = p.content;
+        // At most 10 pages, the ones that were loaded, until that post is there.
+        while (!loaded.some((x) => x.id === target.id) && loaded.length < target.count && p.page + 1 < p.totalPages && p.page < 9) {
+          p = await listPosts(p.page + 1, 10);
+          loaded = appendPage(loaded, p.content);
+        }
+        setItems(loaded);
+        setPage(p.page);
+        setTotalPages(p.totalPages);
+      } catch {
+        backTo.current = null;
+        void load(0);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [load]);
+  useEffect(() => {
+    if (backTo.current && items && scrollToFeedPosition(backTo.current)) backTo.current = null;
+  }, [items]);
+
+  // Back in the app after a while: the latest posts on top of the ones already there,
+  // so the reader stays where they were (the browser keeps the place).
   const reloadLatest = useCallback(() => {
     setFreshFrom(null);
-    void load(0);
-  }, [load]);
+    listPosts(0, 10)
+      .then((p) => {
+        setItems((prev) => withLatest(p.content, prev));
+        setTotalPages((t) => Math.max(t, p.totalPages));
+      })
+      .catch(() => {});
+  }, []);
   useOnRefresh(reloadLatest);
 
   const hasMore = page + 1 < totalPages;
