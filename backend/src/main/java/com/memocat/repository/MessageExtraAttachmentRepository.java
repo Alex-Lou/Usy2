@@ -12,4 +12,7 @@ public interface MessageExtraAttachmentRepository extends JpaRepository<MessageE
     /** The extra files of a page of messages, with their asset, in one query. */
     @EntityGraph(attributePaths = "asset")
     List<MessageExtraAttachment> findByMessageIdInOrderByMessageIdAscPositionAsc(Collection<Long> messageIds);
+
+    /** Unlinks one extra file from its message (the media gallery). */
+    void deleteByMessageIdAndAssetId(Long messageId, Long assetId);
 }

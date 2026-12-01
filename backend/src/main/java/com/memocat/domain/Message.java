@@ -75,6 +75,10 @@ public class Message {
     @Column(name = "answered_at")
     private Instant answeredAt;
 
+    /** Kinds of the files its sender removed ("photo", "video", "audio", "file"), comma-separated. */
+    @Column(name = "removed_media", length = 64)
+    private String removedMedia;
+
     protected Message() {
         // for JPA
     }
@@ -171,5 +175,23 @@ public class Message {
 
     public Asset getAttachment() {
         return attachment;
+    }
+
+    public String getRemovedMedia() {
+        return removedMedia;
+    }
+
+    /**
+     * Its sender removed this file (the media gallery): it leaves the message, a mark of its
+     * kind stays in the bubble. An extra file is unlinked by the caller (its own table).
+     */
+    public void removeFile(Asset asset, String kind) {
+        if (attachment != null && attachment.getId().equals(asset.getId())) {
+            attachment = null;
+        }
+        String marks = removedMedia == null ? kind : removedMedia + "," + kind;
+        if (marks.length() <= 64) {
+            removedMedia = marks;
+        }
     }
 }

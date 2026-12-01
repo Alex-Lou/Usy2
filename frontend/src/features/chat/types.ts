@@ -17,6 +17,7 @@ export interface Message {
   kind?: string | null; // null: a usual message; "thinking": « … pense à toi 💭 », no text
   attachments?: Asset[]; // all the files sent together, in order (the first one is also `attachment`)
   answeredAt?: string | null; // a « pense à toi » cloud: when the other one said « moi aussi », null until then
+  removedMedia?: string[]; // files its sender deleted (media gallery): "photo" | "video" | "audio" | "file"
 }
 
 /** Broadcast on /topic/chat-read: readerId has seen the other one's messages up to upToId. */

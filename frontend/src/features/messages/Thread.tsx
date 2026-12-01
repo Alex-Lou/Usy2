@@ -4,6 +4,7 @@ import { LinkPreview } from "../../components/rich/LinkPreview";
 import { firstUrl } from "../../components/rich/links";
 import type { Asset } from "../../lib/api/assets";
 import { flashElement } from "../../lib/flash";
+import { Icon } from "../../components/ui/Icon";
 import { AttachmentView } from "../chat/AttachmentView";
 import { isImage } from "../chat/attachments";
 import { MsgIcon } from "./icons";
@@ -33,6 +34,20 @@ function dayLabel(iso: string): string {
 function sameRun(a: Message | undefined, b: Message | undefined): boolean {
   return !!a && !!b && !a.kind && !b.kind && a.sender.id === b.sender.id && dayKey(a.createdAt) === dayKey(b.createdAt)
     && Math.abs(new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) < RUN_GAP_MS;
+}
+
+const REMOVED: Record<string, [string, string]> = {
+  photo: ["Photo supprimée", "photos supprimées"],
+  video: ["Vidéo supprimée", "vidéos supprimées"],
+  audio: ["Audio supprimé", "audios supprimés"],
+  file: ["Fichier supprimé", "fichiers supprimés"],
+};
+
+/** What its sender deleted from it (media gallery): « Photo supprimée », « 2 photos supprimées »… */
+function removedLabel(kinds: string[] | undefined): string | null {
+  if (!kinds?.length) return null;
+  const [one, many] = kinds.every((k) => k === kinds[0]) ? REMOVED[kinds[0]] ?? ["Média supprimé", "médias supprimés"] : ["", "médias supprimés"];
+  return kinds.length === 1 ? one : `${kinds.length} ${many}`;
 }
 
 /** ✓ sent, ✓✓ received, ✓✓ in the accent once read. */
@@ -87,9 +102,10 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
         const files = m.attachments?.length ? m.attachments : m.attachment ? [m.attachment] : [];
         const photos = files.filter(isImage);
         const others = files.filter((f) => !isImage(f));
-        const bare = !!text && files.length === 0 && isBare(m.content);
+        const removed = removedLabel(m.removedMedia);
+        const bare = !!text && files.length === 0 && !removed && isBare(m.content);
         const url = text && files.length === 0 ? firstUrl(m.content) : null;
-        const photoOnly = !text && files.length > 0 && others.length === 0;
+        const photoOnly = !text && !removed && files.length > 0 && others.length === 0;
         const day = (!prev || dayKey(prev.createdAt) !== dayKey(m.createdAt)) && (
           <div className="my-3 flex justify-center">
             <span className="msg-day rounded-full px-3 py-1 text-[11px] font-semibold first-letter:uppercase">{dayLabel(m.createdAt)}</span>
@@ -149,6 +165,12 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                         <b className="block text-xs">{m.replyTo.senderId === myId ? "Toi" : partnerName}</b>
                         <span className="line-clamp-2 opacity-90">{quoteText(m.replyTo)}</span>
                       </button>
+                    )}
+                    {removed && (
+                      <p className={"flex items-center gap-1.5 text-[13px] italic opacity-70 " + (text || files.length ? "mb-1" : "")}>
+                        <Icon name="trash" size={13} />
+                        {removed}
+                      </p>
                     )}
                     {files.length === 1 && (
                       <div className={text ? "mb-1" : ""}>

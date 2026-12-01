@@ -180,6 +180,24 @@ public class AssetService {
         return new ServedFile(bytes, asset.getContentType(), asset.getOriginalFilename());
     }
 
+    /**
+     * A small copy of a photo for the media gallery's grid (see Thumbnails); the photo
+     * itself when none can be made. Only for images.
+     */
+    @Transactional(readOnly = true)
+    public ServedFile thumbnail(Long assetId) {
+        Asset asset = assetRepository.findById(assetId)
+                .orElseThrow(() -> new ResourceNotFoundException("Asset not found"));
+        if (!asset.getContentType().startsWith("image/")) {
+            throw new ResourceNotFoundException("No thumbnail for this file");
+        }
+        AssetContent content = assetContentRepository.findById(assetId)
+                .orElseThrow(() -> new ResourceNotFoundException("Asset content not found"));
+        byte[] small = Thumbnails.of(content.getBytes());
+        return small == null ? new ServedFile(content.getBytes(), asset.getContentType(), asset.getOriginalFilename())
+                : new ServedFile(small, "image/jpeg", asset.getOriginalFilename());
+    }
+
     public record ServedFile(byte[] content, String contentType, String filename) {
 
         /** Only images are shown inline; everything else is a download. */
