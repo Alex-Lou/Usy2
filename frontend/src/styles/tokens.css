@@ -46,6 +46,13 @@
   --pal-teal-600: #22808c;
   --pal-teal-800: #1b3c43;
   --pal-teal-950: #06181b;
+  /* Dark emerald glass (the call buttons of Messages' bar) */
+  --pal-emerald-200: #d9fff0;
+  --pal-emerald-300: #7dffc4;
+  --pal-emerald-400: #2bd48c;
+  --pal-emerald-700: #0f6b47;
+  --pal-emerald-900: #04241a;
+  --pal-emerald-990: #010604;
   --pal-steel-400: #6f8fb0;
   --pal-coral-300: #f59ba0;
   --pal-coral-400: #e5666d;
@@ -207,4 +214,13 @@
   --call-video-top: rgba(0, 0, 0, 0.55);
   --call-video-bottom: rgba(0, 0, 0, 0.6);
   --call-video-bg: var(--pal-black);
+  /* The bar's call buttons: a paw of dark emerald glass, lit from inside (black at the edge, emerald at heart) */
+  --call-stone-edge: var(--pal-emerald-990);
+  --call-stone-deep: var(--pal-emerald-900);
+  --call-stone-heart: var(--pal-emerald-700);
+  --call-stone-light: var(--pal-emerald-400);
+  --call-stone-rim: var(--pal-emerald-300);
+  --call-stone-ink: var(--pal-emerald-200);
+  --call-stone-shadow: rgba(0, 0, 0, 0.6);
+  --call-stone-ink-glow: rgba(43, 212, 140, 0.4);
 }

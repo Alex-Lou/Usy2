@@ -14,7 +14,7 @@ import type { Message } from "../chat/types";
 import { getAllProfiles } from "../profile/api";
 import type { Profile } from "../profile/types";
 import { CallScreen } from "../calls/CallScreen";
-import { GlassButton } from "../calls/CallButtons";
+import { StonePawButton } from "../calls/CallButtons";
 import { useCall } from "../calls/useCall";
 import { Composer } from "./Composer";
 import { MsgIcon } from "./icons";
@@ -217,8 +217,8 @@ function ConversationScreen() {
             {status && <span className={"block text-[12.5px] " + (chat.typing ? "text-primary" : "text-text-muted")} aria-live="polite">{status}</span>}
           </span>
         </button>
-        <GlassButton label="Appel vocal" size="sm" showLabel={false} onClick={() => void call.start(false)}><MsgIcon name="phone" size={19} /></GlassButton>
-        <GlassButton label="Appel vidéo" size="sm" showLabel={false} onClick={() => void call.start(true)}><MsgIcon name="video" size={19} /></GlassButton>
+        <StonePawButton label="Appel vocal" onClick={() => void call.start(false)}><MsgIcon name="phone" size={15} /></StonePawButton>
+        <StonePawButton label="Appel vidéo" onClick={() => void call.start(true)}><MsgIcon name="video" size={15} /></StonePawButton>
         <button type="button" onClick={() => setParams({ v: "search" })} aria-label="Rechercher" className="grid h-10 w-10 place-items-center rounded-full press">
           <Icon name="search" size={21} />
         </button>

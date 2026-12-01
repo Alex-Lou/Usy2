@@ -187,11 +187,6 @@
   width: 58px;
   height: 58px;
 }
-.call-glass--sm {
-  width: 38px;
-  height: 38px;
-  color: var(--msg-text);
-}
 .call-glass--xs {
   width: 36px;
   height: 36px;
@@ -243,6 +238,32 @@
   fill: none;
   stroke: var(--call-paw-edge);
   stroke-width: 0.8;
+}
+
+/* The bar's call buttons: dark emerald glass paws (StonePawButton). */
+.call-stone {
+  position: relative;
+  display: grid;
+  width: 44px;
+  height: 44px;
+}
+.call-stone svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.call-stone-icon {
+  position: absolute;
+  left: 50%;
+  top: 66%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  color: var(--call-stone-ink);
+  opacity: 0.88;
+  filter: drop-shadow(0 0 3px var(--call-stone-ink-glow));
+}
+.call-stone-glint {
+  opacity: 0.8;
 }
 
 /* In the conversation. */
