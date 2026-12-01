@@ -1,24 +1,58 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { apiUrl } from "./api/client";
 import { isCapacitorApp } from "./native";
 
 /**
  * MemoChat (the Android app) keeps itself up to date, in two ways:
  * - its screens (the web build inside the APK) come from our own server, in the background:
- *   a new version is downloaded, then used the next time the app is left or reopened
+ *   a new version is downloaded, then used at « Redémarrer » or the next time the app is left
+ *   (useLiveUpdate() tells where it stands, shown in Infos)
  *   (Capgo's updater, self-hosted: nothing goes to Capgo, see capacitor.config.ts);
  * - a change of the app itself (rare: a permission, an icon) needs a new APK from GitHub:
  *   useApkUpdate() offers it (Android installs an APK only when the person accepts).
  * Both modules load only inside the app.
  */
 
-const CHECK_EVERY_MS = 30 * 60_000;
+/** Looked for at launch and each time the app comes back (at most once a minute). */
+const CHECK_EVERY_MS = 60_000;
 
 /** What the server offers (built and zipped by scripts/app-bundle.mjs at each deployment). */
 interface LatestBundle {
   version: string;
   url: string;
   checksum: string;
+}
+
+/**
+ * Where MemoChat's screens stand, shown in Infos (and the « Redémarrer » pill when ready),
+ * so an update is seen arriving rather than guessed:
+ * - upToDate: the server has nothing newer; downloading: a newer version is on its way;
+ * - ready: downloaded, used at « Redémarrer » or the next time the app is left;
+ * - unreachable: the server could not be asked; failed: the download or the switch failed
+ *   (`error` says why).
+ */
+export interface LiveUpdate {
+  apk: string | null; // the installed app's number (APK)
+  running: string | null; // the version of the screens running now
+  latest: string | null; // the server's
+  status: "idle" | "upToDate" | "downloading" | "ready" | "unreachable" | "failed";
+  error: string | null;
+}
+
+let state: LiveUpdate = { apk: null, running: null, latest: null, status: "idle", error: null };
+const listeners = new Set<() => void>();
+function setState(patch: Partial<LiveUpdate>): void {
+  state = { ...state, ...patch };
+  listeners.forEach((listener) => listener());
+}
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+/** MemoChat's update state (always idle on the website). */
+export function useLiveUpdate(): LiveUpdate {
+  return useSyncExternalStore(subscribe, () => state);
 }
 
 /** The version of the screens running now (written next to index.html by scripts/app-bundle.mjs). */
@@ -31,23 +65,58 @@ async function runningVersion(): Promise<string | null> {
   }
 }
 
+const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 160);
+
 let lastCheck = 0;
-let downloaded: string | null = null;
+let readyBundle: { id: string; version: string } | null = null;
 
 async function fetchNewScreens(): Promise<void> {
-  if (document.visibilityState !== "visible" || Date.now() - lastCheck < CHECK_EVERY_MS) return;
+  if (document.visibilityState !== "visible" || Date.now() - lastCheck < CHECK_EVERY_MS || state.status === "downloading") return;
   lastCheck = Date.now();
+  const running = await runningVersion();
+  let latest: LatestBundle;
   try {
-    const [running, response] = await Promise.all([runningVersion(), fetch(apiUrl("/app/bundle.json"), { cache: "no-store" })]);
-    if (!running || !response.ok) return; // no version (dev build) or nothing on the server
-    const latest = (await response.json()) as LatestBundle;
-    if (!latest.version || latest.version === running || latest.version === downloaded) return;
+    const response = await fetch(apiUrl("/app/bundle.json"), { cache: "no-store" });
+    if (!response.ok) throw new Error(`réponse ${response.status}`);
+    latest = (await response.json()) as LatestBundle;
+  } catch (e) {
+    setState({ running, status: "unreachable", error: reason(e) });
+    return;
+  }
+  if (!running || !latest.version || latest.version === running) {
+    setState({ running, latest: latest.version ?? null, status: "upToDate", error: null }); // (no version: a dev build)
+    return;
+  }
+  if (readyBundle?.version === latest.version) {
+    setState({ running, latest: latest.version, status: "ready", error: null });
+    return;
+  }
+  setState({ running, latest: latest.version, status: "downloading", error: null });
+  try {
     const { CapacitorUpdater } = await import("@capgo/capacitor-updater");
     const bundle = await CapacitorUpdater.download({ url: apiUrl(latest.url), version: latest.version, checksum: latest.checksum });
-    await CapacitorUpdater.next({ id: bundle.id }); // used when the app is next left or reopened
-    downloaded = latest.version;
-  } catch {
-    /* offline, or the download failed: tried again later */
+    await CapacitorUpdater.next({ id: bundle.id }); // used at « Redémarrer », or when the app is next left
+    readyBundle = { id: bundle.id, version: latest.version };
+    setState({ status: "ready" });
+  } catch (e) {
+    setState({ status: "failed", error: reason(e) });
+  }
+}
+
+/** « Vérifier » in Infos: asks the server now. */
+export function checkForNewScreens(): void {
+  lastCheck = 0;
+  void fetchNewScreens();
+}
+
+/** « Redémarrer »: switches to the downloaded screens now (the app reloads on them). */
+export async function restartOnNewScreens(): Promise<void> {
+  if (!readyBundle) return;
+  try {
+    const { CapacitorUpdater } = await import("@capgo/capacitor-updater");
+    await CapacitorUpdater.set({ id: readyBundle.id });
+  } catch (e) {
+    setState({ status: "failed", error: reason(e) });
   }
 }
 
@@ -58,6 +127,7 @@ async function fetchNewScreens(): Promise<void> {
 export function startLiveUpdates(): void {
   if (!isCapacitorApp()) return;
   void import("@capgo/capacitor-updater").then(({ CapacitorUpdater }) => CapacitorUpdater.notifyAppReady()).catch(() => {});
+  void import("@capacitor/app").then(({ App }) => App.getInfo()).then((info) => setState({ apk: info.build })).catch(() => {});
   void fetchNewScreens();
   document.addEventListener("visibilitychange", () => void fetchNewScreens());
 }
