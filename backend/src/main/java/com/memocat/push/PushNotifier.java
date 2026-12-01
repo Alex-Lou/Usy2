@@ -358,7 +358,7 @@ public class PushNotifier {
     }
 
     /**
-     * To every browser (Web Push) and every MemoChat app (Firebase) of the recipient;
+     * To every browser (Web Push) and the right app (Firebase, see ringing) of the recipient;
      * the ones that are gone for good (unsubscribed, uninstalled) are dropped.
      * @return true when at least one device's push service accepted it.
      */
@@ -375,7 +375,7 @@ public class PushNotifier {
             count(tally, sender.send(device, bytes, urgent), () -> subscriptions.delete(device));
         }
         int apps = 0;
-        for (AppDevice app : appsOf(recipient)) {
+        for (AppDevice app : ringing(appsOf(recipient), alert.url())) {
             WebPushSender.Outcome outcome = fcm.send(app.getFcmToken(), payload, urgent);
             count(tally, outcome, () -> appDevices.delete(app));
             if (outcome == WebPushSender.Outcome.DELIVERED) apps++;
@@ -398,9 +398,20 @@ public class PushNotifier {
         }
     }
 
-    /** The recipient's MemoChat apps, none while Firebase is not configured. */
+    /** The recipient's apps (MemoChat, MemoCat), none while Firebase is not configured. */
     private List<AppDevice> appsOf(User recipient) {
         return fcm.isEnabled() ? appDevices.findByUserIdOrderByCreatedAtAsc(recipient.getId()) : List.of();
+    }
+
+    /**
+     * Which of them ring (never both: no double notification): the conversation's in MemoChat,
+     * the rest (posts, comments, dates…) in MemoCat; with only one of the two, it rings for all.
+     */
+    static List<AppDevice> ringing(List<AppDevice> apps, String url) {
+        boolean conversation = url != null && (url.startsWith("/messages") || url.startsWith("/chat"));
+        String app = conversation ? AppDevice.MEMOCHAT : AppDevice.MEMOCAT;
+        List<AppDevice> chosen = apps.stream().filter(a -> app.equals(a.getApp())).toList();
+        return chosen.isEmpty() ? apps : chosen;
     }
 
     /** How long a test notification waits: time to leave the app or lock the phone. */

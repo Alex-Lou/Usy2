@@ -13,7 +13,7 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
-/** A phone with the MemoChat app, reached through Firebase Cloud Messaging (its token). */
+/** A phone with one of the apps (MemoChat or MemoCat), reached through Firebase Cloud Messaging (its token). */
 @Entity
 @Table(name = "app_device")
 public class AppDevice {
@@ -29,16 +29,28 @@ public class AppDevice {
     @Column(name = "fcm_token", nullable = false, unique = true)
     private String fcmToken;
 
+    /** Which app: {@link #MEMOCHAT} or {@link #MEMOCAT}. */
+    @Column(nullable = false, length = 16)
+    private String app;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    public static final String MEMOCHAT = "memochat";
+    public static final String MEMOCAT = "memocat";
 
     protected AppDevice() {
         // for JPA
     }
 
     public AppDevice(User user, String fcmToken) {
+        this(user, fcmToken, MEMOCHAT);
+    }
+
+    public AppDevice(User user, String fcmToken, String app) {
         this.user = user;
         this.fcmToken = fcmToken;
+        this.app = app;
     }
 
     @PrePersist
@@ -55,6 +67,10 @@ public class AppDevice {
 
     public Long getId() {
         return id;
+    }
+
+    public String getApp() {
+        return app;
     }
 
     public User getUser() {

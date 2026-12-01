@@ -1,10 +1,19 @@
 package com.memocat.push.dto;
 
+import com.memocat.domain.AppDevice;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** The token Firebase Cloud Messaging gave the MemoChat app on this phone. */
+/**
+ * The token Firebase Cloud Messaging gave one of the apps on this phone, and which app it is
+ * (memochat or memocat; none from MemoChat before MemoCat existed: memochat).
+ */
 public record AppDeviceRequest(
-        @NotBlank @Size(max = 1024) @Pattern(regexp = "[A-Za-z0-9_:-]+") String token) {
+        @NotBlank @Size(max = 1024) @Pattern(regexp = "[A-Za-z0-9_:-]+") String token,
+        @Pattern(regexp = AppDevice.MEMOCHAT + "|" + AppDevice.MEMOCAT) String app) {
+
+    public String appOrDefault() {
+        return app == null ? AppDevice.MEMOCHAT : app;
+    }
 }

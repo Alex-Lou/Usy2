@@ -1,9 +1,10 @@
 import type { PluginListenerHandle } from "@capacitor/core";
 import type { PushNotificationsPlugin } from "@capacitor/push-notifications";
 import { apiRequest } from "../../lib/api/client";
+import { phoneApp } from "../../lib/native";
 
 /**
- * Notifications of MemoChat, the Android app (Capacitor): Firebase Cloud Messaging
+ * Notifications of the Android apps, MemoChat and MemoCat (Capacitor): Firebase Cloud Messaging
  * instead of Web Push. Android shows them itself while the app is in the background
  * or closed (the server sends them: see FcmSender). The plugin is loaded only inside
  * the app, so the website does not carry it.
@@ -50,7 +51,7 @@ async function fcmToken(push: PushNotificationsPlugin): Promise<string> {
 let registering: Promise<boolean> | null = null;
 
 /**
- * Tells the server this phone has MemoChat (idempotent; once at a time).
+ * Tells the server this phone has this app (idempotent; once at a time).
  * @return true when the server knows this phone, false without permission or on failure
  */
 export function ensureNativePush(): Promise<boolean> {
@@ -59,7 +60,8 @@ export function ensureNativePush(): Promise<boolean> {
       const { PushNotifications: push } = await load();
       if ((await push.checkPermissions()).receive !== "granted") return false;
       await push.createChannel(CHANNEL);
-      await apiRequest("/api/push/app-devices", { method: "POST", body: { token: await fcmToken(push) } });
+      // Which app, so the server rings the right one (messages: MemoChat, the rest: MemoCat).
+      await apiRequest("/api/push/app-devices", { method: "POST", body: { token: await fcmToken(push), app: await phoneApp() } });
       return true;
     } catch {
       return false; // retried on next start

@@ -1,6 +1,6 @@
 /**
  * The same web code also runs inside native apps: MemoCat (Tauri, see src-tauri/)
- * and « Messages » on Android (Capacitor, see capacitor.config.ts). These helpers
+ * and, on Android, MemoChat and MemoCat (Capacitor, see capacitor.config.ts). These helpers
  * cover the few places where an app must behave differently from the browser/PWA.
  */
 function isTauri(): boolean {
@@ -18,6 +18,26 @@ export function isCapacitorApp(): boolean {
 
 export function isNativeApp(): boolean {
   return isTauri() || isCapacitorApp();
+}
+
+/** The two phone apps built from this code (see capacitor.config.ts). */
+export type PhoneApp = "memochat" | "memocat";
+const MEMOCAT_PACKAGE = "com.memocat.mobile"; // capacitor.config.ts: APPS.memocat.appId
+
+let info: Promise<{ id: string; build: string } | null> | null = null;
+
+/** The installed app's Android package and build number, asked once; null on the website. */
+export function appInfo(): Promise<{ id: string; build: string } | null> {
+  info ??= isCapacitorApp()
+    ? import("@capacitor/app").then(({ App }) => App.getInfo()).then(({ id, build }) => ({ id, build })).catch(() => null)
+    : Promise.resolve(null);
+  return info;
+}
+
+/** Which phone app this is (MemoChat or MemoCat); null on the website. */
+export async function phoneApp(): Promise<PhoneApp | null> {
+  const app = await appInfo();
+  return app && (app.id === MEMOCAT_PACKAGE ? "memocat" : "memochat");
 }
 
 /**

@@ -1,5 +1,5 @@
 import { isCapacitorApp } from "../../lib/native";
-import { clearNativeNotifications } from "./nativePush";
+import { clearNativeNotifications, ensureNativePush, nativePermission, requestNativePermission } from "./nativePush";
 import { ensurePushSubscription, pushActive } from "./push";
 
 /**
@@ -17,7 +17,17 @@ export function systemPermission(): NotificationPermission | "unsupported" {
   return systemNotificationsSupported() ? Notification.permission : "unsupported";
 }
 
+/** In the apps, Android's own permission (the page has no Notification there). */
+export async function currentPermission(): Promise<NotificationPermission | "unsupported"> {
+  return isCapacitorApp() ? nativePermission() : systemPermission();
+}
+
 export async function enableSystemNotifications(): Promise<NotificationPermission | "unsupported"> {
+  if (isCapacitorApp()) {
+    const permission = await requestNativePermission();
+    if (permission === "granted") await ensureNativePush();
+    return permission;
+  }
   if (!systemNotificationsSupported()) return "unsupported";
   const permission = await Notification.requestPermission();
   if (permission === "granted") await ensurePushSubscription();

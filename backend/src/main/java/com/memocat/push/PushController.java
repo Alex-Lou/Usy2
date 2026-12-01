@@ -58,7 +58,7 @@ public class PushController {
     @PostMapping("/app-devices")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void registerApp(Principal principal, @Valid @RequestBody AppDeviceRequest request) {
-        subscriptionService.registerApp(principal.getName(), request.token());
+        subscriptionService.registerApp(principal.getName(), request.token(), request.appOrDefault());
     }
 
     public record TestDto(int devices, long inSeconds) {

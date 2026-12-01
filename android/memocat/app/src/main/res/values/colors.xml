@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The web app's slate & turquoise (frontend/src/styles/tokens.css), and the icon's plum frame. -->
+<resources>
+    <color name="graphite">#101418</color>
+    <color name="accent">#3FB6C4</color>
+    <color name="plum">#735577</color>
+</resources>
