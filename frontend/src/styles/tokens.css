@@ -209,6 +209,20 @@
     radial-gradient(90% 55% at calc(var(--tilt-x, 0) * 14%) calc(var(--tilt-y, 0) * 10%), hsla(188, 60%, 40%, 0.07), transparent 70%),
     radial-gradient(90% 60% at calc(100% + var(--tilt-x, 0) * 14%) calc(100% + var(--tilt-y, 0) * 10%), hsla(166, 60%, 40%, 0.08), transparent 70%);
   --msg-glass-sheen: rgba(255, 255, 255, 0.28);
+  /* The rest of Messages in the same glass: fields, tiles, buttons and sheets in a lighter sea
+     water halfway between both bubbles (hue 177), see-through over the screen behind... */
+  --msg-glass: radial-gradient(130% 120% at calc(50% + var(--tilt-x, 0) * 22%) calc(135% + var(--tilt-y, 0) * 8%),
+      hsla(177, 55%, 50%, 0.14), transparent 60%),
+    linear-gradient(165deg, hsla(177, 40%, 18%, 0.5), hsla(177, 50%, 9%, 0.5) 60%, hsla(177, 55%, 5%, 0.55));
+  --msg-glass-line: hsla(177, 70%, 75%, 0.09);
+  --msg-glass-edge: inset 0 1px 0 hsla(177, 90%, 85%, 0.07), inset 0 -2px 6px hsla(177, 55%, 52%, 0.1);
+  /* ...and what one presses to act (send, the chosen tab, a ticked mark) in the dark emerald glass
+     stone of the call paws, its light rising from below. */
+  --msg-gem: radial-gradient(90% 70% at calc(50% + var(--tilt-x, 0) * 20%) 108%, color-mix(in srgb, var(--pal-emerald-400) 55%, transparent), transparent 70%),
+    radial-gradient(120% 120% at 50% 35%, var(--pal-emerald-700), var(--pal-emerald-900) 60%, var(--pal-emerald-990));
+  --msg-gem-edge: inset 0 0 0 1px color-mix(in srgb, var(--pal-emerald-300) 22%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--pal-emerald-200) 30%, transparent), 0 4px 12px rgba(0, 0, 0, 0.45);
+  --msg-on-gem: var(--pal-emerald-200);
   --msg-font: "Inter", system-ui, sans-serif;
 
   /* 📞 Calls (features/calls): glass buttons, glossy paws (accept / decline), the call screen */
