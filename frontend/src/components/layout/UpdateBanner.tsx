@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { restartOnNewScreens, useApkUpdate, useLiveUpdate } from "../../lib/appUpdate";
+import { installApk, restartOnNewScreens, useApkUpdate, useLiveUpdate } from "../../lib/appUpdate";
 
 const CHECK_EVERY_MS = 10 * 60_000;
 
@@ -53,7 +53,11 @@ export function UpdateBanner() {
   const pill = "flex items-center gap-2 rounded-full btn-brand px-4 py-2.5 text-sm font-semibold shadow-glow animate-pop press";
   let action: JSX.Element | null = null;
   if (apk) {
-    action = <a href={apk} className={pill}>✨ Nouvelle version de l'appli · Installer</a>;
+    action = (
+      <button type="button" onClick={() => void installApk(apk)} className={pill}>
+        ✨ Nouvelle version de l'appli · {apk.downloaded ? "Mettre à jour" : "Installer"}
+      </button>
+    );
   } else if (live.status === "ready") {
     action = <button type="button" onClick={() => void restartOnNewScreens()} className={pill}>✨ Nouvelle version · Redémarrer</button>;
   } else if (fresh) {

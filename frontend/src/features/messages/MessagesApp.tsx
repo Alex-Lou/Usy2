@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LiveToast } from "../../components/layout/LiveToast";
 import { useNewVersion } from "../../components/layout/UpdateBanner";
-import { restartOnNewScreens, useApkUpdate, useLiveUpdate } from "../../lib/appUpdate";
+import { installApk, restartOnNewScreens, useApkUpdate, useLiveUpdate } from "../../lib/appUpdate";
 import { ImageViewer } from "../../components/photo/ImageViewer";
 import { NotificationsListener } from "../notifications/NotificationsListener";
 import { Avatar } from "../../components/ui/Avatar";
@@ -247,10 +247,10 @@ function ConversationScreen() {
       )}
       {newApk && (
         <div className="flex shrink-0 justify-center px-3 pt-2" role="status">
-          <a href={newApk} className="msg-cta flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold shadow-lg animate-pop press">
+          <button type="button" onClick={() => void installApk(newApk)} className="msg-cta flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold shadow-lg animate-pop press">
             <Icon name="download" size={16} />
-            Nouvelle version de MemoChat · Installer
-          </a>
+            Nouvelle version de MemoChat · {newApk.downloaded ? "Mettre à jour" : "Installer"}
+          </button>
         </div>
       )}
 
