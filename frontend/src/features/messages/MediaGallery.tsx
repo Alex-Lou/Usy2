@@ -256,7 +256,7 @@ function Tile({ item, showSize, picking, picked, onTap }: { item: MediaItem; sho
       onClick={onTap}
       aria-pressed={picking ? picked : undefined}
       aria-label={(video ? "Vidéo " : "Photo ") + item.filename}
-      className={"relative block aspect-square overflow-hidden rounded-md press " + (picked ? "msg-picked" : "")}
+      className={"msg-tile relative block aspect-square overflow-hidden rounded-md press " + (picked ? "msg-picked" : "")}
     >
       {isImage(item) ? (
         <AssetImage assetId={item.assetId} thumbnail ratio={1} className="h-full w-full object-cover" />

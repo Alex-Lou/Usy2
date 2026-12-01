@@ -106,26 +106,39 @@
   border: 2px solid var(--msg-bg);
 }
 .msg-day {
-  background: var(--msg-surface);
+  background: var(--msg-glass), var(--msg-surface);
+  box-shadow: var(--msg-glass-edge);
   color: var(--msg-muted);
 }
 .msg-veil {
   background: var(--msg-veil);
   backdrop-filter: blur(3px);
 }
+/* Sheets, fields, tiles and buttons in sea glass; what one presses to act in emerald stone. */
 .msg-sheet {
-  background: var(--msg-elev);
-  border: 1px solid var(--msg-line);
+  background: var(--msg-glass), var(--msg-elev);
+  border: 1px solid var(--msg-glass-line);
+  box-shadow: var(--msg-glass-edge);
 }
 .msg-field {
-  background: var(--msg-surface);
-  border: 1px solid var(--msg-line);
+  background: var(--msg-glass);
+  border: 1px solid var(--msg-glass-line);
+  box-shadow: var(--msg-glass-edge);
 }
 .msg-cta {
-  background: var(--msg-accent);
-  color: var(--msg-on-accent);
+  background: var(--msg-gem);
+  color: var(--msg-on-gem);
+  box-shadow: var(--msg-gem-edge);
 }
-/* Media gallery (Infos): a picked tile, and the two actions of selection mode. */
+/* Media gallery (Infos): a photo's glass rim, a picked tile, and the two actions of selection mode. */
+.msg-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--msg-glass-edge), inset 0 0 0 1px var(--msg-glass-line);
+  pointer-events: none;
+}
 .msg-picked {
   outline: 3px solid var(--msg-accent);
   outline-offset: -3px;
