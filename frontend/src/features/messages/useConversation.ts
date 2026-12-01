@@ -4,8 +4,8 @@ import type { Asset } from "../../lib/api/assets";
 import { useNotifications } from "../../app/notifications";
 import { feel } from "../../lib/feel";
 import { answerThought, editMessage, getHistory, reactToMessage } from "../chat/api";
-import { createChatClient, sendMessage, sendRead, sendTyping } from "../chat/chatClient";
-import type { Message, MessageReaction } from "../chat/types";
+import { createChatClient, sendCallSignal, sendMessage, sendRead, sendTyping } from "../chat/chatClient";
+import type { CallSignal, Message, MessageReaction } from "../chat/types";
 import { refreshUnread } from "../chat/unread";
 import { isLooking, markActive } from "../notifications/notifClient";
 import { clearConversationNotifications } from "../notifications/systemNotify";
@@ -45,6 +45,7 @@ export function useConversation(myId: number | undefined) {
   const [outbox, setOutbox] = useState<Outgoing[]>([]);
   const outboxKey = useRef(0);
   const clientRef = useRef<Client | null>(null);
+  const callListeners = useRef(new Set<(s: CallSignal) => void>());
   const myIdRef = useRef(myId);
   myIdRef.current = myId;
   const typingTimer = useRef<number | null>(null);
@@ -66,12 +67,13 @@ export function useConversation(myId: number | undefined) {
   useEffect(loadLatest, [loadLatest]);
 
   // A rewritten message keeps what this screen knows better (ticks that moved since).
-  // Its files may have changed too: its sender deleted some (media gallery).
+  // Its files may have changed too: its sender deleted some (media gallery); a call, its state.
   const replace = useCallback((edited: Message) => {
     setMessages((prev) =>
       prev.map((m) => (m.id === edited.id ? {
         ...m, content: edited.content, editedAt: edited.editedAt, reactions: edited.reactions, answeredAt: edited.answeredAt,
         attachment: edited.attachment, attachments: edited.attachments, removedMedia: edited.removedMedia,
+        callState: edited.callState, callEndedAt: edited.callEndedAt,
       } : m)),
     );
   }, []);
@@ -117,6 +119,7 @@ export function useConversation(myId: number | undefined) {
         setMessages((prev) => prev.map((m) => (m.sender.id !== d.receiverId && m.id <= d.upToId && !m.deliveredAt ? { ...m, deliveredAt: d.deliveredAt } : m)));
       },
       replace,
+      (signal) => callListeners.current.forEach((listener) => listener(signal)),
     );
     clientRef.current = client;
     return () => {
@@ -289,5 +292,12 @@ export function useConversation(myId: number | undefined) {
     [replace],
   );
 
-  return { messages, loaded, failed, connected, slow, outbox, hasOlder, typing, loadLatest, loadOlder, send, react, edit, meToo, notifyTyping };
+  // Calls (features/calls): what the other phone says, and saying it back.
+  const onCallSignal = useCallback((listener: (s: CallSignal) => void) => {
+    callListeners.current.add(listener);
+    return () => void callListeners.current.delete(listener);
+  }, []);
+  const callSignal = useCallback((signal: CallSignal) => !!clientRef.current && sendCallSignal(clientRef.current, signal), []);
+
+  return { messages, loaded, failed, connected, slow, outbox, hasOlder, typing, loadLatest, loadOlder, send, react, edit, meToo, notifyTyping, onCallSignal, callSignal };
 }

@@ -18,6 +18,20 @@ export interface Message {
   attachments?: Asset[]; // all the files sent together, in order (the first one is also `attachment`)
   answeredAt?: string | null; // a « pense à toi » cloud: when the other one said « moi aussi », null until then
   removedMedia?: string[]; // files its sender deleted (media gallery): "photo" | "video" | "audio" | "file"
+  // A call (kind "call", its sender called): picked up at answeredAt, over at callEndedAt.
+  callVideo?: boolean | null;
+  callState?: CallState | null;
+  callEndedAt?: string | null;
+}
+
+export type CallState = "ringing" | "ongoing" | "ended" | "missed" | "declined";
+
+/** What the two phones tell each other to connect (passed on by the server, see CallSignalController). */
+export interface CallSignal {
+  callId: number;
+  type: "offer" | "answer" | "ice" | "camera";
+  data: string;
+  from?: number; // stamped by the server
 }
 
 /** Broadcast on /topic/chat-read: readerId has seen the other one's messages up to upToId. */

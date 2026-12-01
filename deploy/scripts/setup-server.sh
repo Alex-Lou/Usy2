@@ -44,6 +44,8 @@ ufw allow OpenSSH
 ufw allow 80/tcp
 ufw allow 443/tcp
 ufw allow 443/udp
+ufw allow 3478           # le relais des appels (tcp et udp)
+ufw allow 49160:49200/udp
 ufw --force enable
 
 echo "== Protection contre les essais de connexion répétés"

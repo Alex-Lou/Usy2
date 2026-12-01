@@ -68,6 +68,11 @@ memocat:
     # The MemoChat Android app's notifications (Firebase Cloud Messaging): the Firebase
     # service account key, base64-encoded. Empty: off (browsers still get Web Push).
     fcm-credentials: ${MEMOCAT_FCM_CREDENTIALS_B64:}
+  turn:
+    # The calls' relay (coturn, see deploy/docker-compose.yml): its shared secret and its host.
+    # Empty: no relay, the phones connect directly (enough on the same network).
+    secret: ${MEMOCAT_TURN_SECRET:}
+    host: ${MEMOCAT_TURN_HOST:}
   cors:
     # Dev origins for the Tauri/Vite frontend.
     allowed-origins: ${MEMOCAT_CORS_ORIGINS:http://localhost:1420,http://localhost:5173,tauri://localhost}

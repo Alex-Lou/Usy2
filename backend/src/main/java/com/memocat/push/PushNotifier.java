@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.memocat.call.CallMissed;
+import com.memocat.call.CallRinging;
 import com.memocat.chat.ChatMessageSent;
 import com.memocat.chat.ChatReceipts;
 import com.memocat.chat.ThoughtAnswered;
@@ -51,6 +53,9 @@ import java.util.function.BiConsumer;
  */
 @Component
 public class PushNotifier {
+
+    /** A call's notifications: one at a time (ringing, then missed, replace each other). */
+    static final String CALL_TAG = "call";
 
     private static final Logger log = LoggerFactory.getLogger(PushNotifier.class);
 
@@ -161,6 +166,28 @@ public class PushNotifier {
         Alert alert = alert(event.answererName() + " pense à toi aussi 💞", "/messages?m=" + event.messageId(), "thinking");
         for (User recipient : othersThan(event.answererId())) {
             notify(recipient, alert, true);
+        }
+    }
+
+    /** A call rings: the other phone too, even with the app open (another page may be on screen). */
+    @Async(PushConfig.EXECUTOR)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onCallRinging(CallRinging event) {
+        String text = (event.video() ? "🎥 " : "📞 ") + event.callerName() + " t'appelle" + (event.video() ? " (vidéo)" : "");
+        Alert alert = alert(text, "/messages?call=" + event.callId(), CALL_TAG);
+        for (User recipient : othersThan(event.callerId())) {
+            send(recipient, alert, true);
+        }
+    }
+
+    /** Nobody picked up: « Appel manqué » takes the ringing notification's place (same tag). */
+    @Async(PushConfig.EXECUTOR)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onCallMissed(CallMissed event) {
+        Alert alert = alert("Appel " + (event.video() ? "vidéo " : "") + "manqué de " + event.callerName(),
+                "/messages?m=" + event.callId(), CALL_TAG);
+        for (User recipient : othersThan(event.callerId())) {
+            send(recipient, alert, false);
         }
     }
 

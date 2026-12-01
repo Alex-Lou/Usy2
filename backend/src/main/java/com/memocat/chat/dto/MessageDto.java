@@ -15,12 +15,15 @@ import java.util.List;
  * {@code replyTo} quotes the message it answers (null when it answers none),
  * {@code style} / {@code effect}: how it was sent (null: plainly),
  * {@code deliveredAt} / {@code readAt}: when it reached / was seen by the other one (null: not yet),
- * {@code editedAt}: when its sender last changed it (null: never).
+ * {@code editedAt}: when its sender last changed it (null: never);
+ * a call ({@code kind} "call"): {@code callVideo}, {@code callState} (ringing, ongoing, ended,
+ * missed, declined), picked up at {@code answeredAt}, over at {@code callEndedAt}.
  */
 public record MessageDto(Long id, UserDto sender, String content, AssetDto attachment, Instant createdAt,
                          List<MessageReactionDto> reactions, ReplyPreviewDto replyTo, String style, String effect,
                          Instant deliveredAt, Instant readAt, Instant editedAt, String kind,
-                         List<AssetDto> attachments, Instant answeredAt, List<String> removedMedia) {
+                         List<AssetDto> attachments, Instant answeredAt, List<String> removedMedia,
+                         Boolean callVideo, String callState, Instant callEndedAt) {
 
     public static MessageDto from(Message message) {
         return from(message, List.of());
@@ -56,6 +59,9 @@ public record MessageDto(Long id, UserDto sender, String content, AssetDto attac
                 message.getKind(),
                 all,
                 message.getAnsweredAt(),
-                message.getRemovedMedia() == null ? List.of() : List.of(message.getRemovedMedia().split(",")));
+                message.getRemovedMedia() == null ? List.of() : List.of(message.getRemovedMedia().split(",")),
+                message.getCallVideo(),
+                message.getCallState(),
+                message.getCallEndedAt());
     }
 }

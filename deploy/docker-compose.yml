@@ -54,6 +54,9 @@ services:
       MEMOCAT_ANDROID_CERT_SHA256: ${MEMOCAT_ANDROID_CERT_SHA256:-}
       # Notifications de l'app MemoChat (Firebase) : la clé du compte de service, en base64. Vide = coupées.
       MEMOCAT_FCM_CREDENTIALS_B64: ${MEMOCAT_FCM_CREDENTIALS_B64:-}
+      # Appels : le relais (service turn ci-dessous), son secret partagé et son adresse.
+      MEMOCAT_TURN_SECRET: ${MEMOCAT_TURN_SECRET}
+      MEMOCAT_TURN_HOST: ${DOMAIN}
       # Vides après une migration : les comptes existent déjà (avec leurs mots de passe).
       MEMOCAT_USER1_USERNAME: ${MEMOCAT_USER1_USERNAME:-}
       MEMOCAT_USER1_PASSWORD: ${MEMOCAT_USER1_PASSWORD:-}
@@ -80,6 +83,40 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+
+  # Le relais des appels (MemoChat) : en 4G/5G, quand les deux téléphones ne peuvent pas se joindre
+  # directement, le son et l'image passent par lui (toujours chiffrés de téléphone à téléphone).
+  # Mot de passe de courte durée, fait par l'app avec le même secret (voir TurnCredentials).
+  # Réseau de l'hôte (une plage de ports UDP) : le pare-feu doit ouvrir 3478 et 49160-49200/udp.
+  turn:
+    image: coturn/coturn:4.18.0
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --listening-port=3478
+      - --fingerprint
+      - --use-auth-secret
+      - --static-auth-secret=${MEMOCAT_TURN_SECRET:?MEMOCAT_TURN_SECRET manque dans deploy/.env}
+      - --realm=${DOMAIN}
+      - --min-port=49160
+      - --max-port=49200
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      # Jamais vers le réseau du serveur lui-même ou des réseaux privés : seulement entre téléphones.
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --user-quota=12
+      - --total-quota=60
+      - --log-file=stdout
+    mem_limit: 128m
 
   # Sauvegarde de la base chaque nuit dans deploy/backups/ (voir scripts/backup-loop.sh).
   backup:

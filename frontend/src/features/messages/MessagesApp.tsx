@@ -13,7 +13,11 @@ import { useAuth } from "../auth/useAuth";
 import type { Message } from "../chat/types";
 import { getAllProfiles } from "../profile/api";
 import type { Profile } from "../profile/types";
+import { CallScreen } from "../calls/CallScreen";
+import { GlassButton } from "../calls/CallButtons";
+import { useCall } from "../calls/useCall";
 import { Composer } from "./Composer";
+import { MsgIcon } from "./icons";
 import { InfoView } from "./InfoView";
 import { MessagesLogin } from "./MessagesLogin";
 import { NotifPrompt } from "./NotifPrompt";
@@ -87,6 +91,7 @@ function ConversationScreen() {
     return p;
   }, { replace: true }), [setParams]);
   const chat = useConversation(user?.id);
+  const call = useCall({ messages: chat.messages, myId: user?.id, onCallSignal: chat.onCallSignal, callSignal: chat.callSignal });
   const newVersion = useNewVersion();
   const newApk = useApkUpdate(); // MemoChat only: a new app to install
   const live = useLiveUpdate(); // MemoChat only: new screens downloaded
@@ -153,12 +158,17 @@ function ConversationScreen() {
   }, [target, view, chat.loaded, chat.messages, chat.hasOlder, loadOlder, seekTick, forgetTarget]);
 
   useEffect(() => {
+    if (call.error) setNotice(call.error);
+  }, [call.error]);
+
+  useEffect(() => {
     if (!notice) return;
     const t = window.setTimeout(() => setNotice(null), 3500);
     return () => window.clearTimeout(t);
   }, [notice]);
 
   const partnerName = partner?.displayName ?? "…";
+  const callLayer = <CallScreen call={call} partner={partner} />; // over every view
   const viewer = viewing && (
     <ImageViewer
       asset={viewing.photos[viewing.index]}
@@ -171,6 +181,7 @@ function ConversationScreen() {
     return (
       <div className="msg-app">
         <SearchView myName={user?.displayName ?? ""} onBack={closeView} onOpen={openFound} />
+        {callLayer}
       </div>
     );
   }
@@ -185,6 +196,7 @@ function ConversationScreen() {
           onOpenMessage={openFound}
         />
         {viewer}
+        {callLayer}
       </div>
     );
   }
@@ -205,6 +217,8 @@ function ConversationScreen() {
             {status && <span className={"block text-[12.5px] " + (chat.typing ? "text-primary" : "text-text-muted")} aria-live="polite">{status}</span>}
           </span>
         </button>
+        <GlassButton label="Appel vocal" size="sm" showLabel={false} onClick={() => void call.start(false)}><MsgIcon name="phone" size={19} /></GlassButton>
+        <GlassButton label="Appel vidéo" size="sm" showLabel={false} onClick={() => void call.start(true)}><MsgIcon name="video" size={19} /></GlassButton>
         <button type="button" onClick={() => setParams({ v: "search" })} aria-label="Rechercher" className="grid h-10 w-10 place-items-center rounded-full press">
           <Icon name="search" size={21} />
         </button>
@@ -264,6 +278,7 @@ function ConversationScreen() {
             partnerName={partnerName}
             onOpenImage={(photos, index) => setViewing({ photos, index })}
             onReact={chat.react}
+            onCall={(video) => void call.start(video)}
             onMeToo={chat.meToo}
             onReply={(m) => {
               setEditing(null);
@@ -311,6 +326,7 @@ function ConversationScreen() {
       </div>
 
       {viewer}
+      {callLayer}
     </div>
   );
 }

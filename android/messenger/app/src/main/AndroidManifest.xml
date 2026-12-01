@@ -52,7 +52,10 @@
     <!-- Voice messages: Android asks once when the page opens the microphone (getUserMedia). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- No CAMERA: photos go through the phone's camera app, which needs no permission here. -->
+    <!-- Video calls (features/calls): Android asks once, when a video call opens the camera.
+         Photos still go through the phone's camera app. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Notifications: Android 13+ asks once (from the banner in Messages, see NotifPrompt). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>
