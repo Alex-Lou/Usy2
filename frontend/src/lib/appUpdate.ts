@@ -9,7 +9,9 @@ import { appInfo, isCapacitorApp, phoneApp, type PhoneApp } from "./native";
  *   (useLiveUpdate() tells where it stands, shown in Infos)
  *   (Capgo's updater, self-hosted: nothing goes to Capgo, see capacitor.config.ts);
  * - a change of the app itself (rare: a permission, an icon) needs a new APK from GitHub:
- *   useApkUpdate() offers it (Android installs an APK only when the person accepts).
+ *   the app downloads it in the background, then useApkUpdate() offers it and installApk()
+ *   opens Android's installer (Android installs an APK only when the person accepts).
+ *   Apps older than this (no ApkInstaller in them) open GitHub's link instead.
  * Both modules load only inside the app.
  */
 
@@ -141,10 +143,40 @@ interface Release {
   assets?: { name: string; browser_download_url: string }[];
 }
 
-let newerApk: Promise<string | null> | null = null;
+/** A newer APK of this app: its number, its address on GitHub, and whether the app already holds it. */
+export interface ApkUpdate {
+  version: number;
+  url: string;
+  downloaded: boolean;
+}
 
-/** Once per launch: the download address of a newer MemoChat APK than this one, else null. */
-function findNewerApk(): Promise<string | null> {
+/** The app's own installer (android/<app>/.../ApkInstallerPlugin.java). */
+interface ApkInstaller {
+  download(options: { url: string; version: number }): Promise<void>;
+  install(options: { version: number }): Promise<void>;
+  clear(): Promise<void>;
+}
+
+let installer: Promise<{ plugin: ApkInstaller } | null> | null = null;
+
+/**
+ * The installer, in the apps that have it (since this change), else null. Wrapped: a plugin
+ * cannot be a promise's value (it would be taken for a promise itself).
+ */
+function apkInstaller(): Promise<{ plugin: ApkInstaller } | null> {
+  installer ??= import("@capacitor/core")
+    .then(({ Capacitor, registerPlugin }) => (Capacitor.isPluginAvailable("ApkInstaller") ? { plugin: registerPlugin<ApkInstaller>("ApkInstaller") } : null))
+    .catch(() => null);
+  return installer;
+}
+
+let newerApk: Promise<ApkUpdate | null> | null = null;
+
+/**
+ * Once per launch: a newer APK of this app than this one, downloaded in the background when the
+ * app can install it itself, else null (and what an earlier launch downloaded goes).
+ */
+function findNewerApk(): Promise<ApkUpdate | null> {
   newerApk ??= (async () => {
     try {
       const [info, app] = await Promise.all([appInfo(), phoneApp()]);
@@ -155,8 +187,19 @@ function findNewerApk(): Promise<string | null> {
         const tag = APK_TAG[app].exec(release.tag_name ?? "");
         if (!tag) continue; // another app's release
         const apk = release.assets?.find((a) => a.name.endsWith(".apk"));
-        return Number(tag[1]) > Number(info.build) && apk ? apk.browser_download_url : null; // this app's newest
+        const version = Number(tag[1]);
+        if (!apk || version <= Number(info.build)) break; // this app's newest is the one installed
+        const update = { version, url: apk.browser_download_url, downloaded: false };
+        const own = await apkInstaller();
+        if (!own) return update; // an older app: GitHub's link
+        try {
+          await own.plugin.download({ url: update.url, version });
+          return { ...update, downloaded: true };
+        } catch {
+          return update; // not downloaded (network): GitHub's link
+        }
       }
+      void apkInstaller().then((own) => own?.plugin.clear()).catch(() => {});
       return null;
     } catch {
       return null; // offline: next launch
@@ -165,16 +208,30 @@ function findNewerApk(): Promise<string | null> {
   return newerApk;
 }
 
-/** In the apps, the address of a newer APK of this one to install, else null (always null on the website). */
-export function useApkUpdate(): string | null {
-  const [url, setUrl] = useState<string | null>(null);
+/**
+ * The pill's tap: Android's installer on the downloaded APK (it asks the person; the first time,
+ * also to let the app install), else GitHub's link, opened in the browser.
+ */
+export async function installApk(update: ApkUpdate): Promise<void> {
+  const own = update.downloaded ? await apkInstaller() : null;
+  try {
+    if (own) return await own.plugin.install({ version: update.version });
+  } catch {
+    // gone from the cache: GitHub's link below
+  }
+  window.location.assign(update.url);
+}
+
+/** In the apps, a newer APK of this one to install, else null (always null on the website). */
+export function useApkUpdate(): ApkUpdate | null {
+  const [update, setUpdate] = useState<ApkUpdate | null>(null);
   useEffect(() => {
     if (!isCapacitorApp()) return;
     let alive = true;
-    void findNewerApk().then((found) => alive && setUrl(found));
+    void findNewerApk().then((found) => alive && setUpdate(found));
     return () => {
       alive = false;
     };
   }, []);
-  return url;
+  return update;
 }
