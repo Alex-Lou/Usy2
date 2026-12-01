@@ -23,6 +23,7 @@ import { MessagesLogin } from "./MessagesLogin";
 import { NotifPrompt } from "./NotifPrompt";
 import { SearchView } from "./SearchView";
 import { Thread } from "./Thread";
+import { useTilt } from "./tilt";
 import { useConversation } from "./useConversation";
 
 const SEEK_PAGES = 10; // how far back a search result or a link may send us (10 × 30 messages)
@@ -45,6 +46,7 @@ function useMessagesLook() {
  */
 export function MessagesApp() {
   useMessagesLook();
+  useTilt(); // the glass follows the phone's tilt
   const { user, loading } = useAuth();
   if (loading) return <div className="msg-app" />;
   if (!user) return <MessagesLogin />;

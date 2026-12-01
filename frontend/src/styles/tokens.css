@@ -187,22 +187,26 @@
   --msg-danger: var(--pal-coral-400);
   --msg-veil: rgba(0, 0, 0, 0.6);
   /* The bubbles, in glass, two close tints to tell who wrote what: mine sea-glass green (hue 166),
-     the other one's lagoon (hue 188); dark at the bottom, the light rising from it. */
-  --msg-out-glass: radial-gradient(140% 110% at 65% 128%, hsla(166, 58%, 52%, 0.3), transparent 62%),
-    radial-gradient(70% 60% at 22% 18%, hsla(166, 58%, 26%, 0.26), transparent 70%),
+     the other one's lagoon (hue 188); dark at the bottom, the light rising from it. The lights
+     slide a little as the phone leans (--tilt-x / --tilt-y, -1 to 1, see features/messages/tilt.ts). */
+  --msg-out-glass: radial-gradient(140% 110% at calc(65% + var(--tilt-x, 0) * 22%) calc(128% + var(--tilt-y, 0) * 8%),
+      hsla(166, 58%, 52%, 0.3), transparent 62%),
+    radial-gradient(70% 60% at calc(22% - var(--tilt-x, 0) * 14%) calc(18% - var(--tilt-y, 0) * 12%), hsla(166, 58%, 26%, 0.26), transparent 70%),
     linear-gradient(165deg, hsl(166, 58%, 15%), hsl(166, 68%, 8%) 60%, hsl(166, 73%, 3%));
   --msg-out-glass-edge: inset 0 0 0 1px hsla(166, 90%, 80%, 0.07), inset 0 -2px 6px hsla(166, 58%, 52%, 0.14),
     0 3px 10px rgba(0, 0, 0, 0.33);
-  --msg-in-glass: radial-gradient(140% 110% at 35% 128%, hsla(188, 52%, 52%, 0.3), transparent 62%),
-    radial-gradient(70% 60% at 22% 18%, hsla(188, 52%, 26%, 0.26), transparent 70%),
+  --msg-in-glass: radial-gradient(140% 110% at calc(35% + var(--tilt-x, 0) * 22%) calc(128% + var(--tilt-y, 0) * 8%),
+      hsla(188, 52%, 52%, 0.3), transparent 62%),
+    radial-gradient(70% 60% at calc(22% - var(--tilt-x, 0) * 14%) calc(18% - var(--tilt-y, 0) * 12%), hsla(188, 52%, 26%, 0.26), transparent 70%),
     linear-gradient(165deg, hsl(188, 52%, 14%), hsl(188, 62%, 7%) 60%, hsl(188, 67%, 2%));
   --msg-in-glass-edge: inset 0 0 0 1px hsla(188, 90%, 80%, 0.07), inset 0 -2px 6px hsla(188, 52%, 52%, 0.14),
     0 3px 10px rgba(0, 0, 0, 0.33);
   /* The screen behind, very lightly: a lagoon mist at the top left, sea-glass at the bottom right,
-     a faint diagonal reflection as on a window pane. */
-  --msg-app-glass: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.025) 46%, transparent 54%),
-    radial-gradient(90% 55% at 0% 0%, hsla(188, 60%, 40%, 0.07), transparent 70%),
-    radial-gradient(90% 60% at 100% 100%, hsla(166, 60%, 40%, 0.08), transparent 70%);
+     a faint diagonal reflection as on a window pane; they drift a little as the phone leans. */
+  --msg-app-glass: linear-gradient(115deg, transparent calc(38% + var(--tilt-x, 0) * 14%), rgba(255, 255, 255, 0.025) calc(46% + var(--tilt-x, 0) * 14%),
+      transparent calc(54% + var(--tilt-x, 0) * 14%)),
+    radial-gradient(90% 55% at calc(var(--tilt-x, 0) * 14%) calc(var(--tilt-y, 0) * 10%), hsla(188, 60%, 40%, 0.07), transparent 70%),
+    radial-gradient(90% 60% at calc(100% + var(--tilt-x, 0) * 14%) calc(100% + var(--tilt-y, 0) * 10%), hsla(166, 60%, 40%, 0.08), transparent 70%);
   --msg-glass-sheen: rgba(255, 255, 255, 0.28);
   --msg-font: "Inter", system-ui, sans-serif;
 

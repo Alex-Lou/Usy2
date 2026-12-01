@@ -49,7 +49,7 @@
   max-width: 100%;
   display: flow-root; /* the time, floated right, stays inside the bubble */
 }
-/* Glass: a fine highlight along the top, fading at both ends. */
+/* Glass: a fine highlight along the top, fading at both ends; it slides as the phone leans. */
 .msg-bubble::before {
   content: "";
   position: absolute;
@@ -57,7 +57,7 @@
   left: 16px;
   right: 16px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--msg-glass-sheen), transparent);
+  background: linear-gradient(90deg, transparent, var(--msg-glass-sheen) calc(50% + var(--tilt-x, 0) * 30%), transparent);
   pointer-events: none;
 }
 .msg-bubble-media {
