@@ -27,7 +27,7 @@
 
 .msg-app {
   font-family: var(--msg-font);
-  background: var(--msg-bg);
+  background: var(--msg-app-glass), var(--msg-bg);
   color: var(--msg-text);
   height: 100dvh;
   display: flex;
@@ -42,11 +42,23 @@
 /* Bubbles: theirs on the left in graphite, mine on the right in warm umber;
    the corner on the sender's side tightens on the last one of a run. */
 .msg-bubble {
+  position: relative;
   border-radius: 16px;
   padding: 7px 10px 6px;
   line-height: 1.4;
   max-width: 100%;
   display: flow-root; /* the time, floated right, stays inside the bubble */
+}
+/* Glass: a fine highlight along the top, fading at both ends; it slides as the phone leans. */
+.msg-bubble::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--msg-glass-sheen) calc(50% + var(--tilt-x, 0) * 30%), transparent);
+  pointer-events: none;
 }
 .msg-bubble-media {
   padding: 3px 3px 5px;
@@ -56,11 +68,13 @@
   margin-right: 6px;
 }
 .msg-in .msg-bubble {
-  background: var(--msg-in);
+  background: var(--msg-in-glass), var(--msg-in);
+  box-shadow: var(--msg-in-glass-edge);
   color: var(--msg-text);
 }
 .msg-out .msg-bubble {
-  background: var(--msg-out);
+  background: var(--msg-out-glass), var(--msg-out);
+  box-shadow: var(--msg-out-glass-edge);
   color: var(--msg-out-text);
 }
 .msg-in.msg-tail .msg-bubble {

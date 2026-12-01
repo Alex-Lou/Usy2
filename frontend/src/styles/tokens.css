@@ -46,6 +46,13 @@
   --pal-teal-600: #22808c;
   --pal-teal-800: #1b3c43;
   --pal-teal-950: #06181b;
+  /* Dark emerald glass (the call buttons of Messages' bar) */
+  --pal-emerald-200: #d9fff0;
+  --pal-emerald-300: #7dffc4;
+  --pal-emerald-400: #2bd48c;
+  --pal-emerald-700: #0f6b47;
+  --pal-emerald-900: #04241a;
+  --pal-emerald-990: #010604;
   --pal-steel-400: #6f8fb0;
   --pal-coral-300: #f59ba0;
   --pal-coral-400: #e5666d;
@@ -179,6 +186,29 @@
   --msg-on-accent: var(--pal-teal-950);
   --msg-danger: var(--pal-coral-400);
   --msg-veil: rgba(0, 0, 0, 0.6);
+  /* The bubbles, in glass, one shared sea-water tint, barely apart to tell who wrote what: mine a
+     hair greener (hue 172), the other one's a hair bluer (hue 182); dark at the bottom, the light
+     rising from it. The lights slide a little as the phone leans (--tilt-x / --tilt-y, -1 to 1,
+     see features/messages/tilt.ts). */
+  --msg-out-glass: radial-gradient(140% 110% at calc(65% + var(--tilt-x, 0) * 22%) calc(128% + var(--tilt-y, 0) * 8%),
+      hsla(172, 55%, 52%, 0.3), transparent 62%),
+    radial-gradient(70% 60% at calc(22% - var(--tilt-x, 0) * 14%) calc(18% - var(--tilt-y, 0) * 12%), hsla(172, 55%, 26%, 0.26), transparent 70%),
+    linear-gradient(165deg, hsl(172, 55%, 14%), hsl(172, 65%, 7%) 60%, hsl(172, 70%, 3%));
+  --msg-out-glass-edge: inset 0 0 0 1px hsla(172, 90%, 80%, 0.07), inset 0 -2px 6px hsla(172, 55%, 52%, 0.14),
+    0 3px 10px rgba(0, 0, 0, 0.33);
+  --msg-in-glass: radial-gradient(140% 110% at calc(35% + var(--tilt-x, 0) * 22%) calc(128% + var(--tilt-y, 0) * 8%),
+      hsla(182, 55%, 52%, 0.3), transparent 62%),
+    radial-gradient(70% 60% at calc(22% - var(--tilt-x, 0) * 14%) calc(18% - var(--tilt-y, 0) * 12%), hsla(182, 55%, 26%, 0.26), transparent 70%),
+    linear-gradient(165deg, hsl(182, 55%, 14%), hsl(182, 65%, 7%) 60%, hsl(182, 70%, 3%));
+  --msg-in-glass-edge: inset 0 0 0 1px hsla(182, 90%, 80%, 0.07), inset 0 -2px 6px hsla(182, 55%, 52%, 0.14),
+    0 3px 10px rgba(0, 0, 0, 0.33);
+  /* The screen behind, very lightly: a lagoon mist at the top left, sea-glass at the bottom right,
+     a faint diagonal reflection as on a window pane; they drift a little as the phone leans. */
+  --msg-app-glass: linear-gradient(115deg, transparent calc(38% + var(--tilt-x, 0) * 14%), rgba(255, 255, 255, 0.025) calc(46% + var(--tilt-x, 0) * 14%),
+      transparent calc(54% + var(--tilt-x, 0) * 14%)),
+    radial-gradient(90% 55% at calc(var(--tilt-x, 0) * 14%) calc(var(--tilt-y, 0) * 10%), hsla(188, 60%, 40%, 0.07), transparent 70%),
+    radial-gradient(90% 60% at calc(100% + var(--tilt-x, 0) * 14%) calc(100% + var(--tilt-y, 0) * 10%), hsla(166, 60%, 40%, 0.08), transparent 70%);
+  --msg-glass-sheen: rgba(255, 255, 255, 0.28);
   --msg-font: "Inter", system-ui, sans-serif;
 
   /* 📞 Calls (features/calls): glass buttons, glossy paws (accept / decline), the call screen */
@@ -207,4 +237,13 @@
   --call-video-top: rgba(0, 0, 0, 0.55);
   --call-video-bottom: rgba(0, 0, 0, 0.6);
   --call-video-bg: var(--pal-black);
+  /* The bar's call buttons: a paw of dark emerald glass, lit from inside (black at the edge, emerald at heart) */
+  --call-stone-edge: var(--pal-emerald-990);
+  --call-stone-deep: var(--pal-emerald-900);
+  --call-stone-heart: var(--pal-emerald-700);
+  --call-stone-light: var(--pal-emerald-400);
+  --call-stone-rim: var(--pal-emerald-300);
+  --call-stone-ink: var(--pal-emerald-200);
+  --call-stone-shadow: rgba(0, 0, 0, 0.6);
+  --call-stone-ink-glow: rgba(43, 212, 140, 0.4);
 }
