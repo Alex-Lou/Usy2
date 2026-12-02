@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useCloseOnBack } from "../../hooks/useCloseOnBack";
 import { getAssetUrl } from "../../lib/api/blobCache";
 import { Icon } from "../ui/Icon";
 
@@ -36,6 +37,7 @@ async function prepare(assetId: number): Promise<string> {
  * kept, however long the slideshow. The screen stays on while it plays.
  */
 export function Slideshow({ slides, title, onClose }: { slides: Slide[]; title: string; onClose: () => void }) {
+  useCloseOnBack(true, onClose); // the back button closes it too
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [fast, setFast] = useState(false);

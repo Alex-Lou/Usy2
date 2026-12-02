@@ -4,13 +4,14 @@ import { useAuth } from "../../features/auth/useAuth";
 import { downloadAsset } from "../../features/chat/attachments";
 import { HiddenNotesPanel, PawLayer, useHiddenNotes } from "../../features/hidden/HiddenNotes";
 import { setProfilePhoto } from "../../features/profile/api";
+import { useCloseOnBack } from "../../hooks/useCloseOnBack";
 import type { Asset } from "../../lib/api/assets";
 import { AssetImage } from "../AssetImage";
 import { Icon } from "../ui/Icon";
 
 /**
  * Full-screen photo/GIF viewer (chat, feed, profile) with a download button and
- * "use as my profile photo / cover". Esc or tap outside closes.
+ * "use as my profile photo / cover". Esc, a tap outside or the back button closes.
  * `badge`: drawn over the photo's bottom-right corner (e.g. the companion on an avatar).
  * `hiddenNotes`: a post's photo, where a 🐾 note can be hidden or found.
  * `gallery`: one photo of several (a post's carousel): « 2/5 », arrows, a finger sliding sideways
@@ -31,6 +32,7 @@ export function ImageViewer({
   gallery?: { index: number; count: number; onGo: (index: number) => void };
 }) {
   const hidden = useHiddenNotes(asset.id, hiddenNotes);
+  useCloseOnBack(true, onClose);
   const { refreshUser } = useAuth();
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
