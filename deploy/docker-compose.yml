@@ -101,9 +101,7 @@ services:
       - --realm=${DOMAIN}
       - --min-port=49160
       - --max-port=49200
-      - --no-cli
-      - --no-tls
-      - --no-dtls
+      - --no-tls # pas de certificat : ni TLS ni DTLS (la console --cli reste fermée, par défaut)
       - --no-multicast-peers
       # Jamais vers le réseau du serveur lui-même ou des réseaux privés : seulement entre téléphones.
       - --denied-peer-ip=0.0.0.0-0.255.255.255
