@@ -19,8 +19,10 @@ import { useCall } from "../calls/useCall";
 import { Composer } from "./Composer";
 import { MsgIcon } from "./icons";
 import { InfoView } from "./InfoView";
+import { useMessageColors } from "./messageColors";
 import { MessagesLogin } from "./MessagesLogin";
 import { NotifPrompt } from "./NotifPrompt";
+import { OptionsView } from "./OptionsView";
 import { SearchView } from "./SearchView";
 import { Thread } from "./Thread";
 import { useTilt } from "./tilt";
@@ -95,6 +97,7 @@ function ConversationScreen() {
   const chat = useConversation(user?.id);
   const call = useCall({ messages: chat.messages, myId: user?.id, onCallSignal: chat.onCallSignal, callSignal: chat.callSignal });
   const newVersion = useNewVersion();
+  const colors = useMessageColors(user?.id); // my own colours, chosen in Options
   const newApk = useApkUpdate(); // MemoChat only: a new app to install
   const live = useLiveUpdate(); // MemoChat only: new screens downloaded
   const [partner, setPartner] = useState<Profile | null>(null);
@@ -191,6 +194,14 @@ function ConversationScreen() {
       </div>
     );
   }
+  if (view === "options") {
+    return (
+      <div className="msg-app">
+        <OptionsView saved={colors.colors} onSave={colors.save} onBack={closeView} partnerName={partnerName} />
+        {callLayer}
+      </div>
+    );
+  }
   if (view === "info") {
     return (
       <div className="msg-app">
@@ -227,6 +238,9 @@ function ConversationScreen() {
         <StonePawButton label="Appel vidéo" onClick={() => void call.start(true)}><MsgIcon name="video" size={15} /></StonePawButton>
         <button type="button" onClick={() => setParams({ v: "search" })} aria-label="Rechercher" className="grid h-10 w-10 place-items-center rounded-full press">
           <Icon name="search" size={21} />
+        </button>
+        <button type="button" onClick={() => setParams({ v: "options" })} aria-label="Options" className="-ml-1.5 grid h-10 w-8 place-items-center rounded-full press">
+          <MsgIcon name="dots" size={21} strokeWidth={3.2} />
         </button>
         </div>
       </header>
