@@ -100,28 +100,10 @@ function ConversationScreen() {
   const [partner, setPartner] = useState<Profile | null>(null);
   const [viewing, setViewing] = useState<{ photos: Asset[]; index: number } | null>(null);
   useEffect(() => setViewing(null), [view]); // a photo opened from Infos closes with it (back)
-  // A photo opens as one more step over the conversation or Infos (?photo): the phone's back
-  // button closes it and stays where it was opened, like its ✕.
-  const photoOpen = params.has("photo");
-  const openPhotos = (photos: Asset[], index: number) => {
-    setViewing({ photos, index });
-    setParams((p) => {
-      p.set("photo", "1");
-      return p;
-    });
-  };
-  const leavingPhoto = useRef(false); // its ✕ also taps the backdrop, which closes too: one step back only
-  const closePhoto = () => {
-    if (!photoOpen || (window.history.state?.idx ?? 0) === 0) return setViewing(null);
-    if (leavingPhoto.current) return;
-    leavingPhoto.current = true;
-    navigate(-1);
-  };
-  useEffect(() => {
-    if (photoOpen) return;
-    leavingPhoto.current = false;
-    setViewing(null); // back: the step is gone, the photo too
-  }, [photoOpen]);
+  // The viewer is one more step over the conversation or Infos: the phone's back button closes
+  // it and stays where it was opened (see useCloseOnBack in ImageViewer).
+  const openPhotos = (photos: Asset[], index: number) => setViewing({ photos, index });
+  const closePhoto = () => setViewing(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

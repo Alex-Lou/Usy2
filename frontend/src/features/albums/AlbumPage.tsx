@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { AssetImage } from "../../components/AssetImage";
 import { FramingEditor } from "../../components/photo/FramingEditor";
 import { Slideshow } from "../../components/photo/Slideshow";
+import { useCloseOnBack } from "../../hooks/useCloseOnBack";
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
 import { Input } from "../../components/ui/Input";
@@ -44,6 +45,7 @@ export function AlbumPage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [lightbox, setLightbox] = useState<number | null>(null);
+  useCloseOnBack(lightbox !== null, () => setLightbox(null)); // the back button closes the photo too
   const [framingPhoto, setFramingPhoto] = useState<Photo | null>(null); // cover being framed
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMessage, setProfileMessage] = useState<string | null>(null);
