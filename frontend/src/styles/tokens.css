@@ -182,47 +182,10 @@
   --msg-in: var(--pal-slate-850);
   --msg-out: var(--pal-teal-800);
   --msg-out-text: var(--pal-fog-50);
-  --msg-accent: var(--pal-teal-400);
   --msg-on-accent: var(--pal-teal-950);
   --msg-danger: var(--pal-coral-400);
   --msg-veil: rgba(0, 0, 0, 0.6);
-  /* The bubbles, in glass, one shared sea-water tint, barely apart to tell who wrote what: mine a
-     hair greener (hue 172), the other one's a hair bluer (hue 182); dark at the bottom, the light
-     rising from it. The lights slide a little as the phone leans (--tilt-x / --tilt-y, -1 to 1,
-     see features/messages/tilt.ts). */
-  --msg-out-glass: radial-gradient(140% 110% at calc(65% + var(--tilt-x, 0) * 22%) calc(128% + var(--tilt-y, 0) * 8%),
-      hsla(172, 55%, 52%, 0.3), transparent 62%),
-    radial-gradient(70% 60% at calc(22% - var(--tilt-x, 0) * 14%) calc(18% - var(--tilt-y, 0) * 12%), hsla(172, 55%, 26%, 0.26), transparent 70%),
-    linear-gradient(165deg, hsl(172, 55%, 14%), hsl(172, 65%, 7%) 60%, hsl(172, 70%, 3%));
-  --msg-out-glass-edge: inset 0 0 0 1px hsla(172, 90%, 80%, 0.07), inset 0 -2px 6px hsla(172, 55%, 52%, 0.14),
-    0 3px 10px rgba(0, 0, 0, 0.33);
-  --msg-in-glass: radial-gradient(140% 110% at calc(35% + var(--tilt-x, 0) * 22%) calc(128% + var(--tilt-y, 0) * 8%),
-      hsla(182, 55%, 52%, 0.3), transparent 62%),
-    radial-gradient(70% 60% at calc(22% - var(--tilt-x, 0) * 14%) calc(18% - var(--tilt-y, 0) * 12%), hsla(182, 55%, 26%, 0.26), transparent 70%),
-    linear-gradient(165deg, hsl(182, 55%, 14%), hsl(182, 65%, 7%) 60%, hsl(182, 70%, 3%));
-  --msg-in-glass-edge: inset 0 0 0 1px hsla(182, 90%, 80%, 0.07), inset 0 -2px 6px hsla(182, 55%, 52%, 0.14),
-    0 3px 10px rgba(0, 0, 0, 0.33);
-  /* The screen behind, very lightly: a lagoon mist at the top left, sea-glass at the bottom right,
-     a faint diagonal reflection as on a window pane; they drift a little as the phone leans. */
-  --msg-app-glass: linear-gradient(115deg, transparent calc(38% + var(--tilt-x, 0) * 14%), rgba(255, 255, 255, 0.025) calc(46% + var(--tilt-x, 0) * 14%),
-      transparent calc(54% + var(--tilt-x, 0) * 14%)),
-    radial-gradient(90% 55% at calc(var(--tilt-x, 0) * 14%) calc(var(--tilt-y, 0) * 10%), hsla(188, 60%, 40%, 0.07), transparent 70%),
-    radial-gradient(90% 60% at calc(100% + var(--tilt-x, 0) * 14%) calc(100% + var(--tilt-y, 0) * 10%), hsla(166, 60%, 40%, 0.08), transparent 70%);
   --msg-glass-sheen: rgba(255, 255, 255, 0.28);
-  /* The rest of Messages in the same glass: fields, tiles, buttons and sheets in a lighter sea
-     water halfway between both bubbles (hue 177), see-through over the screen behind... */
-  --msg-glass: radial-gradient(130% 120% at calc(50% + var(--tilt-x, 0) * 22%) calc(135% + var(--tilt-y, 0) * 8%),
-      hsla(177, 55%, 50%, 0.14), transparent 60%),
-    linear-gradient(165deg, hsla(177, 40%, 18%, 0.5), hsla(177, 50%, 9%, 0.5) 60%, hsla(177, 55%, 5%, 0.55));
-  --msg-glass-line: hsla(177, 70%, 75%, 0.09);
-  --msg-glass-edge: inset 0 1px 0 hsla(177, 90%, 85%, 0.07), inset 0 -2px 6px hsla(177, 55%, 52%, 0.1);
-  /* ...and what one presses to act (send, the chosen tab, a ticked mark) in the dark emerald glass
-     stone of the call paws, its light rising from below. */
-  --msg-gem: radial-gradient(90% 70% at calc(50% + var(--tilt-x, 0) * 20%) 108%, color-mix(in srgb, var(--pal-emerald-400) 55%, transparent), transparent 70%),
-    radial-gradient(120% 120% at 50% 35%, var(--pal-emerald-700), var(--pal-emerald-900) 60%, var(--pal-emerald-990));
-  --msg-gem-edge: inset 0 0 0 1px color-mix(in srgb, var(--pal-emerald-300) 22%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--pal-emerald-200) 30%, transparent), 0 4px 12px rgba(0, 0, 0, 0.45);
-  --msg-on-gem: var(--pal-emerald-200);
   --msg-font: "Inter", system-ui, sans-serif;
 
   /* 📞 Calls (features/calls): glass buttons, glossy paws (accept / decline), the call screen */
@@ -251,13 +214,95 @@
   --call-video-top: rgba(0, 0, 0, 0.55);
   --call-video-bottom: rgba(0, 0, 0, 0.6);
   --call-video-bg: var(--pal-black);
-  /* The bar's call buttons: a paw of dark emerald glass, lit from inside (black at the edge, emerald at heart) */
-  --call-stone-edge: var(--pal-emerald-990);
-  --call-stone-deep: var(--pal-emerald-900);
-  --call-stone-heart: var(--pal-emerald-700);
-  --call-stone-light: var(--pal-emerald-400);
-  --call-stone-rim: var(--pal-emerald-300);
-  --call-stone-ink: var(--pal-emerald-200);
   --call-stone-shadow: rgba(0, 0, 0, 0.6);
-  --call-stone-ink-glow: rgba(43, 212, 140, 0.4);
+}
+
+/* 🎨 MemoChat's colours, each person's own (Options, see features/messages/messageColors.ts): three
+   hues with their strength (1: full, 0: grey): the stone (buttons, paws), the glass (bubbles,
+   fields, the screen) and the glow inside the glass. Set on the page while MemoChat is open, and
+   on a .msg-colors sample to show other ones (a palette, a handle of the wheel). Default: the emerald. */
+:root {
+  --msg-hue-stone: 156;
+  --msg-sat-stone: 1;
+  --msg-hue-glass: 177;
+  --msg-sat-glass: 1;
+  --msg-hue-glow: 177;
+  --msg-sat-glow: 1;
+}
+:root,
+.msg-colors {
+  /* The stone, from its light to its black edge (the emerald: #d9fff0 #7dffc4 #2bd48c #0f6b47 #04241a #010604). */
+  --msg-stone-200: hsl(var(--msg-hue-stone) calc(100% * var(--msg-sat-stone)) 92.5%);
+  --msg-stone-300: hsl(calc(var(--msg-hue-stone) - 3.2) calc(100% * var(--msg-sat-stone)) 74.5%);
+  --msg-stone-400: hsl(calc(var(--msg-hue-stone) - 1.6) calc(66.3% * var(--msg-sat-stone)) 50%);
+  --msg-stone-700: hsl(calc(var(--msg-hue-stone) + 0.5) calc(75.4% * var(--msg-sat-stone)) 23.9%);
+  --msg-stone-900: hsl(calc(var(--msg-hue-stone) + 5.3) calc(80% * var(--msg-sat-stone)) 7.8%);
+  --msg-stone-990: hsl(var(--msg-hue-stone) calc(71.4% * var(--msg-sat-stone)) 1.4%);
+  /* Links, ticks, highlights: the glass, brighter (the emerald's: #3fb6c4). */
+  --msg-accent: hsl(calc(var(--msg-hue-glass) + 9.4) calc(52.4% * var(--msg-sat-glass)) 50.8%);
+  /* The bubbles, in glass, one shared tint barely apart to tell who wrote what: mine a hair
+     towards green (glass - 5), the other one's a hair towards blue (glass + 5); dark at the
+     bottom, the glow rising from it. The lights slide a little as the phone leans (--tilt-x /
+     --tilt-y, -1 to 1, see features/messages/tilt.ts). */
+  --msg-out-glass: radial-gradient(140% 110% at calc(65% + var(--tilt-x, 0) * 22%) calc(128% + var(--tilt-y, 0) * 8%),
+      hsl(calc(var(--msg-hue-glow) - 5) calc(55% * var(--msg-sat-glow)) 52% / 0.3), transparent 62%),
+    radial-gradient(70% 60% at calc(22% - var(--tilt-x, 0) * 14%) calc(18% - var(--tilt-y, 0) * 12%),
+      hsl(calc(var(--msg-hue-glass) - 5) calc(55% * var(--msg-sat-glass)) 26% / 0.26), transparent 70%),
+    linear-gradient(165deg, hsl(calc(var(--msg-hue-glass) - 5) calc(55% * var(--msg-sat-glass)) 14%),
+      hsl(calc(var(--msg-hue-glass) - 5) calc(65% * var(--msg-sat-glass)) 7%) 60%,
+      hsl(calc(var(--msg-hue-glass) - 5) calc(70% * var(--msg-sat-glass)) 3%));
+  --msg-out-glass-edge: inset 0 0 0 1px hsl(calc(var(--msg-hue-glass) - 5) calc(90% * var(--msg-sat-glass)) 80% / 0.07),
+    inset 0 -2px 6px hsl(calc(var(--msg-hue-glow) - 5) calc(55% * var(--msg-sat-glow)) 52% / 0.14), 0 3px 10px rgba(0, 0, 0, 0.33);
+  --msg-in-glass: radial-gradient(140% 110% at calc(35% + var(--tilt-x, 0) * 22%) calc(128% + var(--tilt-y, 0) * 8%),
+      hsl(calc(var(--msg-hue-glow) + 5) calc(55% * var(--msg-sat-glow)) 52% / 0.3), transparent 62%),
+    radial-gradient(70% 60% at calc(22% - var(--tilt-x, 0) * 14%) calc(18% - var(--tilt-y, 0) * 12%),
+      hsl(calc(var(--msg-hue-glass) + 5) calc(55% * var(--msg-sat-glass)) 26% / 0.26), transparent 70%),
+    linear-gradient(165deg, hsl(calc(var(--msg-hue-glass) + 5) calc(55% * var(--msg-sat-glass)) 14%),
+      hsl(calc(var(--msg-hue-glass) + 5) calc(65% * var(--msg-sat-glass)) 7%) 60%,
+      hsl(calc(var(--msg-hue-glass) + 5) calc(70% * var(--msg-sat-glass)) 2%));
+  --msg-in-glass-edge: inset 0 0 0 1px hsl(calc(var(--msg-hue-glass) + 5) calc(90% * var(--msg-sat-glass)) 80% / 0.07),
+    inset 0 -2px 6px hsl(calc(var(--msg-hue-glow) + 5) calc(55% * var(--msg-sat-glow)) 52% / 0.14), 0 3px 10px rgba(0, 0, 0, 0.33);
+  /* The screen behind, very lightly: a mist of the glass at the top left, of the glow at the
+     bottom right, a faint diagonal reflection as on a window pane; they drift as the phone leans. */
+  --msg-app-glass: linear-gradient(115deg, transparent calc(38% + var(--tilt-x, 0) * 14%), rgba(255, 255, 255, 0.025) calc(46% + var(--tilt-x, 0) * 14%),
+      transparent calc(54% + var(--tilt-x, 0) * 14%)),
+    radial-gradient(90% 55% at calc(var(--tilt-x, 0) * 14%) calc(var(--tilt-y, 0) * 10%),
+      hsl(calc(var(--msg-hue-glass) + 11) calc(60% * var(--msg-sat-glass)) 40% / 0.07), transparent 70%),
+    radial-gradient(90% 60% at calc(100% + var(--tilt-x, 0) * 14%) calc(100% + var(--tilt-y, 0) * 10%),
+      hsl(calc(var(--msg-hue-glow) - 11) calc(60% * var(--msg-sat-glow)) 40% / 0.08), transparent 70%);
+  /* The rest of MemoChat in the same glass: fields, tiles, buttons and sheets, see-through over
+     the screen behind... */
+  --msg-glass: radial-gradient(130% 120% at calc(50% + var(--tilt-x, 0) * 22%) calc(135% + var(--tilt-y, 0) * 8%),
+      hsl(var(--msg-hue-glow) calc(55% * var(--msg-sat-glow)) 50% / 0.14), transparent 60%),
+    linear-gradient(165deg, hsl(var(--msg-hue-glass) calc(40% * var(--msg-sat-glass)) 18% / 0.5),
+      hsl(var(--msg-hue-glass) calc(50% * var(--msg-sat-glass)) 9% / 0.5) 60%,
+      hsl(var(--msg-hue-glass) calc(55% * var(--msg-sat-glass)) 5% / 0.55));
+  --msg-glass-line: hsl(var(--msg-hue-glass) calc(70% * var(--msg-sat-glass)) 75% / 0.09);
+  --msg-glass-edge: inset 0 1px 0 hsl(var(--msg-hue-glass) calc(90% * var(--msg-sat-glass)) 85% / 0.07),
+    inset 0 -2px 6px hsl(var(--msg-hue-glow) calc(55% * var(--msg-sat-glow)) 52% / 0.1);
+  /* ...and what one presses to act (send, the chosen tab, a ticked mark) in the dark glass stone
+     of the call paws, its light rising from below. */
+  --msg-gem: radial-gradient(90% 70% at calc(50% + var(--tilt-x, 0) * 20%) 108%, color-mix(in srgb, var(--msg-stone-400) 55%, transparent), transparent 70%),
+    radial-gradient(120% 120% at 50% 35%, var(--msg-stone-700), var(--msg-stone-900) 60%, var(--msg-stone-990));
+  --msg-gem-edge: inset 0 0 0 1px color-mix(in srgb, var(--msg-stone-300) 22%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--msg-stone-200) 30%, transparent), 0 4px 12px rgba(0, 0, 0, 0.45);
+  --msg-on-gem: var(--msg-stone-200);
+  /* The bar's call buttons: a paw of the same stone, lit from inside (black at the edge, the colour at heart). */
+  --call-stone-edge: var(--msg-stone-990);
+  --call-stone-deep: var(--msg-stone-900);
+  --call-stone-heart: var(--msg-stone-700);
+  --call-stone-light: var(--msg-stone-400);
+  --call-stone-rim: var(--msg-stone-300);
+  --call-stone-ink: var(--msg-stone-200);
+  --call-stone-ink-glow: color-mix(in srgb, var(--msg-stone-400) 40%, transparent);
+  /* Options: the wheel to choose from (dark, softened towards the middle), and a sample's
+     colour (a handle, a palette's ring and glow). */
+  --msg-wheel: radial-gradient(circle, hsl(200 6% 20%) 0%, transparent 72%),
+    conic-gradient(hsl(0 65% 32%), hsl(30 65% 32%), hsl(60 65% 32%), hsl(90 65% 32%), hsl(120 65% 32%), hsl(150 65% 32%),
+      hsl(180 65% 32%), hsl(210 65% 32%), hsl(240 65% 32%), hsl(270 65% 32%), hsl(300 65% 32%), hsl(330 65% 32%), hsl(360 65% 32%));
+  --msg-handle: hsl(var(--msg-hue-stone) calc(70% * var(--msg-sat-stone)) 40%);
+  --msg-sample-ring: hsl(var(--msg-hue-glass) calc(45% * var(--msg-sat-glass)) 22%);
+  --msg-sample-glow: hsl(var(--msg-hue-glow) calc(60% * var(--msg-sat-glow)) 45%);
+  --msg-sample-bar: linear-gradient(90deg, hsl(var(--msg-hue-stone) calc(70% * var(--msg-sat-stone)) 24%),
+    hsl(var(--msg-hue-glass) calc(70% * var(--msg-sat-glass)) 30%), hsl(var(--msg-hue-glow) calc(70% * var(--msg-sat-glow)) 24%));
 }

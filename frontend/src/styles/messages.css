@@ -206,3 +206,83 @@
   left: auto;
   right: 14px;
 }
+
+/* Options (OptionsView): the count tiles, the palettes' stones, the wheel and its handles. Their
+   colours are those of the .msg-colors sample each one is (see tokens.css). */
+.msg-count:not(.msg-count--on) {
+  opacity: 0.75;
+}
+.msg-count--on {
+  box-shadow: var(--msg-glass-edge), 0 0 0 2px var(--msg-text);
+}
+.msg-count-bar {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--msg-sample-bar);
+  box-shadow: inset 0 0 0 1px var(--msg-glass-line);
+}
+.msg-swatch {
+  position: relative;
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--msg-gem);
+  box-shadow: inset 0 0 0 1px var(--msg-glass-line), 0 0 0 3px var(--msg-sample-ring);
+}
+.msg-swatch--on {
+  box-shadow: inset 0 0 0 1px var(--msg-glass-line), 0 0 0 3px var(--msg-sample-ring), 0 0 0 5px var(--msg-text);
+}
+.msg-swatch--custom {
+  background: var(--msg-wheel);
+  box-shadow: none;
+}
+.msg-swatch--custom.msg-swatch--on {
+  box-shadow: 0 0 0 3px var(--msg-bg), 0 0 0 5px var(--msg-text);
+}
+.msg-swatch-glow {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--msg-sample-glow);
+  border: 2px solid var(--msg-bg);
+}
+.msg-wheel {
+  position: relative;
+  width: 208px;
+  height: 208px;
+  border-radius: 50%;
+  background: var(--msg-wheel);
+  box-shadow: inset 0 0 0 1px var(--msg-glass-line), 0 6px 18px var(--msg-veil);
+  touch-action: none; /* the finger slides a handle, not the page */
+  cursor: pointer;
+}
+.msg-wheel-handle {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--msg-handle);
+  border: 2.5px solid var(--msg-text);
+  box-shadow: 0 3px 8px var(--msg-veil);
+  color: var(--msg-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.msg-wheel-handle:focus-visible {
+  outline: 2px solid var(--msg-accent);
+  outline-offset: 2px;
+}
+.msg-wheel-dot {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--msg-handle);
+}
