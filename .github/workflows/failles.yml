@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Trivy (en clair)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
         with:
           scan-type: fs
           scan-ref: .
@@ -35,7 +35,7 @@ jobs:
           exit-code: "0"
 
       - name: Trivy (rapport)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
         with:
           scan-type: fs
           scan-ref: .

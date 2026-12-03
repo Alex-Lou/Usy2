@@ -29,16 +29,22 @@ public class LinkPreviewService {
     private final UrlSafety safety;
     private final PageFetcher fetcher;
     private final LinkPreviewRepository cache;
+    private final BadLinks badLinks;
 
-    public LinkPreviewService(UrlSafety safety, PageFetcher fetcher, LinkPreviewRepository cache) {
+    public LinkPreviewService(UrlSafety safety, PageFetcher fetcher, LinkPreviewRepository cache, BadLinks badLinks) {
         this.safety = safety;
         this.fetcher = fetcher;
         this.cache = cache;
+        this.badLinks = badLinks;
     }
 
     // No transaction here: fetching can take seconds and must not hold a DB connection.
     public LinkPreviewDto preview(String rawUrl) {
         URI uri = safety.check(rawUrl);
+        String danger = badLinks.reason(uri.toString());
+        if (danger != null) {
+            return LinkPreviewDto.dangerous(uri.toString(), danger); // never fetched
+        }
         String key = uri.toString();
         Optional<LinkPreview> cached = cache.findById(key);
         LinkPreview p = cached.filter(LinkPreviewService::isFresh)
@@ -88,6 +94,6 @@ public class LinkPreviewService {
     }
 
     private static LinkPreviewDto toDto(LinkPreview p) {
-        return new LinkPreviewDto(p.getUrl(), p.getTitle(), p.getDescription(), p.getSiteName(), p.getImage() != null);
+        return new LinkPreviewDto(p.getUrl(), p.getTitle(), p.getDescription(), p.getSiteName(), p.getImage() != null, null);
     }
 }

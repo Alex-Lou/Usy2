@@ -59,6 +59,21 @@ export function LinkPreview({
   }, [data, imageHidden, image]);
 
   if (!data) return <div ref={ref} />;
+  if (data.danger) {
+    // Known for phishing or malware (the world's lists, checked on our server): no card, a warning.
+    return (
+      <div
+        role="alert"
+        className={`rounded-token border-2 border-danger px-3 py-2 text-left text-sm ${className}`}
+        style={{ background: "color-mix(in srgb, var(--color-danger) 10%, var(--color-surface))" }}
+      >
+        <span className="block font-semibold text-danger">⚠️ Lien dangereux : ne l'ouvre pas</span>
+        <span className="block text-xs text-text-muted">
+          {domainOf(url)} · {data.danger}
+        </span>
+      </div>
+    );
+  }
   if (!data.title && !data.description) return null;
 
   const showImage = data.hasImage && !imageHidden;

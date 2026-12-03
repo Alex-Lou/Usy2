@@ -6,6 +6,8 @@ export interface LinkPreviewData {
   description: string | null;
   siteName: string | null;
   hasImage: boolean;
+  /** Why the link is known to be dangerous (phishing, malware): the page is never opened for its card. */
+  danger?: string | null;
 }
 
 // Small bounded caches, so scrolling back never refetches and memory stays flat.
