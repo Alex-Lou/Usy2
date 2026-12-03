@@ -4,7 +4,7 @@ import { isCapacitorApp } from "../../lib/native";
 import { fileLink } from "../messages/mediaApi";
 
 /** What the document picker offers (the server checks the real content). */
-export const DOCUMENT_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv";
+export const DOCUMENT_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv,.json,.md";
 
 /** What each choice of the ＋ menu opens the phone's picker on. */
 const AUDIO_EXTENSIONS = [".mp3", ".m4a", ".aac", ".wav", ".ogg", ".oga", ".opus", ".flac"];

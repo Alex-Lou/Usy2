@@ -50,6 +50,17 @@ class DocumentUploadValidatorTest {
     }
 
     @Test
+    void jsonAndMarkdownAreTextWithOurType() {
+        // Browsers often send no type or octet-stream for these: the extension decides.
+        assertThat(validator.validate(file("kit-nnote-sauvegarde.json", "application/octet-stream",
+                "{\"notes\":[]}".getBytes(StandardCharsets.UTF_8))).contentType()).isEqualTo("application/json");
+        assertThat(validator.validate(file("Recettes.MD", null, "# Crêpes".getBytes(StandardCharsets.UTF_8)))
+                .contentType()).isEqualTo("text/markdown");
+        assertThatThrownBy(() -> validator.validate(file("faux.json", "application/json", bytes('{', 0, '}'))))
+                .isInstanceOf(ContentValidationException.class);
+    }
+
+    @Test
     void disguisedOrUnsupportedFilesAreRejected() {
         // A script renamed to .pdf, an HTML page, an executable, an SVG.
         assertThatThrownBy(() -> validator.validate(file("facture.pdf", "application/pdf", "<script>".getBytes())))
