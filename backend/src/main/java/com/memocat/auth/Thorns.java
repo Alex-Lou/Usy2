@@ -1,5 +1,6 @@
 package com.memocat.auth;
 
+import com.memocat.security.TokenGate;
 import jakarta.servlet.AsyncContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -15,7 +16,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -27,6 +30,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <li>trap doors: paths that only robots looking for a weakness try (/wp-admin, /.env,
  * /phpmyadmin, anything .php…), none of them ours. Opening one is written down and bans the
  * address a week at least (see IpBans);</li>
+ * <li>an address on the world's lists of bad addresses (BadAddresses) is banned at its first try,
+ * unless the request carries a valid connection token (one of our apps, already logged in: a list's
+ * mistake must never lock us out);</li>
+ * <li>without a connection token, an address may call the API {@link #ANONYMOUS_PER_MINUTE} times
+ * a minute (logins, single-use downloads): past that, refused until the next minute. Our apps,
+ * once logged in, always carry their token: never slowed;</li>
  * <li>a banned address gets nothing, slowly: every answer waits {@link #STUCK} before it comes.
  * Waiting holds no server thread (an asynchronous answer), and at most {@link #MAX_STUCK} wait at
  * once: past that, the answer comes at once, so the thorns can never choke the app itself.</li>
@@ -38,6 +47,7 @@ public class Thorns extends OncePerRequestFilter {
 
     static final Duration STUCK = Duration.ofSeconds(20);
     static final int MAX_STUCK = 64;
+    static final int ANONYMOUS_PER_MINUTE = 60;
 
     /** First path segments only robots try. */
     static final Set<String> TRAP_SEGMENTS = Set.of(
@@ -50,7 +60,11 @@ public class Thorns extends OncePerRequestFilter {
     static final Set<String> TRAP_ENDINGS = Set.of(".php", ".asp", ".aspx", ".jsp", ".cgi", ".sql", ".bak");
 
     private final IpBans bans;
+    private final BadAddresses bad;
+    private final TokenGate tokens;
     private final Duration stuckFor;
+    /** Per public address: the minute and how many token-less API calls in it. */
+    private final Map<String, long[]> anonymous = new ConcurrentHashMap<>();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "thorns");
         t.setDaemon(true);
@@ -59,12 +73,14 @@ public class Thorns extends OncePerRequestFilter {
     private final AtomicInteger stuck = new AtomicInteger();
 
     @Autowired
-    public Thorns(IpBans bans) {
-        this(bans, STUCK);
+    public Thorns(IpBans bans, BadAddresses bad, TokenGate tokens) {
+        this(bans, bad, tokens, STUCK);
     }
 
-    Thorns(IpBans bans, Duration stuckFor) {
+    Thorns(IpBans bans, BadAddresses bad, TokenGate tokens, Duration stuckFor) {
         this.bans = bans;
+        this.bad = bad;
+        this.tokens = tokens;
         this.stuckFor = stuckFor;
     }
 
@@ -83,7 +99,35 @@ public class Thorns extends OncePerRequestFilter {
             slowly(request, response, HttpServletResponse.SC_FORBIDDEN);
             return;
         }
+        if (bad.contains(ip) && !ours(request)
+                && bans.ban(ClientInfo.from(request), "liste noire mondiale", Duration.ofDays(1), 1) != null) {
+            slowly(request, response, HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        if (path.startsWith("/api/") && request.getHeader("Authorization") == null && tooManyAnonymous(ip)) {
+            response.setStatus(429);
+            return;
+        }
         chain.doFilter(request, response);
+    }
+
+    /** The request carries a valid connection token (one of our apps). */
+    private boolean ours(HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        return header != null && header.startsWith("Bearer ") && tokens.authenticate(header.substring(7)).isPresent();
+    }
+
+    /** Over {@link #ANONYMOUS_PER_MINUTE} token-less API calls this minute (public addresses only). */
+    boolean tooManyAnonymous(String ip) {
+        if (!IpBans.isPublic(ip)) {
+            return false;
+        }
+        long minute = System.currentTimeMillis() / 60_000;
+        if (anonymous.size() > 10_000) {
+            anonymous.entrySet().removeIf(e -> e.getValue()[0] != minute);
+        }
+        long[] counter = anonymous.compute(ip, (k, c) -> c == null || c[0] != minute ? new long[] {minute, 1} : new long[] {minute, c[1] + 1});
+        return counter[1] > ANONYMOUS_PER_MINUTE;
     }
 
     static boolean isTrap(String path) {

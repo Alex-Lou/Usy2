@@ -72,7 +72,8 @@ class SecurityConsoleServiceTest {
             return journal.stream().filter(e -> e.getId() < before).limit(size).toList();
         });
         Clock clock = Clock.fixed(now, ZoneOffset.UTC);
-        console = new SecurityConsoleService(events, bans, mock(IpBans.class), throttle, users, clock);
+        console = new SecurityConsoleService(events, bans, mock(IpBans.class), throttle, users,
+                mock(com.memocat.auth.BadAddresses.class), clock);
     }
 
     @Test

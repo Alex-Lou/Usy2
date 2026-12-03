@@ -60,6 +60,8 @@ class AuthServiceTest {
     private LiveSockets liveSockets;
     @Mock
     private PushSubscriptionService pushSubscriptions;
+    @Mock
+    private IpBans ipBans;
 
     @InjectMocks
     private AuthService authService;
@@ -118,6 +120,18 @@ class AuthServiceTest {
                 .isInstanceOf(BadCredentialsException.class);
         verify(throttle).failed(Kind.LOGIN_FAILED, "alice", user, CLIENT);
         verify(throttle, never()).succeeded(any(), any(), any());
+    }
+
+    @Test
+    void aDecoyNameBansTheAddressAWeekWithTheSameAnswer() {
+        when(userRepository.findByUsername(any())).thenReturn(Optional.empty());
+
+        String decoy = catchMessage(() -> authService.login("Admin", WRONG, CLIENT));
+        String other = catchMessage(() -> authService.login("ghost", WRONG, CLIENT));
+
+        assertThat(decoy).isEqualTo(other);
+        verify(ipBans).ban(CLIENT, "compte-leurre « admin »", IpBans.TRAP_BAN, 1);
+        verify(ipBans, times(1)).ban(any(), anyString(), any(), org.mockito.ArgumentMatchers.anyInt());
     }
 
     @Test

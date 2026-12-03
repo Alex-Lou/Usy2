@@ -1,5 +1,6 @@
 package com.memocat.guard;
 
+import com.memocat.auth.BadAddresses;
 import com.memocat.auth.IpBans;
 import com.memocat.auth.LoginThrottle;
 import com.memocat.domain.IpBan;
@@ -59,21 +60,23 @@ public class SecurityConsoleService {
     private final IpBans ipBans;
     private final LoginThrottle throttle;
     private final UserRepository users;
+    private final BadAddresses bad;
     private final Clock clock;
 
     @Autowired
     public SecurityConsoleService(LoginEventRepository events, IpBanRepository bans, IpBans ipBans,
-                                  LoginThrottle throttle, UserRepository users) {
-        this(events, bans, ipBans, throttle, users, Clock.systemUTC());
+                                  LoginThrottle throttle, UserRepository users, BadAddresses bad) {
+        this(events, bans, ipBans, throttle, users, bad, Clock.systemUTC());
     }
 
     SecurityConsoleService(LoginEventRepository events, IpBanRepository bans, IpBans ipBans, LoginThrottle throttle,
-                           UserRepository users, Clock clock) {
+                           UserRepository users, BadAddresses bad, Clock clock) {
         this.events = events;
         this.bans = bans;
         this.ipBans = ipBans;
         this.throttle = throttle;
         this.users = users;
+        this.bad = bad;
         this.clock = clock;
     }
 
@@ -117,13 +120,15 @@ public class SecurityConsoleService {
         List<Gate> gates = List.of(
                 new Gate("tunnel", "Tunnel chiffré", "HTTPS forcé (TLS 1.3, HSTS 1 an) : rien ne circule en clair.",
                         "on", "actif"),
-                new Gate("trap", "Pièges", "Fausses portes que seuls les robots essaient (/wp-admin, /.env…) : "
-                        + "les ouvrir, c'est être banni 7 jours.", "on",
+                new Gate("trap", "Pièges", "Fausses portes que seuls les robots essaient (/wp-admin, /.env…) et "
+                        + "comptes-leurres (« admin », « root »…) : y toucher, c'est être banni 7 jours.", "on",
                         month.getOrDefault(Kind.TRAP, 0L) + " déclenché" + plural(month.getOrDefault(Kind.TRAP, 0L))
                                 + " (30 j)"),
-                new Gate("sentinel", "Sentinelle d'adresses", "10 échecs en 1 h depuis une adresse : bannie 1 jour, "
-                        + "puis 7, puis 30 ; chacune de ses demandes attend 20 s pour rien.",
-                        bannedIps > 0 ? "warn" : "on", bannedIps + " bannie" + plural(bannedIps)),
+                new Gate("sentinel", "Sentinelle d'adresses", "Listes noires mondiales (botnets, Spamhaus, abuse.ch) "
+                        + "mises à jour chaque jour, ou 10 échecs en 1 h : bannie 1 jour, puis 7, puis 30 ; chacune de ses "
+                        + "demandes attend 20 s pour rien. Plus de 60 appels sans jeton par minute : freinée.",
+                        bannedIps > 0 ? "warn" : "on", bannedIps + " bannie" + plural(bannedIps)
+                        + (bad.size() > 0 ? " · " + bad.size() + " plages sur liste noire" : "")),
                 new Gate("lock", "Verrou qui s'aggrave", "5 échecs : 15 min · 10 : 1 h · 15 et plus : 24 h. "
                         + "Même un nom inexistant se verrouille : rien n'est révélé.",
                         locked.isEmpty() ? "on" : "warn",
