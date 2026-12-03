@@ -14,7 +14,9 @@ import { emitToast } from "./liveToast";
 import { refreshUnread } from "../chat/unread";
 import { createNotifClient, isLooking, markActive, reportPresence } from "./notifClient";
 import { isCapacitorApp } from "../../lib/native";
-import { ensureNativePush, onNativeNotificationTap } from "./nativePush";
+import { handToChat } from "../feed/sharedContent";
+import { listenForShares } from "../messages/shareInbox";
+import { ensureNativePush, onNativeNotificationTap, onNativeOpen } from "./nativePush";
 import { ensurePushSubscription } from "./push";
 import { showSystemNotification } from "./systemNotify";
 
@@ -55,7 +57,17 @@ export function NotificationsListener() {
     };
     if (isCapacitorApp()) {
       void ensureNativePush();
-      return onNativeNotificationTap(open);
+      // A notification tapped, a call answered from its notification, something shared to MemoChat
+      // (into the conversation's input box, nothing sent).
+      const stops = [
+        onNativeNotificationTap(open),
+        onNativeOpen(open),
+        listenForShares((content) => {
+          handToChat(content);
+          open("/messages");
+        }),
+      ];
+      return () => stops.forEach((stop) => stop());
     }
     void ensurePushSubscription();
     if (!("serviceWorker" in navigator)) return;

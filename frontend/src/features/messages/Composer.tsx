@@ -4,7 +4,7 @@ import { isSendKey, useAutoGrow } from "../../components/rich/useRichInput";
 import { Icon } from "../../components/ui/Icon";
 import { uploadAudio, type Asset } from "../../lib/api/assets";
 import { AUDIO_ACCEPT, checkFile, DOCUMENT_ACCEPT, PDF_ACCEPT, uploadAttachment, VIDEO_ACCEPT } from "../chat/attachments";
-import { takeForChat } from "../feed/sharedContent";
+import { onHandedToChat, takeForChat } from "../feed/sharedContent";
 import { quoteText } from "../chat/Quote";
 import type { Message } from "../chat/types";
 import { canRecordVoice, formatDuration, MAX_VOICE_SECONDS, useVoiceRecorder } from "../chat/useVoiceRecorder";
@@ -46,6 +46,8 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
   const [gifs, setGifs] = useState(false);
   const [pending, setPending] = useState<Pending[]>([]);
   const pendingKey = useRef(0);
+  const pendingNow = useRef(pending); // (read by a share arriving while the box is open)
+  pendingNow.current = pending;
   const [sending, setSending] = useState(false);
   const [progress, setProgress] = useState<string | null>(null); // « 2/5 » while several files go up
   const [error, setError] = useState<string | null>(null);
@@ -85,13 +87,20 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
   }, [pending]);
   useEffect(() => () => previews.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
-  // Content shared from another app, sent here from the feed's "post or message?" choice (once, on arrival).
+  // Content shared from another app (the feed's "post or message?" choice, or MemoChat's « Partager »,
+  // also while open): in the box, nothing sent.
   useEffect(() => {
-    const shared = takeForChat();
-    if (!shared) return;
-    if (shared.text) setText(shared.text);
-    if (shared.file) pick([shared.file]);
-  }, []);
+    const take = () => {
+      const shared = takeForChat();
+      if (!shared) return;
+      if (shared.text) setText((t) => (t ? `${t}\n${shared.text}` : shared.text));
+      const files = shared.files ?? (shared.file ? [shared.file] : []);
+      if (files.length) pick(files);
+      if (shared.refused?.length) setError(`Trop lourd pour être envoyé (max 50 Mo) : ${shared.refused.join(", ")}`);
+    };
+    take();
+    return onHandedToChat(take);
+  }, []); // (pick reads the strip through a ref)
 
   const voice = useVoiceRecorder((recording) => void run(async () => onSend("", [await uploadAudio(recording)]), "Envoi du vocal impossible, réessaie."));
 
@@ -111,7 +120,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
   function pick(files: File[]) {
     setMenu(false);
     if (files.length === 0) return;
-    const room = MAX_FILES - pending.length;
+    const room = MAX_FILES - pendingNow.current.length;
     const problems = files.map(checkFile).filter((p): p is string => !!p);
     const ok = files.filter((f) => !checkFile(f));
     const added = ok.slice(0, Math.max(0, room));

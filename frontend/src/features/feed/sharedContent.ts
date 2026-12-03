@@ -10,6 +10,10 @@ const MAX_AGE_MS = 60 * 60_000; // an old, forgotten share is not reused
 export interface SharedContent {
   text: string;
   file: File | null;
+  /** Several at once (MemoChat's « Partager », see messages/shareInbox.ts). */
+  files?: File[];
+  /** Too heavy to be sent: only their names, to say so. */
+  refused?: string[];
 }
 
 /** Title, text and link, without repeating the link when the text already has it. */
@@ -44,11 +48,20 @@ export async function takeSharedContent(): Promise<SharedContent | null> {
   }
 }
 
-// Hand-off from the feed to the chat when "Message" is chosen (in memory: same tab, one use).
+// Hand-off to the chat's input box (in memory: same tab, one use): from the feed when "Message"
+// is chosen, or from MemoChat's « Partager », also while the conversation is open.
 let forChat: SharedContent | null = null;
+const listeners = new Set<() => void>();
 
 export function handToChat(content: SharedContent): void {
   forChat = content;
+  listeners.forEach((listener) => listener());
+}
+
+/** The input box on screen takes what arrives (see takeForChat). @return a function that stops */
+export function onHandedToChat(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
 export function takeForChat(): SharedContent | null {

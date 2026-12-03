@@ -15,11 +15,13 @@ import { getAllProfiles } from "../profile/api";
 import type { Profile } from "../profile/types";
 import { CallScreen } from "../calls/CallScreen";
 import { StonePawButton } from "../calls/CallButtons";
+import { nativeCallOver, setConversationShown, stopNativeRinging } from "../calls/callBridge";
 import { useCall } from "../calls/useCall";
 import { Composer } from "./Composer";
 import { MsgIcon } from "./icons";
 import { InfoView } from "./InfoView";
 import { useMessageColors } from "./messageColors";
+import { setSharePartner } from "./shareInbox";
 import { MessagesLogin } from "./MessagesLogin";
 import { NotifPrompt } from "./NotifPrompt";
 import { OptionsView } from "./OptionsView";
@@ -66,6 +68,40 @@ function Conversation() {
   );
 }
 
+/**
+ * The MemoChat app's own incoming calls (see calls/callBridge.ts): the phone does not ring as well
+ * while the conversation is on screen (it rings here), stops ringing once the call is shown,
+ * leaves the lock screen once there is no call, and a call answered from its notification
+ * (?call=…&answer=1) is picked up here at once.
+ */
+function useNativeCalls(call: ReturnType<typeof useCall>, loaded: boolean, answerId: number | null, forgetAnswer: () => void) {
+  useEffect(() => {
+    void setConversationShown(true);
+    return () => void setConversationShown(false);
+  }, []);
+  useEffect(() => {
+    const quiet = () => {
+      if (call.phase === "incoming" && document.visibilityState === "visible") void stopNativeRinging();
+    };
+    quiet();
+    document.addEventListener("visibilitychange", quiet);
+    return () => document.removeEventListener("visibilitychange", quiet);
+  }, [call.phase]);
+  // No call ringing or going on in the conversation any more (not merely « not on this screen »:
+  // picking up passes through that for an instant).
+  const noCall = loaded && !call.call;
+  useEffect(() => {
+    if (noCall) void nativeCallOver();
+  }, [noCall]);
+  const answered = useRef<number | null>(null);
+  useEffect(() => {
+    if (!answerId || call.phase !== "incoming" || call.call?.id !== answerId || answered.current === answerId) return;
+    answered.current = answerId;
+    forgetAnswer();
+    void call.accept();
+  }, [answerId, call, forgetAnswer]);
+}
+
 function ConversationScreen() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -98,6 +134,12 @@ function ConversationScreen() {
   const call = useCall({ messages: chat.messages, myId: user?.id, onCallSignal: chat.onCallSignal, callSignal: chat.callSignal });
   const newVersion = useNewVersion();
   const colors = useMessageColors(user?.id); // my own colours, chosen in Options
+  useNativeCalls(call, chat.loaded, params.get("answer") === "1" ? Number(params.get("call")) || null : null,
+    () => setParams((p) => {
+      p.delete("call");
+      p.delete("answer");
+      return p;
+    }, { replace: true }));
   const newApk = useApkUpdate(); // MemoChat only: a new app to install
   const live = useLiveUpdate(); // MemoChat only: new screens downloaded
   const [partner, setPartner] = useState<Profile | null>(null);
@@ -117,6 +159,10 @@ function ConversationScreen() {
   useEffect(() => {
     getAllProfiles().then((all) => setPartner(all.find((p) => p.userId !== user?.id) ?? null)).catch(() => {});
   }, [user?.id]);
+  // In MemoChat: the other one first in Android's share sheet, with their photo.
+  useEffect(() => {
+    if (partner) void setSharePartner(partner.displayName, partner.avatarAssetId);
+  }, [partner]);
 
   // Pinned to the newest message while photos load and the keyboard opens, unless scrolled up.
   useEffect(() => {
