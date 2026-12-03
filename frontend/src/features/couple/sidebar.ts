@@ -41,12 +41,16 @@ function fingerprint(w: Widget): string {
 export const commonKey = (w: Widget) => `c:${fingerprint(w)}`;
 export const linkedKey = (ownerId: number, w: Widget) => `l:${ownerId}:${fingerprint(w)}`;
 
+/** No « SVG animé » (animals, scenes, animated marks) in the side menu, nor offered for it. */
+const shown = (w: Widget) => w.type !== "svg";
+
 /** Everything the side menu can show: the common widgets (their copies of a linked one aside), then the profiles'. */
 export function sidebarItems(shared: SharedWidgets, myId: number | undefined): SidebarItem[] {
-  const linked = shared.linked ?? [];
-  const isCopy = copiesOfLinked(linked);
+  const linked = (shared.linked ?? []).filter((l) => shown(l.widget));
+  const isCopy = copiesOfLinked(shared.linked ?? []);
   return [
-    ...shared.widgets.flatMap((widget, index): SidebarItem[] => (isCopy(widget) ? [] : [{ key: commonKey(widget), widget, source: "common", index }])),
+    ...shared.widgets.flatMap((widget, index): SidebarItem[] =>
+      isCopy(widget) || !shown(widget) ? [] : [{ key: commonKey(widget), widget, source: "common", index }]),
     ...linked.map((l): SidebarItem => ({
       key: linkedKey(l.ownerId, l.widget),
       widget: l.widget,
