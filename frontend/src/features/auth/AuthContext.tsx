@@ -8,12 +8,24 @@ import {
 } from "react";
 import { apiRequest, clearToken, getToken, setToken } from "../../lib/api/client";
 import { unsubscribeThisDevice } from "../notifications/push";
-import { fetchMe, login as loginRequest, type User } from "./api";
+import {
+  adoptDevice,
+  fetchMe,
+  isPending,
+  login as loginRequest,
+  type LoginResponse,
+  type PendingLogin,
+  type User,
+} from "./api";
+import { appName, deviceSecret, rememberDevice } from "./device";
 
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  /** Logged in at once on a trusted device; elsewhere, the number to show while waiting for a yes. */
+  login: (username: string, password: string) => Promise<PendingLogin | null>;
+  /** The yes came (see DeviceWait): this device is trusted from now on, and logged in. */
+  completeLogin: (response: LoginResponse, secret: string) => void;
   logout: () => void;
   updateCompanion: (species: string) => void;
   refreshUser: () => Promise<void>;
@@ -39,6 +51,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!cancelled) {
           setUser(me);
         }
+        // Logged in from before trusted devices: this device becomes one (once, quietly).
+        if (!deviceSecret()) {
+          adoptDevice(await appName())
+            .then((adopted) => {
+              rememberDevice(adopted.device);
+              setToken(adopted.token);
+            })
+            .catch(() => {
+              /* already trusted, or offline: asked again at the next start */
+            });
+        }
       } catch {
         clearToken();
       } finally {
@@ -54,7 +77,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
-    const response = await loginRequest(username, password);
+    const response = await loginRequest(username, password, deviceSecret(), await appName());
+    if (isPending(response)) return response;
+    setToken(response.token);
+    setUser(response.user);
+    return null;
+  }, []);
+
+  const completeLogin = useCallback((response: LoginResponse, secret: string) => {
+    rememberDevice(secret);
     setToken(response.token);
     setUser(response.user);
   }, []);
@@ -82,8 +113,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, login, logout, updateCompanion, refreshUser }),
-    [user, loading, login, logout, updateCompanion, refreshUser],
+    () => ({ user, loading, login, completeLogin, logout, updateCompanion, refreshUser }),
+    [user, loading, login, completeLogin, logout, updateCompanion, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

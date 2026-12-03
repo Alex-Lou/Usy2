@@ -15,7 +15,10 @@ import com.memocat.guard.ConsoleDtos.Last24h;
 import com.memocat.guard.ConsoleDtos.Now;
 import com.memocat.guard.ConsoleDtos.Overview;
 import com.memocat.guard.ConsoleDtos.Stops;
+import com.memocat.domain.DeviceRequest;
+import com.memocat.repository.DeviceRequestRepository;
 import com.memocat.repository.IpBanRepository;
+import com.memocat.repository.TrustedDeviceRepository;
 import com.memocat.repository.LoginEventRepository;
 import com.memocat.repository.UserRepository;
 import com.memocat.web.ContentValidationException;
@@ -49,11 +52,16 @@ public class SecurityConsoleService {
     static final int MAX_PAGE = 100;
     static final String PEPPERED = "{pepper1}";
 
-    static final Set<Kind> SUCCESS = EnumSet.of(Kind.LOGIN_OK, Kind.PASSWORD_CHANGED, Kind.LOGOUT_ALL);
+    static final Set<Kind> SUCCESS = EnumSet.of(Kind.LOGIN_OK, Kind.PASSWORD_CHANGED, Kind.LOGOUT_ALL,
+            Kind.DEVICE_APPROVED, Kind.DEVICE_REMOVED, Kind.DEVICE_ADOPTED);
     static final Set<Kind> REFUSED = EnumSet.of(Kind.LOGIN_FAILED, Kind.UNKNOWN_USER, Kind.PASSWORD_CHANGE_FAILED);
-    static final Set<Kind> BLOCKED = EnumSet.of(Kind.LOCKED, Kind.IP_BANNED, Kind.TRAP);
-    /** Done to one of our accounts: was it us? */
-    static final Set<Kind> ACCOUNT_CHANGES = EnumSet.of(Kind.PASSWORD_CHANGED, Kind.LOGOUT_ALL);
+    static final Set<Kind> BLOCKED = EnumSet.of(Kind.LOCKED, Kind.IP_BANNED, Kind.TRAP, Kind.DEVICE_REFUSED);
+    /** Done to one of our accounts: was it us? (A new device with the right password, its yes or no, one removed.) */
+    static final Set<Kind> ACCOUNT_CHANGES = EnumSet.of(Kind.PASSWORD_CHANGED, Kind.LOGOUT_ALL,
+            Kind.DEVICE_PENDING, Kind.DEVICE_APPROVED, Kind.DEVICE_REFUSED, Kind.DEVICE_REMOVED);
+    /** The trusted devices' door (auth/Devices). */
+    static final Set<Kind> DEVICE = EnumSet.of(Kind.DEVICE_PENDING, Kind.DEVICE_APPROVED, Kind.DEVICE_REFUSED,
+            Kind.DEVICE_REMOVED, Kind.DEVICE_ADOPTED);
 
     private final LoginEventRepository events;
     private final IpBanRepository bans;
@@ -61,22 +69,28 @@ public class SecurityConsoleService {
     private final LoginThrottle throttle;
     private final UserRepository users;
     private final BadAddresses bad;
+    private final TrustedDeviceRepository trusted;
+    private final DeviceRequestRepository requests;
     private final Clock clock;
 
     @Autowired
     public SecurityConsoleService(LoginEventRepository events, IpBanRepository bans, IpBans ipBans,
-                                  LoginThrottle throttle, UserRepository users, BadAddresses bad) {
-        this(events, bans, ipBans, throttle, users, bad, Clock.systemUTC());
+                                  LoginThrottle throttle, UserRepository users, BadAddresses bad,
+                                  TrustedDeviceRepository trusted, DeviceRequestRepository requests) {
+        this(events, bans, ipBans, throttle, users, bad, trusted, requests, Clock.systemUTC());
     }
 
     SecurityConsoleService(LoginEventRepository events, IpBanRepository bans, IpBans ipBans, LoginThrottle throttle,
-                           UserRepository users, BadAddresses bad, Clock clock) {
+                           UserRepository users, BadAddresses bad, TrustedDeviceRepository trusted,
+                           DeviceRequestRepository requests, Clock clock) {
         this.events = events;
         this.bans = bans;
         this.ipBans = ipBans;
         this.throttle = throttle;
         this.users = users;
         this.bad = bad;
+        this.trusted = trusted;
+        this.requests = requests;
         this.clock = clock;
     }
 
@@ -104,6 +118,8 @@ public class SecurityConsoleService {
                 .limit(MAX_PAGE)
                 .filter(name -> throttle.lockedUntil(name, now) != null)
                 .toList();
+        long trustedDevices = trusted.count();
+        long pendingRequests = requests.countByStatusAndExpiresAtAfter(DeviceRequest.Status.PENDING, now);
         long peppered = accounts.values().stream()
                 .filter(u -> u.getPasswordHash() != null && u.getPasswordHash().startsWith(PEPPERED)).count();
 
@@ -133,14 +149,17 @@ public class SecurityConsoleService {
                         + "Même un nom inexistant se verrouille : rien n'est révélé.",
                         locked.isEmpty() ? "on" : "warn",
                         locked.isEmpty() ? "aucun nom verrouillé" : locked.size() + " verrouillé" + plural(locked.size())),
-                new Gate("device", "Appareils de confiance", "Sans appareil approuvé, même le bon mot de passe "
-                        + "n'ouvrira rien.", "off", "bientôt"),
+                new Gate("device", "Appareils de confiance", "Sur un appareil inconnu, même le bon mot de passe "
+                        + "n'ouvre rien : il faut toucher le bon nombre sur un appareil de confiance. « Ce n'est pas "
+                        + "moi » : banni 7 jours.", pendingRequests > 0 ? "warn" : "on",
+                        trustedDevices + " appareil" + plural(trustedDevices) + " de confiance"
+                                + (pendingRequests > 0 ? " · " + pendingRequests + " en attente" : "")),
                 new Gate("password", "Mots de passe poivrés", "HMAC-SHA256 avec une clé hors de la base, puis bcrypt "
                         + "(coût 12) : une base volée ne donne rien.", peppered < accounts.size() ? "warn" : "on",
                         peppered + "/" + accounts.size() + " comptes poivrés"),
                 new Gate("token", "Jeton signé", "HMAC-SHA256, valable 24 h, révocable à tout moment.", "on", "actif"));
         return new Overview(state, summary, lastEventAt, last24h, repelled30d,
-                new Now(bannedIps, locked.size(), null, null), gates);
+                new Now(bannedIps, locked.size(), trustedDevices, pendingRequests), gates);
     }
 
     @Transactional(readOnly = true)
@@ -232,7 +251,7 @@ public class SecurityConsoleService {
         if (ACCOUNT_CHANGES.contains(kind) || (kind == Kind.LOCKED && ourAccount)) {
             return "critical";
         }
-        return kind == Kind.LOGIN_OK ? "info" : "warning";
+        return kind == Kind.LOGIN_OK || kind == Kind.DEVICE_ADOPTED ? "info" : "warning";
     }
 
     static String result(Kind kind) {
@@ -243,6 +262,9 @@ public class SecurityConsoleService {
     }
 
     static String door(LoginEvent e) {
+        if (DEVICE.contains(e.getKind())) {
+            return "device";
+        }
         return switch (e.getKind()) {
             case LOCKED -> "lock";
             case TRAP -> "trap";
@@ -275,6 +297,11 @@ public class SecurityConsoleService {
         return switch (e.getKind()) {
             case PASSWORD_CHANGED -> "Mot de passe de " + who + " changé " + ago + " : c'était vous ?";
             case LOGOUT_ALL -> who + " a déconnecté tous ses appareils " + ago + " : c'était vous ?";
+            case DEVICE_PENDING -> "Un appareil inconnu a donné le bon mot de passe de " + who + " " + ago
+                    + " : c'était vous ?";
+            case DEVICE_APPROVED -> "Nouvel appareil de confiance pour " + who + " " + ago + " : c'était vous ?";
+            case DEVICE_REFUSED -> "Appareil refusé pour " + who + " " + ago + " : son mot de passe est connu, changez-le";
+            case DEVICE_REMOVED -> who + " a retiré un appareil " + ago + " : c'était vous ?";
             default -> "Le compte de " + who + " est verrouillé : quelqu'un insiste";
         };
     }

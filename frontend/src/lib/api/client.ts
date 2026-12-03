@@ -26,6 +26,8 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    /** The error's JSON body, when it had one (e.g. the login's « challenge »). */
+    public readonly data?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "ApiError";
@@ -63,15 +65,17 @@ export async function apiRequest<T>(
 
   if (!response.ok) {
     let message = response.statusText;
+    let body: Record<string, unknown> | undefined;
     try {
       const data = await response.json();
       if (data && typeof data.message === "string") {
         message = data.message;
       }
+      if (data && typeof data === "object") body = data as Record<string, unknown>;
     } catch {
       // non-JSON error body — keep statusText
     }
-    throw new ApiError(response.status, message);
+    throw new ApiError(response.status, message, body);
   }
 
   if (response.status === 204) {

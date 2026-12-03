@@ -1,14 +1,19 @@
 package com.memocat.auth;
 
+import com.memocat.auth.dto.DeviceDtos.AdoptResponse;
+import com.memocat.auth.dto.DeviceDtos.PendingLogin;
+import com.memocat.auth.dto.DeviceDtos.WaitResponse;
 import com.memocat.auth.dto.LoginResponse;
 import com.memocat.auth.dto.UserDto;
 import com.memocat.domain.LoginEvent;
+import com.memocat.domain.TrustedDevice;
 import com.memocat.domain.User;
 import com.memocat.repository.UserRepository;
 import com.memocat.chat.LiveSockets;
 import com.memocat.push.PushSubscriptionService;
 import com.memocat.security.JwtService;
 import com.memocat.security.TokenGate;
+import com.memocat.web.ChallengeException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.TooSoonException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -42,8 +47,13 @@ public class AuthService {
     private final LiveSockets liveSockets;
     private final PushSubscriptionService pushSubscriptions;
     private final IpBans ipBans;
+    private final Devices devices;
     /** Checked against for unknown users, so both failures take the same time. */
     private final String dummyHash;
+
+    /** What a login gives: a connection, or (on a device the account does not trust) a number to wait with. */
+    public record LoginOutcome(LoginResponse login, PendingLogin pending) {
+    }
 
     public AuthService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
@@ -52,7 +62,8 @@ public class AuthService {
                        TokenGate tokenGate,
                        LiveSockets liveSockets,
                        PushSubscriptionService pushSubscriptions,
-                       IpBans ipBans) {
+                       IpBans ipBans,
+                       Devices devices) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -61,6 +72,7 @@ public class AuthService {
         this.liveSockets = liveSockets;
         this.pushSubscriptions = pushSubscriptions;
         this.ipBans = ipBans;
+        this.devices = devices;
         this.dummyHash = passwordEncoder.encode("memocat-no-such-user");
     }
 
@@ -68,12 +80,19 @@ public class AuthService {
      * Authenticates a username/password pair. Uses a generic error for both
      * unknown-user and wrong-password so login does not leak which usernames exist.
      * Every try is written down; a banned address or a locked name is refused before any
-     * password check (see {@link LoginThrottle}). A password stored the old way (plain bcrypt)
-     * is stored again peppered once it has opened.
+     * password check (see {@link LoginThrottle}): on a device the account does not trust, that
+     * refusal comes with the trap's questions (they never open anything). A password stored the
+     * old way (plain bcrypt) is stored again peppered once it has opened. The right password
+     * opens only on a trusted device ({@code deviceSecret}); elsewhere it starts a request that a
+     * trusted device must approve (see {@link Devices}).
      */
-    public LoginResponse login(String username, String rawPassword, ClientInfo client) {
+    public LoginOutcome login(String username, String rawPassword, String deviceSecret, String app, ClientInfo client) {
         if (throttle.refuses(username, client)) {
-            throw new TooSoonException(LoginThrottle.TOO_MANY);
+            User known = userRepository.findByUsername(username).orElse(null);
+            if (devices.trusts(known, deviceSecret)) {
+                throw new TooSoonException(LoginThrottle.TOO_MANY);
+            }
+            throw new ChallengeException(LoginThrottle.TOO_MANY);
         }
         User user = userRepository.findByUsername(username).orElse(null);
         if (user == null) {
@@ -94,10 +113,56 @@ public class AuthService {
             user.setPasswordHash(passwordEncoder.encode(rawPassword));
             userRepository.save(user);
         }
+        TrustedDevice device = devices.recognise(user, deviceSecret);
+        if (device == null) {
+            Devices.Asked asked = devices.ask(user, client, app, deviceSecret);
+            return new LoginOutcome(null, new PendingLogin(true, asked.code(), asked.expiresAt(), asked.secret(),
+                    asked.approver()));
+        }
         throttle.succeeded(LoginEvent.Kind.LOGIN_OK, user, client);
 
-        JwtService.IssuedToken issued = jwtService.generate(user.getUsername());
-        return new LoginResponse(issued.token(), issued.expiresAt(), UserDto.from(user));
+        JwtService.IssuedToken issued = jwtService.generate(user.getUsername(), device.getId());
+        return new LoginOutcome(new LoginResponse(issued.token(), issued.expiresAt(), UserDto.from(user)), null);
+    }
+
+    /** The new device asks whether it was let in: once it was, its connection (only once). */
+    @Transactional
+    public WaitResponse waitForApproval(String secret, ClientInfo client) {
+        Devices.Waited waited = devices.waitFor(secret);
+        if (waited.user() == null) {
+            return new WaitResponse(waited.status(), null);
+        }
+        User user = waited.user();
+        throttle.succeeded(LoginEvent.Kind.LOGIN_OK, user, client);
+        JwtService.IssuedToken issued = jwtService.generate(user.getUsername(), waited.deviceId());
+        return new WaitResponse(waited.status(), new LoginResponse(issued.token(), issued.expiresAt(), UserDto.from(user)));
+    }
+
+    /**
+     * A device logged in from before trusted devices (its token names none) becomes trusted: a
+     * new token naming it, and the secret it keeps for its next logins.
+     */
+    @Transactional
+    public AdoptResponse adopt(String username, String authorizationHeader, String app, ClientInfo client) {
+        if (!tokenGate.fromBeforeDevices(authorizationHeader)) {
+            throw new ContentValidationException("Cet appareil est déjà de confiance.");
+        }
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+        Devices.Adopted adopted = devices.adopt(user, client, app);
+        JwtService.IssuedToken issued = jwtService.generate(user.getUsername(), adopted.device().getId());
+        return new AdoptResponse(issued.token(), issued.expiresAt(), adopted.secret());
+    }
+
+    /** An answer to the trap's questions: written down in the journal (shown in the console), never right. */
+    public void trapAnswer(String username, String question, String answer, ClientInfo client) {
+        String detail = "« " + clip(answer, 50) + " » à « " + clip(question, 50) + " »";
+        throttle.trapAnswered(username, client, detail);
+    }
+
+    private static String clip(String text, int max) {
+        String t = text == null ? "" : text.strip().replaceAll("\\s+", " ");
+        return t.length() <= max ? t : t.substring(0, max - 1) + "…";
     }
 
     /**

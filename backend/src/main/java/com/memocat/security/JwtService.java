@@ -2,6 +2,7 @@ package com.memocat.security;
 
 import com.memocat.config.JwtProperties;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
@@ -21,6 +23,12 @@ import java.util.Optional;
 public class JwtService {
 
     private static final int MIN_SECRET_BYTES = 32; // 256 bits for HS256
+    /**
+     * A token from before trusted devices (it names no device) keeps opening up to 30 days after
+     * it was issued, even past its day: a device already logged in when they came is never asked
+     * anything, and becomes trusted at its next start (auth/Devices#adopt). None is issued any more.
+     */
+    static final Duration FROM_BEFORE_DEVICES = Duration.ofDays(30);
 
     private final SecretKey key;
     private final long expirationMinutes;
@@ -36,12 +44,19 @@ public class JwtService {
         this.expirationMinutes = properties.getExpirationMinutes();
     }
 
-    /** Generates a signed token for the given username, returning the token and its expiry. */
-    public IssuedToken generate(String username) {
+    /** The claim naming the trusted device a token was issued to (see auth/Devices, TokenGate). */
+    static final String DEVICE = "dev";
+
+    /**
+     * Generates a signed token for the given username on that trusted device, returning the token
+     * and its expiry. Removing the device ends its tokens (see TokenGate).
+     */
+    public IssuedToken generate(String username, long deviceId) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(expirationMinutes, ChronoUnit.MINUTES);
         String token = Jwts.builder()
                 .subject(username)
+                .claim(DEVICE, deviceId)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
                 .signWith(key)
@@ -58,7 +73,7 @@ public class JwtService {
         return verify(token).map(Verified::username);
     }
 
-    /** Same check, also giving when the token was issued (to refuse revoked ones). */
+    /** Same check, also giving when the token was issued (to refuse revoked ones) and to which device. */
     public Optional<Verified> verify(String token) {
         try {
             Claims claims = Jwts.parser()
@@ -69,13 +84,31 @@ public class JwtService {
             if (claims.getSubject() == null || claims.getIssuedAt() == null) {
                 return Optional.empty();
             }
-            return Optional.of(new Verified(claims.getSubject(), claims.getIssuedAt().toInstant()));
+            Object device = claims.get(DEVICE);
+            if (device != null && !(device instanceof Number)) {
+                return Optional.empty();
+            }
+            return Optional.of(new Verified(claims.getSubject(), claims.getIssuedAt().toInstant(),
+                    device == null ? null : ((Number) device).longValue()));
+        } catch (ExpiredJwtException e) {
+            // Thrown only once the signature is checked: a genuine token, just past its day.
+            Claims claims = e.getClaims();
+            boolean fromBefore = claims != null && claims.get(DEVICE) == null && claims.getSubject() != null
+                    && claims.getIssuedAt() != null
+                    && claims.getIssuedAt().toInstant().isAfter(Instant.now().minus(FROM_BEFORE_DEVICES));
+            return fromBefore
+                    ? Optional.of(new Verified(claims.getSubject(), claims.getIssuedAt().toInstant(), null))
+                    : Optional.empty();
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
     }
 
-    public record Verified(String username, Instant issuedAt) {
+    /**
+     * @param deviceId the trusted device, or null for a token issued before trusted devices
+     *                 (such a device is trusted when it asks, see auth/Devices#adopt)
+     */
+    public record Verified(String username, Instant issuedAt, Long deviceId) {
     }
 
     public record IssuedToken(String token, Instant expiresAt) {

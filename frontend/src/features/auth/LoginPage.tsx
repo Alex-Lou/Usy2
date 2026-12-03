@@ -1,29 +1,50 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
 import { Input } from "../../components/ui/Input";
 import { ApiError } from "../../lib/api/client";
+import type { PendingLogin } from "./api";
+import { ChallengeQuestions } from "./ChallengeQuestions";
+import { DeviceWait } from "./DeviceWait";
 import { useAuth } from "./useAuth";
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, user } = useAuth();
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from;
+  // Only a path of this app (never another site).
+  const target = from && from.startsWith("/") && !from.startsWith("//") ? from : "/";
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  /** A device the account does not trust yet: the number to show while waiting for a yes. */
+  const [pending, setPending] = useState<PendingLogin | null>(null);
+  /** Too many tries from a device the account does not trust: the trap's questions. */
+  const [challenge, setChallenge] = useState(false);
+
+  // In, whichever way: the password on a trusted device, or the yes from one (DeviceWait).
+  useEffect(() => {
+    if (user) navigate(target, { replace: true });
+  }, [user, navigate, target]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      await login(username, password);
-      // Only a path of this app (never another site).
-      navigate(from && from.startsWith("/") && !from.startsWith("//") ? from : "/", { replace: true });
+      const waiting = await login(username, password);
+      if (waiting) {
+        setPending(waiting);
+        setPassword("");
+      }
+      // Logged in: the effect above goes on.
     } catch (err) {
+      if (err instanceof ApiError && err.status === 429 && err.data?.challenge === "questions") {
+        setChallenge(true);
+        return;
+      }
       setError(
         err instanceof ApiError && err.status === 401
           ? "Identifiant ou mot de passe incorrect."
@@ -47,6 +68,15 @@ export function LoginPage() {
           <p className="text-text-muted">Notre petit coin, rien qu'à nous deux 💫</p>
         </div>
 
+        {pending ? (
+          <div className="card p-6 shadow-glow">
+            <DeviceWait pending={pending} onCancel={() => setPending(null)} />
+          </div>
+        ) : challenge ? (
+          <div className="card p-6 shadow-glow">
+            <ChallengeQuestions username={username} onBack={() => setChallenge(false)} />
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="card p-6 shadow-glow">
           <label className="mb-1.5 block text-sm font-medium text-text-muted" htmlFor="username">
             Identifiant
@@ -83,6 +113,7 @@ export function LoginPage() {
             {submitting ? "Connexion…" : "Entrer"}
           </Button>
         </form>
+        )}
 
       </div>
     </div>

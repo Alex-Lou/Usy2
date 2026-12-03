@@ -12,6 +12,7 @@ import { feel } from "../../lib/feel";
 import type { NotificationEntry } from "./api";
 import { emitToast } from "./liveToast";
 import { refreshUnread } from "../chat/unread";
+import { DEVICES_CHANGED } from "../devices/api";
 import { createNotifClient, isLooking, markActive, reportPresence } from "./notifClient";
 import { isCapacitorApp } from "../../lib/native";
 import { handToChat } from "../feed/sharedContent";
@@ -105,6 +106,7 @@ export function NotificationsListener() {
       onNaval: emitNaval,
       onCrossword: emitCrossword,
       onPetitBac: emitPetitBac,
+      onDevices: () => window.dispatchEvent(new Event(DEVICES_CHANGED)), // DeviceRequests, DevicesSetting
     });
     const onVisibility = () => {
       if (document.visibilityState === "visible") markActive();

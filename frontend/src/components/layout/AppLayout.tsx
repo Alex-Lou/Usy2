@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { DailyMemory } from "../../features/couple/DailyMemory";
+import { DeviceRequests } from "../../features/devices/DeviceRequests";
 import { NotificationsListener } from "../../features/notifications/NotificationsListener";
 import { AppFonts } from "../../features/profile/AppFonts";
 import { BottomTabBar } from "./BottomTabBar";
@@ -57,6 +58,7 @@ export function AppLayout() {
       <SearchButton />
       <NotificationBell />
       <NotificationsListener />
+      <DeviceRequests />
       <LoveBurst />
       <LiveToast />
       <PullToRefresh />

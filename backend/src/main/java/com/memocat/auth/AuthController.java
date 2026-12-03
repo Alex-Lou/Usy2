@@ -1,12 +1,18 @@
 package com.memocat.auth;
 
 import com.memocat.auth.dto.ChangePasswordRequest;
+import com.memocat.auth.dto.DeviceDtos.AdoptRequest;
+import com.memocat.auth.dto.DeviceDtos.AdoptResponse;
+import com.memocat.auth.dto.DeviceDtos.TrapAnswer;
+import com.memocat.auth.dto.DeviceDtos.WaitRequest;
+import com.memocat.auth.dto.DeviceDtos.WaitResponse;
 import com.memocat.auth.dto.LoginRequest;
-import com.memocat.auth.dto.LoginResponse;
 import com.memocat.auth.dto.UserDto;
+import com.memocat.web.ContentValidationException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -27,9 +33,34 @@ public class AuthController {
         this.authService = authService;
     }
 
+    /** 200 with the connection on a trusted device; 202 with a number to show on any other (see Devices). */
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        return authService.login(request.username(), request.password(), ClientInfo.from(http));
+    public ResponseEntity<Object> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        AuthService.LoginOutcome outcome = authService.login(request.username(), request.password(), request.key(),
+                request.name(), ClientInfo.from(http));
+        return outcome.pending() != null
+                ? ResponseEntity.status(HttpStatus.ACCEPTED).body(outcome.pending())
+                : ResponseEntity.ok(outcome.login());
+    }
+
+    /** The new device asks, every few seconds, whether it was let in. */
+    @PostMapping("/device-requests/wait")
+    public WaitResponse waitForApproval(@Valid @RequestBody WaitRequest request, HttpServletRequest http) {
+        return authService.waitForApproval(request.secret(), ClientInfo.from(http));
+    }
+
+    /** A device logged in from before trusted devices: trusted from now on. */
+    @PostMapping("/device/adopt")
+    public AdoptResponse adopt(Principal principal, @Valid @RequestBody AdoptRequest request, HttpServletRequest http) {
+        return authService.adopt(principal.getName(), http.getHeader("Authorization"), request.app(),
+                ClientInfo.from(http));
+    }
+
+    /** The trap's questions: every answer written down, none ever right. */
+    @PostMapping("/challenge")
+    public void challenge(@Valid @RequestBody TrapAnswer request, HttpServletRequest http) {
+        authService.trapAnswer(request.username(), request.question(), request.answer(), ClientInfo.from(http));
+        throw new ContentValidationException("Réponse incorrecte.");
     }
 
     @PostMapping("/logout-all")

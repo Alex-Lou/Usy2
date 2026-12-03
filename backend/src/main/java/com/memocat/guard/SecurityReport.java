@@ -137,6 +137,13 @@ final class SecurityReport {
             case "LOCKED" -> e.account() == null ? null
                     : at + " · compte de " + who(e) + " verrouillé : quelqu'un insiste (dernière adresse " + e.ip() + ")";
             case "IP_BANNED" -> at + " · adresse " + e.ip() + " bannie : " + e.detail();
+            case "DEVICE_PENDING" -> at + " · un appareil inconnu a donné le bon mot de passe de " + who(e) + " · "
+                    + e.detail() + " · " + e.ip() + " : validez-le ou refusez-le dans l'app";
+            case "DEVICE_APPROVED" -> at + " · nouvel appareil de confiance pour " + who(e) + " · " + e.detail()
+                    + " · " + e.ip();
+            case "DEVICE_REFUSED" -> at + " · appareil refusé pour " + who(e) + " (" + e.detail() + ") · " + e.ip()
+                    + " : son mot de passe est connu, changez-le";
+            case "DEVICE_REMOVED" -> at + " · " + who(e) + " a retiré l'appareil « " + e.detail() + " » : c'était vous ?";
             default -> null;
         };
     }

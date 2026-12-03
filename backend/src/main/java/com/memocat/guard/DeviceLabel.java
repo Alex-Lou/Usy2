@@ -3,12 +3,12 @@ package com.memocat.guard;
 import java.util.Locale;
 
 /** What a user-agent says it is, in a few words: « Chrome sur Android », « Robot (curl) ». */
-final class DeviceLabel {
+public final class DeviceLabel {
 
     private DeviceLabel() {
     }
 
-    static String of(String userAgent) {
+    public static String of(String userAgent) {
         if (userAgent == null || userAgent.isBlank()) {
             return "Inconnu";
         }

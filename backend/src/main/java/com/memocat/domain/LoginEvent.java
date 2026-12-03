@@ -18,7 +18,11 @@ public class LoginEvent {
 
     public enum Kind {
         LOGIN_OK, LOGIN_FAILED, UNKNOWN_USER, LOCKED,
-        PASSWORD_CHANGED, PASSWORD_CHANGE_FAILED, LOGOUT_ALL, IP_BANNED, TRAP
+        PASSWORD_CHANGED, PASSWORD_CHANGE_FAILED, LOGOUT_ALL, IP_BANNED, TRAP,
+        /** Trusted devices (auth/Devices): the right password from an unknown device, then the yes or no. */
+        DEVICE_PENDING, DEVICE_APPROVED, DEVICE_REFUSED, DEVICE_REMOVED,
+        /** A device already logged in when trusted devices came: trusted from then on. */
+        DEVICE_ADOPTED
     }
 
     @Id

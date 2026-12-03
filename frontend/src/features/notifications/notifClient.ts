@@ -18,6 +18,8 @@ interface Handlers {
   onNaval: (p: NavalPing) => void;
   onCrossword: (p: CrosswordPing) => void;
   onPetitBac: (p: PetitBacPing) => void;
+  /** A new device asks to come in, or a request was decided (server: auth/Devices). */
+  onDevices: () => void;
 }
 
 /**
@@ -43,6 +45,7 @@ export function createNotifClient(h: Handlers): Client {
       on("/topic/naval", h.onNaval);
       on("/topic/crossword", h.onCrossword);
       on("/topic/petit-bac", h.onPetitBac);
+      on("/user/queue/devices", h.onDevices);
       reportPresence(client);
     },
   });

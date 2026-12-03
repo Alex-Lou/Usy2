@@ -40,6 +40,10 @@ public class AppDevice {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** The trusted device that registered it (removing that device removes this, see V69); null before. */
+    @Column(name = "trusted_device_id")
+    private Long trustedDeviceId;
+
     public static final String MEMOCHAT = "memochat";
     public static final String MEMOCAT = "memocat";
 
@@ -81,6 +85,14 @@ public class AppDevice {
 
     public boolean hasNativeCalls() {
         return nativeCalls;
+    }
+
+    public void setTrustedDeviceId(Long trustedDeviceId) {
+        this.trustedDeviceId = trustedDeviceId;
+    }
+
+    public Long getTrustedDeviceId() {
+        return trustedDeviceId;
     }
 
     public Long getId() {
