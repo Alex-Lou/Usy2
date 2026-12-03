@@ -357,6 +357,57 @@
   --grad: linear-gradient(135deg, var(--app-accent), var(--app-glint)) !important;
 }
 
+/* 🎨 MemoCat's style, for both (Style de MemoCat, see features/couple/coupleStyle.ts): the same three
+   colours as « Mes couleurs », the same way, a layer under them (no !important: each person's own
+   colours above win on their screens). */
+:root {
+  --style-hue-accent: 187;
+  --style-sat-accent: 1;
+  --style-hue-tint: 215;
+  --style-sat-tint: 0.4;
+  --style-hue-glint: 187;
+  --style-sat-glint: 1;
+  --style-accent: hsl(var(--style-hue-accent) calc(78% * var(--style-sat-accent)) 66%);
+  --style-accent-ink: hsl(var(--style-hue-accent) calc(60% * var(--style-sat-accent)) 10%);
+  --style-glint: hsl(var(--style-hue-glint) calc(70% * var(--style-sat-glint)) 66%);
+  --style-tint-bg: hsl(var(--style-hue-tint) calc(28% * var(--style-sat-tint)) 6.5%);
+  --style-tint-bg-2: hsl(var(--style-hue-tint) calc(26% * var(--style-sat-tint)) 8%);
+  --style-tint-surface: hsl(var(--style-hue-tint) calc(24% * var(--style-sat-tint)) 11%);
+  --style-tint-surface-2: hsl(var(--style-hue-tint) calc(22% * var(--style-sat-tint)) 14.5%);
+  --style-tint-border: hsl(var(--style-hue-tint) calc(20% * var(--style-sat-tint)) 20%);
+}
+:root[data-style-colors] {
+  --color-primary: var(--style-accent);
+  --color-accent: var(--style-accent);
+  --color-primary-foreground: var(--style-accent-ink);
+  --grad: linear-gradient(var(--style-accent), var(--style-accent));
+}
+:root[data-style-colors="2"],
+:root[data-style-colors="3"] {
+  --color-bg: var(--style-tint-bg);
+  --app-bg: var(--style-tint-bg);
+  --color-bg-2: var(--style-tint-bg-2);
+  --color-surface: var(--style-tint-surface);
+  --color-surface-2: var(--style-tint-surface-2);
+  --color-border: var(--style-tint-border);
+}
+:root[data-style-colors="3"] {
+  --color-accent-2: var(--style-glint);
+  --grad: linear-gradient(135deg, var(--style-accent), var(--style-glint));
+}
+/* Its background (StyleBackdrop), as MemoChat's: one or two colours, always deep so the cards stay
+   readable; the patterns' ink, very faint. */
+.mc-backdrop {
+  --mc-bg-hue-1: 268;
+  --mc-bg-sat-1: 1;
+  --mc-bg-hue-2: 188;
+  --mc-bg-sat-2: 1;
+  --mc-backdrop-1: hsl(var(--mc-bg-hue-1) calc(50% * var(--mc-bg-sat-1)) 20%);
+  --mc-backdrop-2: hsl(var(--mc-bg-hue-2) calc(52% * var(--mc-bg-sat-2)) 11.5%);
+  --mc-backdrop-plain: hsl(var(--mc-bg-hue-1) calc(40% * var(--mc-bg-sat-1)) 13.5%);
+  --mc-pattern-ink: var(--pal-white);
+}
+
 /* 🖼️ MemoChat's background, each person's own (Options › Fond, see
    features/messages/messageBackground.ts): one or two colours (a hue with its strength), always
    deep so the bubbles stay readable; the patterns' ink, very faint; the veil over a photo. */

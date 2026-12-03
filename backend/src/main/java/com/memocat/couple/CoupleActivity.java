@@ -25,6 +25,8 @@ public record CoupleActivity(String kind, Long actorId, String actorName, String
     public static final String EVENTS = "events";
     /** The shared look of the app changed: sync only. */
     public static final String APPEARANCE = "appearance";
+    /** MemoCat's style for both (colours, background) changed: sync only. */
+    public static final String STYLE = "style";
     /** A quiz "défi" was sent (detail: what it is about, refId: the duel). */
     public static final String QUIZ_CHALLENGE = "quiz-challenge";
     /** A quiz "défi" was played back: the duel is over. */
