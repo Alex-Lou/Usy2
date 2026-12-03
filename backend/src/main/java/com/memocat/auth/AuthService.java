@@ -2,6 +2,7 @@ package com.memocat.auth;
 
 import com.memocat.auth.dto.LoginResponse;
 import com.memocat.auth.dto.UserDto;
+import com.memocat.domain.LoginEvent;
 import com.memocat.domain.User;
 import com.memocat.repository.UserRepository;
 import com.memocat.chat.LiveSockets;
@@ -9,6 +10,7 @@ import com.memocat.push.PushSubscriptionService;
 import com.memocat.security.JwtService;
 import com.memocat.security.TokenGate;
 import com.memocat.web.ContentValidationException;
+import com.memocat.web.TooSoonException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,7 +23,7 @@ import java.nio.charset.StandardCharsets;
 public class AuthService {
 
     static final int MIN_PASSWORD_LENGTH = 12;
-    /** bcrypt reads no further. */
+    /** A sane maximum (what bcrypt alone reads; the pepper itself takes any length). */
     static final int MAX_PASSWORD_BYTES = 72;
 
     private final UserRepository userRepository;
@@ -54,21 +56,30 @@ public class AuthService {
     /**
      * Authenticates a username/password pair. Uses a generic error for both
      * unknown-user and wrong-password so login does not leak which usernames exist.
-     * Repeated wrong passwords lock the account for a while (see {@link LoginThrottle}).
+     * Every try is written down; a banned address or a locked name is refused before any
+     * password check (see {@link LoginThrottle}). A password stored the old way (plain bcrypt)
+     * is stored again peppered once it has opened.
      */
-    public LoginResponse login(String username, String rawPassword) {
-        throttle.check(username);
+    public LoginResponse login(String username, String rawPassword, ClientInfo client) {
+        if (throttle.refuses(username, client)) {
+            throw new TooSoonException(LoginThrottle.TOO_MANY);
+        }
         User user = userRepository.findByUsername(username).orElse(null);
         if (user == null) {
             passwordEncoder.matches(rawPassword, dummyHash);
+            throttle.failed(LoginEvent.Kind.UNKNOWN_USER, username, null, client);
             throw new BadCredentialsException("Invalid username or password");
         }
 
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
-            throttle.failed(user.getUsername());
+            throttle.failed(LoginEvent.Kind.LOGIN_FAILED, user.getUsername(), user, client);
             throw new BadCredentialsException("Invalid username or password");
         }
-        throttle.succeeded(user.getUsername());
+        if (passwordEncoder.upgradeEncoding(user.getPasswordHash())) {
+            user.setPasswordHash(passwordEncoder.encode(rawPassword));
+            userRepository.save(user);
+        }
+        throttle.succeeded(LoginEvent.Kind.LOGIN_OK, user, client);
 
         JwtService.IssuedToken issued = jwtService.generate(user.getUsername());
         return new LoginResponse(issued.token(), issued.expiresAt(), UserDto.from(user));
@@ -77,12 +88,14 @@ public class AuthService {
     /**
      * "Changer mon mot de passe": the current one first (a wrong one counts as a failed
      * login, see {@link LoginThrottle}), then the new one, 12 characters or more and at most
-     * 72 bytes (bcrypt reads no further). Then, as "log out all my devices", every device of this
-     * account is logged out, this one included: an intruder already in is put out too.
+     * 72 bytes. Then, as "log out all my devices", every device of this account is logged out,
+     * this one included: an intruder already in is put out too.
      */
     @Transactional
-    public void changePassword(String username, String currentPassword, String newPassword) {
-        throttle.check(username);
+    public void changePassword(String username, String currentPassword, String newPassword, ClientInfo client) {
+        if (throttle.refuses(username, client)) {
+            throw new TooSoonException(LoginThrottle.TOO_MANY);
+        }
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
         if (newPassword == null || newPassword.codePointCount(0, newPassword.length()) < MIN_PASSWORD_LENGTH) {
@@ -93,12 +106,20 @@ public class AuthService {
             throw new ContentValidationException("Le nouveau mot de passe est trop long.");
         }
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
-            throttle.failed(user.getUsername());
+            throttle.failed(LoginEvent.Kind.PASSWORD_CHANGE_FAILED, user.getUsername(), user, client);
             throw new ContentValidationException("Mot de passe actuel incorrect.");
         }
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
         logoutEverywhere(user.getUsername());
+        throttle.succeeded(LoginEvent.Kind.PASSWORD_CHANGED, user, client);
+    }
+
+    /** The "Zone rouge" button: written down in the security journal, then {@link #logoutEverywhere(String)}. */
+    public void logoutEverywhere(String username, ClientInfo client) {
+        logoutEverywhere(username);
+        userRepository.findByUsername(username)
+                .ifPresent(user -> throttle.succeeded(LoginEvent.Kind.LOGOUT_ALL, user, client));
     }
 
     /** "Log out all my devices": every connection of this account, this one included, ends now, and no device keeps its notifications. */

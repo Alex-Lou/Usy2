@@ -28,7 +28,7 @@ export function LoginPage() {
         err instanceof ApiError && err.status === 401
           ? "Identifiant ou mot de passe incorrect."
           : err instanceof ApiError && err.status === 429
-            ? "Trop d'essais : réessaie dans quelques minutes."
+            ? "Trop d'essais : réessaie plus tard."
             : "Connexion impossible. Réessaie plus tard.",
       );
     } finally {

@@ -4,6 +4,7 @@ import com.memocat.auth.dto.ChangePasswordRequest;
 import com.memocat.auth.dto.LoginRequest;
 import com.memocat.auth.dto.LoginResponse;
 import com.memocat.auth.dto.UserDto;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,20 +28,22 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request.username(), request.password());
+    public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return authService.login(request.username(), request.password(), ClientInfo.from(http));
     }
 
     @PostMapping("/logout-all")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void logoutAll(Principal principal) {
-        authService.logoutEverywhere(principal.getName());
+    public void logoutAll(Principal principal, HttpServletRequest http) {
+        authService.logoutEverywhere(principal.getName(), ClientInfo.from(http));
     }
 
     @PutMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void changePassword(Principal principal, @Valid @RequestBody ChangePasswordRequest request) {
-        authService.changePassword(principal.getName(), request.currentPassword(), request.newPassword());
+    public void changePassword(Principal principal, @Valid @RequestBody ChangePasswordRequest request,
+                               HttpServletRequest http) {
+        authService.changePassword(principal.getName(), request.currentPassword(), request.newPassword(),
+                ClientInfo.from(http));
     }
 
     @GetMapping("/me")

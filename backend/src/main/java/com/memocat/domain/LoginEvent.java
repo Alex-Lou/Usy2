@@ -1,0 +1,87 @@
+package com.memocat.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.time.Instant;
+
+/** One line of the security journal (see auth/LoginThrottle): a way in tried, from where. */
+@Entity
+@Table(name = "login_event")
+public class LoginEvent {
+
+    public enum Kind {
+        LOGIN_OK, LOGIN_FAILED, UNKNOWN_USER, LOCKED,
+        PASSWORD_CHANGED, PASSWORD_CHANGE_FAILED, LOGOUT_ALL, IP_BANNED
+    }
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private Instant at;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 24)
+    private Kind kind;
+
+    @Column(name = "username_key", length = 64)
+    private String usernameKey;
+
+    @Column(name = "user_id")
+    private Long userId;
+
+    @Column(length = 45)
+    private String ip;
+
+    @Column(name = "user_agent", length = 255)
+    private String userAgent;
+
+    protected LoginEvent() {
+        // for JPA
+    }
+
+    public LoginEvent(Instant at, Kind kind, String usernameKey, Long userId, String ip, String userAgent) {
+        this.at = at;
+        this.kind = kind;
+        this.usernameKey = usernameKey;
+        this.userId = userId;
+        this.ip = ip;
+        this.userAgent = userAgent;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Instant getAt() {
+        return at;
+    }
+
+    public Kind getKind() {
+        return kind;
+    }
+
+    public String getUsernameKey() {
+        return usernameKey;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public String getIp() {
+        return ip;
+    }
+
+    public String getUserAgent() {
+        return userAgent;
+    }
+}
