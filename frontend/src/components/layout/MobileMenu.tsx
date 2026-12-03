@@ -90,6 +90,14 @@ export function MobileMenu() {
 
             <div className="mt-auto flex flex-col gap-3">
               <Link
+                to="/profile/style"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-3 rounded-token border border-border bg-surface-2 px-3 py-2.5 font-semibold press hover:border-primary/50"
+              >
+                <span aria-hidden="true">💞</span>
+                <span className="flex-1">Style de MemoCat<span className="block text-[11px] font-normal text-text-muted">pour vous deux</span></span>
+              </Link>
+              <Link
                 to="/profile/couleurs"
                 onClick={() => setOpen(false)}
                 className="flex items-center gap-3 rounded-token border border-border bg-surface-2 px-3 py-2.5 font-semibold press hover:border-primary/50"

@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { BACKGROUNDS, useSharedAppearance } from "../../features/couple/appearance";
+import { useEffect, useLayoutEffect, type CSSProperties } from "react";
+import { applyStyleColors, STYLE_PATTERNS, useCoupleStyle, type StyleBackground } from "../../features/couple/coupleStyle";
 import { AssetImage } from "../AssetImage";
 
 /** Readable text on a colour: dark on light accents, white on dark ones. */
@@ -10,26 +10,17 @@ export function onColor(hex: string): string {
 }
 
 /**
- * The shared look of the app (chosen by the two of us): the accent colour for
- * buttons, links and highlights, and the background behind everything.
- * Renders the background layer; without a shared background, the app's own
- * plain background shows.
+ * MemoCat's style, chosen by the two of us (Style de MemoCat, see features/couple/coupleStyle.ts),
+ * or the one being tried there: its colours on the page (each person's « Mes couleurs » still win),
+ * its background behind everything. In MemoCat's layout only: MemoChat keeps its own.
  */
 export function SharedLook() {
-  const { accent, background, backgroundAssetId } = useSharedAppearance();
+  const { shown } = useCoupleStyle();
 
-  useEffect(() => {
-    if (!accent) return;
-    const root = document.documentElement.style;
-    root.setProperty("--color-primary", accent);
-    root.setProperty("--color-primary-foreground", onColor(accent));
-    root.setProperty("--grad", `linear-gradient(${accent}, ${accent})`); // flat, like the app's own accent
-    return () => ["--color-primary", "--color-primary-foreground", "--grad"].forEach((v) => root.removeProperty(v));
-  }, [accent]);
+  useLayoutEffect(() => applyStyleColors(shown.colors), [shown.colors]);
 
-  const preset = BACKGROUNDS.find((b) => b.id === background);
-  const hasBackground = !!preset || (background === "photo" && !!backgroundAssetId);
   // Tells the glass cards a background shows (see glass.css).
+  const hasBackground = shown.background !== null;
   useEffect(() => {
     if (!hasBackground) return;
     document.documentElement.dataset.sharedBg = "";
@@ -38,19 +29,29 @@ export function SharedLook() {
     };
   }, [hasBackground]);
 
+  return <StyleBackdrop background={shown.background} />;
+}
+
+/** The background: its base (photo, gradient, plain colour), then its patterns over it. */
+export function StyleBackdrop({ background }: { background: StyleBackground | null }) {
+  if (!background) return null;
+  const { base, pattern } = background;
+  const mask = STYLE_PATTERNS.find((p) => p.id === pattern)?.mask;
+  let vars: CSSProperties | undefined;
+  if (base && base.kind !== "photo") {
+    const [first, second] = base.kind === "gradient" ? [base.from, base.to] : [base.color, base.color];
+    vars = {
+      "--mc-bg-hue-1": String(first.hue),
+      "--mc-bg-sat-1": String(first.sat / 100),
+      "--mc-bg-hue-2": String(second.hue),
+      "--mc-bg-sat-2": String(second.sat / 100),
+    } as CSSProperties;
+  }
   return (
-    <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
-      {background === "photo" && backgroundAssetId ? (
-        <>
-          <AssetImage assetId={backgroundAssetId} className="h-full w-full object-cover" />
-          <div className="absolute inset-0 bg-bg/70" />
-        </>
-      ) : preset ? (
-        <>
-          <div className="absolute inset-0" style={{ background: preset.css }} />
-          <div className="absolute inset-0 bg-bg/55" />
-        </>
-      ) : null}
+    <div className="mc-backdrop pointer-events-none fixed inset-0 -z-10 overflow-hidden" style={vars} aria-hidden="true">
+      {base?.kind === "photo" && <AssetImage key={base.assetId} assetId={base.assetId} className="mc-backdrop-photo" />}
+      {(base?.kind === "gradient" || base?.kind === "plain") && <div className={`mc-backdrop-fill mc-backdrop-fill--${base.kind}`} />}
+      {mask && <div className="mc-backdrop-pattern" style={{ maskImage: mask, WebkitMaskImage: mask }} />}
     </div>
   );
 }

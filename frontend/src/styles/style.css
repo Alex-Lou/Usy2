@@ -1,0 +1,45 @@
+/* 🎨 MemoCat's background for both (StyleBackdrop, see features/couple/coupleStyle.ts): behind the
+   whole app, its base, then faint patterns over it. The cards turn to frosted glass over it
+   (glass.css, each person's « Verre dépoli »). */
+.mc-backdrop-fill,
+.mc-backdrop-pattern {
+  position: absolute;
+  inset: 0;
+}
+.mc-backdrop-fill--gradient {
+  background: linear-gradient(165deg, var(--mc-backdrop-1), var(--mc-backdrop-2));
+}
+.mc-backdrop-fill--plain {
+  background: var(--mc-backdrop-plain);
+}
+/* A photo: darkened and a little blurred, so the cards stay readable. */
+.mc-backdrop-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(3px) brightness(0.45) saturate(1.05);
+  transform: scale(1.04);
+}
+.mc-backdrop-pattern {
+  background: var(--mc-pattern-ink);
+  opacity: 0.07;
+  -webkit-mask-size: 120px;
+  mask-size: 120px;
+}
+/* A pattern's sample on the Style page: the shapes bigger and brighter, on the app's surface. */
+.mc-pattern-tile {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.mc-pattern-tile i {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-text);
+  opacity: 0.32;
+  -webkit-mask-size: 56px;
+  mask-size: 56px;
+  -webkit-mask-position: -6px -8px;
+  mask-position: -6px -8px;
+}

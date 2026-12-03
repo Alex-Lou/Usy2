@@ -15,6 +15,7 @@
 @import "./messages.css";
 @import "./calls.css";
 @import "./app-colors.css";
+@import "./style.css";
 
 @tailwind base;
 @tailwind components;
