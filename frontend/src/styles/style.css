@@ -196,3 +196,35 @@
   background: linear-gradient(90deg, transparent, var(--color-primary), transparent);
   box-shadow: 0 0 12px var(--color-primary);
 }
+
+/* 🧭 The bars (top, tabs, side rails, the phone's menu) in MemoChat's glass, lit from below by the
+   app's colour; see-through over the background (as much as each person's « Verre dépoli » allows),
+   nearly opaque without one. */
+.mc-bar {
+  --mc-bar-a: 90%;
+  background:
+    radial-gradient(130% 120% at 50% 130%, color-mix(in srgb, var(--color-primary) 10%, transparent), transparent 60%),
+    linear-gradient(165deg, color-mix(in srgb, var(--color-surface-2) var(--mc-bar-a), transparent), color-mix(in srgb, var(--color-surface) var(--mc-bar-a), transparent) 60%, color-mix(in srgb, var(--color-bg) var(--mc-bar-a), transparent));
+  border-color: color-mix(in srgb, var(--color-primary) 12%, var(--color-border));
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+:root[data-glass][data-shared-bg] .mc-bar {
+  --mc-bar-a: max(var(--glass-a), 62%);
+}
+/* What is chosen (the open tab, the page I am on): the glowing stone of MemoChat's buttons. */
+.mc-gem {
+  color: color-mix(in srgb, var(--color-primary) 30%, var(--color-text));
+  background:
+    radial-gradient(90% 70% at 50% 108%, color-mix(in srgb, var(--color-primary) 55%, transparent), transparent 70%),
+    radial-gradient(120% 120% at 50% 35%, color-mix(in srgb, var(--color-primary) 30%, var(--color-surface)), color-mix(in srgb, var(--color-primary) 10%, var(--color-bg)) 60%, var(--color-bg));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 35%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--color-text) 22%, transparent),
+    0 0 14px color-mix(in srgb, var(--color-primary) 22%, transparent);
+}
+/* Over the page (the phone's menu): nearly opaque whatever the glass. */
+.mc-bar--solid,
+:root[data-glass][data-shared-bg] .mc-bar--solid {
+  --mc-bar-a: 97%;
+}

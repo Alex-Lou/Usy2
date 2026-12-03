@@ -24,7 +24,7 @@ export function RightRail({ open, onClose }: { open: boolean; onClose: () => voi
     <aside
       aria-label="Nos widgets"
       className={
-        "fixed bottom-0 right-0 top-desk-bar z-30 w-shell-right flex-col gap-5 overflow-y-auto overflow-x-hidden border-l border-border glass px-4 py-5 "
+        "fixed bottom-0 right-0 top-desk-bar z-30 w-shell-right flex-col gap-5 overflow-y-auto overflow-x-hidden border-l mc-bar px-4 py-5 "
         + (open ? "hidden shadow-card lg:flex" : "hidden xl:flex")
       }
     >

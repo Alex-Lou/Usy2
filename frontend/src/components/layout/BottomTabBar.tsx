@@ -12,7 +12,7 @@ export function BottomTabBar() {
   const unread = useUnreadMessages();
 
   return (
-    <nav data-tabbar className="fixed inset-x-0 bottom-0 z-30 glass border-t border-border pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav data-tabbar className="fixed inset-x-0 bottom-0 z-30 border-t mc-bar pb-[env(safe-area-inset-bottom)] lg:hidden">
       <div className="mx-auto flex max-w-lg items-stretch justify-around px-2">
         {items.map((it) => (
           <NavLink
@@ -32,8 +32,8 @@ export function BottomTabBar() {
                 {/* Icons only: seven labels do not fit a phone's width. */}
                 <span
                   className={
-                    "relative grid h-9 w-9 place-items-center rounded-token-sm transition " +
-                    (isActive ? "seg-on" : "")
+                    "relative grid h-10 w-12 place-items-center rounded-2xl transition " +
+                    (isActive ? "mc-gem" : "")
                   }
                 >
                   <Icon name={it.icon} size={21} />
