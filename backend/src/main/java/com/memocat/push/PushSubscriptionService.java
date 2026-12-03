@@ -47,11 +47,22 @@ public class PushSubscriptionService {
      */
     @Transactional
     public void registerApp(String username, String fcmToken, String app) {
+        registerApp(username, fcmToken, app, false);
+    }
+
+    public void registerApp(String username, String fcmToken, String app, boolean nativeCalls) {
         User user = users.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         appDevices.findByFcmToken(fcmToken).ifPresentOrElse(
-                existing -> existing.rebind(user),
-                () -> appDevices.save(new AppDevice(user, fcmToken, app)));
+                existing -> {
+                    existing.rebind(user);
+                    existing.setNativeCalls(nativeCalls);
+                },
+                () -> {
+                    AppDevice device = new AppDevice(user, fcmToken, app);
+                    device.setNativeCalls(nativeCalls);
+                    appDevices.save(device);
+                });
 
         List<AppDevice> apps = appDevices.findByUserIdOrderByCreatedAtAsc(user.getId());
         if (apps.size() > MAX_DEVICES_PER_USER) {

@@ -33,6 +33,10 @@ public class AppDevice {
     @Column(nullable = false, length = 16)
     private String app;
 
+    /** This version of the app shows incoming calls itself (data messages, see PushNotifier). */
+    @Column(name = "native_calls", nullable = false)
+    private boolean nativeCalls;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -63,6 +67,15 @@ public class AppDevice {
     /** Another account logged in on the same app. */
     public void rebind(User user) {
         this.user = user;
+    }
+
+    /** Told again at each start: an update can bring it. */
+    public void setNativeCalls(boolean nativeCalls) {
+        this.nativeCalls = nativeCalls;
+    }
+
+    public boolean hasNativeCalls() {
+        return nativeCalls;
     }
 
     public Long getId() {

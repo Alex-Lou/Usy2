@@ -144,6 +144,21 @@ class FcmSenderTest {
     }
 
     @Test
+    void anIncomingCallIsDataOnlyUrgentAndShortLived() {
+        assertThat(sender().sendData("phone-1", java.util.Map.of("type", "call", "callId", "7"), java.time.Duration.ofSeconds(45)))
+                .isEqualTo(WebPushSender.Outcome.DELIVERED);
+
+        JsonNode message = sent.get(0).path("message");
+        assertThat(message.path("token").asText()).isEqualTo("phone-1");
+        assertThat(message.has("notification")).isFalse(); // the app's own code shows it, not Android
+        assertThat(message.path("android").has("notification")).isFalse();
+        assertThat(message.path("data").path("type").asText()).isEqualTo("call");
+        assertThat(message.path("data").path("callId").asText()).isEqualTo("7");
+        assertThat(message.path("android").path("priority").asText()).isEqualTo("HIGH");
+        assertThat(message.path("android").path("ttl").asText()).isEqualTo("45s");
+    }
+
+    @Test
     void notUrgentIsNormalPriority() {
         sender().send("phone-1", MESSAGE, false);
 
