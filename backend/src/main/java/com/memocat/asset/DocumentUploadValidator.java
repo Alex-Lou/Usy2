@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Validates a document upload (PDF, office files, plain text). The type comes
+ * Validates a document upload (PDF, office files, plain text, JSON, Markdown). The type comes
  * from the file extension — browsers send unreliable MIME types for office
  * files — and the content's signature must match it. The stored content type
  * is our canonical one, never the client's. Documents are only ever served as
@@ -42,7 +42,10 @@ public class DocumentUploadValidator {
             Map.entry("xls", new Rule("application/vnd.ms-excel", Signature.OLE)),
             Map.entry("ppt", new Rule("application/vnd.ms-powerpoint", Signature.OLE)),
             Map.entry("txt", new Rule("text/plain", Signature.TEXT)),
-            Map.entry("csv", new Rule("text/csv", Signature.TEXT)));
+            Map.entry("csv", new Rule("text/csv", Signature.TEXT)),
+            // A Kit-nNote backup, notes in Markdown: text too, opened in Kit-nNote on the phone.
+            Map.entry("json", new Rule("application/json", Signature.TEXT)),
+            Map.entry("md", new Rule("text/markdown", Signature.TEXT)));
 
     public DocumentType validate(MultipartFile file) {
         if (file == null || file.isEmpty()) {
@@ -55,7 +58,7 @@ public class DocumentUploadValidator {
         Rule rule = RULES.get(extension);
         if (rule == null) {
             throw new ContentValidationException(
-                    "Type de document non supporté (PDF, Word, Excel, PowerPoint, OpenDocument, texte, CSV)");
+                    "Type de document non supporté (PDF, Word, Excel, PowerPoint, OpenDocument, texte, CSV, JSON, Markdown)");
         }
         if (!matches(rule.signature(), head(file))) {
             throw new ContentValidationException("Le contenu ne correspond pas à un fichier ." + extension + " valide");
