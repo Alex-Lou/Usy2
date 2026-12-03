@@ -113,8 +113,10 @@ public class AssetService {
         return store(username, bytes, originalName, extension, contentType, effect);
     }
 
-    private AssetDto store(String username, byte[] bytes, String originalName, String extension,
+    private AssetDto store(String username, byte[] content, String originalName, String extension,
                            String contentType, String effect) {
+        // Where a photo was taken stays with us (see ExifGps).
+        byte[] bytes = "image/jpeg".equals(contentType) ? ExifGps.scrub(content) : content;
         User uploader = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         if (assetRepository.totalSizeBytes() + bytes.length > quotaBytes) {

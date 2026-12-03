@@ -30,18 +30,30 @@ class LinkPreviewServiceTest {
 
     private final PageFetcher fetcher = mock(PageFetcher.class);
     private final LinkPreviewRepository cache = mock(LinkPreviewRepository.class);
+    private final BadLinks badLinks = new BadLinks(false);
     private LinkPreviewService service;
 
     @BeforeEach
     void setUp() {
         UrlSafety safety = new UrlSafety(host -> new InetAddress[]{InetAddress.getByName("93.184.216.34")});
-        service = new LinkPreviewService(safety, fetcher, cache);
+        service = new LinkPreviewService(safety, fetcher, cache, badLinks);
         when(cache.findById(anyString())).thenReturn(Optional.empty());
     }
 
     private void page(String html) {
         when(fetcher.fetch(eq(PAGE), anyInt(), anyString())).thenReturn(Optional.of(
                 new PageFetcher.Fetched(PAGE, "text/html", html.getBytes(StandardCharsets.UTF_8))));
+    }
+
+    @Test
+    void aKnownDangerousLinkIsNeverFetchedOnlyFlagged() {
+        badLinks.use(java.util.Map.of("news.example/a", "phishing connu (OpenPhish)"), java.util.Map.of());
+
+        LinkPreviewDto dto = service.preview(PAGE.toString());
+
+        assertThat(dto.danger()).isEqualTo("phishing connu (OpenPhish)");
+        assertThat(dto.title()).isNull();
+        org.mockito.Mockito.verifyNoInteractions(fetcher);
     }
 
     @Test
@@ -53,7 +65,7 @@ class LinkPreviewServiceTest {
 
         LinkPreviewDto dto = service.preview(PAGE.toString());
 
-        assertThat(dto).isEqualTo(new LinkPreviewDto(PAGE.toString(), "Titre", "Desc", null, true));
+        assertThat(dto).isEqualTo(new LinkPreviewDto(PAGE.toString(), "Titre", "Desc", null, true, null));
         verify(cache).saveAndFlush(any(LinkPreview.class));
         verify(cache).trimTo(LinkPreviewService.MAX_CACHED);
     }

@@ -13,7 +13,8 @@ import java.util.Map;
 /**
  * Validates a document upload (PDF, office files, plain text, JSON, Markdown). The type comes
  * from the file extension — browsers send unreliable MIME types for office
- * files — and the content's signature must match it. The stored content type
+ * files — and the content's signature must match it; macros, hidden programs and active PDFs are
+ * refused (see DocumentThreats). The stored content type
  * is our canonical one, never the client's. Documents are only ever served as
  * downloads (see AssetController), so nothing in them runs inside the app.
  */
@@ -63,6 +64,10 @@ public class DocumentUploadValidator {
         if (!matches(rule.signature(), head(file))) {
             throw new ContentValidationException("Le contenu ne correspond pas à un fichier ." + extension + " valide");
         }
+        String threat = DocumentThreats.find(rule.signature().name(), all(file));
+        if (threat != null) {
+            throw new ContentValidationException(threat);
+        }
         return new DocumentType(extension, rule.contentType());
     }
 
@@ -70,6 +75,14 @@ public class DocumentUploadValidator {
         String name = StringUtils.getFilename(filename);
         String ext = name == null ? null : StringUtils.getFilenameExtension(name);
         return ext == null ? "" : ext.toLowerCase(Locale.ROOT);
+    }
+
+    private static byte[] all(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (IOException e) {
+            throw new ContentValidationException("Lecture du fichier impossible");
+        }
     }
 
     private static byte[] head(MultipartFile file) {
