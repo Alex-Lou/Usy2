@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { apiUrl } from "./api/client";
 import { appInfo, isCapacitorApp, phoneApp, type PhoneApp } from "./native";
+import { updateThroughWuos } from "./wuos";
 
 /**
  * The Android apps (MemoChat, MemoCat) keep themselves up to date, in two ways:
@@ -221,10 +222,12 @@ function findNewerApk(): Promise<ApkUpdate | null> {
 }
 
 /**
- * The pill's tap: Android's installer on the downloaded APK (it asks the person; the first time,
- * also to let the app install), else GitHub's link, opened in the browser.
+ * The pill's tap: through WuOS when the phone has it (it fetches and installs our apps, see
+ * lib/wuos.ts); else Android's installer on the downloaded APK (it asks the person; the first
+ * time, also to let the app install), else GitHub's link, opened in the browser.
  */
 export async function installApk(update: ApkUpdate): Promise<void> {
+  if (await updateThroughWuos()) return;
   const own = update.downloaded ? await apkInstaller() : null;
   try {
     if (own) return await own.plugin.install({ version: update.version });

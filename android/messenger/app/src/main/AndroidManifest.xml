@@ -102,5 +102,7 @@
     <queries>
         <package android:name="app.kitnnote.notes" />
         <package android:name="app.foldup" />
+        <!-- WuOS, our launcher: updates through it (WuosPlugin; without this Android 11+ hides it). -->
+        <package android:name="app.wuos" />
     </queries>
 </manifest>
