@@ -15,7 +15,18 @@ import { LongPress, ReactionBar, ReactionPills } from "../chat/MessageReactions"
 import { onCommentReactions } from "./activity";
 import { addComment, deleteComment, listComments, reactToComment } from "./api";
 import { MentionSuggest, usePeople, withMentions } from "./mentions";
+import { useMarkSeen, useOnScreen } from "./postNews";
 import { photoName, type Comment, type CommentReaction } from "./types";
+import type { NotificationEntry } from "../notifications/api";
+
+/** A comment the bell still has news about (see postNews.ts): seen here, it glows and is read. */
+function SeenComment({ commentId, entries }: { commentId: number; entries: NotificationEntry[] }) {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => setEl(document.getElementById(`comment-${commentId}`)), [commentId]);
+  const markSeen = useMarkSeen();
+  useOnScreen(el, entries, (e) => markSeen(e, entries));
+  return null;
+}
 
 /** Where a new comment goes: at the end, or (a reply) right after the last of its thread. */
 function placed(list: Comment[], c: Comment): Comment[] {
@@ -32,12 +43,15 @@ export function Comments({
   emojis,
   onCountChange,
   highlightId = null,
+  news,
 }: {
   postId: number;
   emojis: string[];
   onCountChange: (delta: number) => void;
   /** Comment a notification points to: brought into view once loaded. */
   highlightId?: number | null;
+  /** Per comment, what the bell still has about it (see postNews.ts). */
+  news?: Map<number, NotificationEntry[]>;
 }) {
   const { user } = useAuth();
   const [items, setItems] = useState<Comment[]>([]);
@@ -287,6 +301,7 @@ export function Comments({
       <div className="mt-3 flex flex-col gap-3">
         {items.map((c) => (
           <div key={c.id} className={`flex items-start gap-2.5 ${c.parentId != null ? "ml-10" : ""}`}>
+            {news?.has(c.id) && <SeenComment commentId={c.id} entries={news.get(c.id) ?? []} />}
             <ProfileLink userId={c.author.id} className="shrink-0 rounded-full">
               <Avatar name={c.author.displayName} size={c.parentId != null ? 24 : 30} assetId={c.author.avatarAssetId} framing={c.author.avatarFraming} />
             </ProfileLink>

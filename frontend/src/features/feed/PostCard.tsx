@@ -11,6 +11,8 @@ import { deletePost, react, setLinkImageHidden, unreact, updatePost } from "./ap
 import { Comments } from "./Comments";
 import { usePeople, withMentions } from "./mentions";
 import { PhotoCarousel } from "./PhotoCarousel";
+import { useMarkSeen, useOnScreen, usePostNews } from "./postNews";
+import { glow } from "../../lib/seen";
 import { photoName, type Photo, type Post } from "./types";
 import { feel } from "../../lib/feel";
 
@@ -68,6 +70,16 @@ export function PostCard({
   const likeRef = useRef<HTMLButtonElement>(null);
   const holdTimer = useRef<number | null>(null);
   const held = useRef(false); // the long press opened the picker: the click that follows does nothing
+
+  // What the bell still has about this post: seen here, it glows and is read (see postNews.ts).
+  const news = usePostNews(post.id);
+  const markSeen = useMarkSeen();
+  const [card, setCard] = useState<HTMLElement | null>(null);
+  const [reactionsEl, setReactionsEl] = useState<HTMLElement | null>(null);
+  const [commentsEl, setCommentsEl] = useState<HTMLElement | null>(null);
+  useOnScreen(card, news.post, (el) => markSeen(el, news.post));
+  useOnScreen(reactionsEl, news.reactions, (el) => markSeen(el, news.reactions));
+  useOnScreen(commentsEl, news.inComments, glow); // read once the comment itself is seen
 
   async function pick(emoji: string) {
     if (!mine.includes(emoji)) feel.tap(); // a reaction given (not taken back)
@@ -140,7 +152,7 @@ export function PostCard({
   }
 
   return (
-    <article data-post-id={post.id} className="card animate-fade-up overflow-hidden p-4">
+    <article ref={setCard} data-post-id={post.id} className="card animate-fade-up overflow-hidden p-4">
       <header className="mb-3 flex items-center gap-3">
         <ProfileLink userId={post.author.id} className="shrink-0 rounded-full">
           <Avatar name={post.author.displayName} size={42} assetId={post.author.avatarAssetId} framing={post.author.avatarFraming} />
@@ -234,7 +246,7 @@ export function PostCard({
       {(total > 0 || commentCount > 0) && (
         <div className="mt-3 flex items-center justify-between gap-2 text-sm text-text-muted">
           {total > 0 ? (
-            <button type="button" onClick={openPicker} className="flex items-center gap-1.5 press hover:text-text" aria-label={`${total} réaction${total > 1 ? "s" : ""}`}>
+            <button ref={setReactionsEl} type="button" onClick={openPicker} className="-mx-1.5 -my-0.5 flex items-center gap-1.5 rounded-full px-1.5 py-0.5 press hover:text-text" aria-label={`${total} réaction${total > 1 ? "s" : ""}`}>
               <span className="flex -space-x-1">
                 {top.map((r) => (
                   <span key={r.emoji} className="grid h-5 w-5 place-items-center rounded-full bg-surface-2 text-xs ring-2 ring-surface">
@@ -248,8 +260,14 @@ export function PostCard({
             <span />
           )}
           {commentCount > 0 && (
-            <button type="button" onClick={() => setShowComments((s) => !s)} className="press hover:text-text hover:underline">
+            <button ref={setCommentsEl} type="button" onClick={() => setShowComments((s) => !s)} className="-mx-1.5 -my-0.5 rounded-full px-1.5 py-0.5 press hover:text-text hover:underline">
               {commentCount} commentaire{commentCount > 1 ? "s" : ""}
+              {news.inComments.length > 0 && (
+                <>
+                  <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-primary align-middle" aria-hidden="true" />
+                  <span className="sr-only"> (nouveau)</span>
+                </>
+              )}
             </button>
           )}
         </div>
@@ -307,7 +325,9 @@ export function PostCard({
         />
       )}
 
-      {showComments && <Comments postId={post.id} emojis={emojis} highlightId={highlightCommentId} onCountChange={(d) => setCommentCount((c) => c + d)} />}
+      {showComments && (
+        <Comments postId={post.id} emojis={emojis} highlightId={highlightCommentId} news={news.comments} onCountChange={(d) => setCommentCount((c) => c + d)} />
+      )}
     </article>
   );
 }

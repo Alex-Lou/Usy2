@@ -61,6 +61,11 @@ export function clearConversationNotifications(): Promise<void> {
   return clearShown(isConversationTag);
 }
 
+/** Already seen in the app (e.g. a comment scrolled past): their notifications on this device go. */
+export function clearTaggedNotifications(tags: string[]): Promise<void> {
+  return clearShown((tag) => tags.includes(tag));
+}
+
 /** A call picked up or over: its « … t'appelle » banner goes (tag "call", see PushNotifier). */
 export function clearCallNotifications(): Promise<void> {
   return clearShown((tag) => tag === "call");
