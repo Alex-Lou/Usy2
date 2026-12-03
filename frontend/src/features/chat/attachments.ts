@@ -1,5 +1,5 @@
 import { apiUrl, fetchBlobUrl } from "../../lib/api/client";
-import { uploadAudioFile, uploadDocument, uploadImage, uploadVideo, type Asset } from "../../lib/api/assets";
+import { assetDownloadLink, uploadAudioFile, uploadDocument, uploadImage, uploadVideo, type Asset } from "../../lib/api/assets";
 import { isCapacitorApp } from "../../lib/native";
 import { fileLink } from "../messages/mediaApi";
 
@@ -77,8 +77,16 @@ function saveBlobUrl(url: string, filename: string): void {
   a.remove();
 }
 
-/** Saves the file on the device under its original name. */
+/**
+ * Saves the file on the device under its original name. In the Android apps the web view
+ * can't: the phone's browser downloads it (into Téléchargements).
+ */
 export async function downloadAsset(asset: Pick<Asset, "id" | "originalFilename">): Promise<void> {
+  if (isCapacitorApp()) {
+    const { url } = await assetDownloadLink(asset.id);
+    window.location.href = apiUrl(url);
+    return;
+  }
   const url = await fetchBlobUrl(`/api/assets/${asset.id}`);
   saveBlobUrl(url, asset.originalFilename);
   setTimeout(() => URL.revokeObjectURL(url), 60_000);

@@ -85,7 +85,8 @@ export function ImageViewer({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            void downloadAsset(asset);
+            setMessage(null);
+            downloadAsset(asset).catch(() => setMessage("La photo n'a pas pu être enregistrée."));
           }}
           aria-label="Enregistrer"
           className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white press hover:bg-white/20"

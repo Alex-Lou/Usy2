@@ -180,6 +180,13 @@ public class AssetService {
         return new ServedFile(bytes, asset.getContentType(), asset.getOriginalFilename());
     }
 
+    /** Fails fast when the file is gone (before a download link is handed out). */
+    public void checkExists(Long assetId) {
+        if (!assetRepository.existsById(assetId)) {
+            throw new ResourceNotFoundException("Asset not found");
+        }
+    }
+
     /**
      * A small copy of a photo for the media gallery's grid (see Thumbnails); the photo
      * itself when none can be made. Only for images.
