@@ -8,13 +8,21 @@ import com.memocat.chat.LiveSockets;
 import com.memocat.push.PushSubscriptionService;
 import com.memocat.security.JwtService;
 import com.memocat.security.TokenGate;
+import com.memocat.web.ContentValidationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
 
 @Service
 public class AuthService {
+
+    static final int MIN_PASSWORD_LENGTH = 12;
+    /** bcrypt reads no further. */
+    static final int MAX_PASSWORD_BYTES = 72;
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -64,6 +72,33 @@ public class AuthService {
 
         JwtService.IssuedToken issued = jwtService.generate(user.getUsername());
         return new LoginResponse(issued.token(), issued.expiresAt(), UserDto.from(user));
+    }
+
+    /**
+     * "Changer mon mot de passe": the current one first (a wrong one counts as a failed
+     * login, see {@link LoginThrottle}), then the new one, 12 characters or more and at most
+     * 72 bytes (bcrypt reads no further). Then, as "log out all my devices", every device of this
+     * account is logged out, this one included: an intruder already in is put out too.
+     */
+    @Transactional
+    public void changePassword(String username, String currentPassword, String newPassword) {
+        throttle.check(username);
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+        if (newPassword == null || newPassword.codePointCount(0, newPassword.length()) < MIN_PASSWORD_LENGTH) {
+            throw new ContentValidationException("Le nouveau mot de passe doit faire au moins "
+                    + MIN_PASSWORD_LENGTH + " caractères.");
+        }
+        if (newPassword.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new ContentValidationException("Le nouveau mot de passe est trop long.");
+        }
+        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throttle.failed(user.getUsername());
+            throw new ContentValidationException("Mot de passe actuel incorrect.");
+        }
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        logoutEverywhere(user.getUsername());
     }
 
     /** "Log out all my devices": every connection of this account, this one included, ends now, and no device keeps its notifications. */

@@ -7,6 +7,7 @@ import com.memocat.chat.LiveSockets;
 import com.memocat.push.PushSubscriptionService;
 import com.memocat.security.JwtService;
 import com.memocat.security.TokenGate;
+import com.memocat.web.ContentValidationException;
 import com.memocat.web.TooSoonException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,11 +24,22 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
+
+    /** Stand-ins for a password change: the current one, then a new one. */
+    private static final String CURRENT = "c".repeat(12);
+    private static final String NEW = "n".repeat(12);
 
     @Mock
     private UserRepository userRepository;
@@ -118,6 +130,59 @@ class AuthServiceTest {
         order.verify(tokenGate).revokeAll("alice");
         order.verify(liveSockets).closeAllOf("alice");
         order.verify(pushSubscriptions).removeAllOf("alice");
+    }
+
+    @Test
+    void changePasswordWithTheCurrentOneThenLogsOutEveryDevice() {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(CURRENT, "hashed-pw")).thenReturn(true);
+        when(passwordEncoder.encode(NEW)).thenReturn("new-hash");
+
+        authService.changePassword("alice", CURRENT, NEW);
+
+        assertThat(user.getPasswordHash()).isEqualTo("new-hash");
+        var order = org.mockito.Mockito.inOrder(userRepository, tokenGate, liveSockets, pushSubscriptions);
+        order.verify(userRepository).save(user);
+        order.verify(tokenGate).revokeAll("alice");
+        order.verify(liveSockets).closeAllOf("alice");
+        order.verify(pushSubscriptions).removeAllOf("alice");
+    }
+
+    @Test
+    void changePasswordRefusesAWrongCurrentOneAndCountsItAsAFailedLogin() {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "hashed-pw")).thenReturn(false);
+        for (int i = 0; i < LoginThrottle.MAX_FAILURES; i++) {
+            assertThatThrownBy(() -> authService.changePassword("alice", "wrong", NEW))
+                    .isInstanceOf(ContentValidationException.class)
+                    .hasMessage("Mot de passe actuel incorrect.");
+        }
+
+        assertThatThrownBy(() -> authService.changePassword("alice", CURRENT, NEW))
+                .isInstanceOf(TooSoonException.class);
+        assertThatThrownBy(() -> authService.login("alice", CURRENT)).isInstanceOf(TooSoonException.class);
+        assertThat(user.getPasswordHash()).isEqualTo("hashed-pw");
+        verify(userRepository, never()).save(any());
+        verifyNoInteractions(tokenGate, liveSockets, pushSubscriptions);
+    }
+
+    @Test
+    void changePasswordNeedsTwelveCharactersAndAtMost72Bytes() {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        lenient().when(passwordEncoder.matches(eq(CURRENT), anyString())).thenReturn(true);
+        lenient().when(passwordEncoder.encode(anyString())).thenReturn("new-hash");
+
+        for (String wrong : new String[] {"b".repeat(11), "🐾".repeat(11), "é".repeat(37), "a".repeat(73)}) {
+            assertThatThrownBy(() -> authService.changePassword("alice", CURRENT, wrong))
+                    .isInstanceOf(ContentValidationException.class);
+        }
+        verify(passwordEncoder, never()).matches(anyString(), anyString()); // not counted as failures
+        verify(userRepository, never()).save(any());
+
+        for (String right : new String[] {"b".repeat(12), "🐾".repeat(12), "é".repeat(36), "a".repeat(72)}) {
+            authService.changePassword("alice", CURRENT, right);
+        }
+        verify(userRepository, times(4)).save(user);
     }
 
     private String catchMessage(Runnable r) {

@@ -1,0 +1,99 @@
+import { useState, type FormEvent } from "react";
+import { Button } from "../../components/ui/Button";
+import { Input } from "../../components/ui/Input";
+import { ApiError, apiRequest } from "../../lib/api/client";
+import { useAuth } from "../auth/useAuth";
+
+/** As the server checks them (AuthService.changePassword): bcrypt reads no further than 72 bytes. */
+const MIN_LENGTH = 12;
+const MAX_BYTES = 72;
+
+/**
+ * "Pour moi": change my password, the current one first. Then every device of this account is
+ * logged out, this one included (as the "Zone rouge"): back in with the new one.
+ * A wrong current one counts as a failed login on the server (5 in a row: 15 minutes locked).
+ */
+export function PasswordSetting() {
+  const { user, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const length = [...next].length;
+  const tooLong = new TextEncoder().encode(next).length > MAX_BYTES;
+  const mismatch = confirm !== "" && confirm !== next;
+  const valid = current !== "" && length >= MIN_LENGTH && !tooLong && confirm === next;
+
+  function close() {
+    setOpen(false);
+    setCurrent("");
+    setNext("");
+    setConfirm("");
+    setError(null);
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!valid) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await apiRequest("/api/auth/password", { method: "PUT", body: { currentPassword: current, newPassword: next } });
+      logout();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Impossible pour l'instant. Réessaie.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card flex flex-col gap-3 p-4" aria-label="Mon mot de passe">
+      <div>
+        <h2 className="font-semibold">🔑 Mon mot de passe</h2>
+        <p className="text-xs text-text-muted">
+          Au moins {MIN_LENGTH} caractères. Le plus sûr : 4 ou 5 mots au hasard, comme « cornichon-lavande-phare-trottinette »
+          (pas celui-là 😉). Ensuite, tous tes appareils sont déconnectés, celui-ci compris : reconnecte-toi avec le nouveau.
+        </p>
+      </div>
+      {open ? (
+        <form onSubmit={submit} className="flex flex-col gap-3">
+          {/* For password managers: whose password this is. */}
+          <input type="text" name="username" autoComplete="username" value={user?.username ?? ""} readOnly hidden />
+          <label className="flex flex-col gap-1 text-sm font-medium text-text-muted">
+            Mot de passe actuel
+            <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-text-muted">
+            Nouveau mot de passe
+            <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required />
+            {next !== "" && length < MIN_LENGTH && (
+              <span className="text-xs font-normal">Encore {MIN_LENGTH - length} caractère{MIN_LENGTH - length > 1 ? "s" : ""}.</span>
+            )}
+            {tooLong && <span className="text-xs font-normal text-danger">Trop long.</span>}
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-text-muted">
+            Le nouveau, encore une fois
+            <Input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+            {mismatch && <span className="text-xs font-normal text-danger">Les deux ne sont pas pareils.</span>}
+          </label>
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" disabled={!valid || busy}>
+              {busy ? "…" : "Changer"}
+            </Button>
+            <button type="button" onClick={close} disabled={busy} className="chip press text-sm">
+              Annuler
+            </button>
+          </div>
+        </form>
+      ) : (
+        <Button type="button" onClick={() => setOpen(true)} className="self-start">
+          Changer mon mot de passe
+        </Button>
+      )}
+    </section>
+  );
+}
