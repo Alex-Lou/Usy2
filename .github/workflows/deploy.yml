@@ -24,7 +24,9 @@ concurrency:
 jobs:
   deploy:
     name: Serveur
-    if: vars.DEPLOY_HOST != '' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    # Only after a real push to main (a merge): a pull request from a fork whose branch is also
+    # called "main" runs the CI too, and must not trigger a deploy.
+    if: vars.DEPLOY_HOST != '' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
