@@ -178,6 +178,7 @@
   --msg-on-accent: var(--pal-teal-950);
   --msg-danger: var(--pal-coral-400);
   --msg-veil: rgba(0, 0, 0, 0.6);
+  --msg-bar-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.75);
   --msg-glass-sheen: rgba(255, 255, 255, 0.28);
   --msg-font: "Inter", system-ui, sans-serif;
 

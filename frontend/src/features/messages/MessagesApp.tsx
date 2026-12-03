@@ -275,8 +275,8 @@ function ConversationScreen() {
   return (
     <div className="msg-app">
       {backdrop}
-      <header className="msg-bar shrink-0">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-3 py-2">
+      <header className="msg-bar msg-bar--top shrink-0">
+        <div className="mx-auto flex max-w-3xl items-center gap-2 py-2.5 pl-3 pr-1.5">
         <button type="button" onClick={() => setParams({ v: "info" })} className="flex min-w-0 flex-1 items-center gap-3 text-left press" aria-label={`Infos sur ${partnerName}`}>
           {partner ? (
             <Avatar name={partner.displayName} size={40} assetId={partner.avatarAssetId} framing={partner.avatarFraming} />
@@ -288,8 +288,10 @@ function ConversationScreen() {
             {status && <span className={"block text-[12.5px] " + (chat.typing ? "text-primary" : "text-text-muted")} aria-live="polite">{status}</span>}
           </span>
         </button>
-        <StonePawButton label="Appel vocal" onClick={() => void call.start(false)}><MsgIcon name="phone" size={15} /></StonePawButton>
-        <StonePawButton label="Appel vidéo" onClick={() => void call.start(true)}><MsgIcon name="video" size={15} /></StonePawButton>
+        <span className="msg-call-capsule">
+          <StonePawButton label="Appel vocal" onClick={() => void call.start(false)}><MsgIcon name="phone" size={14} /></StonePawButton>
+          <StonePawButton label="Appel vidéo" onClick={() => void call.start(true)}><MsgIcon name="video" size={14} /></StonePawButton>
+        </span>
         <button type="button" onClick={() => setParams({ v: "search" })} aria-label="Rechercher" className="grid h-10 w-10 place-items-center rounded-full press">
           <Icon name="search" size={21} />
         </button>
@@ -328,13 +330,13 @@ function ConversationScreen() {
 
       <div
         ref={scrollerRef}
-        className="min-h-0 flex-1 overflow-y-auto px-3"
+        className="msg-scroll-fade min-h-0 flex-1 overflow-y-auto px-3"
         onScroll={(e) => {
           const el = e.currentTarget;
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
       >
-        <div ref={contentRef} className="mx-auto flex min-h-full max-w-3xl flex-col justify-end py-2">
+        <div ref={contentRef} className="mx-auto flex min-h-full max-w-3xl flex-col justify-end pb-2 pt-4">
           {chat.hasOlder && (
             <button type="button" onClick={() => void loadOlder()} className="mx-auto my-2 block text-xs text-text-muted hover:underline">
               Messages plus anciens
