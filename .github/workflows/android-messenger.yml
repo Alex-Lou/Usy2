@@ -3,13 +3,15 @@
 # puis embarquée dans l'APK ; seule la page de départ change (voir frontend/capacitor.config.ts).
 #   - Sur une PR qui touche les apps : vérifie que les deux se construisent (APK non signées, non publiées).
 #   - À la main (Actions → Apps Android → Run workflow, choisir l'app) : APK signée, publiée dans une
-#     pré-release « messenger-vN » (MemoChat) ou « memocat-vN » (MemoCat). Jamais « latest » : le lien
-#     « Installer l'app » du site (releases/latest/download/Messages.apk) reste sur android-messages.yml.
+#     pré-release « messenger-vN » (MemoChat) ou « memocat-vN » (MemoCat). Les apps et le lien « Installer
+#     l'app » du site trouvent la plus récente par l'API de GitHub (frontend/src/lib/appUpdate.ts).
 #     N : le numéro de l'exécution, aussi le numéro de version de l'APK (il ne fait que monter : garder
 #     ce fichier, un nouveau fichier repartirait de 1).
-# Réglages : les mêmes que l'app « Messages » (MESSAGES_HOST, ANDROID_KEYSTORE_*), voir android-messages.yml,
-# et le secret GOOGLE_SERVICES_JSON : le fichier google-services.json de Firebase, où chaque app est déclarée
-# (com.memocat.messenger, com.memocat.mobile).
+# Réglages (Settings → Secrets and variables → Actions ; voir deploy/README.md, « Les apps Android ») :
+#   Variable : MESSAGES_HOST = ton domaine (ex. memocat.fr)
+#   Secrets  : ANDROID_KEYSTORE_B64 (la clé, en base64), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+#              ANDROID_KEY_PASSWORD, et GOOGLE_SERVICES_JSON : le fichier google-services.json de Firebase,
+#              où chaque app est déclarée (com.memocat.messenger, com.memocat.mobile).
 name: Apps Android (MemoChat, MemoCat)
 
 on:

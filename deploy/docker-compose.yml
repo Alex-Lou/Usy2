@@ -51,7 +51,6 @@ services:
       MEMOCAT_TIMEZONE: ${MEMOCAT_TIMEZONE:-Atlantic/Canary}
       # Recherche de GIFs (GIPHY) : vide = coupée (seuls les GIFs du téléphone).
       MEMOCAT_GIPHY_KEY: ${MEMOCAT_GIPHY_KEY:-}
-      MEMOCAT_ANDROID_CERT_SHA256: ${MEMOCAT_ANDROID_CERT_SHA256:-}
       # Notifications de l'app MemoChat (Firebase) : la clé du compte de service, en base64. Vide = coupées.
       MEMOCAT_FCM_CREDENTIALS_B64: ${MEMOCAT_FCM_CREDENTIALS_B64:-}
       # Appels : le relais (service turn ci-dessous), son secret partagé et son adresse.

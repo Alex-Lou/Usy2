@@ -143,6 +143,18 @@ interface Release {
   assets?: { name: string; browser_download_url: string }[];
 }
 
+/** The address of this app's newest APK on GitHub (newest releases first), null when none or offline. */
+export async function latestApk(app: PhoneApp): Promise<string | null> {
+  try {
+    const response = await fetch(RELEASES, { headers: { Accept: "application/vnd.github+json" } });
+    if (!response.ok) return null;
+    const release = ((await response.json()) as Release[]).find((r) => APK_TAG[app].test(r.tag_name ?? ""));
+    return release?.assets?.find((a) => a.name.endsWith(".apk"))?.browser_download_url ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** A newer APK of this app: its number, its address on GitHub, and whether the app already holds it. */
 export interface ApkUpdate {
   version: number;
