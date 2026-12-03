@@ -288,7 +288,7 @@ function ConversationScreen() {
             {status && <span className={"block text-[12.5px] " + (chat.typing ? "text-primary" : "text-text-muted")} aria-live="polite">{status}</span>}
           </span>
         </button>
-        <span className="msg-call-capsule">
+        <span className="msg-calls">
           <StonePawButton label="Appel vocal" onClick={() => void call.start(false)}><MsgIcon name="phone" size={14} /></StonePawButton>
           <StonePawButton label="Appel vidéo" onClick={() => void call.start(true)}><MsgIcon name="video" size={14} /></StonePawButton>
         </span>
