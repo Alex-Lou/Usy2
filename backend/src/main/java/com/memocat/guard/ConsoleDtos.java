@@ -34,7 +34,12 @@ public final class ConsoleDtos {
                            Now now, List<Gate> gates) {
     }
 
-    /** One live message: type event | ban | unban. */
+    /** Where they stopped in the maze over a period (1h, 24h, 7d): one count per door. */
+    public record Stops(String period, Instant since, long trap, long sentinel, long quicksand, long lock, long password,
+                        long inside) {
+    }
+
+    /** One live message: type event | ban | unban | stuck. */
     public record Live(String type, Object data) {
     }
 }

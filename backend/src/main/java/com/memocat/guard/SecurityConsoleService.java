@@ -13,9 +13,11 @@ import com.memocat.guard.ConsoleDtos.Gate;
 import com.memocat.guard.ConsoleDtos.Last24h;
 import com.memocat.guard.ConsoleDtos.Now;
 import com.memocat.guard.ConsoleDtos.Overview;
+import com.memocat.guard.ConsoleDtos.Stops;
 import com.memocat.repository.IpBanRepository;
 import com.memocat.repository.LoginEventRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
@@ -163,6 +165,24 @@ public class SecurityConsoleService {
             next = page.size() == MAX_PAGE ? page.get(page.size() - 1).getId() : null;
         }
         return new EventPage(found, null);
+    }
+
+    static final Map<String, Duration> PERIODS = Map.of("1h", Duration.ofHours(1), "24h", Duration.ofDays(1),
+            "7d", Duration.ofDays(7));
+
+    /** Where they stopped in the maze over the period (1h, 24h by default, 7d). */
+    @Transactional(readOnly = true)
+    public Stops stops(String period) {
+        String p = period == null || period.isBlank() ? "24h" : period;
+        Duration length = PERIODS.get(p);
+        if (length == null) {
+            throw new ContentValidationException("period must be one of 1h, 24h, 7d");
+        }
+        Instant since = clock.instant().minus(length);
+        Map<Kind, Long> c = counts(since);
+        return new Stops(p, since, c.getOrDefault(Kind.TRAP, 0L), c.getOrDefault(Kind.IP_BANNED, 0L),
+                bans.attemptsSince(since), c.getOrDefault(Kind.LOCKED, 0L), sum(c, REFUSED),
+                c.getOrDefault(Kind.LOGIN_OK, 0L));
     }
 
     /** The journal since then, oldest first (the daily report): 500 lines at most. */

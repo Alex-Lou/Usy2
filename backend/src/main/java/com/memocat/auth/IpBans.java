@@ -38,6 +38,10 @@ public class IpBans {
     public record Changed(IpBan ban, boolean banned) {
     }
 
+    /** A banned address tried again, and is stuck in the quicksand (not written down: only counted). */
+    public record Stuck(String ip, Instant at) {
+    }
+
     private final IpBanRepository bans;
     private final LoginEventRepository events;
     private final SecurityJournal journal;
@@ -77,10 +81,11 @@ public class IpBans {
         return false;
     }
 
-    /** One more try refused from a banned address: counted on its ban. */
+    /** One more try refused from a banned address: counted on its ban, and said to the console. */
     @Transactional
     public void refusedOnce(String ip) {
         bans.countRefused(ip);
+        publisher.publishEvent(new Stuck(ip, clock.instant()));
     }
 
     /** Someone opened a trap door: written down, and banned a week at least. */

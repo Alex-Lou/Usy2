@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le labyrinthe</title>
+<!-- Maquette (données inventées) de la vue « labyrinthe » de la console de sécurité : voir docs/console-securite.md, § Le labyrinthe. -->
+<style>
+:root{--bg:#0a0e13;--panel:#121921;--line:#1f2b37;--text:#e6edf3;--muted:#8796a5;--cyan:#38d6e6;--teal:#2bb8a3;--red:#ff5d6c;--orange:#ffab4c;--green:#4ee08f;--violet:#a58bff;--sand:#c79a5b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 50% -120px,#12303a55,transparent),var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:430px;margin:0 auto;padding:14px 14px 30px}
+h1{font-size:20px;margin:2px 0 2px}.sub{color:var(--muted);font-size:12.5px;margin:0 0 10px}
+.state{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#2a2412;border:1px solid #5c4a1c;margin-bottom:10px}
+.state i{width:10px;height:10px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 5px #ffab4c33;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 9px #ffab4c11}}
+.state b{display:block}.state small{color:var(--muted);font-size:12px}
+.maze{background:linear-gradient(#0d141b,#0b1117);border:1px solid var(--line);border-radius:18px;padding:6px;position:relative}
+svg{display:block;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:var(--muted);margin:8px 2px 12px}
+.legend span{display:inline-flex;align-items:center;gap:5px}.dot{width:9px;height:9px;border-radius:50%}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+.card h2{font-size:14px;margin:0 0 8px;display:flex;justify-content:space-between}.card h2 small{color:var(--muted);font-weight:500}
+.log{list-style:none;margin:0;padding:0}.log li{display:flex;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:12.8px}
+.log li:first-child{border-top:0}.log time{color:var(--muted);font-variant-numeric:tabular-nums;flex:none;width:38px}
+.log .new{animation:fadein .6s}@keyframes fadein{from{background:#38d6e622}}
+.chips{display:flex;gap:6px;margin-bottom:10px}.chips button{flex:1;background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:7px;font:600 12px system-ui}
+.chips button.on{color:var(--text);border-color:var(--cyan);box-shadow:inset 0 0 0 1px #38d6e655}
+</style></head><body><div class="wrap">
+<h1>🌀 Le labyrinthe</h1>
+<p class="sub">En direct : chaque point est quelqu'un qui essaie d'entrer. Visible par toi seul.</p>
+<div class="state"><i></i><div><b>Vigilance</b><small id="summary">Un robot insiste depuis 2 min · rien n'a passé le verrou</small></div></div>
+<div class="chips"><button class="on">En direct</button><button>1 h</button><button>24 h</button><button>7 j</button></div>
+<div class="maze"><svg id="maze" viewBox="0 0 360 600" aria-label="Le labyrinthe vu d'en haut">
+<defs>
+ <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#16212b" stroke-width="1"/></pattern>
+ <pattern id="sand" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#c79a5b55"/><circle cx="6" cy="6" r="1" fill="#c79a5b33"/></pattern>
+ <filter id="glow" filterUnits="userSpaceOnUse" x="-20" y="-20" width="400" height="640"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <radialGradient id="core"><stop offset="0" stop-color="#ff7ab6"/><stop offset=".6" stop-color="#ff7ab655"/><stop offset="1" stop-color="#ff7ab600"/></radialGradient>
+</defs>
+<rect width="360" height="600" fill="url(#grid)"/>
+<!-- outer walls -->
+<path d="M10 10H150M210 10H350V590H10V10" fill="none" stroke="#2c3e50" stroke-width="4" stroke-linecap="round"/>
+<text x="180" y="14" text-anchor="middle" fill="#8796a5" font-size="10">🌐 INTERNET</text>
+
+<!-- 1 tunnel -->
+<g><path d="M10 70H160M200 70H350" stroke="#38d6e6" stroke-width="4" filter="url(#glow)"/><text x="350" y="62" text-anchor="end" fill="#38d6e6" font-size="10" font-weight="700">1 · TUNNEL CHIFFRÉ</text></g>
+
+<!-- 2 traps: dead-end corridors left and right -->
+<g>
+ <path d="M10 150H120M240 150H350M120 100V150M240 100V150" stroke="#2c3e50" stroke-width="4" stroke-linecap="round"/>
+ <path d="M24 100H110M250 100H336" stroke="#2c3e50" stroke-width="4" stroke-linecap="round"/>
+ <g fill="#ff5d6c" opacity=".9"><path d="M22 140l6-12 6 12zM40 140l6-12 6 12zM58 140l6-12 6 12zM300 140l6-12 6 12zM318 140l6-12 6 12zM282 140l6-12 6 12z"/></g>
+ <text x="66" y="122" text-anchor="middle" fill="#ff9aa4" font-size="9">/wp-admin · /.env</text>
+ <text x="294" y="122" text-anchor="middle" fill="#ff9aa4" font-size="9">/phpmyadmin · *.php</text>
+ <text x="180" y="88" text-anchor="middle" fill="#ff5d6c" font-size="10" font-weight="700">2 · PIÈGES</text>
+ <text id="trapCount" x="180" y="180" text-anchor="middle" fill="#8796a5" font-size="9">3 robots piégés aujourd'hui</text>
+</g>
+
+<!-- 3 sentinel + quicksand -->
+<g>
+ <path d="M10 220H150M210 220H350" stroke="#a58bff" stroke-width="4" filter="url(#glow)"/>
+ <circle cx="180" cy="220" r="9" fill="#1a1530" stroke="#a58bff" stroke-width="2"/><text x="180" y="224" text-anchor="middle" font-size="11">👁</text>
+ <rect x="232" y="230" width="112" height="54" rx="12" fill="url(#sand)" stroke="#c79a5b66" stroke-dasharray="4 4"/>
+ <text x="288" y="243" text-anchor="middle" fill="#c79a5b" font-size="9" font-weight="700">SABLES MOUVANTS</text>
+ <text id="sandCount" x="288" y="254" text-anchor="middle" fill="#8796a5" font-size="9">2 adresses bannies</text>
+ <text x="16" y="212" fill="#a58bff" font-size="10" font-weight="700">3 · SENTINELLE</text>
+</g>
+
+<!-- 4 lock -->
+<g>
+ <path d="M10 300H160M200 300H350" stroke="#ffab4c" stroke-width="4" filter="url(#glow)"/>
+ <rect x="168" y="290" width="24" height="20" rx="5" fill="#2a2412" stroke="#ffab4c" stroke-width="2"/><text x="180" y="305" text-anchor="middle" font-size="11">🔒</text>
+ <text x="16" y="292" fill="#ffab4c" font-size="10" font-weight="700">4 · VERROU</text>
+ <text x="344" y="318" text-anchor="end" fill="#8796a5" font-size="9">5 essais → 15 min · 1 h · 24 h</text>
+</g>
+<!-- winding corridor -->
+<path d="M10 360H250M110 420H350M10 480H250" stroke="#2c3e50" stroke-width="4" stroke-linecap="round"/>
+
+<!-- 5 devices (soon) -->
+<g opacity=".45"><path d="M260 360H350" stroke="#8796a5" stroke-width="4" stroke-dasharray="6 6"/><text x="344" y="352" text-anchor="end" fill="#8796a5" font-size="9.5" font-weight="700">5 · APPAREILS · bientôt</text></g>
+<!-- 6 pepper vault -->
+<g><path d="M10 420H100" stroke="#2bb8a3" stroke-width="4" filter="url(#glow)"/><text x="16" y="412" fill="#2bb8a3" font-size="10" font-weight="700">6 · MOT DE PASSE POIVRÉ</text></g>
+<!-- 7 token -->
+<g><path d="M260 480H350" stroke="#4ee08f" stroke-width="4" filter="url(#glow)"/><text x="344" y="472" text-anchor="end" fill="#4ee08f" font-size="10" font-weight="700">7 · JETON SIGNÉ</text></g>
+
+<!-- core -->
+<circle cx="180" cy="548" r="34" fill="url(#core)"/><text x="180" y="546" text-anchor="middle" font-size="18">💗</text>
+<text x="180" y="566" text-anchor="middle" fill="#ffb3d4" font-size="9.5" font-weight="700">VOS SOUVENIRS</text>
+<g id="dots"></g>
+</svg></div>
+<div class="legend"><span><i class="dot" style="background:var(--red)"></i>robot</span><span><i class="dot" style="background:var(--orange)"></i>inconnu</span><span><i class="dot" style="background:var(--green)"></i>vous deux</span><span>✖ arrêté ici</span></div>
+
+<div class="card"><h2>Ce qui se passe <small>en mots simples</small></h2><ul class="log" id="log">
+<li><time>21:38</time><span>💚 <b>Compte 1</b> est entré · Appli Android</span></li>
+<li><time>21:31</time><span>🛰️ Adresse 198.51.100.66 <b>bannie 1 jour</b> : 10 essais ratés en 1 h → envoyée dans les sables mouvants</span></li>
+<li><time>21:30</time><span>🕵️ Quelqu'un a tenté les noms « admin », « root » → <b>refusé</b> au mot de passe</span></li>
+<li><time>20:14</time><span>🤖 Un robot a ouvert la fausse porte <b>/.env</b> → <b>piégé</b>, banni 7 jours</span></li>
+</ul></div>
+<div class="card"><h2>Où ils s'arrêtent <small>24 h</small></h2>
+<div id="bars"></div></div>
+</div>
+<script>
+const svg = document.getElementById('maze'), dots = document.getElementById('dots'), log = document.getElementById('log');
+const NS = 'http://www.w3.org/2000/svg';
+// the path to the heart, and where each kind of visitor stops
+const route = [[180,20],[180,70],[180,160],[180,220],[180,300],[180,340],[300,340],[300,390],[60,390],[60,450],[300,450],[300,510],[180,510],[180,548]];
+const stops = {
+  trapL: { upto: 2, then: [[120,160],[66,160],[66,128]], color: '#ff5d6c', mark: '✖', text: (w) => `🤖 Un robot a ouvert la fausse porte <b>${w}</b> → <b>piégé</b>, banni 7 jours` },
+  trapR: { upto: 2, then: [[240,160],[294,160],[294,128]], color: '#ff5d6c', mark: '✖', text: (w) => `🤖 Un robot a ouvert la fausse porte <b>${w}</b> → <b>piégé</b>, banni 7 jours` },
+  sand: { upto: 3, then: [[210,236],[288,272]], color: '#ff5d6c', mark: '⌛', text: (w) => `🛰️ Adresse ${w} déjà bannie → <b>coincée 20 s</b> dans les sables mouvants` },
+  lock: { upto: 4, then: [[180,292]], color: '#ffab4c', mark: '🔒', text: (w) => `🔒 Compte « ${w} » <b>verrouillé</b> : trop d'essais` },
+  pepper: { upto: 9, then: [[60,412]], color: '#ffab4c', mark: '✖', text: (w) => `🕵️ Quelqu'un a tenté le nom « ${w} » → <b>refusé</b> au mot de passe` },
+  in: { upto: 13, then: [], color: '#4ee08f', mark: '💗', text: (w) => `💚 <b>${w}</b> est entré` },
+};
+const script = [['trapL','/wp-login.php'],['pepper','admin'],['sand','198.51.100.66'],['in','Compte 2'],['trapR','/phpmyadmin'],['lock','compte2'],['pepper','root'],['in','Compte 1']];
+let n = 0, clock = 39;
+function walk(points, el, done) {
+  let i = 0;
+  (function step() {
+    if (i >= points.length) return done();
+    const [x, y] = points[i++];
+    el.setAttribute('transform', `translate(${x} ${y})`);
+    setTimeout(step, 260);
+  })();
+}
+function visit([kind, who]) {
+  const s = stops[kind];
+  const g = document.createElementNS(NS, 'g');
+  g.style.transition = 'transform .25s linear';
+  g.innerHTML = `<circle r="7" fill="${s.color}" filter="url(#glow)"/><circle r="12" fill="none" stroke="${s.color}" stroke-opacity=".35"/>`;
+  dots.appendChild(g);
+  walk(route.slice(0, s.upto + 1).concat(s.then), g, () => {
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('text-anchor', 'middle'); t.setAttribute('y', '-11'); t.setAttribute('font-size', '11'); t.textContent = s.mark;
+    g.appendChild(t);
+    const li = document.createElement('li'); li.className = 'new';
+    clock++; li.innerHTML = `<time>21:${String(clock).padStart(2,'0')}</time><span>${s.text(who)}</span>`;
+    log.prepend(li); while (log.children.length > 7) log.lastChild.remove();
+    setTimeout(() => { g.style.transition = 'opacity 1.2s'; g.style.opacity = '0'; setTimeout(() => g.remove(), 1300); }, kind === 'in' ? 900 : 2200);
+  });
+}
+setInterval(() => visit(script[n++ % script.length]), 2600); visit(script[n++]);
+// where they stop, 24 h
+const stopsDay = [['Pièges', 9, '#ff5d6c'], ['Sentinelle / sables', 14, '#a58bff'], ['Verrou', 2, '#ffab4c'], ['Mot de passe', 6, '#2bb8a3'], ['Entrés (vous)', 5, '#4ee08f']];
+const max = Math.max(...stopsDay.map((s) => s[1]));
+document.getElementById('bars').innerHTML = stopsDay.map(([l, v, c]) => `<div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12.5px"><span style="width:118px;color:#8796a5">${l}</span><span style="flex:1;height:10px;border-radius:6px;background:#1a2430"><span style="display:block;height:100%;width:${v / max * 100}%;border-radius:6px;background:${c}"></span></span><b style="width:22px;text-align:right">${v}</b></div>`).join('');
+</script>
+</body></html>
