@@ -1,6 +1,7 @@
 package com.memocat.auth;
 
 import com.memocat.auth.dto.LoginResponse;
+import com.memocat.domain.LoginEvent.Kind;
 import com.memocat.domain.User;
 import com.memocat.repository.UserRepository;
 import com.memocat.chat.LiveSockets;
@@ -14,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -37,9 +37,14 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
-    /** Stand-ins for a password change: the current one, then a new one. */
+    /** Stand-ins for passwords: the right one, a wrong one; for a change, the current one and a new one. */
+    private static final String RIGHT = "r".repeat(12);
+    private static final String WRONG = "w".repeat(12);
     private static final String CURRENT = "c".repeat(12);
     private static final String NEW = "n".repeat(12);
+    private static final ClientInfo CLIENT = new ClientInfo("203.0.113.7", "Test/1.0");
+    /** What the account has stored. */
+    private static final String STORED = "h".repeat(9);
 
     @Mock
     private UserRepository userRepository;
@@ -47,8 +52,8 @@ class AuthServiceTest {
     private PasswordEncoder passwordEncoder;
     @Mock
     private JwtService jwtService;
-    @Spy
-    private LoginThrottle throttle = new LoginThrottle();
+    @Mock
+    private LoginThrottle throttle;
     @Mock
     private TokenGate tokenGate;
     @Mock
@@ -63,38 +68,56 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        user = new User("alice", "hashed-pw", "Alice");
+        user = new User("alice", STORED, "Alice");
     }
 
     @Test
-    void loginSucceedsWithValidCredentials() {
+    void loginSucceedsWithValidCredentialsAndIsWrittenDown() {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
-        when(passwordEncoder.matches("secret", "hashed-pw")).thenReturn(true);
+        when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
         when(jwtService.generate("alice"))
                 .thenReturn(new JwtService.IssuedToken("jwt-token", Instant.now().plusSeconds(3600)));
 
-        LoginResponse response = authService.login("alice", "secret");
+        LoginResponse response = authService.login("alice", RIGHT, CLIENT);
 
         assertThat(response.token()).isEqualTo("jwt-token");
         assertThat(response.user().username()).isEqualTo("alice");
         assertThat(response.user().displayName()).isEqualTo("Alice");
+        verify(throttle).succeeded(Kind.LOGIN_OK, user, CLIENT);
     }
 
     @Test
-    void loginFailsForUnknownUser() {
+    void anOldHashIsStoredAgainPepperedOnceItHasOpened() {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
+        when(passwordEncoder.upgradeEncoding(STORED)).thenReturn(true);
+        when(passwordEncoder.encode(RIGHT)).thenReturn("new-hash");
+        when(jwtService.generate("alice")).thenReturn(new JwtService.IssuedToken("t", Instant.now()));
+
+        authService.login("alice", RIGHT, CLIENT);
+
+        assertThat(user.getPasswordHash()).isEqualTo("new-hash");
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void loginFailsForUnknownUserAndIsWrittenDown() {
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> authService.login("ghost", "whatever"))
+        assertThatThrownBy(() -> authService.login("ghost", WRONG, CLIENT))
                 .isInstanceOf(BadCredentialsException.class);
+        verify(throttle).failed(Kind.UNKNOWN_USER, "ghost", null, CLIENT);
     }
 
     @Test
-    void loginFailsForWrongPassword() {
+    void loginFailsForWrongPasswordAndIsWrittenDown() {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
-        when(passwordEncoder.matches("wrong", "hashed-pw")).thenReturn(false);
+        when(passwordEncoder.matches(WRONG, STORED)).thenReturn(false);
 
-        assertThatThrownBy(() -> authService.login("alice", "wrong"))
+        assertThatThrownBy(() -> authService.login("alice", WRONG, CLIENT))
                 .isInstanceOf(BadCredentialsException.class);
+        verify(throttle).failed(Kind.LOGIN_FAILED, "alice", user, CLIENT);
+        verify(throttle, never()).succeeded(any(), any(), any());
     }
 
     @Test
@@ -102,24 +125,23 @@ class AuthServiceTest {
         // Unknown user and wrong password must produce the same message.
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
         lenient().when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
-        lenient().when(passwordEncoder.matches("wrong", "hashed-pw")).thenReturn(false);
+        lenient().when(passwordEncoder.matches(WRONG, STORED)).thenReturn(false);
 
-        String unknownMsg = catchMessage(() -> authService.login("ghost", "x"));
-        String wrongPwMsg = catchMessage(() -> authService.login("alice", "wrong"));
+        String unknownMsg = catchMessage(() -> authService.login("ghost", WRONG, CLIENT));
+        String wrongPwMsg = catchMessage(() -> authService.login("alice", WRONG, CLIENT));
 
         assertThat(unknownMsg).isEqualTo(wrongPwMsg);
     }
 
     @Test
-    void repeatedWrongPasswordsLockTheAccountEvenForTheRightOne() {
-        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
-        when(passwordEncoder.matches("wrong", "hashed-pw")).thenReturn(false);
-        for (int i = 0; i < LoginThrottle.MAX_FAILURES; i++) {
-            assertThatThrownBy(() -> authService.login("alice", "wrong")).isInstanceOf(BadCredentialsException.class);
-        }
+    void aRefusedTryNeverReachesThePassword() {
+        when(throttle.refuses("alice", CLIENT)).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.login("alice", "secret")).isInstanceOf(TooSoonException.class);
-        assertThatThrownBy(() -> authService.login("ALICE", "secret")).isInstanceOf(TooSoonException.class);
+        assertThatThrownBy(() -> authService.login("alice", RIGHT, CLIENT))
+                .isInstanceOf(TooSoonException.class)
+                .hasMessage(LoginThrottle.TOO_MANY);
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+        verify(jwtService, never()).generate(anyString());
     }
 
     @Test
@@ -133,37 +155,55 @@ class AuthServiceTest {
     }
 
     @Test
+    void theRedZoneButtonIsWrittenDownToo() {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+
+        authService.logoutEverywhere("alice", CLIENT);
+
+        verify(tokenGate).revokeAll("alice");
+        verify(throttle).succeeded(Kind.LOGOUT_ALL, user, CLIENT);
+    }
+
+    @Test
     void changePasswordWithTheCurrentOneThenLogsOutEveryDevice() {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
-        when(passwordEncoder.matches(CURRENT, "hashed-pw")).thenReturn(true);
+        when(passwordEncoder.matches(CURRENT, STORED)).thenReturn(true);
         when(passwordEncoder.encode(NEW)).thenReturn("new-hash");
 
-        authService.changePassword("alice", CURRENT, NEW);
+        authService.changePassword("alice", CURRENT, NEW, CLIENT);
 
         assertThat(user.getPasswordHash()).isEqualTo("new-hash");
-        var order = org.mockito.Mockito.inOrder(userRepository, tokenGate, liveSockets, pushSubscriptions);
+        var order = org.mockito.Mockito.inOrder(userRepository, tokenGate, liveSockets, pushSubscriptions, throttle);
         order.verify(userRepository).save(user);
         order.verify(tokenGate).revokeAll("alice");
         order.verify(liveSockets).closeAllOf("alice");
         order.verify(pushSubscriptions).removeAllOf("alice");
+        order.verify(throttle).succeeded(Kind.PASSWORD_CHANGED, user, CLIENT);
     }
 
     @Test
-    void changePasswordRefusesAWrongCurrentOneAndCountsItAsAFailedLogin() {
+    void changePasswordRefusesAWrongCurrentOneAndWritesItDownAsAFailure() {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
-        when(passwordEncoder.matches("wrong", "hashed-pw")).thenReturn(false);
-        for (int i = 0; i < LoginThrottle.MAX_FAILURES; i++) {
-            assertThatThrownBy(() -> authService.changePassword("alice", "wrong", NEW))
-                    .isInstanceOf(ContentValidationException.class)
-                    .hasMessage("Mot de passe actuel incorrect.");
-        }
+        when(passwordEncoder.matches(WRONG, STORED)).thenReturn(false);
 
-        assertThatThrownBy(() -> authService.changePassword("alice", CURRENT, NEW))
-                .isInstanceOf(TooSoonException.class);
-        assertThatThrownBy(() -> authService.login("alice", CURRENT)).isInstanceOf(TooSoonException.class);
-        assertThat(user.getPasswordHash()).isEqualTo("hashed-pw");
+        assertThatThrownBy(() -> authService.changePassword("alice", WRONG, NEW, CLIENT))
+                .isInstanceOf(ContentValidationException.class)
+                .hasMessage("Mot de passe actuel incorrect.");
+
+        verify(throttle).failed(Kind.PASSWORD_CHANGE_FAILED, "alice", user, CLIENT);
+        assertThat(user.getPasswordHash()).isEqualTo(STORED);
         verify(userRepository, never()).save(any());
         verifyNoInteractions(tokenGate, liveSockets, pushSubscriptions);
+    }
+
+    @Test
+    void changePasswordIsRefusedWhileLockedOrBanned() {
+        when(throttle.refuses("alice", CLIENT)).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.changePassword("alice", CURRENT, NEW, CLIENT))
+                .isInstanceOf(TooSoonException.class);
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+        verify(userRepository, never()).save(any());
     }
 
     @Test
@@ -173,14 +213,14 @@ class AuthServiceTest {
         lenient().when(passwordEncoder.encode(anyString())).thenReturn("new-hash");
 
         for (String wrong : new String[] {"b".repeat(11), "🐾".repeat(11), "é".repeat(37), "a".repeat(73)}) {
-            assertThatThrownBy(() -> authService.changePassword("alice", CURRENT, wrong))
+            assertThatThrownBy(() -> authService.changePassword("alice", CURRENT, wrong, CLIENT))
                     .isInstanceOf(ContentValidationException.class);
         }
         verify(passwordEncoder, never()).matches(anyString(), anyString()); // not counted as failures
         verify(userRepository, never()).save(any());
 
         for (String right : new String[] {"b".repeat(12), "🐾".repeat(12), "é".repeat(36), "a".repeat(72)}) {
-            authService.changePassword("alice", CURRENT, right);
+            authService.changePassword("alice", CURRENT, right, CLIENT);
         }
         verify(userRepository, times(4)).save(user);
     }

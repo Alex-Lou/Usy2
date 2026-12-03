@@ -1,13 +1,13 @@
 package com.memocat.config;
 
 import com.memocat.security.JwtAuthenticationFilter;
+import com.memocat.security.PepperedPasswordEncoder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
@@ -95,9 +95,10 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /** Peppered with the server's secret, then bcrypt (see PepperedPasswordEncoder). */
     @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+    public PasswordEncoder passwordEncoder(JwtProperties jwt) {
+        return new PepperedPasswordEncoder(jwt.getSecret());
     }
 
     @Bean
