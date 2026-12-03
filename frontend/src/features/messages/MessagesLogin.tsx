@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Icon } from "../../components/ui/Icon";
 import { ApiError } from "../../lib/api/client";
+import { latestApk } from "../../lib/appUpdate";
 import { useAuth } from "../auth/useAuth";
-import { MESSAGES_APK_URL, offerAndroidApp } from "./androidApp";
+import { MEMOCHAT_RELEASES_URL, offerAndroidApp } from "./androidApp";
 
 /**
  * Signing in to Messages, in its own look: the MemoCat account, once. Signed
@@ -14,6 +15,10 @@ export function MessagesLogin() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [apk, setApk] = useState<string | null>(null); // MemoChat's newest APK, once GitHub answered
+  useEffect(() => {
+    if (offerAndroidApp) void latestApk("memochat").then(setApk);
+  }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -71,9 +76,9 @@ export function MessagesLogin() {
         </button>
         <p className="text-center text-[12.5px] text-text-muted">À faire une seule fois : l'app reste connectée.</p>
         {offerAndroidApp && (
-          <a href={MESSAGES_APK_URL} className="mt-2 flex items-center justify-center gap-2 text-sm font-semibold text-primary press">
+          <a href={apk ?? MEMOCHAT_RELEASES_URL} className="mt-2 flex items-center justify-center gap-2 text-sm font-semibold text-primary press">
             <Icon name="download" size={18} />
-            Installer l'app Android
+            Installer l'app MemoChat
           </a>
         )}
       </form>

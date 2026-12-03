@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
 // Signed only when the release key is given (CI, see .github/workflows/android-messenger.yml):
-// the same key and variables as the « Messages » TWA (android/messages).
+// the key and variables described in deploy/README.md (« Les apps Android »).
 def keystore = System.getenv("ANDROID_KEYSTORE_PATH")
 
 android {
