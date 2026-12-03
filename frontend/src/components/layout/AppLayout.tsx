@@ -11,6 +11,7 @@ import { MobileMenu } from "./MobileMenu";
 import { NotificationBell } from "./NotificationBell";
 import { DesktopTopBar } from "./DesktopTopBar";
 import { RightRail } from "./RightRail";
+import { MyColors } from "./MyColors";
 import { SearchButton } from "./SearchButton";
 import { SharedLook } from "./SharedLook";
 import { Sidebar } from "./Sidebar";
@@ -45,6 +46,7 @@ export function AppLayout() {
   return (
     <div className="relative min-h-dvh">
       <SharedLook />
+      <MyColors />
 
       <DesktopTopBar railOpen={railOpen} onRail={() => setRailOpen((o) => !o)} />
       <Sidebar />

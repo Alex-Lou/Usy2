@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { openTab } from "../../lib/refresh";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../../features/auth/useAuth";
 import { Avatar } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
@@ -89,6 +89,14 @@ export function MobileMenu() {
             <HomeWidgets />
 
             <div className="mt-auto flex flex-col gap-3">
+              <Link
+                to="/profile/couleurs"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-3 rounded-token border border-border bg-surface-2 px-3 py-2.5 font-semibold press hover:border-primary/50"
+              >
+                <span aria-hidden="true">🎨</span>
+                Mes couleurs
+              </Link>
               <div>
                 <p className="mb-1.5 text-xs font-semibold text-text-muted">Sons et vibrations</p>
                 <FeelToggle />
