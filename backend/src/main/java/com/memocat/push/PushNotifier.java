@@ -32,6 +32,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -163,7 +164,7 @@ public class PushNotifier {
     @Async(PushConfig.EXECUTOR)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onThoughtAnswered(ThoughtAnswered event) {
-        Alert alert = alert(event.answererName() + " pense à toi aussi 💞", "/messages?m=" + event.messageId(), "thinking");
+        Alert alert = alert(event.answererName() + " pense à toi aussi 💞", "/messages?m=" + event.messageId(), "thinking").inBoth();
         for (User recipient : othersThan(event.answererId())) {
             notify(recipient, alert, true);
         }
@@ -174,7 +175,7 @@ public class PushNotifier {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onCallRinging(CallRinging event) {
         String text = (event.video() ? "🎥 " : "📞 ") + event.callerName() + " t'appelle" + (event.video() ? " (vidéo)" : "");
-        Alert alert = alert(text, "/messages?call=" + event.callId(), CALL_TAG);
+        Alert alert = alert(text, "/messages?call=" + event.callId(), CALL_TAG).inChat();
         for (User recipient : othersThan(event.callerId())) {
             send(recipient, alert, true);
         }
@@ -185,7 +186,7 @@ public class PushNotifier {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onCallMissed(CallMissed event) {
         Alert alert = alert("Appel " + (event.video() ? "vidéo " : "") + "manqué de " + event.callerName(),
-                "/messages?m=" + event.callId(), CALL_TAG);
+                "/messages?m=" + event.callId(), CALL_TAG).inChat();
         for (User recipient : othersThan(event.callerId())) {
             send(recipient, alert, false);
         }
@@ -197,7 +198,7 @@ public class PushNotifier {
         // Like any messaging app: who, then what they wrote.
         String excerpt = previews.message(event.messageId());
         Alert payload = new Alert(event.senderName() + " t'a envoyé un message 💬", excerpt,
-                excerpt == null ? "/chat" : "/chat?m=" + event.messageId(), "chat", event.senderName() + " 💬");
+                excerpt == null ? "/chat" : "/chat?m=" + event.messageId(), "chat", event.senderName() + " 💬", Side.CHAT);
         for (User recipient : othersThan(event.senderId())) {
             boolean looking = presence.isLookingAtApp(recipient.getUsername());
             boolean pushed = notify(recipient, payload, true);
@@ -228,7 +229,8 @@ public class PushNotifier {
         String body = r.actorName() + " a réagi " + r.emoji() + (message ? " à ton message" : " à ton commentaire");
         String url = message ? "/chat?m=" + r.refId() : "/posts/" + r.postId() + "?comments=1&comment=" + r.refId();
         String excerpt = message ? previews.message(r.refId()) : previews.comment(r.refId());
-        Alert payload = alert(body, excerpt, url, r.target() + "-reaction-" + r.refId());
+        Alert alert = alert(body, excerpt, url, r.target() + "-reaction-" + r.refId());
+        Alert payload = message ? alert.inChat() : alert;
         for (User recipient : othersThan(r.actorId())) {
             if (recipient.getId().equals(r.ownerId())) {
                 notify(recipient, payload, true);
@@ -255,7 +257,7 @@ public class PushNotifier {
                     previews.moodLabel(a.actorId()), "/profile/nous", "mood");
             case CoupleActivity.NOTE -> alert(a.actorName() + " t'a laissé un mot 💌", previews.note(a.refId()), "/profile/nous", "note");
             case CoupleActivity.THINKING -> alert(a.actorName() + " pense à toi 💭",
-                    a.refId() == null ? "/messages" : "/messages?m=" + a.refId(), "thinking");
+                    a.refId() == null ? "/messages" : "/messages?m=" + a.refId(), "thinking").inBoth();
             case CoupleActivity.CROSSWORD -> alert(a.actorName() + " t'attend sur une grille de mots fléchés ✏️",
                     "Grille " + a.detail() + ", à remplir à deux", "/jeux/mots-fleches?partie=" + a.refId(), "crossword-" + a.refId());
             case CoupleActivity.CROSSWORD_DONE -> alert(a.actorName() + " a posé la dernière lettre : grille terminée 🎉",
@@ -329,11 +331,26 @@ public class PushNotifier {
     }
 
     /**
+     * Which side a notification belongs to: the conversation (messages, their reactions, calls)
+     * rings in MemoChat, everything else (posts, comments, dates, games…) in MemoCat, and
+     * « je pense à toi » in both.
+     */
+    enum Side { CHAT, MEMOCAT, BOTH }
+
+    /**
      * What to tell: the sentence, an optional excerpt, the page it opens, and a
      * tag (same tag: replaces the previous one, on the phone and in the bell).
      * {@code pushTitle}: another title over the excerpt on the phone (the chat: just the name).
      */
-    private record Alert(String text, String excerpt, String url, String tag, String pushTitle) {
+    private record Alert(String text, String excerpt, String url, String tag, String pushTitle, Side side) {
+
+        Alert inChat() {
+            return new Alert(text, excerpt, url, tag, pushTitle, Side.CHAT);
+        }
+
+        Alert inBoth() {
+            return new Alert(text, excerpt, url, tag, pushTitle, Side.BOTH);
+        }
 
         /** The sentence alone, or as the title over the excerpt when there is one. */
         PushPayload push() {
@@ -344,11 +361,11 @@ public class PushNotifier {
     }
 
     private static Alert alert(String text, String url, String tag) {
-        return new Alert(text, null, url, tag, null);
+        return new Alert(text, null, url, tag, null, Side.MEMOCAT);
     }
 
     private static Alert alert(String text, String excerpt, String url, String tag) {
-        return new Alert(text, excerpt, url, tag, null);
+        return new Alert(text, excerpt, url, tag, null, Side.MEMOCAT);
     }
 
     private boolean firstInAWhile(Long listId) {
@@ -385,8 +402,10 @@ public class PushNotifier {
     }
 
     /**
-     * To every browser (Web Push) and the right app (Firebase, see ringing) of the recipient;
-     * the ones that are gone for good (unsubscribed, uninstalled) are dropped.
+     * To one place only (see places), or one per side for « both », never the same place twice:
+     * the recipient's devices there, through Firebase (apps) or Web Push (the site, its installed
+     * version); the ones gone for good (uninstalled, unsubscribed) are dropped, and when all of a
+     * place's are gone, the next place gets it.
      * @return true when at least one device's push service accepted it.
      */
     private boolean push(User recipient, Alert alert, boolean urgent) {
@@ -397,20 +416,34 @@ public class PushNotifier {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Cannot serialize push payload", e);
         }
+        List<PushSubscription> browsers = subscriptions.findByUserIdOrderByCreatedAtAsc(recipient.getId());
+        List<AppDevice> apps = appsOf(recipient);
         int[] tally = new int[3]; // delivered, gone, failed
-        for (PushSubscription device : subscriptions.findByUserIdOrderByCreatedAtAsc(recipient.getId())) {
-            count(tally, sender.send(device, bytes, urgent), () -> subscriptions.delete(device));
+        List<String> where = new ArrayList<>();
+        for (Side side : alert.side() == Side.BOTH ? List.of(Side.CHAT, Side.MEMOCAT) : List.of(alert.side())) {
+            for (Place place : places(side, browsers, apps)) {
+                if (where.contains(place.name())) {
+                    break; // it rang there already, for the other side
+                }
+                where.add(place.name());
+                int[] here = new int[3];
+                for (PushSubscription device : place.browsers()) {
+                    count(here, sender.send(device, bytes, urgent), () -> subscriptions.delete(device));
+                }
+                for (AppDevice app : place.apps()) {
+                    count(here, fcm.send(app.getFcmToken(), payload, urgent), () -> appDevices.delete(app));
+                }
+                for (int i = 0; i < 3; i++) {
+                    tally[i] += here[i];
+                }
+                if (here[0] > 0 || here[2] > 0) {
+                    break; // reached (or perhaps, after a failure): never a second place for this side
+                }
+            }
         }
-        int apps = 0;
-        for (AppDevice app : ringing(appsOf(recipient), alert.url())) {
-            WebPushSender.Outcome outcome = fcm.send(app.getFcmToken(), payload, urgent);
-            count(tally, outcome, () -> appDevices.delete(app));
-            if (outcome == WebPushSender.Outcome.DELIVERED) apps++;
-        }
-        // One line per decision: when a phone stays silent, the log says whether it was sent
-        // (app: how many of the delivered went to MemoChat apps).
-        log.info("push tag={} to={} delivered={} gone={} failed={} app={}", alert.tag(), recipient.getUsername(),
-                tally[0], tally[1], tally[2], apps);
+        // One line per decision: when a phone stays silent, the log says where it went.
+        log.info("push tag={} to={} where={} delivered={} gone={} failed={}", alert.tag(), recipient.getUsername(),
+                where, tally[0], tally[1], tally[2]);
         return tally[0] > 0;
     }
 
@@ -430,15 +463,25 @@ public class PushNotifier {
         return fcm.isEnabled() ? appDevices.findByUserIdOrderByCreatedAtAsc(recipient.getId()) : List.of();
     }
 
+    /** Somewhere a notification can ring: some browsers (the site, its installed version) or some apps of one kind. */
+    record Place(String name, List<PushSubscription> browsers, List<AppDevice> apps) {
+
+        int size() {
+            return browsers.size() + apps.size();
+        }
+    }
+
     /**
-     * Which of them ring (never both: no double notification): the conversation's in MemoChat,
-     * the rest (posts, comments, dates…) in MemoCat; with only one of the two, it rings for all.
+     * Where a notification rings, in order: the first place this person has, never two (no double
+     * notification). The conversation: MemoChat, else the MemoCat app, else the site; the rest:
+     * the MemoCat app, else the site, else MemoChat. So nothing is lost when one is missing.
      */
-    static List<AppDevice> ringing(List<AppDevice> apps, String url) {
-        boolean conversation = url != null && (url.startsWith("/messages") || url.startsWith("/chat"));
-        String app = conversation ? AppDevice.MEMOCHAT : AppDevice.MEMOCAT;
-        List<AppDevice> chosen = apps.stream().filter(a -> app.equals(a.getApp())).toList();
-        return chosen.isEmpty() ? apps : chosen;
+    static List<Place> places(Side side, List<PushSubscription> browsers, List<AppDevice> apps) { // (CHAT or MEMOCAT)
+        Place chat = new Place("memochat", List.of(), apps.stream().filter(a -> AppDevice.MEMOCHAT.equals(a.getApp())).toList());
+        Place cat = new Place("memocat", List.of(), apps.stream().filter(a -> AppDevice.MEMOCAT.equals(a.getApp())).toList());
+        Place site = new Place("site", browsers, List.of());
+        List<Place> order = side == Side.CHAT ? List.of(chat, cat, site) : List.of(cat, site, chat);
+        return order.stream().filter(p -> p.size() > 0).toList();
     }
 
     /** How long a test notification waits: time to leave the app or lock the phone. */
@@ -450,8 +493,9 @@ public class PushNotifier {
      * @return how many devices it will be sent to
      */
     public int test(User me) {
-        int devices = subscriptions.findByUserIdOrderByCreatedAtAsc(me.getId()).size() + appsOf(me).size();
-        Alert alert = alert("🔔 Test : les notifications arrivent bien sur ce téléphone.", "/messages", "test");
+        Alert alert = alert("🔔 Test : les notifications arrivent bien sur ce téléphone.", "/messages", "test").inChat();
+        int devices = places(Side.CHAT, subscriptions.findByUserIdOrderByCreatedAtAsc(me.getId()), appsOf(me)).stream()
+                .findFirst().map(Place::size).orElse(0);
         later.accept(TEST_AFTER, () -> push(me, alert, true));
         return devices;
     }
