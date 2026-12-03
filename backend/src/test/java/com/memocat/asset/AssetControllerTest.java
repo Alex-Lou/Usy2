@@ -1,0 +1,79 @@
+package com.memocat.asset;
+
+import com.memocat.chat.MediaDownloadTokens;
+import com.memocat.web.ResourceNotFoundException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/** « Enregistrer » a photo in the Android apps, through a single-use link. */
+@ExtendWith(MockitoExtension.class)
+class AssetControllerTest {
+
+    @Mock
+    private AssetService assets;
+
+    private final MediaDownloadTokens tokens = new MediaDownloadTokens();
+    private AssetController controller;
+
+    @BeforeEach
+    void setUp() {
+        controller = new AssetController(assets, tokens);
+    }
+
+    @Test
+    void theLinkDownloadsThePhotoOnceSandboxed() {
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
+        when(assets.serve(5L)).thenReturn(new AssetService.ServedFile(jpeg, "image/jpeg", "plage.jpg"));
+        String url = controller.downloadLink(5L).url();
+        assertThat(url).startsWith("/api/assets/download?token=");
+        String token = url.substring(url.indexOf('=') + 1);
+
+        MockHttpServletResponse raw = new MockHttpServletResponse();
+        ResponseEntity<byte[]> response = controller.download(token, raw);
+
+        assertThat(response.getBody()).isEqualTo(jpeg);
+        assertThat(response.getHeaders().getContentType()).hasToString("image/jpeg");
+        assertThat(response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION))
+                .startsWith("attachment;").contains("plage.jpg");
+        assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
+        assertThat(raw.getHeader("Content-Security-Policy")).isEqualTo("sandbox");
+
+        assertThatThrownBy(() -> controller.download(token, new MockHttpServletResponse())) // used up
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void noLinkForAMissingFile() {
+        doThrow(new ResourceNotFoundException("Asset not found")).when(assets).checkExists(9L);
+
+        assertThatThrownBy(() -> controller.downloadLink(9L)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void aZipTokenOrAnUnknownOneServesNothing() {
+        String zipToken = tokens.issue(List.of(1L, 2L));
+
+        assertThatThrownBy(() -> controller.download(zipToken, new MockHttpServletResponse())).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> controller.download("nope", new MockHttpServletResponse())).isInstanceOf(ResponseStatusException.class);
+        verify(assets, never()).serve(anyLong());
+    }
+}

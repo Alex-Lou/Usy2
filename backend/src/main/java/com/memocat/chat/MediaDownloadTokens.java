@@ -13,9 +13,10 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Single-use links to download files picked in the media gallery as a ZIP: the browser
- * follows a plain link (no Authorization header), so the logged-in user first gets a
- * random token for these files, valid a few minutes and only once (like ExportTokens).
+ * Single-use links to download files picked in the media gallery as a ZIP (or a single
+ * file, opened or saved in the Android apps): the browser follows a plain link (no
+ * Authorization header), so the logged-in user first gets a random token for these files,
+ * valid a few minutes and only once (like ExportTokens).
  * Kept in memory: a restart just voids them.
  */
 @Component

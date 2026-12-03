@@ -49,3 +49,8 @@ export interface StorageUsage {
 export function getStorageUsage(): Promise<StorageUsage> {
   return apiRequest<StorageUsage>("/api/assets/usage");
 }
+
+/** A single-use link (a few minutes) to download one file, for the phone's browser. */
+export function assetDownloadLink(assetId: number): Promise<{ url: string }> {
+  return apiRequest<{ url: string }>(`/api/assets/${assetId}/download-link`, { method: "POST" });
+}

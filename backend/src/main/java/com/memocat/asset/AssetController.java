@@ -2,10 +2,12 @@ package com.memocat.asset;
 
 import com.memocat.asset.dto.AssetDto;
 import com.memocat.asset.dto.StorageUsageDto;
+import com.memocat.chat.MediaDownloadTokens;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,19 +17,26 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.time.Duration;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/assets")
 public class AssetController {
 
     private final AssetService assetService;
+    private final MediaDownloadTokens tokens;
 
-    public AssetController(AssetService assetService) {
+    public AssetController(AssetService assetService, MediaDownloadTokens tokens) {
         this.assetService = assetService;
+        this.tokens = tokens;
+    }
+
+    public record DownloadLink(String url) {
     }
 
     @PostMapping
@@ -89,5 +98,30 @@ public class AssetController {
             raw.addHeader("Content-Security-Policy", "sandbox");
         }
         return response.body(served.content());
+    }
+
+    /**
+     * « Enregistrer » a photo in the Android apps: their web view can't save a file itself,
+     * so the phone's browser downloads it from this single-use link (a few minutes).
+     */
+    @PostMapping("/{id}/download-link")
+    public DownloadLink downloadLink(@PathVariable Long id) {
+        assetService.checkExists(id);
+        return new DownloadLink("/api/assets/download?token=" + tokens.issue(List.of(id)));
+    }
+
+    /** Public route (the token is the key): see SecurityConfig. Always a download, sandboxed. */
+    @GetMapping("/download")
+    public ResponseEntity<byte[]> download(@RequestParam String token, HttpServletResponse raw) {
+        Long id = tokens.redeem(token).filter(ids -> ids.size() == 1).map(ids -> ids.get(0))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lien expiré"));
+        AssetService.ServedFile served = assetService.serve(id);
+        raw.addHeader("Content-Security-Policy", "sandbox");
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(served.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(served.filename(), StandardCharsets.UTF_8).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(served.content());
     }
 }
