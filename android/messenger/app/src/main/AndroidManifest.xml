@@ -95,4 +95,12 @@
     <!-- Incoming calls: over the lock screen, ringing and vibrating (CallNotifier). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- A received file (FileSaverPlugin): « Ouvrir dans Kit-nNote » and « Voir dans Fold-Up »
+         show only when these apps are there and can take it, which Android tells only if
+         they are named here. -->
+    <queries>
+        <package android:name="app.kitnnote.notes" />
+        <package android:name="app.foldup" />
+    </queries>
 </manifest>

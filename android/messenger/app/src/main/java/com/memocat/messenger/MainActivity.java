@@ -16,6 +16,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ApkInstallerPlugin.class);
         registerPlugin(CallBridgePlugin.class);
         registerPlugin(ShareInboxPlugin.class);
+        registerPlugin(FileSaverPlugin.class);
         super.onCreate(savedInstanceState);
         if (savedInstanceState == null) handle(getIntent()); // (not again when Android only rebuilds the screen)
     }
