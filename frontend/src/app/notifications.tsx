@@ -18,6 +18,8 @@ interface NotificationsValue {
   unread: number;
   reload: () => Promise<void>;
   markRead: (id: number) => Promise<void>;
+  /** Unread ones just seen on their page: read at once here, then on the server. */
+  markSeen: (ids: number[]) => void;
   markAllRead: () => void;
   clear: () => void;
 }
@@ -65,6 +67,18 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     [reload],
   );
 
+  const markSeen = useCallback(
+    (ids: number[]) => {
+      const seen = new Set(ids);
+      setItems((prev) => prev.map((n) => (seen.has(n.id) && !n.read ? { ...n, read: true } : n)));
+      setUnread((u) => Math.max(0, u - seen.size));
+      void Promise.all(ids.map((id) => markNotificationRead(id)))
+        .catch(() => {})
+        .finally(() => void reload()); // the server's count, whatever happened
+    },
+    [reload],
+  );
+
   const markAllRead = useCallback(() => {
     setItems((prev) => prev.map((n) => (n.read ? n : { ...n, read: true })));
     setUnread(0);
@@ -77,7 +91,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     clearNotifications().catch(() => void reload());
   }, [reload]);
 
-  const value = useMemo(() => ({ items, unread, reload, markRead, markAllRead, clear }), [items, unread, reload, markRead, markAllRead, clear]);
+  const value = useMemo(
+    () => ({ items, unread, reload, markRead, markSeen, markAllRead, clear }),
+    [items, unread, reload, markRead, markSeen, markAllRead, clear],
+  );
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
 }
