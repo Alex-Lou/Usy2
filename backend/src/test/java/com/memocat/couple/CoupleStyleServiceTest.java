@@ -69,7 +69,7 @@ class CoupleStyleServiceTest {
     private static CoupleStyleDto style(Integer colors, String kind, Long assetId, Integer hue1, Integer sat1, Integer hue2, Integer sat2, String pattern) {
         return new CoupleStyleDto(colors, colors == null ? null : 318, colors == null ? null : 100, colors == null ? null : 250,
                 colors == null ? null : 100, colors == null ? null : 196, colors == null ? null : 100,
-                kind, assetId, hue1, sat1, hue2, sat2, pattern);
+                kind, assetId, hue1, sat1, hue2, sat2, pattern, null);
     }
 
     @Test
@@ -95,7 +95,7 @@ class CoupleStyleServiceTest {
         old(null, "photo", 9L);
         CoupleStyleDto offered = service.get();
         assertThat(offered.colors()).isNull();
-        assertThat(offered).isEqualTo(new CoupleStyleDto(null, null, null, null, null, null, null, "photo", 9L, null, null, null, null, null));
+        assertThat(offered).isEqualTo(new CoupleStyleDto(null, null, null, null, null, null, null, "photo", 9L, null, null, null, null, null, null));
     }
 
     @Test
@@ -134,14 +134,15 @@ class CoupleStyleServiceTest {
         stored(8L, "application/pdf");
         for (CoupleStyleDto wrong : new CoupleStyleDto[] {
                 style(4, null, null, null, null, null, null, null),
-                new CoupleStyleDto(1, 360, 100, 1, 1, 1, 1, null, null, null, null, null, null, null),
-                new CoupleStyleDto(2, 10, 100, 1, null, 1, 1, null, null, null, null, null, null, null),
+                new CoupleStyleDto(1, 360, 100, 1, 1, 1, 1, null, null, null, null, null, null, null, null),
+                new CoupleStyleDto(2, 10, 100, 1, null, 1, 1, null, null, null, null, null, null, null, null),
                 style(null, "pattern", null, null, null, null, null, "paws"),
                 style(null, null, null, null, null, null, null, "dots"),
                 style(null, "photo", null, null, null, null, null, null),
                 style(null, "photo", 8L, null, null, null, null, null), // not a picture
                 style(null, "gradient", null, 268, 90, 188, null, null),
                 style(null, "plain", null, 338, 101, null, null, null),
+                new CoupleStyleDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, "velvet"),
         }) {
             assertThatThrownBy(() -> service.save("lou", wrong)).isInstanceOf(ContentValidationException.class);
         }
@@ -151,6 +152,21 @@ class CoupleStyleServiceTest {
         verify(styles, never()).save(any());
         verify(events, never()).publishEvent(any());
         assertThat(row).isNull();
+    }
+
+    @Test
+    void theNewPatternsAndAMaterial() {
+        CoupleStyleDto cosy = new CoupleStyleDto(null, null, null, null, null, null, null,
+                null, null, null, null, null, null, "duckfeet", "cushion");
+        assertThat(service.save("lou", cosy)).isEqualTo(cosy);
+        for (String pattern : new String[] {"shells", "henfeet", "feathers", "fishbones", "starfish", "leaves"}) {
+            for (String material : new String[] {"pebble", "sewn", null}) {
+                CoupleStyleDto s = new CoupleStyleDto(null, null, null, null, null, null, null,
+                        null, null, null, null, null, null, pattern, material);
+                assertThat(service.save("lou", s)).isEqualTo(s);
+            }
+        }
+        assertThat(service.get().material()).isNull();
     }
 
     @Test

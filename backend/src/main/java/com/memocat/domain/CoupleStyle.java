@@ -41,6 +41,9 @@ public class CoupleStyle {
     @Column(length = 10)
     private String pattern;
 
+    @Column(length = 10)
+    private String material;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -83,6 +86,11 @@ public class CoupleStyle {
         this.pattern = pattern;
     }
 
+    /** The material, already checked (null: glass). */
+    public void setMaterial(String material) {
+        this.material = material;
+    }
+
     private static Short small(Integer v) {
         return v == null ? null : v.shortValue();
     }
@@ -105,4 +113,5 @@ public class CoupleStyle {
     public Integer getBgHue2() { return big(bgHue2); }
     public Integer getBgSat2() { return big(bgSat2); }
     public String getPattern() { return pattern; }
+    public String getMaterial() { return material; }
 }

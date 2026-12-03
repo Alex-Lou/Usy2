@@ -4,6 +4,7 @@ import com.memocat.couple.dto.CoupleStyleDto;
 import com.memocat.domain.CoupleSettings;
 import com.memocat.domain.CoupleStyle;
 import com.memocat.domain.User;
+import com.memocat.profile.BackgroundPatterns;
 import com.memocat.repository.AssetRepository;
 import com.memocat.repository.CoupleSettingsRepository;
 import com.memocat.repository.CoupleStyleRepository;
@@ -18,15 +19,16 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * MemoCat's look, for both (Notre profil › Réglages communs › Style de MemoCat): colours and a
- * background, numbers in fixed ranges turned into colours by the app (tokens.css). Each person's
+ * MemoCat's look, for both (Notre profil › Réglages communs › Style de MemoCat): colours, a
+ * background and a material, numbers in fixed ranges and names turned into a look by the app. Each person's
  * « Mes couleurs » still win on their own screens. Until it is first saved, the old shared accent
  * and background (« Pour vous deux ») are offered in its place, so nothing changes for them.
  */
 @Service
 public class CoupleStyleService {
 
-    static final Set<String> PATTERNS = Set.of("paws", "hearts", "stars", "mix", "moons", "flowers", "clouds");
+    static final Set<String> PATTERNS = BackgroundPatterns.ALL;
+    static final Set<String> MATERIALS = Set.of("cushion", "pebble", "sewn");
     static final String PHOTO = "photo";
     static final String GRADIENT = "gradient";
     static final String PLAIN = "plain";
@@ -78,6 +80,9 @@ public class CoupleStyleService {
         if (pattern != null && !PATTERNS.contains(pattern)) {
             throw new ContentValidationException("pattern must be one of " + PATTERNS);
         }
+        if (r.material() != null && !MATERIALS.contains(r.material())) {
+            throw new ContentValidationException("material must be one of " + MATERIALS);
+        }
         Long assetId = null;
         Integer hue1 = null, sat1 = null, hue2 = null, sat2 = null;
         if (r.kind() != null) {
@@ -100,6 +105,7 @@ public class CoupleStyleService {
         CoupleStyle style = styles.findById(CoupleStyle.SINGLETON_ID).orElseGet(CoupleStyle::create);
         style.setColors(colors[0], colors[1], colors[2], colors[3], colors[4], colors[5], colors[6]);
         style.setBackground(r.kind(), assetId, hue1, sat1, hue2, sat2, pattern);
+        style.setMaterial(r.material());
         CoupleStyleDto saved = toDto(styles.save(style));
         events.publishEvent(CoupleActivity.of(CoupleActivity.STYLE, me, null, null));
         return saved;
@@ -138,7 +144,7 @@ public class CoupleStyleService {
         return new CoupleStyleDto(s.getColors(), s.getAccentHue(), s.getAccentSat(), s.getTintHue(), s.getTintSat(),
                 s.getGlintHue(), s.getGlintSat(),
                 photoGone ? null : s.getBgKind(), s.getBgAssetId(), s.getBgHue1(), s.getBgSat1(), s.getBgHue2(), s.getBgSat2(),
-                s.getPattern());
+                s.getPattern(), s.getMaterial());
     }
 
     /** The old shared accent and background, in the new terms (as close as they go). */
@@ -171,7 +177,7 @@ public class CoupleStyleService {
             assetId = old.getBackgroundAssetId();
         }
         return new CoupleStyleDto(colors, accentHue, accentSat, tintHue, tintSat, glintHue, glintSat,
-                kind, assetId, hue1, sat1, hue2, sat2, null);
+                kind, assetId, hue1, sat1, hue2, sat2, null, null);
     }
 
     /** A #rrggbb colour's hue (0 to 359) and saturation (0 to 100), as HSL has them. */

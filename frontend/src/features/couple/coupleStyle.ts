@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../../lib/api/client";
-import { PATTERNS as CHAT_PATTERNS, type BackgroundBase } from "../messages/messageBackground";
+import { isPattern, PATTERNS, type PatternId } from "../../lib/patterns";
+import type { BackgroundBase } from "../messages/messageBackground";
 import type { AppColors } from "../profile/appColors";
 import { onCoupleActivity } from "./activity";
 
@@ -10,7 +11,15 @@ import { onCoupleActivity } from "./activity";
  * screens), and its background, as MemoChat's (a base, faint patterns over it or not). Shown by
  * SharedLook; null parts: MemoCat's own.
  */
-export type StylePattern = "paws" | "hearts" | "stars" | "mix" | "moons" | "flowers" | "clouds";
+export type StylePattern = PatternId;
+/** How thick and warm the cards, buttons and tags are (null: glass, fine and light). */
+export type StyleMaterial = "cushion" | "pebble" | "sewn";
+export const MATERIALS: { id: StyleMaterial | null; label: string; emoji: string; hint: string }[] = [
+  { id: null, label: "Verre", emoji: "✨", hint: "fin et léger" },
+  { id: "cushion", label: "Coussin", emoji: "🛋️", hint: "épais, moelleux, boutons bombés" },
+  { id: "pebble", label: "Galet", emoji: "🪨", hint: "la pierre de MemoChat" },
+  { id: "sewn", label: "Cousu", emoji: "🧵", hint: "tissu chaud, couture en pointillé" },
+];
 
 export interface StyleBackground {
   base: BackgroundBase | null;
@@ -20,24 +29,14 @@ export interface StyleBackground {
 export interface CoupleStyle {
   colors: AppColors | null;
   background: StyleBackground | null;
+  material: StyleMaterial | null;
 }
 
-export const NO_STYLE: CoupleStyle = { colors: null, background: null };
+export const NO_STYLE: CoupleStyle = { colors: null, background: null, material: null };
 
-/** The patterns' shapes (masks): MemoChat's four, then three of MemoCat's own. */
-const MOON = '<path d="M6 -9 A10 10 0 1 0 9 6 A8 8 0 1 1 6 -9Z"/>';
-const FLOWER = '<circle cx="0" cy="-6" r="4"/><circle cx="5.7" cy="-1.9" r="4"/><circle cx="3.5" cy="4.9" r="4"/><circle cx="-3.5" cy="4.9" r="4"/><circle cx="-5.7" cy="-1.9" r="4"/>';
-const CLOUD = '<path d="M-12 4 a6 6 0 0 1 2 -11 a8 8 0 0 1 15 -1 a6 6 0 0 1 7 12 z"/>';
-const tile = (shapes: string) =>
-  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">${shapes}</svg>`)}")`;
-export const STYLE_PATTERNS: { id: StylePattern; label: string; mask: string; fresh?: boolean }[] = [
-  ...CHAT_PATTERNS,
-  { id: "moons", label: "Lunes", fresh: true, mask: tile(`<g transform="translate(28 32)">${MOON}</g><g transform="translate(86 84) scale(.7) rotate(30)">${MOON}</g>`) },
-  { id: "flowers", label: "Fleurs", fresh: true, mask: tile(`<g transform="translate(28 30)">${FLOWER}</g><g transform="translate(88 86) scale(.75)">${FLOWER}</g>`) },
-  { id: "clouds", label: "Nuages", fresh: true, mask: tile(`<g transform="translate(34 34)">${CLOUD}</g><g transform="translate(90 88) scale(.7)">${CLOUD}</g>`) },
-];
+/** Its patterns: the same as MemoChat's (see lib/patterns.ts). */
+export const STYLE_PATTERNS = PATTERNS;
 
-/** MemoCat in these colours for both (null: its own), until the returned function puts it back. */
 export function applyStyleColors(c: AppColors | null): () => void {
   const root = document.documentElement;
   if (!c) return () => {};
@@ -74,10 +73,11 @@ interface StyleDto {
   hue2: number | null;
   sat2: number | null;
   pattern: string | null;
+  material: string | null;
 }
 
 const tint = (hue: number | null, sat: number | null) => ({ hue: hue ?? 0, sat: sat ?? 100 });
-const isPattern = (id: unknown): id is StylePattern => STYLE_PATTERNS.some((p) => p.id === id);
+const isMaterial = (m: unknown): m is StyleMaterial => MATERIALS.some((x) => x.id !== null && x.id === m);
 
 function fromDto(d: StyleDto): CoupleStyle {
   const colors: AppColors | null =
@@ -90,7 +90,7 @@ function fromDto(d: StyleDto): CoupleStyle {
         : d.kind === "plain" ? { kind: "plain", color: tint(d.hue1, d.sat1) }
           : null;
   const pattern = isPattern(d.pattern) ? d.pattern : null;
-  return { colors, background: base || pattern ? { base, pattern } : null };
+  return { colors, background: base || pattern ? { base, pattern } : null, material: isMaterial(d.material) ? d.material : null };
 }
 
 function toDto(s: CoupleStyle): Partial<StyleDto> {
@@ -102,6 +102,7 @@ function toDto(s: CoupleStyle): Partial<StyleDto> {
     ...(b?.kind === "gradient" && { kind: "gradient", hue1: b.from.hue, sat1: b.from.sat, hue2: b.to.hue, sat2: b.to.sat }),
     ...(b?.kind === "plain" && { kind: "plain", hue1: b.color.hue, sat1: b.color.sat }),
     pattern: s.background?.pattern ?? null,
+    material: s.material,
   };
 }
 
@@ -110,7 +111,7 @@ const CACHE = "memocat.coupleStyle";
 function cached(): CoupleStyle {
   try {
     const s = JSON.parse(localStorage.getItem(CACHE) ?? "null") as CoupleStyle | null;
-    return s && "colors" in s && "background" in s ? s : NO_STYLE;
+    return s && "colors" in s && "background" in s ? { ...s, material: isMaterial(s.material) ? s.material : null } : NO_STYLE;
   } catch {
     return NO_STYLE;
   }

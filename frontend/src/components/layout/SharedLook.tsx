@@ -12,12 +12,21 @@ export function onColor(hex: string): string {
 /**
  * MemoCat's style, chosen by the two of us (Style de MemoCat, see features/couple/coupleStyle.ts),
  * or the one being tried there: its colours on the page (each person's « Mes couleurs » still win),
- * its background behind everything. In MemoCat's layout only: MemoChat keeps its own.
+ * its material, its background behind everything. In MemoCat's layout only: MemoChat keeps its own.
  */
 export function SharedLook() {
   const { shown } = useCoupleStyle();
 
   useLayoutEffect(() => applyStyleColors(shown.colors), [shown.colors]);
+
+  // Its material (see style.css): the cards, buttons and tags thicker and warmer.
+  useLayoutEffect(() => {
+    if (!shown.material) return;
+    document.documentElement.dataset.material = shown.material;
+    return () => {
+      delete document.documentElement.dataset.material;
+    };
+  }, [shown.material]);
 
   // Tells the glass cards a background shows (see glass.css).
   const hasBackground = shown.background !== null;

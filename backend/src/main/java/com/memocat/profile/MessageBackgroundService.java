@@ -21,7 +21,7 @@ import java.util.Set;
 @Service
 public class MessageBackgroundService {
 
-    private static final Set<String> PATTERNS = Set.of("paws", "hearts", "stars", "mix");
+    private static final Set<String> PATTERNS = BackgroundPatterns.ALL;
 
     private final MessageBackgroundRepository backgrounds;
     private final AssetRepository assets;

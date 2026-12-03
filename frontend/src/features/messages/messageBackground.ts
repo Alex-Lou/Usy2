@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../../lib/api/client";
+import { isPattern, type PatternId } from "../../lib/patterns";
 import type { Tint } from "./messageColors";
 
 /**
@@ -8,7 +9,8 @@ import type { Tint } from "./messageColors";
  * colour; none: MemoChat's own) and, over it or not, faint patterns. Shown by ChatBackdrop;
  * chosen in Options › Fond. null: neither (MemoChat's own, no patterns).
  */
-export type PatternId = "paws" | "hearts" | "stars" | "mix";
+// The patterns, the same in both apps (see lib/patterns.ts).
+export { PATTERNS, type PatternId } from "../../lib/patterns";
 
 export type BackgroundBase =
   | { kind: "photo"; assetId: number }
@@ -25,37 +27,6 @@ export function backgroundOf(base: BackgroundBase | null, pattern: PatternId | n
   return base || pattern ? { base, pattern } : null;
 }
 
-/** The patterns' shapes, as masks (no colour of their own: tokens.css gives the ink). */
-const PAW = '<ellipse cx="0" cy="6" rx="7" ry="6"/><circle cx="-7" cy="-4" r="2.6"/><circle cx="-2" cy="-8" r="2.6"/><circle cx="4" cy="-8" r="2.6"/><circle cx="8.5" cy="-3.5" r="2.6"/>';
-const HEART = '<path d="M0 6 C0 -2 12 -2 12 6 C12 -2 24 -2 24 6 C24 14 12 20 12 24 C12 20 0 14 0 6Z"/>';
-const STAR = '<path d="M0 -7 L2 -2 L7 -2 L3 1.5 L4.5 7 L0 4 L-4.5 7 L-3 1.5 L-7 -2 L-2 -2Z"/>';
-const tile = (shapes: string) =>
-  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">${shapes}</svg>`)}")`;
-export const PATTERNS: { id: PatternId; label: string; mask: string }[] = [
-  {
-    id: "paws",
-    label: "Pattes",
-    mask: tile(`<g transform="translate(26 30) rotate(-18)">${PAW}</g><g transform="translate(88 88) rotate(20) scale(.8)">${PAW}</g>`),
-  },
-  {
-    id: "hearts",
-    label: "Cœurs",
-    mask: tile(`<g transform="translate(18 20) scale(.6)">${HEART}</g><g transform="translate(78 76) scale(.5)">${HEART}</g>`),
-  },
-  {
-    id: "stars",
-    label: "Étoiles",
-    mask: tile(`<g transform="translate(28 30)">${STAR}</g><g transform="translate(90 86) scale(.8)">${STAR}</g><g transform="translate(92 26) scale(.5)">${STAR}</g>`),
-  },
-  {
-    id: "mix",
-    label: "Mélange",
-    mask: tile(
-      `<g transform="translate(22 26) rotate(-18)">${PAW}</g><g transform="translate(84 30) scale(.55)">${HEART}</g>` +
-        `<g transform="translate(40 86)">${STAR}</g><g transform="translate(92 92) rotate(20) scale(.8)">${PAW}</g>`,
-    ),
-  },
-];
 
 /** Where the wheel starts for a new gradient or plain colour (the maquette's). */
 export const START = { from: { hue: 268, sat: 90 }, to: { hue: 188, sat: 100 }, plain: { hue: 338, sat: 80 } };
@@ -89,7 +60,6 @@ function baseFromDto(d: BackgroundDto): BackgroundBase | null {
   }
 }
 
-const isPattern = (id: unknown): id is PatternId => PATTERNS.some((p) => p.id === id);
 
 function fromDto(d: BackgroundDto): MessageBackground | null {
   return backgroundOf(baseFromDto(d), isPattern(d.pattern) ? d.pattern : null);

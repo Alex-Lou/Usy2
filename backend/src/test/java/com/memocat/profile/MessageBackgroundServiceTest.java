@@ -79,6 +79,13 @@ class MessageBackgroundServiceTest {
     }
 
     @Test
+    void theSamePatternsAsMemoCat() {
+        for (String pattern : new String[] {"moons", "flowers", "clouds", "shells", "duckfeet", "henfeet", "feathers", "fishbones", "starfish", "leaves"}) {
+            assertThat(service.save("lou", new MessageBackgroundDto(null, null, null, null, null, null, pattern)).pattern()).isEqualTo(pattern);
+        }
+    }
+
+    @Test
     void patternsAloneOverMemoChatsOwn() {
         assertThat(service.save("lou", new MessageBackgroundDto(null, 7L, 1, 1, 1, 1, "mix")))
                 .isEqualTo(new MessageBackgroundDto(null, null, null, null, null, null, "mix"));
