@@ -18,11 +18,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 
 @Service
 public class AuthService {
 
     static final int MIN_PASSWORD_LENGTH = 12;
+    /**
+     * Names only robots try: typing one (when no account has it) bans the address a week at once
+     * (the answer stays the same as any wrong name: nothing tells it was a decoy).
+     */
+    static final Set<String> DECOY_NAMES = Set.of("admin", "administrator", "administrateur", "root", "test", "user",
+            "guest", "demo", "support", "info", "webmaster", "oracle", "postgres", "mysql", "ubuntu", "pi", "ftp",
+            "operator", "manager", "sysadmin", "superuser", "default", "backup");
     /** A sane maximum (what bcrypt alone reads; the pepper itself takes any length). */
     static final int MAX_PASSWORD_BYTES = 72;
 
@@ -33,6 +41,7 @@ public class AuthService {
     private final TokenGate tokenGate;
     private final LiveSockets liveSockets;
     private final PushSubscriptionService pushSubscriptions;
+    private final IpBans ipBans;
     /** Checked against for unknown users, so both failures take the same time. */
     private final String dummyHash;
 
@@ -42,7 +51,8 @@ public class AuthService {
                        LoginThrottle throttle,
                        TokenGate tokenGate,
                        LiveSockets liveSockets,
-                       PushSubscriptionService pushSubscriptions) {
+                       PushSubscriptionService pushSubscriptions,
+                       IpBans ipBans) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -50,6 +60,7 @@ public class AuthService {
         this.tokenGate = tokenGate;
         this.liveSockets = liveSockets;
         this.pushSubscriptions = pushSubscriptions;
+        this.ipBans = ipBans;
         this.dummyHash = passwordEncoder.encode("memocat-no-such-user");
     }
 
@@ -68,6 +79,10 @@ public class AuthService {
         if (user == null) {
             passwordEncoder.matches(rawPassword, dummyHash);
             throttle.failed(LoginEvent.Kind.UNKNOWN_USER, username, null, client);
+            String key = LoginThrottle.key(username);
+            if (DECOY_NAMES.contains(key)) {
+                ipBans.ban(client, "compte-leurre « " + key + " »", IpBans.TRAP_BAN, 1);
+            }
             throw new BadCredentialsException("Invalid username or password");
         }
 
