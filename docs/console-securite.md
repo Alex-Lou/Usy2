@@ -68,7 +68,11 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
 
 `attempts` : les essais refusés depuis le bannissement. `strikes` : combien de fois cette adresse a été bannie (1 jour, puis 7, puis 30 ; un piège, 7 jours au moins).
 
-## 4. Temps réel
+## 4. Rapport par mail
+
+`POST /api/security/report` → `{"sent": true | false}` : envoie tout de suite le rapport des 24 dernières heures à l'adresse réglée sur le serveur (`MEMOCAT_REPORT_TO`). Une fois par minute au plus : sinon `false`. `409` si aucune adresse n'est réglée. Sans ça, le rapport part chaque matin à 8 h, et les alertes (mot de passe changé, « tout déconnecter », compte verrouillé, adresse bannie, serveur redémarré) au plus une fois toutes les 10 minutes.
+
+## 5. Temps réel
 
 STOMP natif sur `wss://memocat.fr/ws` (sans SockJS). `CONNECT` avec l'en-tête natif `Authorization: Bearer <jeton>`, heart-beat `10000,30000`.
 

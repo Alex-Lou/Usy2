@@ -56,6 +56,10 @@ services:
       # Appels : le relais (service turn ci-dessous), son secret partagé et son adresse.
       MEMOCAT_TURN_SECRET: ${MEMOCAT_TURN_SECRET}
       MEMOCAT_TURN_HOST: ${DOMAIN}
+      # Rapport de sécurité chaque matin et alertes, à cette adresse (vide = pas de mail),
+      # envoyés par securite@DOMAIN directement au serveur mail du destinataire (port 25).
+      MEMOCAT_REPORT_TO: ${MEMOCAT_REPORT_TO:-}
+      MEMOCAT_MAIL_DOMAIN: ${DOMAIN}
       # Vides après une migration : les comptes existent déjà (avec leurs mots de passe).
       MEMOCAT_USER1_USERNAME: ${MEMOCAT_USER1_USERNAME:-}
       MEMOCAT_USER1_PASSWORD: ${MEMOCAT_USER1_PASSWORD:-}

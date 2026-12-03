@@ -60,6 +60,14 @@ memocat:
     quota-mb: ${MEMOCAT_STORAGE_QUOTA_MB:800}
   # The couple's time zone: "today" for memories and dates (not the server's UTC).
   timezone: ${MEMOCAT_TIMEZONE:Atlantic/Canary}
+  # The security mails (guard/SecurityMail): the report at 8 every morning and the alerts, to
+  # this address; empty: no mail. Sent from securite@<domain>, straight to the recipient's own
+  # mail server (its MX), unless a host is given.
+  report:
+    to: ${MEMOCAT_REPORT_TO:}
+    domain: ${MEMOCAT_MAIL_DOMAIN:}
+    host: ${MEMOCAT_MAIL_HOST:}
+    port: ${MEMOCAT_MAIL_PORT:25}
   push:
     # VAPID "subject": how browser push services can contact the operator
     # (https URL or mailto:). Render's public URL by default.
