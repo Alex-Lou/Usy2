@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { AssetImage } from "../../components/AssetImage";
 import { isBare, RichBody } from "../../components/rich/RichBody";
 import { LinkPreview } from "../../components/rich/LinkPreview";
 import { firstUrl } from "../../components/rich/links";
@@ -172,9 +173,15 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                 <LongPress onLongPress={(anchor) => setMenu({ message: m, anchor })} onSwipe={() => onReply(m)}>
                   <div className={bare ? "" : "msg-bubble" + (photoOnly ? " msg-bubble-media" : "")}>
                     {m.replyTo && (
-                      <button type="button" onClick={() => flashElement(`msg-${m.replyTo!.id}`)} className="msg-quote mb-1.5 block w-full px-2 py-1 text-left text-[12.5px]">
-                        <b className="block text-xs">{m.replyTo.senderId === myId ? "Toi" : partnerName}</b>
-                        <span className="line-clamp-2 opacity-90">{quoteText(m.replyTo)}</span>
+                      <button type="button" onClick={() => flashElement(`msg-${m.replyTo!.id}`)} className="msg-quote mb-1.5 flex w-full items-center gap-2 px-2 py-1 text-left text-[12.5px]">
+                        {m.replyTo.attachmentId && (
+                          // The photo or GIF it answers, small: which one, when there are several.
+                          <AssetImage assetId={m.replyTo.attachmentId} thumbnail className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <b className="block text-xs">{m.replyTo.senderId === myId ? "Toi" : partnerName}</b>
+                          <span className="line-clamp-2 opacity-90">{quoteText(m.replyTo)}</span>
+                        </span>
                       </button>
                     )}
                     {removed && (
