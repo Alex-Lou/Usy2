@@ -61,6 +61,8 @@ export interface ReplyPreview {
   senderName: string;
   excerpt: string;
   attachment: "image" | "audio" | "file" | null;
+  /** Its photo or GIF (the first, when several went together): shown small in the quote. */
+  attachmentId?: number | null;
 }
 
 export interface MessageReaction {

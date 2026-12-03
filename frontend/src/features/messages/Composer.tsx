@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { AssetImage } from "../../components/AssetImage";
 import { GifPicker } from "../../components/rich/GifPicker";
 import { isSendKey, useAutoGrow } from "../../components/rich/useRichInput";
 import { Icon } from "../../components/ui/Icon";
 import { uploadAudio, type Asset } from "../../lib/api/assets";
-import { AUDIO_ACCEPT, checkFile, DOCUMENT_ACCEPT, PDF_ACCEPT, uploadAttachment, VIDEO_ACCEPT } from "../chat/attachments";
+import { AUDIO_ACCEPT, checkFile, DOCUMENT_ACCEPT, isImage, PDF_ACCEPT, uploadAttachment, VIDEO_ACCEPT } from "../chat/attachments";
 import { onHandedToChat, takeForChat } from "../feed/sharedContent";
 import { quoteText } from "../chat/Quote";
 import type { Message } from "../chat/types";
@@ -190,6 +191,10 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
       {context && (
         <div className="msg-quote mx-1 mb-1.5 flex items-center gap-2 px-3 py-1.5">
           <MsgIcon name={editing ? "edit" : "reply"} size={16} className="shrink-0 text-primary" />
+          {context.attachment && isImage(context.attachment) && (
+            // The photo or GIF being answered, small: which one, when there are several.
+            <AssetImage assetId={context.attachment.id} thumbnail className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+          )}
           <span className="min-w-0 flex-1 text-[12.5px]">
             <b className="block text-xs">{editing ? "Modifier le message" : `Répondre à ${context.sender.id === myId ? "toi" : partnerName}`}</b>
             <span className="block truncate text-text-muted">{quoteText(context)}</span>
