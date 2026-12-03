@@ -45,35 +45,110 @@
   color: var(--msg-muted);
 }
 
-/* Ringing: two soft rings around the face. */
-.call-pulse {
+/* Their face in a cat-head neon (CallNeon): a soft halo, the glow, a bright line. Ringing: blue,
+   drawn like a laser then unwound, breathing; answered: green, it closes, then breathes slowly;
+   did not happen: red, still. */
+.call-face {
   position: relative;
 }
-.call-pulse::before,
-.call-pulse::after {
-  content: "";
+.call-neon {
   position: absolute;
-  inset: -16px;
-  border-radius: 50%;
-  border: 2px solid var(--msg-accent);
-  opacity: 0.45;
-  animation: call-ring 2.2s ease-out infinite;
+  left: calc(50% - 110px);
+  top: calc(50% - 122px);
+  width: 220px;
+  height: 224px;
+  overflow: visible;
+  pointer-events: none;
 }
-.call-pulse::after {
-  inset: -34px;
-  opacity: 0.2;
-  animation-delay: 0.4s;
+.call-neon path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
-@keyframes call-ring {
-  0% { transform: scale(0.92); }
-  60% { transform: scale(1.04); }
-  100% { transform: scale(0.92); }
+.call-neon-base { stroke: var(--neon); stroke-width: 2; opacity: 0.12; }
+.call-neon-halo { stroke: var(--neon); stroke-width: 16; filter: blur(12px); opacity: 0.32; }
+.call-neon-glow { stroke: var(--neon); stroke-width: 7; filter: blur(4px); opacity: 0.8; }
+.call-neon-core { stroke: var(--neon-core); stroke-width: 2.6; filter: blur(0.4px); }
+.call-neon-tip {
+  stroke: var(--call-neon-tip);
+  stroke-width: 7;
+  stroke-dasharray: 0.01 200;
+  opacity: 0;
+  filter: drop-shadow(0 0 5px var(--neon)) drop-shadow(0 0 12px var(--neon));
+}
+
+.call-neon--ringing {
+  --neon: var(--call-neon-ring);
+  --neon-core: var(--call-neon-ring-core);
+  animation: call-neon-breathe 1.8s ease-in-out infinite;
+}
+.call-neon--ringing .call-neon-halo,
+.call-neon--ringing .call-neon-glow,
+.call-neon--ringing .call-neon-core {
+  stroke-dasharray: 100 100;
+  animation: call-neon-draw 3.6s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+}
+.call-neon--ringing .call-neon-tip {
+  opacity: 1;
+  animation: call-neon-tip 3.6s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+}
+
+.call-neon--yes {
+  --neon: var(--call-neon-yes);
+  --neon-core: var(--call-neon-yes-core);
+  animation: call-neon-breathe 3.2s ease-in-out 0.9s infinite;
+}
+.call-neon--yes .call-neon-halo,
+.call-neon--yes .call-neon-glow,
+.call-neon--yes .call-neon-core {
+  stroke-dasharray: 100 100;
+  animation: call-neon-close 0.9s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
+.call-neon--no {
+  --neon: var(--call-neon-no);
+  --neon-core: var(--call-neon-no-core);
+  animation: call-neon-in 0.5s ease-out both;
+}
+
+/* pathLength 100: drawn from nothing to the whole cat, then unwound from its start. */
+@keyframes call-neon-draw {
+  0% { stroke-dashoffset: 100; }
+  50% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -100; }
+}
+/* The laser: at the head while it draws, at the tail while it unwinds. */
+@keyframes call-neon-tip {
+  0% { stroke-dashoffset: 0; }
+  50% { stroke-dashoffset: -100; }
+  50.01% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -100; }
+}
+@keyframes call-neon-close {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes call-neon-breathe {
+  0%, 100% { opacity: 0.72; filter: brightness(0.92); }
+  50% { opacity: 1; filter: brightness(1.12); }
+}
+@keyframes call-neon-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .call-pulse::before,
-  .call-pulse::after {
-    animation: none;
+  /* The whole cat, still. */
+  .call-neon,
+  .call-neon path {
+    animation: none !important;
+    stroke-dasharray: none !important;
   }
+  .call-neon-tip { display: none; }
+}
+
+/* A call that did not happen: the screen stays a moment, nothing left to press. */
+.call-actions--over {
+  visibility: hidden;
 }
 
 /* Video: them full screen, the name and time over a shadow, me small in a corner. */

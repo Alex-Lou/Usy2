@@ -12,6 +12,19 @@ export type CallPhase = "incoming" | "outgoing" | "connecting" | "active";
 const ALIVE_EVERY_MS = 20_000;
 /** The connection lost this long (no network, the other phone gone): hang up. */
 const LOST_AFTER_MS = 12_000;
+/** A call that did not happen stays on screen this long, in red (see CallScreen). */
+const OVER_FOR_MS = 2000;
+
+/**
+ * Why a call stopped before anyone answered, as said on this phone (null: it was answered, or
+ * taken on another device). `cancelledHere`: this phone hung up while it rang.
+ */
+export function overText(finalState: Message["callState"] | undefined, mine: boolean, cancelledHere: boolean): string | null {
+  if (cancelledHere) return "Appel annulé";
+  if (finalState === "declined") return "Appel refusé";
+  if (finalState === "missed") return mine ? "Pas de réponse" : "Appel manqué";
+  return null;
+}
 
 /**
  * The conversation's call, if one is ringing or going on: the newest call message (the calls
@@ -64,6 +77,9 @@ export function useCall({ messages, myId, onCallSignal, callSignal }: Options) {
   const waiting = useRef<CallSignal[]>([]); // what came before this phone was ready
   const offered = useRef(false);
   const lost = useRef<number | null>(null);
+  // The call on this phone's screen until it stops: answered (or connecting) or not, hung up here.
+  const ringing = useRef<{ call: Message; answered: boolean; cancelled: boolean } | null>(null);
+  const [over, setOver] = useState<{ call: Message; text: string } | null>(null);
 
   const mine = !!call && call.sender.id === myId;
   const inCall = !!call && joined === call.id;
@@ -98,6 +114,7 @@ export function useCall({ messages, myId, onCallSignal, callSignal }: Options) {
 
   const hangUp = useCallback(() => {
     const id = joinedRef.current ?? call?.id;
+    if (ringing.current && !ringing.current.answered) ringing.current.cancelled = true;
     reset();
     if (id) void endCall(id).catch(() => {});
   }, [call?.id, reset]);
@@ -152,6 +169,30 @@ export function useCall({ messages, myId, onCallSignal, callSignal }: Options) {
   useEffect(() => {
     if (known && known.callState !== "ringing" && known.callState !== "ongoing") reset();
   }, [known, reset]);
+
+  // A call that stops before anyone answered (declined, no answer, cancelled) stays a moment in red.
+  useEffect(() => {
+    if (phase && call) {
+      if (ringing.current?.call.id !== call.id) ringing.current = { call, answered: false, cancelled: false };
+      if (phase === "connecting" || phase === "active") ringing.current.answered = true;
+      return;
+    }
+    const last = ringing.current;
+    ringing.current = null;
+    if (!last || last.answered) return;
+    const final = messages.find((m) => m.id === last.call.id);
+    const text = overText(final?.callState, last.call.sender.id === myId, last.cancelled);
+    if (text) setOver({ call: final ?? last.call, text });
+  }, [phase, call, messages, myId]);
+  useEffect(() => {
+    if (!over) return;
+    const timer = window.setTimeout(() => setOver(null), OVER_FOR_MS);
+    return () => window.clearTimeout(timer);
+  }, [over]);
+  // A new call takes the screen at once.
+  useEffect(() => {
+    if (phase) setOver(null);
+  }, [phase]);
 
   // The sounds while it rings.
   useEffect(() => {
@@ -223,7 +264,7 @@ export function useCall({ messages, myId, onCallSignal, callSignal }: Options) {
   }, []);
 
   return {
-    phase, call, streams, muted, cameraOn, remoteCamera, facing, since, error,
+    phase, call, streams, muted, cameraOn, remoteCamera, facing, since, error, over,
     clearError: () => setError(null),
     start, accept, decline, hangUp, toggleMute, toggleCamera, flipCamera,
   };

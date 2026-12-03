@@ -215,6 +215,15 @@
   --call-video-bottom: rgba(0, 0, 0, 0.6);
   --call-video-bg: var(--pal-black);
   --call-stone-shadow: rgba(0, 0, 0, 0.6);
+  /* The cat-head neon around their face (CallNeon): blue while it rings, green once answered,
+     red when it did not happen. -core: the bright line, the colour glowing around it. */
+  --call-neon-ring: #3cb4ff;
+  --call-neon-ring-core: #cfeeff;
+  --call-neon-yes: #2fe08f;
+  --call-neon-yes-core: #ccf9e4;
+  --call-neon-no: #ff3a52;
+  --call-neon-no-core: #ffb0b9;
+  --call-neon-tip: var(--pal-white);
 }
 
 /* 🎨 MemoChat's colours, each person's own (Options, see features/messages/messageColors.ts): three

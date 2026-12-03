@@ -3,6 +3,7 @@ import { Avatar } from "../../components/ui/Avatar";
 import type { Profile } from "../profile/types";
 import { MsgIcon } from "../messages/icons";
 import { GlassButton, PawButton } from "./CallButtons";
+import { CallNeon } from "./CallNeon";
 import type { useCall } from "./useCall";
 
 type Call = ReturnType<typeof useCall>;
@@ -86,13 +87,17 @@ export function CallScreen({ call, partner }: { call: Call; partner: Profile | n
   const remoteAudio = useStream<HTMLAudioElement>(streams?.remote);
   const showVideo = phase === "active" && remoteCamera;
   useScreenAwake(phase === "active" && (cameraOn || remoteCamera));
-  if (!phase || !call.call) return null;
+  // A call that did not happen: a moment in red, then gone (see useCall).
+  const over = phase && call.call ? null : call.over;
+  if ((!phase || !call.call) && !over) return null;
 
   const name = partner?.displayName ?? "…";
-  const status = phase === "incoming" ? (video ? "Appel vidéo entrant…" : "Appel vocal entrant…")
+  const status = over ? over.text
+    : phase === "incoming" ? (video ? "Appel vidéo entrant…" : "Appel vocal entrant…")
     : phase === "outgoing" ? "Appel…"
     : phase === "connecting" ? "Connexion…"
     : clock(seconds);
+  const neon = over ? "no" : phase === "active" ? "yes" : "ringing";
   const controls = (
     <>
       <GlassButton label="Muet" on={muted} onClick={call.toggleMute}><MsgIcon name="micOff" size={24} /></GlassButton>
@@ -115,8 +120,9 @@ export function CallScreen({ call, partner }: { call: Call; partner: Profile | n
         </>
       ) : (
         <div className="call-who">
-          <div className={phase === "incoming" || phase === "outgoing" ? "call-pulse" : ""}>
-            <Avatar name={name} size={112} assetId={partner?.avatarAssetId} framing={partner?.avatarFraming} />
+          <div className="call-face">
+            <Avatar name={name} size={124} assetId={partner?.avatarAssetId} framing={partner?.avatarFraming} />
+            <CallNeon state={neon} />
           </div>
           <h2 className="call-name">{name}</h2>
           <p className="call-status" aria-live="polite">{status}</p>
@@ -126,7 +132,7 @@ export function CallScreen({ call, partner }: { call: Call; partner: Profile | n
         </div>
       )}
       {cameraOn && streams && phase !== "incoming" && <SelfView stream={streams.local} mirrored={call.facing === "user"} />}
-      <div className="call-actions">
+      <div className={"call-actions" + (over ? " call-actions--over" : "")}>
         {phase === "incoming" ? (
           <>
             <PawButton tone="decline" label="Refuser" onClick={call.decline}><MsgIcon name="hangup" size={24} /></PawButton>
