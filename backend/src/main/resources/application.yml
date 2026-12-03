@@ -68,6 +68,10 @@ memocat:
     domain: ${MEMOCAT_MAIL_DOMAIN:}
     host: ${MEMOCAT_MAIL_HOST:}
     port: ${MEMOCAT_MAIL_PORT:25}
+  guard:
+    # Free abuse.ch key (auth.abuse.ch): the URLhaus list of malware links (link/BadLinks) needs it
+    # since October 2026; empty: that list is skipped. Never logged.
+    abusech-key: ${MEMOCAT_ABUSECH_KEY:}
   push:
     # VAPID "subject": how browser push services can contact the operator
     # (https URL or mailto:). Render's public URL by default.
