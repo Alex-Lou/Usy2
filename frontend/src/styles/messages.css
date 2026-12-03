@@ -26,6 +26,8 @@
 }
 
 .msg-app {
+  position: relative;
+  isolation: isolate;
   font-family: var(--msg-font);
   background: var(--msg-app-glass), var(--msg-bg);
   color: var(--msg-text);
@@ -285,4 +287,41 @@
   height: 10px;
   border-radius: 50%;
   background: var(--msg-handle);
+}
+
+/* 🖼️ My own background (ChatBackdrop): behind everything of MemoChat, over its own
+   (.msg-app is its own stacking context for that). */
+.msg-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* Its base: a gradient, one plain colour, or a photo. */
+.msg-backdrop-fill,
+.msg-backdrop-pattern {
+  position: absolute;
+  inset: 0;
+}
+.msg-backdrop-fill--gradient {
+  background: linear-gradient(165deg, var(--msg-backdrop-1), var(--msg-backdrop-2));
+}
+.msg-backdrop-fill--plain {
+  background: var(--msg-backdrop-plain);
+}
+/* A photo: darkened and a little blurred, so the bubbles stay readable. */
+.msg-backdrop-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(2.5px) brightness(0.48) saturate(1.05);
+  transform: scale(1.03);
+}
+/* Patterns, over the base (or over MemoChat's own): the shapes (masks) in a faint ink. */
+.msg-backdrop-pattern {
+  background: var(--msg-pattern-ink);
+  opacity: 0.06;
+  -webkit-mask-size: 120px;
+  mask-size: 120px;
 }
