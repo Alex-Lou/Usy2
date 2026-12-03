@@ -165,6 +165,14 @@ public class SecurityConsoleService {
         return new EventPage(found, null);
     }
 
+    /** The journal since then, oldest first (the daily report): 500 lines at most. */
+    @Transactional(readOnly = true)
+    public List<EventDto> since(Instant after) {
+        Map<String, User> accounts = accounts();
+        return events.findByAtAfterOrderByIdAsc(after, PageRequest.of(0, 500)).stream()
+                .map(e -> toDto(e, accounts)).toList();
+    }
+
     @Transactional(readOnly = true)
     public List<BanDto> bans() {
         Instant now = clock.instant();

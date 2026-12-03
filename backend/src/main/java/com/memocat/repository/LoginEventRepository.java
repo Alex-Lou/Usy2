@@ -40,6 +40,8 @@ public interface LoginEventRepository extends JpaRepository<LoginEvent, Long> {
 
     Optional<LoginEvent> findFirstByOrderByIdDesc();
 
+    List<LoginEvent> findByAtAfterOrderByIdAsc(Instant after, Pageable page);
+
     Optional<LoginEvent> findFirstByKindInAndAtAfterOrderByIdDesc(Collection<LoginEvent.Kind> kinds, Instant after);
 
     @Modifying

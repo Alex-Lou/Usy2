@@ -3,11 +3,13 @@ package com.memocat.guard;
 import com.memocat.guard.ConsoleDtos.BanDto;
 import com.memocat.guard.ConsoleDtos.EventPage;
 import com.memocat.guard.ConsoleDtos.Overview;
+import com.memocat.web.ConflictException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.Map;
 
 /** The security console (WuOS), for account n°1 alone: 403 for any other. */
 @RestController
@@ -22,9 +25,11 @@ import java.util.List;
 public class SecurityConsoleController {
 
     private final SecurityConsoleService console;
+    private final SecurityAlerts alerts;
 
-    public SecurityConsoleController(SecurityConsoleService console) {
+    public SecurityConsoleController(SecurityConsoleService console, SecurityAlerts alerts) {
         this.console = console;
+        this.alerts = alerts;
     }
 
     @GetMapping("/overview")
@@ -46,6 +51,16 @@ public class SecurityConsoleController {
     public List<BanDto> bans(Principal principal) {
         console.requireGuardian(principal.getName());
         return console.bans();
+    }
+
+    /** The daily report, now (once a minute at most): to check the mail arrives. */
+    @PostMapping("/report")
+    public Map<String, Boolean> report(Principal principal) {
+        console.requireGuardian(principal.getName());
+        if (!alerts.mailEnabled()) {
+            throw new ConflictException("Le mail n'est pas réglé sur le serveur (MEMOCAT_REPORT_TO).");
+        }
+        return Map.of("sent", alerts.sendReportOnDemand());
     }
 
     @DeleteMapping("/bans/{ip:.+}")
