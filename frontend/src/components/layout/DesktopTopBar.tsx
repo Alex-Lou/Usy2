@@ -21,7 +21,7 @@ export function DesktopTopBar({ railOpen, onRail }: { railOpen: boolean; onRail:
   const unread = useUnreadMessages();
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 hidden h-desk-bar items-center border-b border-border glass lg:flex">
+    <header className="fixed inset-x-0 top-0 z-40 hidden h-desk-bar items-center border-b mc-bar lg:flex">
       <div className="flex w-shell shrink-0 items-center gap-2 px-6">
         <span className="grid h-9 w-9 place-items-center rounded-token-sm btn-brand" aria-hidden="true">
           <Icon name="heart" size={18} />
@@ -44,13 +44,12 @@ export function DesktopTopBar({ railOpen, onRail }: { railOpen: boolean; onRail:
           >
             {({ isActive }) => (
               <>
-                <span className={"grid h-11 w-full place-items-center rounded-token-sm " + (isActive ? "" : "group-hover:bg-surface-2/70")}>
+                <span className={"grid h-11 w-full place-items-center rounded-2xl " + (isActive ? "mc-gem" : "group-hover:bg-surface-2/70")}>
                   <span className="relative">
                     <Icon name={it.icon} size={22} />
                     {it.to === "/messages" && <CountBubble count={unread} label={`${unread} message${unread > 1 ? "s" : ""} non lu${unread > 1 ? "s" : ""}`} />}
                   </span>
                 </span>
-                <span className={"absolute inset-x-2 bottom-0 h-[3px] rounded-t-full " + (isActive ? "bg-primary" : "bg-transparent")} aria-hidden="true" />
               </>
             )}
           </NavLink>

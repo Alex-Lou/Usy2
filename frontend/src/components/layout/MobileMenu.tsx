@@ -48,7 +48,7 @@ export function MobileMenu() {
             onClick={() => setOpen(false)}
             aria-hidden="true"
           />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col gap-4 overflow-y-auto overflow-x-hidden border-r border-border bg-surface px-4 pb-5 pt-[calc(var(--safe-top)+1.25rem)] shadow-card animate-fade-up">
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col gap-4 overflow-y-auto overflow-x-hidden rounded-r-[1.75rem] border-r mc-bar mc-bar--solid px-4 pb-5 pt-[calc(var(--safe-top)+1.25rem)] shadow-card animate-fade-up">
             <div className="flex items-center justify-between">
               <span className="font-display text-2xl font-bold text-grad">MemoCat</span>
               <button
@@ -77,7 +77,7 @@ export function MobileMenu() {
                   end={it.end}
                   className={({ isActive }) =>
                     "flex items-center gap-3 rounded-token px-3 py-2.5 font-semibold transition press " +
-                    (isActive ? "bg-surface-2 text-text" : "text-text-muted hover:bg-surface-2/60 hover:text-text")
+                    (isActive ? "mc-gem" : "text-text-muted hover:bg-surface-2/60 hover:text-text")
                   }
                 >
                   <Icon name={it.icon} size={20} />

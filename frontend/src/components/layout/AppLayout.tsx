@@ -52,7 +52,7 @@ export function AppLayout() {
       <Sidebar />
       <RightRail open={railOpen} onClose={closeRail} />
       {/* Mobile top bar backdrop: content scrolls under it, never under bare buttons. */}
-      <div className="fixed inset-x-0 top-0 z-30 h-[var(--topbar-h)] glass border-b border-border lg:hidden" aria-hidden="true" />
+      <div className="fixed inset-x-0 top-0 z-30 h-[var(--topbar-h)] border-b mc-bar lg:hidden" aria-hidden="true" />
       <MobileMenu />
       <SearchButton />
       <NotificationBell />
