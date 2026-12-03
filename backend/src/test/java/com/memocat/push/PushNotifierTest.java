@@ -151,12 +151,40 @@ class PushNotifierTest {
         samHas(memoChat, memoCat);
 
         notifier.onFeedActivity(new FeedActivity(FeedActivity.POST, 1L, "Lou", 12L, 1L, null));
+        notifier.onCoupleActivity(new CoupleActivity(CoupleActivity.NOTE, 1L, "Lou", null, 3L));
+
+        verify(fcm, times(2)).send(eq("token-cat"), any(), anyBoolean());
+        verify(fcm, never()).send(eq("token-chat"), any(), anyBoolean());
+        verify(sender, never()).send(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void thinkingOfYouRingsInBothOnceEach() {
+        samHas(memoChat, memoCat);
+
         notifier.onCoupleActivity(new CoupleActivity(CoupleActivity.THINKING, 1L, "Lou", null, null));
         notifier.onThoughtAnswered(new ThoughtAnswered(1L, "Lou", 40L));
 
-        verify(fcm, times(3)).send(eq("token-cat"), any(), anyBoolean());
-        verify(fcm, never()).send(eq("token-chat"), any(), anyBoolean());
+        verify(fcm, times(2)).send(eq("token-chat"), any(), anyBoolean());
+        verify(fcm, times(2)).send(eq("token-cat"), any(), anyBoolean());
         verify(sender, never()).send(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void thinkingOfYouWithMemoChatAndTheSiteRingsInBoth() {
+        samHas(memoChat); // Anya
+
+        notifier.onCoupleActivity(new CoupleActivity(CoupleActivity.THINKING, 1L, "Lou", null, null));
+
+        verify(fcm).send(eq("token-chat"), any(), anyBoolean());
+        verify(sender).send(eq(phone), any(), anyBoolean());
+    }
+
+    @Test
+    void thinkingOfYouWithASingleWayRingsThereOnce() {
+        notifier.onCoupleActivity(new CoupleActivity(CoupleActivity.THINKING, 1L, "Lou", null, null));
+
+        verify(sender, times(1)).send(eq(phone), any(), anyBoolean()); // the site only: once, not once per side
     }
 
     @Test

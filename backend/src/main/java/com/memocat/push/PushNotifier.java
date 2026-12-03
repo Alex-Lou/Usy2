@@ -32,6 +32,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -163,7 +164,7 @@ public class PushNotifier {
     @Async(PushConfig.EXECUTOR)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onThoughtAnswered(ThoughtAnswered event) {
-        Alert alert = alert(event.answererName() + " pense à toi aussi 💞", "/messages?m=" + event.messageId(), "thinking");
+        Alert alert = alert(event.answererName() + " pense à toi aussi 💞", "/messages?m=" + event.messageId(), "thinking").inBoth();
         for (User recipient : othersThan(event.answererId())) {
             notify(recipient, alert, true);
         }
@@ -256,7 +257,7 @@ public class PushNotifier {
                     previews.moodLabel(a.actorId()), "/profile/nous", "mood");
             case CoupleActivity.NOTE -> alert(a.actorName() + " t'a laissé un mot 💌", previews.note(a.refId()), "/profile/nous", "note");
             case CoupleActivity.THINKING -> alert(a.actorName() + " pense à toi 💭",
-                    a.refId() == null ? "/messages" : "/messages?m=" + a.refId(), "thinking");
+                    a.refId() == null ? "/messages" : "/messages?m=" + a.refId(), "thinking").inBoth();
             case CoupleActivity.CROSSWORD -> alert(a.actorName() + " t'attend sur une grille de mots fléchés ✏️",
                     "Grille " + a.detail() + ", à remplir à deux", "/jeux/mots-fleches?partie=" + a.refId(), "crossword-" + a.refId());
             case CoupleActivity.CROSSWORD_DONE -> alert(a.actorName() + " a posé la dernière lettre : grille terminée 🎉",
@@ -331,9 +332,10 @@ public class PushNotifier {
 
     /**
      * Which side a notification belongs to: the conversation (messages, their reactions, calls)
-     * rings in MemoChat, everything else (posts, comments, « je pense à toi », dates, games…) in MemoCat.
+     * rings in MemoChat, everything else (posts, comments, dates, games…) in MemoCat, and
+     * « je pense à toi » in both.
      */
-    enum Side { CHAT, MEMOCAT }
+    enum Side { CHAT, MEMOCAT, BOTH }
 
     /**
      * What to tell: the sentence, an optional excerpt, the page it opens, and a
@@ -344,6 +346,10 @@ public class PushNotifier {
 
         Alert inChat() {
             return new Alert(text, excerpt, url, tag, pushTitle, Side.CHAT);
+        }
+
+        Alert inBoth() {
+            return new Alert(text, excerpt, url, tag, pushTitle, Side.BOTH);
         }
 
         /** The sentence alone, or as the title over the excerpt when there is one. */
@@ -396,9 +402,10 @@ public class PushNotifier {
     }
 
     /**
-     * To one place only (see places): the recipient's devices there, through Firebase (apps) or
-     * Web Push (the site, its installed version); the ones gone for good (uninstalled,
-     * unsubscribed) are dropped, and when all of a place's are gone, the next place gets it.
+     * To one place only (see places), or one per side for « both », never the same place twice:
+     * the recipient's devices there, through Firebase (apps) or Web Push (the site, its installed
+     * version); the ones gone for good (uninstalled, unsubscribed) are dropped, and when all of a
+     * place's are gone, the next place gets it.
      * @return true when at least one device's push service accepted it.
      */
     private boolean push(User recipient, Alert alert, boolean urgent) {
@@ -409,18 +416,29 @@ public class PushNotifier {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Cannot serialize push payload", e);
         }
+        List<PushSubscription> browsers = subscriptions.findByUserIdOrderByCreatedAtAsc(recipient.getId());
+        List<AppDevice> apps = appsOf(recipient);
         int[] tally = new int[3]; // delivered, gone, failed
-        String where = "nowhere";
-        for (Place place : places(alert.side(), subscriptions.findByUserIdOrderByCreatedAtAsc(recipient.getId()), appsOf(recipient))) {
-            where = place.name();
-            for (PushSubscription device : place.browsers()) {
-                count(tally, sender.send(device, bytes, urgent), () -> subscriptions.delete(device));
-            }
-            for (AppDevice app : place.apps()) {
-                count(tally, fcm.send(app.getFcmToken(), payload, urgent), () -> appDevices.delete(app));
-            }
-            if (tally[0] > 0 || tally[2] > 0) {
-                break; // reached (or perhaps, after a failure): never a second place
+        List<String> where = new ArrayList<>();
+        for (Side side : alert.side() == Side.BOTH ? List.of(Side.CHAT, Side.MEMOCAT) : List.of(alert.side())) {
+            for (Place place : places(side, browsers, apps)) {
+                if (where.contains(place.name())) {
+                    break; // it rang there already, for the other side
+                }
+                where.add(place.name());
+                int[] here = new int[3];
+                for (PushSubscription device : place.browsers()) {
+                    count(here, sender.send(device, bytes, urgent), () -> subscriptions.delete(device));
+                }
+                for (AppDevice app : place.apps()) {
+                    count(here, fcm.send(app.getFcmToken(), payload, urgent), () -> appDevices.delete(app));
+                }
+                for (int i = 0; i < 3; i++) {
+                    tally[i] += here[i];
+                }
+                if (here[0] > 0 || here[2] > 0) {
+                    break; // reached (or perhaps, after a failure): never a second place for this side
+                }
             }
         }
         // One line per decision: when a phone stays silent, the log says where it went.
@@ -458,7 +476,7 @@ public class PushNotifier {
      * notification). The conversation: MemoChat, else the MemoCat app, else the site; the rest:
      * the MemoCat app, else the site, else MemoChat. So nothing is lost when one is missing.
      */
-    static List<Place> places(Side side, List<PushSubscription> browsers, List<AppDevice> apps) {
+    static List<Place> places(Side side, List<PushSubscription> browsers, List<AppDevice> apps) { // (CHAT or MEMOCAT)
         Place chat = new Place("memochat", List.of(), apps.stream().filter(a -> AppDevice.MEMOCHAT.equals(a.getApp())).toList());
         Place cat = new Place("memocat", List.of(), apps.stream().filter(a -> AppDevice.MEMOCAT.equals(a.getApp())).toList());
         Place site = new Place("site", browsers, List.of());
