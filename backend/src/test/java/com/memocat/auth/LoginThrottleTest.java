@@ -37,6 +37,7 @@ class LoginThrottleTest {
     private final List<LoginEvent> journal = new ArrayList<>();
     private final Map<String, IpBan> banned = new HashMap<>();
     private LoginThrottle throttle;
+    private IpBans ipBans;
     private int nextIp;
 
     @BeforeEach
@@ -56,6 +57,9 @@ class LoginThrottleTest {
         when(events.countByIpAndKindInAndAtAfter(anyString(), anyCollection(), any()))
                 .thenAnswer(i -> count(e -> i.getArgument(0).equals(e.getIp()),
                         kinds(i.getArgument(1)), after(i.getArgument(2))));
+        when(events.existsByIpAndKindAndAtAfter(anyString(), any(), any()))
+                .thenAnswer(i -> count(e -> i.getArgument(0).equals(e.getIp()), e -> e.getKind() == i.getArgument(1),
+                        after(i.getArgument(2))) > 0);
         IpBanRepository bans = mock(IpBanRepository.class);
         when(bans.findById(anyString())).thenAnswer(i -> Optional.ofNullable(banned.get(i.<String>getArgument(0))));
         when(bans.save(any())).thenAnswer(i -> {
@@ -63,7 +67,12 @@ class LoginThrottleTest {
             banned.put(b.getIp(), b);
             return b;
         });
-        throttle = new LoginThrottle(events, bans, new Clock() {
+        when(bans.findAll()).thenAnswer(i -> new ArrayList<>(banned.values()));
+        when(bans.countRefused(anyString())).thenAnswer(i -> {
+            banned.get(i.<String>getArgument(0)).refusedOnce();
+            return 1;
+        });
+        Clock clock = new Clock() {
             @Override
             public ZoneOffset getZone() {
                 return ZoneOffset.UTC;
@@ -78,7 +87,10 @@ class LoginThrottleTest {
             public Instant instant() {
                 return now;
             }
-        });
+        };
+        SecurityJournal journalWriter = new SecurityJournal(events, e -> { });
+        ipBans = new IpBans(bans, events, journalWriter, e -> { }, clock);
+        throttle = new LoginThrottle(events, journalWriter, ipBans, clock);
     }
 
     private static Predicate<LoginEvent> name(String key) {
@@ -232,6 +244,68 @@ class LoginThrottleTest {
         assertThat(throttle.refuses("lou", proxy)).isFalse();
     }
 
+    private void hammer(ClientInfo bot) {
+        for (int i = 0; i < 10; i++) {
+            throttle.failed(Kind.UNKNOWN_USER, "admin" + i, null, bot);
+            now = now.plusSeconds(10);
+        }
+    }
+
+    @Test
+    void aRepeatOffenderIsBannedAWeekThenAMonth() {
+        ClientInfo bot = new ClientInfo("198.51.100.90", "curl/8");
+        hammer(bot);
+        assertThat(banned.get("198.51.100.90").getUntil()).isEqualTo(now.minusSeconds(10).plus(Duration.ofDays(1)));
+        now = now.plus(Duration.ofDays(2));
+        hammer(bot);
+        IpBan ban = banned.get("198.51.100.90");
+        assertThat(ban.getStrikes()).isEqualTo(2);
+        assertThat(Duration.between(ban.getCreatedAt(), ban.getUntil())).isEqualTo(Duration.ofDays(7));
+        now = now.plus(Duration.ofDays(8));
+        hammer(bot);
+        assertThat(Duration.between(ban.getCreatedAt(), ban.getUntil())).isEqualTo(Duration.ofDays(30));
+        assertThat(journal).filteredOn(e -> e.getKind() == Kind.IP_BANNED)
+                .extracting(LoginEvent::getDetail).last().asString().contains("récidive n°3");
+    }
+
+    @Test
+    void aTrapBansAWeekAtOnce() {
+        ClientInfo bot = new ClientInfo("198.51.100.91", "zgrab/0.x");
+        ipBans.trap(bot, "/wp-login.php");
+        assertThat(ipBans.isBanned("198.51.100.91")).isTrue();
+        assertThat(Duration.between(banned.get("198.51.100.91").getCreatedAt(), banned.get("198.51.100.91").getUntil()))
+                .isEqualTo(Duration.ofDays(7));
+        assertThat(journal).extracting(LoginEvent::getKind).containsExactly(Kind.TRAP, Kind.IP_BANNED);
+        assertThat(journal.get(0).getDetail()).isEqualTo("/wp-login.php");
+    }
+
+    @Test
+    void anAddressOneOfUsLoggedInFromIsNeverBannedEvenByATrap() {
+        ClientInfo home = new ClientInfo("198.51.100.5", "Chrome");
+        throttle.succeeded(Kind.LOGIN_OK, lou(), home);
+        now = now.plus(Duration.ofDays(10));
+        ipBans.trap(home, "/admin");
+        hammer(home);
+        assertThat(banned).isEmpty();
+        assertThat(journal).filteredOn(e -> e.getKind() == Kind.TRAP).hasSize(1);
+        now = now.plus(Duration.ofDays(31));
+        ipBans.trap(home, "/admin");
+        assertThat(banned).containsKey("198.51.100.5");
+    }
+
+    @Test
+    void aBanLiftedByHandEndsNowItsStrikesKept() {
+        ClientInfo bot = new ClientInfo("198.51.100.92", "curl/8");
+        hammer(bot);
+        assertThat(ipBans.lift("198.51.100.92")).isTrue();
+        assertThat(ipBans.isBanned("198.51.100.92")).isFalse();
+        assertThat(throttle.refuses("lou", bot)).isFalse();
+        assertThat(ipBans.lift("198.51.100.92")).isFalse();
+        now = now.plusSeconds(1);
+        hammer(bot);
+        assertThat(banned.get("198.51.100.92").getStrikes()).isEqualTo(2);
+    }
+
     @Test
     void lockTiers() {
         assertThat(LoginThrottle.lockFor(4)).isNull();
@@ -244,12 +318,12 @@ class LoginThrottleTest {
 
     @Test
     void publicAddressesOnly() {
-        assertThat(LoginThrottle.isPublic("203.0.113.9")).isTrue();
-        assertThat(LoginThrottle.isPublic("2a01:cb00:1234::1")).isTrue();
+        assertThat(IpBans.isPublic("203.0.113.9")).isTrue();
+        assertThat(IpBans.isPublic("2a01:cb00:1234::1")).isTrue();
         for (String inside : new String[] {"127.0.0.1", "10.0.0.4", "172.18.0.3", "192.168.1.10", "100.64.0.1",
                 "169.254.1.1", "::1", "fd00::1", "fe80::1", "0.0.0.0", "", "memocat.fr", "1.2.3.4; drop"}) {
-            assertThat(LoginThrottle.isPublic(inside)).as(inside).isFalse();
+            assertThat(IpBans.isPublic(inside)).as(inside).isFalse();
         }
-        assertThat(LoginThrottle.isPublic(null)).isFalse();
+        assertThat(IpBans.isPublic(null)).isFalse();
     }
 }

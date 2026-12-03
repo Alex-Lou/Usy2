@@ -1,0 +1,170 @@
+package com.memocat.guard;
+
+import com.memocat.auth.IpBans;
+import com.memocat.auth.LoginThrottle;
+import com.memocat.domain.LoginEvent;
+import com.memocat.domain.LoginEvent.Kind;
+import com.memocat.domain.User;
+import com.memocat.guard.ConsoleDtos.EventDto;
+import com.memocat.guard.ConsoleDtos.Overview;
+import com.memocat.repository.IpBanRepository;
+import com.memocat.repository.LoginEventRepository;
+import com.memocat.repository.UserRepository;
+import com.memocat.web.ForbiddenException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class SecurityConsoleServiceTest {
+
+    private final Instant now = Instant.parse("2026-12-03T20:00:00Z");
+    private final LoginEventRepository events = mock(LoginEventRepository.class);
+    private final IpBanRepository bans = mock(IpBanRepository.class);
+    private final LoginThrottle throttle = mock(LoginThrottle.class);
+    private final UserRepository users = mock(UserRepository.class);
+    private final List<LoginEvent> journal = new ArrayList<>();
+    private SecurityConsoleService console;
+    private User ilya;
+    private User anya;
+
+    private static User user(long id, String username, String name, String hash) {
+        User u = new User(username, hash, name);
+        ReflectionTestUtils.setField(u, "id", id);
+        return u;
+    }
+
+    private LoginEvent event(long id, Instant at, Kind kind, String name, String detail) {
+        LoginEvent e = new LoginEvent(at, kind, name, null, "198.51.100.7", "curl/8", detail);
+        ReflectionTestUtils.setField(e, "id", id);
+        journal.add(0, e);
+        return e;
+    }
+
+    @BeforeEach
+    void setUp() {
+        ilya = user(1, "lou", "Ilya", "{pepper1}$2a$12$x");
+        anya = user(2, "sam", "Anya", "$2a$10$y");
+        when(users.findFirstByOrderByIdAsc()).thenReturn(Optional.of(ilya));
+        when(users.findAll()).thenReturn(List.of(ilya, anya));
+        when(events.countKindsSince(any())).thenReturn(List.of());
+        when(events.namesSince(anyCollection(), any())).thenReturn(List.of());
+        when(events.findFirstByKindInAndAtAfterOrderByIdDesc(anyCollection(), any())).thenReturn(Optional.empty());
+        when(events.findFirstByOrderByIdDesc()).thenAnswer(i -> journal.stream().findFirst());
+        when(events.findByIdLessThanOrderByIdDesc(anyLong(), any())).thenAnswer(i -> {
+            long before = i.getArgument(0);
+            int size = ((org.springframework.data.domain.Pageable) i.getArgument(1)).getPageSize();
+            return journal.stream().filter(e -> e.getId() < before).limit(size).toList();
+        });
+        Clock clock = Clock.fixed(now, ZoneOffset.UTC);
+        console = new SecurityConsoleService(events, bans, mock(IpBans.class), throttle, users, clock);
+    }
+
+    @Test
+    void onlyAccountNumberOne() {
+        console.requireGuardian("lou");
+        assertThatThrownBy(() -> console.requireGuardian("sam")).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> console.requireGuardian(null)).isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void eachLineInTheConsolesWords() {
+        EventDto failed = console.toDto(event(1, now, Kind.LOGIN_FAILED, "sam", null));
+        assertThat(failed.severity()).isEqualTo("warning");
+        assertThat(failed.result()).isEqualTo("refused");
+        assertThat(failed.door()).isEqualTo("password");
+        assertThat(failed.account()).isEqualTo("Anya");
+        assertThat(failed.device()).isEqualTo("Robot (curl)");
+
+        EventDto trap = console.toDto(event(2, now, Kind.TRAP, null, "/wp-login.php"));
+        assertThat(trap.door()).isEqualTo("trap");
+        assertThat(trap.result()).isEqualTo("blocked");
+        assertThat(trap.detail()).isEqualTo("/wp-login.php");
+        assertThat(console.toDto(event(3, now, Kind.IP_BANNED, null, "piège /wp-login.php")).door()).isEqualTo("trap");
+        assertThat(console.toDto(event(4, now, Kind.IP_BANNED, null, "10 échecs en 1 h")).door()).isEqualTo("sentinel");
+
+        assertThat(console.toDto(event(5, now, Kind.LOCKED, "sam", null)).severity()).as("one of ours").isEqualTo("critical");
+        assertThat(console.toDto(event(6, now, Kind.LOCKED, "admin", null)).severity()).as("a robot's guess").isEqualTo("warning");
+        assertThat(console.toDto(event(7, now, Kind.PASSWORD_CHANGED, "lou", null)).severity()).isEqualTo("critical");
+        assertThat(console.toDto(event(8, now, Kind.LOGIN_OK, "lou", null)).severity()).isEqualTo("info");
+        assertThat(console.toDto(event(9, now, Kind.LOGIN_OK, "lou", null)).account()).isEqualTo("Ilya");
+    }
+
+    @Test
+    void theJournalByPagesFromTheLatest() {
+        for (long id = 1; id <= 7; id++) {
+            event(id, now.minusSeconds(100 - id), id % 2 == 0 ? Kind.LOGIN_OK : Kind.UNKNOWN_USER, "x" + id, null);
+        }
+        var first = console.events(null, 3, null);
+        assertThat(first.items()).extracting(EventDto::id).containsExactly(7L, 6L, 5L);
+        assertThat(first.nextBefore()).isEqualTo(5L);
+        var last = console.events(3L, 3, null);
+        assertThat(last.items()).extracting(EventDto::id).containsExactly(2L, 1L);
+        assertThat(last.nextBefore()).isNull();
+        assertThat(console.events(null, 10, "info").items()).extracting(EventDto::id).containsExactly(6L, 4L, 2L);
+        assertThat(console.events(null, 500, null).items()).hasSize(7);
+    }
+
+    @Test
+    void calmWhenNothingHappened() {
+        Overview o = console.overview();
+        assertThat(o.state()).isEqualTo("calm");
+        assertThat(o.summary()).isEqualTo("Rien à signaler en 24 h");
+        assertThat(o.gates()).extracting(ConsoleDtos.Gate::id)
+                .containsExactly("tunnel", "trap", "sentinel", "lock", "device", "password", "token");
+        assertThat(o.gates().get(5).figure()).isEqualTo("1/2 comptes poivrés");
+        assertThat(o.gates().get(5).status()).isEqualTo("warn");
+        assertThat(o.now().trustedDevices()).isNull();
+    }
+
+    @Test
+    void watchfulWhenRobotsWereRepelled() {
+        when(events.countKindsSince(any())).thenReturn(List.of(new Object[] {Kind.UNKNOWN_USER, 9L},
+                new Object[] {Kind.TRAP, 2L}, new Object[] {Kind.LOGIN_OK, 3L}));
+        when(bans.countByUntilAfter(now)).thenReturn(2L);
+        Overview o = console.overview();
+        assertThat(o.state()).isEqualTo("watch");
+        assertThat(o.summary()).isEqualTo("11 essais repoussés en 24 h · 2 adresses bannies");
+        assertThat(o.last24h().success()).isEqualTo(3);
+        assertThat(o.last24h().blocked()).isEqualTo(2);
+        assertThat(o.repelled30d()).isEqualTo(11);
+    }
+
+    @Test
+    void alertWhenSomethingWasDoneToOneOfOurAccounts() {
+        LoginEvent changed = event(40, now.minusSeconds(240), Kind.PASSWORD_CHANGED, "sam", null);
+        when(events.findFirstByKindInAndAtAfterOrderByIdDesc(anyCollection(), any())).thenReturn(Optional.of(changed));
+        Overview o = console.overview();
+        assertThat(o.state()).isEqualTo("alert");
+        assertThat(o.summary()).isEqualTo("Mot de passe de Anya changé il y a 4 min : c'était vous ?");
+    }
+
+    @Test
+    void alertWhenOneOfOurAccountsIsLocked() {
+        when(events.namesSince(anyCollection(), any())).thenReturn(List.of("sam", "admin"));
+        when(throttle.lockedUntil(anyString(), any())).thenReturn(now.plusSeconds(600));
+        LoginEvent locked = event(41, now.minusSeconds(60), Kind.LOCKED, "sam", null);
+        when(events.findFirstByKindInAndAtAfterOrderByIdDesc(anyCollection(), any()))
+                .thenAnswer(i -> ((java.util.Collection<?>) i.getArgument(0)).contains(Kind.LOCKED)
+                        ? Optional.of(locked) : Optional.empty());
+        Overview o = console.overview();
+        assertThat(o.state()).isEqualTo("alert");
+        assertThat(o.summary()).isEqualTo("Le compte de Anya est verrouillé : quelqu'un insiste");
+        assertThat(o.now().lockedNames()).isEqualTo(2);
+    }
+}

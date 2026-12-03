@@ -1,10 +1,8 @@
 package com.memocat.auth;
 
-import com.memocat.domain.IpBan;
 import com.memocat.domain.LoginEvent;
 import com.memocat.domain.LoginEvent.Kind;
 import com.memocat.domain.User;
-import com.memocat.repository.IpBanRepository;
 import com.memocat.repository.LoginEventRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -12,8 +10,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -28,9 +24,8 @@ import java.util.Set;
  * <li>an account (or a name typed, even one no account has: the answer never tells which names
  * exist) locks after 5 failures since its last success: 15 minutes, after 10: an hour, after 15
  * and more: a day; tries while it is locked are refused without a password check;</li>
- * <li>an address with 10 failures within an hour, all accounts together, is banned for a day:
- * every try refused, only counted. Never a private one (a proxy wrongly seen as the visitor
- * must not lock everyone out).</li>
+ * <li>an address with 10 failures within an hour, all accounts together, is banned (see IpBans:
+ * a day, longer for a repeat offender): every try refused, only counted.</li>
  * </ul>
  * Each method writes in its own transaction: a failure is kept even though the request then fails.
  */
@@ -51,23 +46,25 @@ public class LoginThrottle {
 
     static final Duration JOURNAL_KEPT = Duration.ofDays(90);
 
-    static final Set<Kind> FAILURES = EnumSet.of(Kind.LOGIN_FAILED, Kind.UNKNOWN_USER, Kind.PASSWORD_CHANGE_FAILED);
+    public static final Set<Kind> FAILURES = EnumSet.of(Kind.LOGIN_FAILED, Kind.UNKNOWN_USER, Kind.PASSWORD_CHANGE_FAILED);
     static final Set<Kind> SUCCESSES = EnumSet.of(Kind.LOGIN_OK, Kind.PASSWORD_CHANGED);
     /** What an address is blamed for: the failures, and the tries on a locked account. */
     static final Set<Kind> IP_BLAME = EnumSet.of(Kind.LOGIN_FAILED, Kind.UNKNOWN_USER, Kind.PASSWORD_CHANGE_FAILED,
             Kind.LOCKED);
 
     private final LoginEventRepository events;
-    private final IpBanRepository bans;
+    private final SecurityJournal journal;
+    private final IpBans bans;
     private final Clock clock;
 
     @Autowired
-    public LoginThrottle(LoginEventRepository events, IpBanRepository bans) {
-        this(events, bans, Clock.systemUTC());
+    public LoginThrottle(LoginEventRepository events, SecurityJournal journal, IpBans bans) {
+        this(events, journal, bans, Clock.systemUTC());
     }
 
-    LoginThrottle(LoginEventRepository events, IpBanRepository bans, Clock clock) {
+    LoginThrottle(LoginEventRepository events, SecurityJournal journal, IpBans bans, Clock clock) {
         this.events = events;
+        this.journal = journal;
         this.bans = bans;
         this.clock = clock;
     }
@@ -79,10 +76,8 @@ public class LoginThrottle {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean refuses(String username, ClientInfo client) {
         Instant now = clock.instant();
-        IpBan ban = client.ip() == null ? null : bans.findById(client.ip()).filter(b -> now.isBefore(b.getUntil())).orElse(null);
-        if (ban != null) {
-            ban.refusedOnce();
-            bans.save(ban);
+        if (bans.isBanned(client.ip())) {
+            bans.refusedOnce(client.ip());
             return true;
         }
         String key = key(username);
@@ -109,7 +104,7 @@ public class LoginThrottle {
     }
 
     /** Until when this name is locked, or null. */
-    Instant lockedUntil(String key, Instant now) {
+    public Instant lockedUntil(String key, Instant now) {
         Instant since = events.findFirstByUsernameKeyAndKindInOrderByAtDesc(key, SUCCESSES)
                 .map(LoginEvent::getAt)
                 .filter(at -> at.isAfter(now.minus(MEMORY)))
@@ -141,54 +136,25 @@ public class LoginThrottle {
 
     private void blame(ClientInfo client, Instant now) {
         String ip = client.ip();
-        if (!isPublic(ip)) {
+        if (!IpBans.isPublic(ip)) {
             return;
         }
         long failures = events.countByIpAndKindInAndAtAfter(ip, IP_BLAME, now.minus(IP_WINDOW));
-        if (failures < IP_FAILURES) {
-            return;
+        if (failures >= IP_FAILURES) {
+            bans.ban(client, failures + " échecs en 1 h", IP_BAN, (int) failures);
         }
-        IpBan ban = bans.findById(ip).orElse(null);
-        if (ban != null && now.isBefore(ban.getUntil())) {
-            return;
-        }
-        if (ban == null) {
-            ban = new IpBan(ip, now, now.plus(IP_BAN), (int) failures);
-        } else {
-            ban.renew(now, now.plus(IP_BAN), (int) failures);
-        }
-        bans.save(ban);
-        record(now, Kind.IP_BANNED, null, null, client);
     }
 
     private void record(Instant at, Kind kind, String key, Long userId, ClientInfo client) {
-        events.save(new LoginEvent(at, kind, key, userId, client.ip(), client.userAgent()));
+        journal.record(at, kind, key, userId, client, null);
     }
 
-    /** The journal kept 90 days, the bans a week after they end. Every night. */
+    /** The journal kept 90 days, ended bans 90 days too (for repeat offenders). Every night. */
     @Scheduled(cron = "0 17 4 * * *")
     @Transactional
     public void forgetOld() {
-        Instant now = clock.instant();
-        events.deleteOlderThan(now.minus(JOURNAL_KEPT));
-        bans.deleteEndedBefore(now.minus(Duration.ofDays(7)));
-    }
-
-    /** An address on the internet (never this machine, a private network or a proxy's). */
-    static boolean isPublic(String ip) {
-        if (ip == null || ip.isBlank() || !ip.matches("[0-9a-fA-F:.]+")) {
-            return false; // a literal address only: never a name to look up
-        }
-        try {
-            InetAddress a = InetAddress.getByName(ip);
-            byte[] b = a.getAddress();
-            boolean uniqueLocalV6 = b.length == 16 && (b[0] & 0xfe) == 0xfc;
-            boolean sharedV4 = b.length == 4 && (b[0] & 0xff) == 100 && (b[1] & 0xc0) == 64; // 100.64.0.0/10
-            return !(a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress()
-                    || a.isSiteLocalAddress() || uniqueLocalV6 || sharedV4);
-        } catch (UnknownHostException e) {
-            return false;
-        }
+        events.deleteOlderThan(clock.instant().minus(JOURNAL_KEPT));
+        bans.forgetOld();
     }
 
     static String key(String username) {

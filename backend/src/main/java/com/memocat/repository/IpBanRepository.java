@@ -7,10 +7,19 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 
 public interface IpBanRepository extends JpaRepository<IpBan, String> {
 
     @Modifying
     @Query("delete from IpBan b where b.until < :before")
     int deleteEndedBefore(@Param("before") Instant before);
+
+    @Modifying
+    @Query("update IpBan b set b.attempts = b.attempts + 1 where b.ip = :ip")
+    int countRefused(@Param("ip") String ip);
+
+    long countByUntilAfter(Instant now);
+
+    List<IpBan> findAllByOrderByCreatedAtDesc();
 }

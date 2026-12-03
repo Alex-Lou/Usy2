@@ -18,7 +18,7 @@ public class LoginEvent {
 
     public enum Kind {
         LOGIN_OK, LOGIN_FAILED, UNKNOWN_USER, LOCKED,
-        PASSWORD_CHANGED, PASSWORD_CHANGE_FAILED, LOGOUT_ALL, IP_BANNED
+        PASSWORD_CHANGED, PASSWORD_CHANGE_FAILED, LOGOUT_ALL, IP_BANNED, TRAP
     }
 
     @Id
@@ -44,17 +44,27 @@ public class LoginEvent {
     @Column(name = "user_agent", length = 255)
     private String userAgent;
 
+    /** What more there is to say: the trap's path, why an address was banned. */
+    @Column(length = 120)
+    private String detail;
+
     protected LoginEvent() {
         // for JPA
     }
 
     public LoginEvent(Instant at, Kind kind, String usernameKey, Long userId, String ip, String userAgent) {
+        this(at, kind, usernameKey, userId, ip, userAgent, null);
+    }
+
+    public LoginEvent(Instant at, Kind kind, String usernameKey, Long userId, String ip, String userAgent,
+                      String detail) {
         this.at = at;
         this.kind = kind;
         this.usernameKey = usernameKey;
         this.userId = userId;
         this.ip = ip;
         this.userAgent = userAgent;
+        this.detail = detail == null || detail.length() <= 120 ? detail : detail.substring(0, 120);
     }
 
     public Long getId() {
@@ -83,5 +93,9 @@ public class LoginEvent {
 
     public String getUserAgent() {
         return userAgent;
+    }
+
+    public String getDetail() {
+        return detail;
     }
 }
