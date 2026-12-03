@@ -73,7 +73,8 @@ class SecurityConsoleServiceTest {
         });
         Clock clock = Clock.fixed(now, ZoneOffset.UTC);
         console = new SecurityConsoleService(events, bans, mock(IpBans.class), throttle, users,
-                mock(com.memocat.auth.BadAddresses.class), clock);
+                mock(com.memocat.auth.BadAddresses.class), mock(com.memocat.repository.TrustedDeviceRepository.class),
+                mock(com.memocat.repository.DeviceRequestRepository.class), clock);
     }
 
     @Test
@@ -148,7 +149,10 @@ class SecurityConsoleServiceTest {
                 .containsExactly("tunnel", "trap", "sentinel", "lock", "device", "password", "token");
         assertThat(o.gates().get(5).figure()).isEqualTo("1/2 comptes poivrés");
         assertThat(o.gates().get(5).status()).isEqualTo("warn");
-        assertThat(o.now().trustedDevices()).isNull();
+        assertThat(o.now().trustedDevices()).isZero();
+        assertThat(o.now().pendingRequests()).isZero();
+        assertThat(o.gates().get(4).status()).as("trusted devices: on").isEqualTo("on");
+        assertThat(o.gates().get(4).figure()).isEqualTo("0 appareil de confiance");
     }
 
     @Test

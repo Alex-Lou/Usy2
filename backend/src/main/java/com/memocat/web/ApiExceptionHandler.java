@@ -43,6 +43,14 @@ public class ApiExceptionHandler {
         return error(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
     }
 
+    /** Same answer as {@link #handleTooSoon}, plus the word that makes the app show the trap's questions. */
+    @ExceptionHandler(ChallengeException.class)
+    public ResponseEntity<Map<String, Object>> handleChallenge(ChallengeException ex) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>(error(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage()).getBody());
+        body.put("challenge", "questions");
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(body);
+    }
+
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, Object>> handleTooLarge(
             org.springframework.web.multipart.MaxUploadSizeExceededException ex) {

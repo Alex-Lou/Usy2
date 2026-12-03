@@ -1,6 +1,7 @@
 package com.memocat.security;
 
 import com.memocat.domain.User;
+import com.memocat.repository.TrustedDeviceRepository;
 import com.memocat.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -15,34 +16,64 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Decides whether a connection token still opens the app: valid signature and
- * expiry, and issued after the account last chose "log out all my devices".
- * That instant is cached per account (one lookup, then memory: the app runs as
- * a single server), so each request costs a map read.
+ * expiry, issued after the account last chose "log out all my devices", and its
+ * device still trusted (removing a device ends its tokens at once, see auth/Devices).
+ * Both are cached (one lookup, then memory: the app runs as a single server), so
+ * each request costs a map read. A token from before trusted devices names none:
+ * it still opens until it runs out (a day), and its device can then be trusted (adopt).
  */
 @Service
 public class TokenGate {
 
     private final JwtService jwt;
     private final UserRepository users;
+    private final TrustedDeviceRepository devices;
     private final Clock clock;
     private final Map<String, Optional<Instant>> validAfter = new ConcurrentHashMap<>();
+    private final Map<Long, Boolean> deviceTrusted = new ConcurrentHashMap<>();
 
     @Autowired
-    public TokenGate(JwtService jwt, UserRepository users) {
-        this(jwt, users, Clock.systemUTC());
+    public TokenGate(JwtService jwt, UserRepository users, TrustedDeviceRepository devices) {
+        this(jwt, users, devices, Clock.systemUTC());
     }
 
-    TokenGate(JwtService jwt, UserRepository users, Clock clock) {
+    TokenGate(JwtService jwt, UserRepository users, TrustedDeviceRepository devices, Clock clock) {
         this.jwt = jwt;
         this.users = users;
+        this.devices = devices;
         this.clock = clock;
     }
 
     /** @return the username when the token is valid and not revoked. */
     public Optional<String> authenticate(String token) {
+        return check(token).map(JwtService.Verified::username);
+    }
+
+    /** The trusted device of this "Bearer …" header's token, or null (none, invalid, or from before trusted devices). */
+    public Long deviceOf(String authorizationHeader) {
+        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+            return null;
+        }
+        return check(authorizationHeader.substring(7)).map(JwtService.Verified::deviceId).orElse(null);
+    }
+
+    /** Whether this header's token is a valid one from before trusted devices (no device named). */
+    public boolean fromBeforeDevices(String authorizationHeader) {
+        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+            return false;
+        }
+        return check(authorizationHeader.substring(7)).map(v -> v.deviceId() == null).orElse(false);
+    }
+
+    private Optional<JwtService.Verified> check(String token) {
         return jwt.verify(token)
                 .filter(v -> validAfter(v.username()).map(after -> !v.issuedAt().isBefore(after)).orElse(true))
-                .map(JwtService.Verified::username);
+                .filter(v -> v.deviceId() == null || deviceTrusted.computeIfAbsent(v.deviceId(), devices::existsById));
+    }
+
+    /** This device was removed: its tokens open nothing from now on. */
+    public void forgetDevice(long deviceId) {
+        deviceTrusted.put(deviceId, false);
     }
 
     /**

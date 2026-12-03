@@ -2,7 +2,9 @@ package com.memocat.auth;
 
 import com.memocat.auth.dto.LoginResponse;
 import com.memocat.domain.LoginEvent.Kind;
+import com.memocat.domain.TrustedDevice;
 import com.memocat.domain.User;
+import com.memocat.web.ChallengeException;
 import com.memocat.repository.UserRepository;
 import com.memocat.chat.LiveSockets;
 import com.memocat.push.PushSubscriptionService;
@@ -62,25 +64,34 @@ class AuthServiceTest {
     private PushSubscriptionService pushSubscriptions;
     @Mock
     private IpBans ipBans;
+    @Mock
+    private Devices devices;
 
     @InjectMocks
     private AuthService authService;
 
+    /** Stand-in for a trusted device's secret. */
+    private static final String DEVICE = "d".repeat(43);
+
     private User user;
+    private TrustedDevice trusted;
 
     @BeforeEach
     void setUp() {
         user = new User("alice", STORED, "Alice");
+        trusted = org.mockito.Mockito.mock(TrustedDevice.class);
+        lenient().when(trusted.getId()).thenReturn(7L);
     }
 
     @Test
     void loginSucceedsWithValidCredentialsAndIsWrittenDown() {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
-        when(jwtService.generate("alice"))
+        when(devices.recognise(user, DEVICE)).thenReturn(trusted);
+        when(jwtService.generate("alice", 7L))
                 .thenReturn(new JwtService.IssuedToken("jwt-token", Instant.now().plusSeconds(3600)));
 
-        LoginResponse response = authService.login("alice", RIGHT, CLIENT);
+        LoginResponse response = authService.login("alice", RIGHT, DEVICE, null, CLIENT).login();
 
         assertThat(response.token()).isEqualTo("jwt-token");
         assertThat(response.user().username()).isEqualTo("alice");
@@ -94,9 +105,10 @@ class AuthServiceTest {
         when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
         when(passwordEncoder.upgradeEncoding(STORED)).thenReturn(true);
         when(passwordEncoder.encode(RIGHT)).thenReturn("new-hash");
-        when(jwtService.generate("alice")).thenReturn(new JwtService.IssuedToken("t", Instant.now()));
+        when(devices.recognise(user, DEVICE)).thenReturn(trusted);
+        when(jwtService.generate("alice", 7L)).thenReturn(new JwtService.IssuedToken("t", Instant.now()));
 
-        authService.login("alice", RIGHT, CLIENT);
+        authService.login("alice", RIGHT, DEVICE, null, CLIENT);
 
         assertThat(user.getPasswordHash()).isEqualTo("new-hash");
         verify(userRepository).save(user);
@@ -106,7 +118,7 @@ class AuthServiceTest {
     void loginFailsForUnknownUserAndIsWrittenDown() {
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> authService.login("ghost", WRONG, CLIENT))
+        assertThatThrownBy(() -> authService.login("ghost", WRONG, DEVICE, null, CLIENT))
                 .isInstanceOf(BadCredentialsException.class);
         verify(throttle).failed(Kind.UNKNOWN_USER, "ghost", null, CLIENT);
     }
@@ -116,7 +128,7 @@ class AuthServiceTest {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(WRONG, STORED)).thenReturn(false);
 
-        assertThatThrownBy(() -> authService.login("alice", WRONG, CLIENT))
+        assertThatThrownBy(() -> authService.login("alice", WRONG, DEVICE, null, CLIENT))
                 .isInstanceOf(BadCredentialsException.class);
         verify(throttle).failed(Kind.LOGIN_FAILED, "alice", user, CLIENT);
         verify(throttle, never()).succeeded(any(), any(), any());
@@ -126,8 +138,8 @@ class AuthServiceTest {
     void aDecoyNameBansTheAddressAWeekWithTheSameAnswer() {
         when(userRepository.findByUsername(any())).thenReturn(Optional.empty());
 
-        String decoy = catchMessage(() -> authService.login("Admin", WRONG, CLIENT));
-        String other = catchMessage(() -> authService.login("ghost", WRONG, CLIENT));
+        String decoy = catchMessage(() -> authService.login("Admin", WRONG, DEVICE, null, CLIENT));
+        String other = catchMessage(() -> authService.login("ghost", WRONG, DEVICE, null, CLIENT));
 
         assertThat(decoy).isEqualTo(other);
         verify(ipBans).ban(CLIENT, "compte-leurre « admin »", IpBans.TRAP_BAN, 1);
@@ -141,8 +153,8 @@ class AuthServiceTest {
         lenient().when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
         lenient().when(passwordEncoder.matches(WRONG, STORED)).thenReturn(false);
 
-        String unknownMsg = catchMessage(() -> authService.login("ghost", WRONG, CLIENT));
-        String wrongPwMsg = catchMessage(() -> authService.login("alice", WRONG, CLIENT));
+        String unknownMsg = catchMessage(() -> authService.login("ghost", WRONG, DEVICE, null, CLIENT));
+        String wrongPwMsg = catchMessage(() -> authService.login("alice", WRONG, DEVICE, null, CLIENT));
 
         assertThat(unknownMsg).isEqualTo(wrongPwMsg);
     }
@@ -150,12 +162,90 @@ class AuthServiceTest {
     @Test
     void aRefusedTryNeverReachesThePassword() {
         when(throttle.refuses("alice", CLIENT)).thenReturn(true);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(devices.trusts(user, DEVICE)).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.login("alice", RIGHT, CLIENT))
+        assertThatThrownBy(() -> authService.login("alice", RIGHT, DEVICE, null, CLIENT))
                 .isInstanceOf(TooSoonException.class)
                 .hasMessage(LoginThrottle.TOO_MANY);
         verify(passwordEncoder, never()).matches(anyString(), anyString());
-        verify(jwtService, never()).generate(anyString());
+        verify(jwtService, never()).generate(anyString(), org.mockito.ArgumentMatchers.anyLong());
+    }
+
+    @Test
+    void onADeviceItDoesNotTrustTheRefusalComesWithTheTrapSameMessage() {
+        when(throttle.refuses("alice", CLIENT)).thenReturn(true);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(devices.trusts(user, null)).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.login("alice", RIGHT, null, null, CLIENT))
+                .isInstanceOf(ChallengeException.class)
+                .hasMessage(LoginThrottle.TOO_MANY);
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+    }
+
+    @Test
+    void theRightPasswordOnAnUnknownDeviceOnlyStartsARequest() {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
+        when(devices.recognise(user, null)).thenReturn(null);
+        Instant until = Instant.now().plusSeconds(600);
+        when(devices.ask(user, CLIENT, "MemoChat", null)).thenReturn(new Devices.Asked("s".repeat(43), 47, until));
+
+        AuthService.LoginOutcome outcome = authService.login("alice", RIGHT, null, "MemoChat", CLIENT);
+
+        assertThat(outcome.login()).isNull();
+        assertThat(outcome.pending().code()).isEqualTo(47);
+        assertThat(outcome.pending().secret()).isEqualTo("s".repeat(43));
+        assertThat(outcome.pending().expiresAt()).isEqualTo(until);
+        verify(throttle, never()).succeeded(any(), any(), any());
+        verify(jwtService, never()).generate(anyString(), org.mockito.ArgumentMatchers.anyLong());
+    }
+
+    @Test
+    void onceApprovedTheNewDeviceGetsItsConnectionNamingIt() {
+        when(devices.waitFor("s")).thenReturn(new Devices.Waited("approved", user, 9L));
+        when(jwtService.generate("alice", 9L)).thenReturn(new JwtService.IssuedToken("t9", Instant.now()));
+
+        var answer = authService.waitForApproval("s", CLIENT);
+
+        assertThat(answer.status()).isEqualTo("approved");
+        assertThat(answer.login().token()).isEqualTo("t9");
+        verify(throttle).succeeded(Kind.LOGIN_OK, user, CLIENT);
+    }
+
+    @Test
+    void stillWaitingGivesNothing() {
+        when(devices.waitFor("s")).thenReturn(new Devices.Waited("waiting", null, null));
+
+        var answer = authService.waitForApproval("s", CLIENT);
+
+        assertThat(answer.status()).isEqualTo("waiting");
+        assertThat(answer.login()).isNull();
+        verifyNoInteractions(jwtService, throttle);
+    }
+
+    @Test
+    void onlyATokenFromBeforeTrustedDevicesCanBeAdopted() {
+        when(tokenGate.fromBeforeDevices("Bearer new")).thenReturn(false);
+        assertThatThrownBy(() -> authService.adopt("alice", "Bearer new", "MemoCat", CLIENT))
+                .isInstanceOf(ContentValidationException.class);
+
+        when(tokenGate.fromBeforeDevices("Bearer old")).thenReturn(true);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(devices.adopt(user, CLIENT, "MemoCat")).thenReturn(new Devices.Adopted(trusted, "k".repeat(43)));
+        when(jwtService.generate("alice", 7L)).thenReturn(new JwtService.IssuedToken("t7", Instant.now()));
+
+        var adopted = authService.adopt("alice", "Bearer old", "MemoCat", CLIENT);
+
+        assertThat(adopted.token()).isEqualTo("t7");
+        assertThat(adopted.device()).isEqualTo("k".repeat(43));
+    }
+
+    @Test
+    void aTrapAnswerIsWrittenDownShortened() {
+        authService.trapAnswer("alice", "Combien de marches ?", "  42\n  peut-être  ", CLIENT);
+        verify(throttle).trapAnswered("alice", CLIENT, "« 42 peut-être » à « Combien de marches ? »");
     }
 
     @Test

@@ -73,6 +73,8 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login").permitAll()
+                        // A new device waiting for a yes (its secret is the key), and the trap's answers.
+                        .requestMatchers("/api/auth/device-requests/wait", "/api/auth/challenge").permitAll()
                         // WebSocket handshake; auth is enforced at the STOMP CONNECT frame.
                         .requestMatchers("/ws/**").permitAll()
                         // The export ZIP: a plain browser download, the single-use token is the key.

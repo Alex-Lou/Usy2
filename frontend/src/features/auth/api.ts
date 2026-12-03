@@ -16,12 +16,53 @@ export interface LoginResponse {
   user: User;
 }
 
-export function login(username: string, password: string): Promise<LoginResponse> {
-  return apiRequest<LoginResponse>("/api/auth/login", {
+/**
+ * The right password on a device the account does not trust yet (server: auth/Devices):
+ * show `code`, wait for a yes from a trusted device. `secret` becomes this device's own once approved.
+ */
+export interface PendingLogin {
+  pending: true;
+  code: number;
+  expiresAt: string;
+  secret: string;
+}
+
+export function isPending(r: LoginResponse | PendingLogin): r is PendingLogin {
+  return (r as PendingLogin).pending === true;
+}
+
+/** `device`: this device's secret once trusted; `app`: MemoChat or MemoCat (none in a browser), for its name. */
+export function login(
+  username: string,
+  password: string,
+  device: string | null,
+  app: string | null,
+): Promise<LoginResponse | PendingLogin> {
+  return apiRequest<LoginResponse | PendingLogin>("/api/auth/login", {
     method: "POST",
-    body: { username, password },
+    body: { username, password, device: device ?? undefined, app: app ?? undefined },
     auth: false,
   });
+}
+
+export interface WaitResponse {
+  status: "waiting" | "approved" | "refused" | "expired";
+  login: LoginResponse | null;
+}
+
+/** Asked every few seconds by the new device: once approved, its connection (given once). */
+export function waitForApproval(secret: string): Promise<WaitResponse> {
+  return apiRequest<WaitResponse>("/api/auth/device-requests/wait", { method: "POST", body: { secret }, auth: false });
+}
+
+/** A device logged in from before trusted devices: trusted now (a new token naming it, and its secret). */
+export function adoptDevice(app: string | null): Promise<{ token: string; expiresAt: string; device: string }> {
+  return apiRequest("/api/auth/device/adopt", { method: "POST", body: { app: app ?? undefined } });
+}
+
+/** The trap's questions: written down on the server, never right (it always answers an error). */
+export function answerChallenge(username: string, question: string, answer: string): Promise<void> {
+  return apiRequest<void>("/api/auth/challenge", { method: "POST", body: { username, question, answer }, auth: false });
 }
 
 export function fetchMe(): Promise<User> {

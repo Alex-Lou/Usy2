@@ -97,6 +97,12 @@ public class LoginThrottle {
         blame(client, now);
     }
 
+    /** An answer typed into the trap's questions (see AuthService#trapAnswer): written down, nothing else. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void trapAnswered(String username, ClientInfo client, String detail) {
+        journal.record(clock.instant(), Kind.TRAP, key(username), null, client, detail);
+    }
+
     /** A way in that worked (or a logout everywhere): written down; a success clears the failures. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void succeeded(Kind kind, User user, ClientInfo client) {

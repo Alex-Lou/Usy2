@@ -2,6 +2,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Icon } from "../../components/ui/Icon";
 import { ApiError } from "../../lib/api/client";
 import { latestApk } from "../../lib/appUpdate";
+import type { PendingLogin } from "../auth/api";
+import { ChallengeQuestions } from "../auth/ChallengeQuestions";
+import { DeviceWait } from "../auth/DeviceWait";
 import { useAuth } from "../auth/useAuth";
 import { MEMOCHAT_RELEASES_URL, offerAndroidApp } from "./androidApp";
 
@@ -16,6 +19,10 @@ export function MessagesLogin() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [apk, setApk] = useState<string | null>(null); // MemoChat's newest APK, once GitHub answered
+  /** A device the account does not trust yet: the number to show while waiting for a yes. */
+  const [pending, setPending] = useState<PendingLogin | null>(null);
+  /** Too many tries from a device the account does not trust: the trap's questions. */
+  const [challenge, setChallenge] = useState(false);
   useEffect(() => {
     if (offerAndroidApp) void latestApk("memochat").then(setApk);
   }, []);
@@ -26,8 +33,16 @@ export function MessagesLogin() {
     setBusy(true);
     setError(null);
     try {
-      await login(username.trim(), password);
+      const waiting = await login(username.trim(), password);
+      if (waiting) {
+        setPending(waiting);
+        setPassword("");
+      }
     } catch (err) {
+      if (err instanceof ApiError && err.status === 429 && err.data?.challenge === "questions") {
+        setChallenge(true);
+        return;
+      }
       setError(
         err instanceof ApiError && err.status === 401
           ? "Identifiant ou mot de passe incorrect."
@@ -38,6 +53,20 @@ export function MessagesLogin() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (pending || challenge) {
+    return (
+      <div className="msg-app overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-6 py-10">
+          {pending ? (
+            <DeviceWait pending={pending} onCancel={() => setPending(null)} />
+          ) : (
+            <ChallengeQuestions username={username.trim()} onBack={() => setChallenge(false)} />
+          )}
+        </div>
+      </div>
+    );
   }
 
   return (

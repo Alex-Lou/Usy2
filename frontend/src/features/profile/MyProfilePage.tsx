@@ -13,6 +13,7 @@ import { DangerZone } from "./DangerZone";
 import { ExportSetting } from "./ExportSetting";
 import { GlassSetting } from "./GlassSetting";
 import { NewsSetting } from "./NewsSetting";
+import { DevicesSetting } from "./DevicesSetting";
 import { PasswordSetting } from "./PasswordSetting";
 import { compact, partsOf, PRESETS, type Parts } from "./partStyle";
 import { ProfileBody } from "./ProfileBody";
@@ -366,6 +367,7 @@ export function MyProfilePage() {
                       <Icon name="chevronDown" size={16} className="-rotate-90 text-text-muted" />
                     </Link>
                     <ExportSetting />
+                    <DevicesSetting />
                     <PasswordSetting />
                     <DangerZone />
                   </div>

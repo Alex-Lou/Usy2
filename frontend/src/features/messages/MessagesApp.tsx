@@ -4,6 +4,7 @@ import { LiveToast } from "../../components/layout/LiveToast";
 import { useNewVersion } from "../../components/layout/UpdateBanner";
 import { installApk, restartOnNewScreens, useApkUpdate, useLiveUpdate } from "../../lib/appUpdate";
 import { ImageViewer } from "../../components/photo/ImageViewer";
+import { DeviceRequests } from "../devices/DeviceRequests";
 import { NotificationsListener } from "../notifications/NotificationsListener";
 import { Avatar } from "../../components/ui/Avatar";
 import { Icon } from "../../components/ui/Icon";
@@ -64,6 +65,7 @@ function Conversation() {
     <>
       {/* Like MemoCat: the server knows this screen is looked at (no push meanwhile), new bell entries come live. */}
       <NotificationsListener />
+      <DeviceRequests />
       <LiveToast />
       <ConversationScreen />
     </>

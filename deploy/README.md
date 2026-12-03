@@ -16,6 +16,7 @@ l'app, sa base de données, le HTTPS et des sauvegardes automatiques, sur un seu
 | `scripts/deploy.sh` | Met le serveur à jour avec la dernière version |
 | `scripts/status.sh` | L'état du serveur en un coup d'œil |
 | `scripts/reset-password.sh` | Un nouveau mot de passe pour un compte oublié |
+| `scripts/approve-device.sh` | Valider un nouvel appareil quand plus aucun appareil de confiance n'est là |
 
 Toutes les commandes se lancent **depuis la racine du dépôt** sur le serveur (`/opt/memocat`).
 
@@ -196,6 +197,13 @@ cd /opt/memocat && sudo ./deploy/scripts/reset-password.sh anya
 ```
 
 Il demande le nouveau mot de passe deux fois, sans l'afficher. Le nom s'écrit exactement comme dans l'app (minuscules comprises) ; en cas d'erreur, le script affiche les noms existants.
+
+**Plus aucun appareil de confiance** (téléphone perdu) : connecte-toi sur le nouvel appareil, il affiche un nombre ; sur le serveur, la liste des demandes, puis la validation (le nombre affiché est demandé) :
+
+```bash
+cd /opt/memocat && sudo ./deploy/scripts/approve-device.sh
+cd /opt/memocat && sudo ./deploy/scripts/approve-device.sh 12
+```
 
 **La recherche de GIFs** (messages, commentaires, publications) passe par GIPHY, avec une clé gratuite :
 1. Crée un compte sur [developers.giphy.com](https://developers.giphy.com), puis *Create an API Key* → *API*.

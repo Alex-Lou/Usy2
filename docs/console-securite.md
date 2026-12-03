@@ -6,10 +6,13 @@ Contrat v1 de l'API que lit la console de sécurité de WuOS. Réservée au comp
 
 - Base : `https://memocat.fr`, HTTPS, JSON UTF-8. Heures en ISO-8601 UTC (`2026-12-03T19:42:10.123Z`).
 - Chaque appel porte `Authorization: Bearer <jeton>`.
-- Jeton : `POST /api/auth/login` `{"username","password"}` → `{"token","expiresAt","user":{…}}`, valable 24 h.
-- `401` : jeton absent ou expiré, se reconnecter. `403` : pas le compte n°1, ou adresse bannie. `429` : trop d'essais.
+- Jeton : `POST /api/auth/login` `{"username","password","deviceKey","deviceName"}`, valable 24 h.
+  - `deviceKey` : 32 octets aléatoires en base64url (43 caractères), créés une fois, gardés dans le Keystore Android. `deviceName` : `"WuOS · Pixel 8"` (60 caractères au plus).
+  - **200** `{"token","expiresAt","user":{…}}` : cet appareil est de confiance.
+  - **202** `{"pending":true,"code":47,"expiresAt":"…Z","secret":"…"}` : appareil inconnu, même avec le bon mot de passe. Afficher `code` en grand (« Sur ton téléphone, touche 47 »), puis toutes les 3 s `POST /api/auth/device-requests/wait` `{"secret"}` → `{"status":"waiting|approved|refused|expired","login":{"token",…}|null}`. À `approved`, `login` donne le jeton (une seule fois) et l'appareil est de confiance pour de bon : les prochains logins avec la même `deviceKey` répondent 200. La demande expire au bout de 10 minutes.
+  - La toute première fois, Ilya valide depuis MemoCat ou MemoChat sur son téléphone, en touchant le bon nombre parmi trois. En secours, sur le serveur : `./deploy/scripts/approve-device.sh`.
+- `401` : jeton absent ou expiré, ou appareil retiré, se reconnecter. `403` : pas le compte n°1, ou adresse bannie. `429` : trop d'essais (avec `"challenge":"questions"` sur un appareil inconnu : c'est le piège des fausses questions des apps, l'afficher simplement comme « trop d'essais »).
 - Erreurs : `{"timestamp","status","error","message"}`.
-- Étape 3 (appareils de confiance) : le login prendra aussi `deviceKey` (32 octets aléatoires en base64url, créés une fois, gardés dans le Keystore Android) et `deviceName` (`"WuOS · Pixel 8"`). On peut les envoyer dès maintenant : ils sont ignorés jusque-là.
 
 ## 1. Vue d'ensemble
 
@@ -31,7 +34,7 @@ Contrat v1 de l'API que lit la console de sécurité de WuOS. Réservée au comp
 ```
 
 - `alert` : dans l'heure, un mot de passe changé ou « tout déconnecter » sur un de nos comptes, ou un de nos comptes verrouillé. `watch` : des essais refusés ou bloqués en 24 h. `calm` sinon.
-- `trustedDevices` et `pendingRequests` restent `null` jusqu'à l'étape 3 ; la porte `device` est `off`.
+- `trustedDevices` : les appareils de confiance des deux comptes. `pendingRequests` : les demandes en attente. La porte `device` est `on`, ou `warn` quand une demande attend.
 
 ## 2. Journal
 
@@ -42,7 +45,7 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
 ```json
 {
   "id": 1234, "at": "…Z",
-  "kind": "LOGIN_OK | LOGIN_FAILED | UNKNOWN_USER | LOCKED | PASSWORD_CHANGED | PASSWORD_CHANGE_FAILED | LOGOUT_ALL | IP_BANNED | TRAP",
+  "kind": "LOGIN_OK | LOGIN_FAILED | UNKNOWN_USER | LOCKED | PASSWORD_CHANGED | PASSWORD_CHANGE_FAILED | LOGOUT_ALL | IP_BANNED | TRAP | DEVICE_PENDING | DEVICE_APPROVED | DEVICE_REFUSED | DEVICE_REMOVED | DEVICE_ADOPTED",
   "severity": "info | warning | critical",
   "result": "success | refused | blocked",
   "door": "password | lock | sentinel | trap | token | device",
@@ -53,7 +56,9 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
 ```
 
 - `username` : le nom tapé, en minuscules, même s'il n'existe pas. `account` : le prénom si c'est un de nos comptes.
-- `critical` : un mot de passe changé, « tout déconnecter », ou un de nos comptes verrouillé.
+- `critical` : un mot de passe changé, « tout déconnecter », un de nos comptes verrouillé, ou un appareil (demande avec le bon mot de passe, validé, refusé, retiré).
+- Appareils (`door: "device"`) : `DEVICE_PENDING` un appareil inconnu a donné le bon mot de passe (`detail` = son nom) ; `DEVICE_APPROVED` validé (`detail` = « nom, validé par Ilya ») ; `DEVICE_REFUSED` refusé (`detail` = « mauvais nombre touché par … » ou « « ce n'est pas moi » (…) », l'adresse est alors bannie 7 jours) ; `DEVICE_REMOVED` retiré de « Mes appareils » ; `DEVICE_ADOPTED` un appareil déjà connecté avant les appareils de confiance, devenu de confiance (info).
+- `TRAP` porte aussi, dans `detail`, les réponses tapées dans les fausses questions : « « 42 » à « Combien de marches… » ». **Ce texte vient d'un inconnu : l'afficher comme du texte, jamais comme du HTML.**
 - La liste des `kind` pourra s'allonger : afficher un `kind` inconnu de façon neutre (`severity` et `result` suffisent).
 
 ## 3. Adresses bannies
@@ -70,7 +75,7 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
 
 ## 4. Rapport par mail
 
-`POST /api/security/report` → `{"sent": true | false}` : envoie tout de suite le rapport des 24 dernières heures à l'adresse réglée sur le serveur (`MEMOCAT_REPORT_TO`). Une fois par minute au plus : sinon `false`. `409` si aucune adresse n'est réglée. Sans ça, le rapport part chaque matin à 8 h, et les alertes (mot de passe changé, « tout déconnecter », compte verrouillé, adresse bannie, serveur redémarré) au plus une fois toutes les 10 minutes.
+`POST /api/security/report` → `{"sent": true | false}` : envoie tout de suite le rapport des 24 dernières heures à l'adresse réglée sur le serveur (`MEMOCAT_REPORT_TO`). Une fois par minute au plus : sinon `false`. `409` si aucune adresse n'est réglée. Sans ça, le rapport part chaque matin à 8 h, et les alertes (mot de passe changé, « tout déconnecter », compte verrouillé, adresse bannie, appareil inconnu avec le bon mot de passe, appareil validé, refusé ou retiré, serveur redémarré) au plus une fois toutes les 10 minutes.
 
 ## 5. Temps réel
 
@@ -84,6 +89,8 @@ STOMP natif sur `wss://memocat.fr/ws` (sans SockJS). `CONNECT` avec l'en-tête n
 - `{ "type": "stuck", "data": { "ip": "…", "at": "…Z" } }` : une adresse bannie a réessayé et s'enfonce dans les sables mouvants. Ce n'est pas écrit dans le journal, seulement compté dans `attempts`.
 
 Seul le compte n°1 reçoit quelque chose. Après un message, relire `/overview`. En repli, rafraîchir toutes les 10 s avec le même contrat.
+
+`SUBSCRIBE /user/queue/devices` : `{ "type": "changed" }` quand une demande d'appareil arrive ou est décidée (sur les deux comptes, pour le n°1) : relire `GET /api/devices` (§ 8).
 
 ## 6. Où ils s'arrêtent
 
@@ -112,6 +119,10 @@ Chaque événement est un point qui part d'Internet et s'arrête ici :
 | `LOGIN_FAILED`, `UNKNOWN_USER`, `PASSWORD_CHANGE_FAILED` | il rebondit sur la porte du mot de passe | ✖ |
 | `LOGIN_OK` | il atteint le cœur | 💗 |
 | `PASSWORD_CHANGED`, `LOGOUT_ALL` | à la porte du jeton (une action sur un de nos comptes : « c'était vous ? ») | 🔁 |
+| `DEVICE_PENDING` | il attend devant la porte des appareils (le bon mot de passe, mais un appareil inconnu) | ⏳ |
+| `DEVICE_REFUSED` | il rebondit sur la porte des appareils | ✖ |
+| `DEVICE_APPROVED`, `DEVICE_ADOPTED` | il passe la porte des appareils (et la suite) | 💗 |
+| `DEVICE_REMOVED` | à la porte des appareils (une action sur un de nos comptes : « c'était vous ? ») | 🔁 |
 
 Couleur du point : **vert** si `account` n'est pas `null` (un de nous deux) ; sinon **rouge** si `device` commence par « Robot », **orange** sinon (inconnu).
 
@@ -125,9 +136,21 @@ Le journal en mots simples, un modèle par `kind` (heure locale, `HH:mm`) :
 - `LOCKED` : « 🔒 Compte « {username} » **verrouillé** : trop d'essais »
 - `LOGIN_OK` : « 💚 **{account}** est entré · {device} »
 - `PASSWORD_CHANGED` / `LOGOUT_ALL` : « 🔁 Mot de passe de {account} changé » / « 🔁 {account} a déconnecté tous ses appareils » → c'était vous ?
+- `DEVICE_PENDING` : « 📱 Un appareil inconnu ({detail}) a donné le **bon mot de passe** de {account} → il attend un oui »
+- `DEVICE_APPROVED` : « ✅ Nouvel appareil de confiance pour {account} : {detail} »
+- `DEVICE_REFUSED` : « ⛔ Appareil **refusé** pour {account} ({detail}) → changez le mot de passe »
+- `DEVICE_REMOVED` / `DEVICE_ADOPTED` : « 🗑️ {account} a retiré « {detail} » » / « 📱 {detail} de {account} devient de confiance »
 
 Le bandeau du haut reprend `state` et `summary` de `/overview` ; le tableau « Où ils s'arrêtent » reprend `/stops` (boutons 1 h, 24 h, 7 j). En direct : chaque message `event` ou `stuck` fait partir un point, puis relire `/overview`.
 
-## Étape 3, à venir (peut encore bouger)
+## 8. Appareils de confiance
 
-`GET /api/security/devices` · `DELETE /api/security/devices/{id}` · `GET /api/security/requests` · `POST /api/security/requests/{id}/approve` · `POST /api/security/requests/{id}/refuse`.
+Les mêmes routes que les apps (pas de `/api/security/…` à part). Avec le jeton du n°1, on voit aussi les demandes du compte d'Anya, et on peut les décider.
+
+- `GET /api/devices` → `{"devices":[Device…],"requests":[Request…]}`
+  - Device : `{ "id": 4, "label": "MemoChat · Android", "createdAt": "…Z", "lastSeenAt": "…Z", "current": true }` (les appareils du compte du jeton ; `current` : celui qui appelle).
+  - Request : `{ "id": 12, "account": "Anya", "mine": false, "label": "Chrome sur Windows", "ip": "81.40.3.9", "createdAt": "…Z", "expiresAt": "…Z", "choices": [12, 47, 83] }` (les demandes en attente).
+- `POST /api/devices/requests/{id}/approve` `{"code": 47}` → `{"result":"approved"}`, ou `{"result":"wrong-number"}` (la demande est alors refusée). Montrer les trois `choices` comme trois gros boutons, jamais le bon tout seul.
+- `POST /api/devices/requests/{id}/refuse` → `204` : « Ce n'est pas moi », l'adresse est bannie 7 jours.
+- `DELETE /api/devices/{id}` → `204` : l'appareil est déconnecté tout de suite, ses notifications s'arrêtent, il devra être validé à nouveau.
+- `400` « Cette demande n'attend plus. » : déjà décidée ou expirée. `404` : pas une demande ou un appareil qu'on peut toucher.

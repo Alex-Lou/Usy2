@@ -36,12 +36,19 @@ public class JwtService {
         this.expirationMinutes = properties.getExpirationMinutes();
     }
 
-    /** Generates a signed token for the given username, returning the token and its expiry. */
-    public IssuedToken generate(String username) {
+    /** The claim naming the trusted device a token was issued to (see auth/Devices, TokenGate). */
+    static final String DEVICE = "dev";
+
+    /**
+     * Generates a signed token for the given username on that trusted device, returning the token
+     * and its expiry. Removing the device ends its tokens (see TokenGate).
+     */
+    public IssuedToken generate(String username, long deviceId) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(expirationMinutes, ChronoUnit.MINUTES);
         String token = Jwts.builder()
                 .subject(username)
+                .claim(DEVICE, deviceId)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
                 .signWith(key)
@@ -58,7 +65,7 @@ public class JwtService {
         return verify(token).map(Verified::username);
     }
 
-    /** Same check, also giving when the token was issued (to refuse revoked ones). */
+    /** Same check, also giving when the token was issued (to refuse revoked ones) and to which device. */
     public Optional<Verified> verify(String token) {
         try {
             Claims claims = Jwts.parser()
@@ -69,13 +76,22 @@ public class JwtService {
             if (claims.getSubject() == null || claims.getIssuedAt() == null) {
                 return Optional.empty();
             }
-            return Optional.of(new Verified(claims.getSubject(), claims.getIssuedAt().toInstant()));
+            Object device = claims.get(DEVICE);
+            if (device != null && !(device instanceof Number)) {
+                return Optional.empty();
+            }
+            return Optional.of(new Verified(claims.getSubject(), claims.getIssuedAt().toInstant(),
+                    device == null ? null : ((Number) device).longValue()));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
     }
 
-    public record Verified(String username, Instant issuedAt) {
+    /**
+     * @param deviceId the trusted device, or null for a token issued before trusted devices
+     *                 (such a device is trusted when it asks, see auth/Devices#adopt)
+     */
+    public record Verified(String username, Instant issuedAt, Long deviceId) {
     }
 
     public record IssuedToken(String token, Instant expiresAt) {

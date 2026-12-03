@@ -106,6 +106,23 @@ public class PushSubscriptionService {
         }
     }
 
+    /**
+     * Ties a registration (an app's Firebase token, or a browser's endpoint) to the trusted device
+     * that made it: removing that device removes it (see auth/Devices). Nothing when unknown.
+     */
+    @Transactional
+    public void linkToDevice(String fcmToken, String endpoint, Long trustedDeviceId) {
+        if (trustedDeviceId == null) {
+            return;
+        }
+        if (fcmToken != null) {
+            appDevices.findByFcmToken(fcmToken).ifPresent(d -> d.setTrustedDeviceId(trustedDeviceId));
+        }
+        if (endpoint != null) {
+            subscriptions.findByEndpoint(endpoint).ifPresent(s -> s.setTrustedDeviceId(trustedDeviceId));
+        }
+    }
+
     private static String canonicalPublicKey(String value) {
         try {
             byte[] point = WebPushCrypto.fromB64url(value);

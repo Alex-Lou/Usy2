@@ -38,6 +38,10 @@ public class PushSubscription {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** The trusted device that subscribed (removing that device removes this, see V69); null before. */
+    @Column(name = "trusted_device_id")
+    private Long trustedDeviceId;
+
     protected PushSubscription() {
         // for JPA
     }
@@ -61,6 +65,14 @@ public class PushSubscription {
         this.user = user;
         this.p256dh = p256dh;
         this.auth = auth;
+    }
+
+    public void setTrustedDeviceId(Long trustedDeviceId) {
+        this.trustedDeviceId = trustedDeviceId;
+    }
+
+    public Long getTrustedDeviceId() {
+        return trustedDeviceId;
     }
 
     public Long getId() {
