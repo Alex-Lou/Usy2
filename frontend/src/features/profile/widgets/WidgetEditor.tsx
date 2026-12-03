@@ -7,15 +7,16 @@ import { uploadImage } from "../../../lib/api/assets";
 import type { Widget, WidgetType } from "../types";
 import { PinsEditor } from "./PinsEditor";
 import { normalizePinUrl } from "./pinSuggestions";
-import { SVG_GROUPS, SVG_LABELS, WIDGET_LABELS } from "./registry";
+import { WIDGET_LABELS } from "./registry";
 
 /**
  * Editing a widget list: used by the profile editor (personal widgets) and by
  * "Nos widgets" (the side menu's shared widgets).
  */
 
+// No « SVG animé » any more (animals, scenes, animated marks): none is added; those already on a profile stay there.
 export const WIDGET_TYPES: WidgetType[] = [
-  "richtext", "quote", "mood", "clock", "countdown", "image", "svg", "pins",
+  "richtext", "quote", "mood", "clock", "countdown", "image", "pins",
 ];
 
 export function defaultWidget(type: WidgetType): Widget {
@@ -124,18 +125,8 @@ export function WidgetEditor({
         </div>
       );
     case "svg":
-      return (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <select value={widget.variant} onChange={(e) => onPatch({ variant: e.target.value })} className={selectClass + " sm:w-44"}>
-            {SVG_GROUPS.map((g) => (
-              <optgroup key={g.group} label={g.group}>
-                {g.items.map((v) => <option key={v} value={v}>{SVG_LABELS[v] ?? v}</option>)}
-              </optgroup>
-            ))}
-          </select>
-          <Input value={widget.label ?? ""} maxLength={40} placeholder="légende (optionnel)" onChange={(e) => onPatch({ label: e.target.value })} />
-        </div>
-      );
+      // No longer offered (see WIDGET_TYPES): an old one can only be removed.
+      return <p className="text-sm text-text-muted">Les animations ne sont plus proposées : celle-ci peut être supprimée (✕).</p>;
     case "pins":
       return <PinsEditor label={widget.label} pins={widget.pins} onChange={(p) => onPatch(p)} />;
   }
