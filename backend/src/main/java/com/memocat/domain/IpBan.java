@@ -30,15 +30,23 @@ public class IpBan {
     @Column(nullable = false)
     private int attempts;
 
+    @Column(length = 120)
+    private String reason;
+
+    /** How many times this address was banned (each time longer). */
+    @Column(nullable = false)
+    private int strikes = 1;
+
     protected IpBan() {
         // for JPA
     }
 
-    public IpBan(String ip, Instant createdAt, Instant until, int failures) {
+    public IpBan(String ip, Instant createdAt, Instant until, int failures, String reason) {
         this.ip = ip;
         this.createdAt = createdAt;
         this.until = until;
         this.failures = failures;
+        this.reason = reason;
     }
 
     public String getIp() {
@@ -61,15 +69,30 @@ public class IpBan {
         return attempts;
     }
 
+    public String getReason() {
+        return reason;
+    }
+
+    public int getStrikes() {
+        return strikes;
+    }
+
     public void refusedOnce() {
         attempts++;
     }
 
-    /** Banned anew (an old ban, run out, replaced). */
-    public void renew(Instant createdAt, Instant until, int failures) {
+    /** Banned anew, one strike more (an old ban, run out, replaced). */
+    public void renew(Instant createdAt, Instant until, int failures, String reason) {
         this.createdAt = createdAt;
         this.until = until;
         this.failures = failures;
+        this.reason = reason;
         this.attempts = 0;
+        this.strikes++;
+    }
+
+    /** Lifted by hand: ends now (its strikes are kept). */
+    public void lift(Instant now) {
+        this.until = now;
     }
 }
