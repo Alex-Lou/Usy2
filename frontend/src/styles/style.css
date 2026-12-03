@@ -37,11 +37,11 @@
   inset: 0;
   z-index: -1;
   background: var(--color-text);
-  opacity: 0.32;
-  -webkit-mask-size: 56px;
-  mask-size: 56px;
-  -webkit-mask-position: -6px -8px;
-  mask-position: -6px -8px;
+  opacity: 0.4;
+  -webkit-mask-size: 76px;
+  mask-size: 76px;
+  -webkit-mask-position: -4px -6px;
+  mask-position: -4px -6px;
 }
 
 /* 🔔 The bell, its list and the bubbles (NotificationBell, LiveToast), in MemoChat's glass: deep and
@@ -227,4 +227,90 @@
 .mc-bar--solid,
 :root[data-glass][data-shared-bg] .mc-bar--solid {
   --mc-bar-a: 97%;
+}
+
+/* 🧱 MemoCat's material for both (Style de MemoCat › Matière, see coupleStyle.ts): how thick and warm
+   the cards, the main buttons and the tags are, on MemoCat's pages. None: glass, fine and light.
+   Static: nothing shines nor moves. A card with its own rounding keeps it. */
+
+/* Coussin: thick and soft, lit from inside, the main buttons bulging (they sink a little when pressed). */
+:root[data-material="cushion"] main .card {
+  border-width: 2.5px;
+  border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--color-text) 5%, transparent), transparent 45%);
+  box-shadow:
+    inset 0 3px 0 color-mix(in srgb, var(--color-text) 9%, transparent),
+    inset 0 -10px 20px color-mix(in srgb, var(--color-bg) 40%, transparent),
+    0 16px 30px -14px color-mix(in srgb, var(--color-primary) 40%, transparent),
+    0 4px 10px color-mix(in srgb, var(--color-bg) 45%, transparent);
+}
+:root[data-material="cushion"] main .card:not([class*="rounded-"]) {
+  border-radius: 1.6rem;
+}
+:root[data-material="cushion"] main .btn-brand {
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--color-text) 35%, transparent), 0 3px 0 color-mix(in srgb, var(--color-primary) 45%, var(--color-bg));
+}
+:root[data-material="cushion"] main .btn-brand:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--color-text) 35%, transparent), 0 1px 0 color-mix(in srgb, var(--color-primary) 45%, var(--color-bg));
+}
+:root[data-material="cushion"] main .chip {
+  border-width: 2px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-text) 10%, transparent), 0 2px 0 color-mix(in srgb, var(--color-bg) 55%, transparent);
+}
+
+/* Galet: MemoChat's stone, bevelled, lit from below; the main buttons in that stone. */
+:root[data-material="pebble"] main .card {
+  border-color: transparent;
+  background-image:
+    radial-gradient(130% 90% at 50% 120%, color-mix(in srgb, var(--color-primary) 14%, transparent), transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--color-text) 4%, transparent), transparent 30%);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--color-primary) 18%, transparent),
+    inset 0 2px 0 color-mix(in srgb, var(--color-text) 13%, transparent),
+    inset 0 -4px 0 color-mix(in srgb, var(--color-bg) 60%, transparent),
+    0 10px 26px -8px color-mix(in srgb, var(--color-bg) 75%, transparent);
+}
+:root[data-material="pebble"] main .card:not([class*="rounded-"]) {
+  border-radius: 1.4rem;
+}
+:root[data-material="pebble"] main .btn-brand {
+  color: color-mix(in srgb, var(--color-primary) 25%, var(--color-text));
+  background-image:
+    radial-gradient(90% 70% at 50% 108%, color-mix(in srgb, var(--color-primary) 60%, transparent), transparent 70%),
+    radial-gradient(120% 120% at 50% 35%, color-mix(in srgb, var(--color-primary) 45%, var(--color-bg)), color-mix(in srgb, var(--color-primary) 18%, var(--color-bg)) 60%, var(--color-bg));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 40%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--color-text) 30%, transparent),
+    0 4px 12px color-mix(in srgb, var(--color-bg) 60%, transparent);
+}
+:root[data-material="pebble"] main .chip {
+  box-shadow: inset 0 2px 4px color-mix(in srgb, var(--color-bg) 55%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--color-text) 10%, transparent);
+}
+
+/* Cousu: warm fabric with a fine grain, a stitched seam inside each card, the tags stitched too. */
+:root[data-material="sewn"] main .card {
+  border-width: 2px;
+  border-color: color-mix(in srgb, var(--color-primary) 25%, var(--color-border));
+  background-image: var(--mc-grain);
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--color-text) 7%, transparent), 0 12px 26px -12px color-mix(in srgb, var(--color-bg) 75%, transparent);
+}
+:root[data-material="sewn"] main .card:not(:focus-visible) {
+  outline: 1.6px dashed color-mix(in srgb, var(--color-primary) 42%, transparent);
+  outline-offset: -7px;
+}
+:root[data-material="sewn"] main .card:not([class*="rounded-"]) {
+  border-radius: 1.3rem;
+}
+:root[data-material="sewn"] main .btn-brand {
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--color-primary) 40%, var(--color-bg));
+}
+:root[data-material="sewn"] main .btn-brand:not(:focus-visible) {
+  outline: 1.5px dashed color-mix(in srgb, var(--color-text) 45%, transparent);
+  outline-offset: -4px;
+}
+:root[data-material="sewn"] main .chip {
+  border-style: dashed;
+  border-width: 1.5px;
+  border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
 }

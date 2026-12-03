@@ -9,7 +9,7 @@ import { START, type BackgroundBase } from "../messages/messageBackground";
 import { AppColorsPicker } from "../profile/AppColorsPicker";
 import { useAppColors, type AppColors } from "../profile/appColors";
 import { GlassSetting } from "../profile/GlassSetting";
-import { NO_STYLE, sameStyle, STYLE_PATTERNS, tryCoupleStyle, useCoupleStyle, type CoupleStyle, type StylePattern } from "./coupleStyle";
+import { MATERIALS, NO_STYLE, sameStyle, STYLE_PATTERNS, tryCoupleStyle, useCoupleStyle, type CoupleStyle, type StylePattern } from "./coupleStyle";
 
 const BASES = [
   { kind: null, label: "Aucun" },
@@ -163,6 +163,32 @@ export function StylePage() {
                 {p.mask && <i style={{ maskImage: p.mask, WebkitMaskImage: p.mask }} aria-hidden="true" />}
                 {p.fresh && <span className="btn-brand absolute right-1 top-1 rounded-full px-1.5 py-px text-[9px] font-bold">nouveau</span>}
                 {p.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section aria-labelledby="mc-material" className="flex flex-col gap-2">
+        <h2 id="mc-material" className="mt-1 text-lg font-bold">Matière</h2>
+        <p className="-mt-1 text-xs text-text-muted">L'épaisseur des cartes, des boutons et des étiquettes : essaie, tout MemoCat change.</p>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="mc-material">
+          {MATERIALS.map((m) => {
+            const on = draft.material === m.id;
+            return (
+              <button
+                key={m.label}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => change({ ...draft, material: m.id })}
+                className={"card press flex items-center gap-3 px-3 py-3 text-left " + (on ? "border-primary" : "")}
+              >
+                <span className="mc-emoji text-2xl" aria-hidden="true">{m.emoji}</span>
+                <span className="min-w-0">
+                  <b className={"block text-sm " + (on ? "text-primary" : "")}>{m.label}</b>
+                  <span className="block text-[11px] leading-tight text-text-muted">{m.hint}</span>
+                </span>
               </button>
             );
           })}
