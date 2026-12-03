@@ -79,6 +79,8 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/export/download").permitAll()
                         // Media picked in MemoChat's gallery, as a ZIP: same, a single-use token.
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/messages/media/download").permitAll()
+                        // One file of the conversation, opened in the Android apps: same, a single-use token.
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/messages/media/file").permitAll()
                         // All other API endpoints require a valid JWT.
                         .requestMatchers("/api/**").authenticated()
                         // Everything else is the static SPA shell (HTML/JS/CSS) — public,

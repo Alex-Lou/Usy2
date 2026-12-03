@@ -1,14 +1,21 @@
 package com.memocat.chat;
 
+import com.memocat.asset.AssetService;
 import com.memocat.chat.dto.MediaPageDto;
 import com.memocat.chat.dto.MediaSelection;
 import com.memocat.chat.dto.MediaSummaryDto;
 import com.memocat.chat.dto.MessageDto;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
@@ -29,11 +37,14 @@ public class ChatMediaController {
     private final ChatMediaService media;
     private final MediaDownloadTokens tokens;
     private final SimpMessagingTemplate messaging;
+    private final AssetService assets;
 
-    public ChatMediaController(ChatMediaService media, MediaDownloadTokens tokens, SimpMessagingTemplate messaging) {
+    public ChatMediaController(ChatMediaService media, MediaDownloadTokens tokens, SimpMessagingTemplate messaging,
+                               AssetService assets) {
         this.media = media;
         this.tokens = tokens;
         this.messaging = messaging;
+        this.assets = assets;
     }
 
     public record DownloadLink(String url) {
@@ -74,5 +85,29 @@ public class ChatMediaController {
         response.setHeader("Content-Disposition", "attachment; filename=\"memochat-medias-" + LocalDate.now() + ".zip\"");
         response.setHeader("Cache-Control", "no-store");
         media.writeZip(assetIds, response.getOutputStream());
+    }
+
+    /**
+     * One file of the conversation, opened in the Android apps: their web view can neither
+     * save nor show a file itself, so the phone's browser downloads it from this link.
+     */
+    @PostMapping("/{assetId}/file-link")
+    public DownloadLink fileLink(@PathVariable Long assetId) {
+        return new DownloadLink("/api/messages/media/file?token=" + tokens.issue(media.checkDownload(List.of(assetId))));
+    }
+
+    /** Public route (the token is the key): see SecurityConfig. Always a download, sandboxed like AssetController's. */
+    @GetMapping("/file")
+    public ResponseEntity<byte[]> file(@RequestParam String token, HttpServletResponse raw) {
+        List<Long> assetIds = tokens.redeem(token).filter(ids -> ids.size() == 1)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lien expiré"));
+        AssetService.ServedFile served = assets.serve(assetIds.get(0));
+        raw.addHeader("Content-Security-Policy", "sandbox");
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(served.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(served.filename(), StandardCharsets.UTF_8).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(served.content());
     }
 }
