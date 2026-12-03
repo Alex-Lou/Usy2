@@ -52,9 +52,14 @@ export function useAutoGrow(ref: RefObject<HTMLTextAreaElement>, text: string, m
   }, [text, ref, maxPx]);
 }
 
-// On phones Enter adds a line (the send button sends); with a keyboard, Enter sends.
-const touchFirst = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+// On phones Enter adds a line (the send button sends); with a keyboard, Enter sends. A phone is told
+// by its touch screen, or by being an Android or an iPhone: some Android phones report a « fine »
+// pointer, and the Enter that ends a keyboard's dictation then sent the message by itself.
+const touchFirst =
+  typeof window !== "undefined" &&
+  (!!window.matchMedia?.("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
 
 export function isSendKey(e: KeyboardEvent<HTMLTextAreaElement>): boolean {
-  return e.key === "Enter" && !e.shiftKey && !touchFirst && !e.nativeEvent.isComposing;
+  // 229: the keyboard is still busy (composing, dictating): never a send.
+  return e.key === "Enter" && !e.shiftKey && !touchFirst && !e.nativeEvent.isComposing && e.keyCode !== 229;
 }
