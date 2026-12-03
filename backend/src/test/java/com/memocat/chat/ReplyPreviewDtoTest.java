@@ -33,7 +33,8 @@ class ReplyPreviewDtoTest {
     void aPhotoOrAGifComesWithItsPictureToShowSmall() {
         assertThat(ReplyPreviewDto.from(with("image/jpeg")).attachmentId()).isEqualTo(77L);
         assertThat(ReplyPreviewDto.from(with("image/gif")).attachmentId()).isEqualTo(77L);
-        assertThat(ReplyPreviewDto.from(with("image/gif")).attachment()).isEqualTo("image");
+        assertThat(ReplyPreviewDto.from(with("image/gif")).attachment()).isEqualTo("gif");
+        assertThat(ReplyPreviewDto.from(with("image/jpeg")).attachment()).isEqualTo("image");
     }
 
     @Test

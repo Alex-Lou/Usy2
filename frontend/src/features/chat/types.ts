@@ -60,7 +60,7 @@ export interface ReplyPreview {
   senderId: number;
   senderName: string;
   excerpt: string;
-  attachment: "image" | "audio" | "file" | null;
+  attachment: "image" | "gif" | "audio" | "video" | "file" | null;
   /** Its photo or GIF (the first, when several went together): shown small in the quote. */
   attachmentId?: number | null;
 }

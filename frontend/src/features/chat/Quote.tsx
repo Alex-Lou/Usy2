@@ -16,7 +16,7 @@ export function quoteText(m: Pick<Message, "content" | "attachment"> | ReplyPrev
   const kind = "excerpt" in m ? m.attachment
     : !type ? null : type.startsWith("image/") ? "image" : type.startsWith("audio/") ? "audio" : type.startsWith("video/") ? "video" : "file";
   if (text) return text;
-  if (type === "image/gif") return "🎞️ GIF";
+  if (type === "image/gif" || kind === "gif") return "🎞️ GIF";
   return kind === "image" ? "📷 Photo" : kind === "audio" ? "🎤 Message vocal" : kind === "video" ? "🎬 Vidéo" : kind === "file" ? "📎 Fichier" : "…";
 }
 
