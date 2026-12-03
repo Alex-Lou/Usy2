@@ -19,12 +19,14 @@ export interface LoginResponse {
 /**
  * The right password on a device the account does not trust yet (server: auth/Devices):
  * show `code`, wait for a yes from a trusted device. `secret` becomes this device's own once approved.
+ * `approver`: who must touch the number (« Ilya », who alone manages devices); null on his own account.
  */
 export interface PendingLogin {
   pending: true;
   code: number;
   expiresAt: string;
   secret: string;
+  approver: string | null;
 }
 
 export function isPending(r: LoginResponse | PendingLogin): r is PendingLogin {

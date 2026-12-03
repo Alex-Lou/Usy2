@@ -1,15 +1,17 @@
 import { apiRequest } from "../../lib/api/client";
 
-/** One of my trusted devices (server: auth/Devices). */
+/** A trusted device, of either account (server: auth/Devices; the guardian alone sees them). */
 export interface TrustedDevice {
   id: number;
+  account: string;
+  mine: boolean;
   label: string;
   createdAt: string;
   lastSeenAt: string;
   current: boolean;
 }
 
-/** A new device waiting for a yes: mine, or (for the guardian) the other account's. */
+/** A new device waiting for a yes (from the guardian): his own account's, or the other's. */
 export interface DeviceRequest {
   id: number;
   account: string;
@@ -21,9 +23,16 @@ export interface DeviceRequest {
   choices: number[];
 }
 
+/** `manager`: this account manages devices (the guardian, account n°1); empty lists for anyone else. */
 export interface DevicesView {
+  manager: boolean;
   devices: TrustedDevice[];
   requests: DeviceRequest[];
+}
+
+/** « d'Anya », « de Lou ». */
+export function of(name: string): string {
+  return /^[aeiouyhàâäéèêëîïôöûùü]/i.test(name) ? `d'${name}` : `de ${name}`;
 }
 
 export function fetchDevices(): Promise<DevicesView> {

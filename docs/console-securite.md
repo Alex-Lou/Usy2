@@ -90,7 +90,7 @@ STOMP natif sur `wss://memocat.fr/ws` (sans SockJS). `CONNECT` avec l'en-tête n
 
 Seul le compte n°1 reçoit quelque chose. Après un message, relire `/overview`. En repli, rafraîchir toutes les 10 s avec le même contrat.
 
-`SUBSCRIBE /user/queue/devices` : `{ "type": "changed" }` quand une demande d'appareil arrive ou est décidée (sur les deux comptes, pour le n°1) : relire `GET /api/devices` (§ 8).
+`SUBSCRIBE /user/queue/devices` : `{ "type": "changed" }` quand une demande d'appareil arrive ou est décidée (sur les deux comptes, envoyé au n°1 seulement) : relire `GET /api/devices` (§ 8).
 
 ## 6. Où ils s'arrêtent
 
@@ -145,12 +145,13 @@ Le bandeau du haut reprend `state` et `summary` de `/overview` ; le tableau « O
 
 ## 8. Appareils de confiance
 
-Les mêmes routes que les apps (pas de `/api/security/…` à part). Avec le jeton du n°1, on voit aussi les demandes du compte d'Anya, et on peut les décider.
+Les mêmes routes que les apps (pas de `/api/security/…` à part). **Ilya seul gère les appareils, pour les deux comptes** : il voit et valide aussi ceux d'Anya ; le compte d'Anya reçoit des listes vides (`"manager": false`) et `403` sur le reste.
 
-- `GET /api/devices` → `{"devices":[Device…],"requests":[Request…]}`
-  - Device : `{ "id": 4, "label": "MemoChat · Android", "createdAt": "…Z", "lastSeenAt": "…Z", "current": true }` (les appareils du compte du jeton ; `current` : celui qui appelle).
+- `GET /api/devices` → `{"manager": true, "devices":[Device…],"requests":[Request…]}`
+  - Device : `{ "id": 4, "account": "Ilya", "mine": true, "label": "MemoChat · Android", "createdAt": "…Z", "lastSeenAt": "…Z", "current": true }` (les appareils des deux comptes, ceux d'Ilya d'abord ; `current` : celui qui appelle).
   - Request : `{ "id": 12, "account": "Anya", "mine": false, "label": "Chrome sur Windows", "ip": "81.40.3.9", "createdAt": "…Z", "expiresAt": "…Z", "choices": [12, 47, 83] }` (les demandes en attente).
 - `POST /api/devices/requests/{id}/approve` `{"code": 47}` → `{"result":"approved"}`, ou `{"result":"wrong-number"}` (la demande est alors refusée). Montrer les trois `choices` comme trois gros boutons, jamais le bon tout seul.
 - `POST /api/devices/requests/{id}/refuse` → `204` : « Ce n'est pas moi », l'adresse est bannie 7 jours.
-- `DELETE /api/devices/{id}` → `204` : l'appareil est déconnecté tout de suite, ses notifications s'arrêtent, il devra être validé à nouveau.
-- `400` « Cette demande n'attend plus. » : déjà décidée ou expirée. `404` : pas une demande ou un appareil qu'on peut toucher.
+- `DELETE /api/devices/{id}` → `204` : l'appareil (d'Ilya ou d'Anya) est déconnecté tout de suite, ses notifications s'arrêtent, il devra être validé à nouveau.
+- `400` « Cette demande n'attend plus. » : déjà décidée ou expirée. `403` : pas le compte n°1. `404` : demande ou appareil inconnu.
+- Au login, la réponse `202` porte `"approver": "Ilya"` quand c'est le compte d'Anya (« Ilya doit valider »), `null` pour celui d'Ilya.

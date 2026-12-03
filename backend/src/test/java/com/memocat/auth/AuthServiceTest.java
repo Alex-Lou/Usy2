@@ -190,7 +190,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
         when(devices.recognise(user, null)).thenReturn(null);
         Instant until = Instant.now().plusSeconds(600);
-        when(devices.ask(user, CLIENT, "MemoChat", null)).thenReturn(new Devices.Asked("s".repeat(43), 47, until));
+        when(devices.ask(user, CLIENT, "MemoChat", null)).thenReturn(new Devices.Asked("s".repeat(43), 47, until, "Ilya"));
 
         AuthService.LoginOutcome outcome = authService.login("alice", RIGHT, null, "MemoChat", CLIENT);
 
@@ -198,6 +198,7 @@ class AuthServiceTest {
         assertThat(outcome.pending().code()).isEqualTo(47);
         assertThat(outcome.pending().secret()).isEqualTo("s".repeat(43));
         assertThat(outcome.pending().expiresAt()).isEqualTo(until);
+        assertThat(outcome.pending().approver()).isEqualTo("Ilya");
         verify(throttle, never()).succeeded(any(), any(), any());
         verify(jwtService, never()).generate(anyString(), org.mockito.ArgumentMatchers.anyLong());
     }

@@ -53,7 +53,7 @@ export function DeviceWait({ pending, onCancel }: { pending: PendingLogin; onCan
         <h2 className="text-xl font-bold">{ended === "refused" ? "Demande refusée" : "Demande expirée"}</h2>
         <p className="text-sm text-text-muted">
           {ended === "refused"
-            ? "L'appareil de confiance a refusé cette connexion."
+            ? "Cette connexion a été refusée."
             : "Personne ne l'a validée à temps. Tu peux recommencer."}
         </p>
         <button type="button" onClick={onCancel} className="mt-2 font-semibold text-primary press">
@@ -67,12 +67,24 @@ export function DeviceWait({ pending, onCancel }: { pending: PendingLogin; onCan
   return (
     <div className="flex flex-col items-center gap-2 text-center">
       <h2 className="text-xl font-bold">Cet appareil est nouveau</h2>
-      <p className="text-sm text-text-muted">Pour entrer, valide-le depuis un de tes appareils de confiance.</p>
+      <p className="text-sm text-text-muted">
+        {pending.approver
+          ? `Pour entrer, ${pending.approver} doit le valider.`
+          : "Pour entrer, valide-le depuis un de tes appareils de confiance."}
+      </p>
       <p className="my-3 font-display text-6xl font-extrabold tracking-wider text-primary" aria-label={`Nombre ${pending.code}`}>
         {pending.code}
       </p>
       <p>
-        Sur ton téléphone, ouvre MemoCat ou MemoChat et touche <b>{pending.code}</b>.
+        {pending.approver ? (
+          <>
+            Sur son téléphone, {pending.approver} touche <b>{pending.code}</b>.
+          </>
+        ) : (
+          <>
+            Sur ton téléphone, ouvre MemoCat ou MemoChat et touche <b>{pending.code}</b>.
+          </>
+        )}
       </p>
       <p className="mt-2 flex items-center gap-2 text-sm text-text-muted" aria-live="polite">
         <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-primary" aria-hidden="true" />

@@ -12,6 +12,7 @@ import com.memocat.repository.TrustedDeviceRepository;
 import com.memocat.repository.UserRepository;
 import com.memocat.security.TokenGate;
 import com.memocat.web.ContentValidationException;
+import com.memocat.web.ForbiddenException;
 import com.memocat.web.ResourceNotFoundException;
 import com.memocat.web.TooSoonException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,8 +45,8 @@ import java.util.stream.Collectors;
 
 /**
  * Trusted devices: on a device it does not know, the right password is not enough any more.
- * The new device shows a number; on a trusted device of that account (or the guardian's, account
- * n°1, for the other account), the right number among three must be touched. A wrong number
+ * The new device shows a number; on a trusted device of the guardian (account n°1, Ilya: he alone
+ * manages devices, for both accounts), the right number among three must be touched. A wrong number
  * refuses; « Ce n'est pas moi » refuses and bans the address for 7 days. Every step goes in the
  * security journal (and the alert mail). A device holds a random key, its own (WuOS) or one given
  * here at its first request (the apps), kept for good; only its SHA-256 is stored, once per account.
@@ -61,12 +62,13 @@ public class Devices {
     static final Set<String> APPS = Set.of("MemoChat", "MemoCat");
     static final String TOO_MANY = "Trop de demandes en attente : réessaie dans quelques minutes.";
     static final String NOT_WAITING = "Cette demande n'attend plus.";
+    static final String GUARDIAN_ONLY = "Réservé au compte n°1.";
     private static final SecureRandom RANDOM = new SecureRandom();
     /** A device's own key: 32 random bytes or more, URL-safe base64 (as given by {@link #newSecret()}). */
     private static final java.util.regex.Pattern KEY = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{43,100}");
 
-    /** A request made: what the new device shows and keeps. */
-    public record Asked(String secret, int code, Instant expiresAt) {
+    /** A request made: what the new device shows and keeps; {@code approver}: who must say yes (null: the guardian himself). */
+    public record Asked(String secret, int code, Instant expiresAt, String approver) {
     }
 
     /** A request as the new device sees it when it asks again; the device is set once, when it is just let in. */
@@ -81,14 +83,16 @@ public class Devices {
         APPROVED, WRONG_NUMBER
     }
 
-    public record DeviceView(long id, String label, Instant createdAt, Instant lastSeenAt, boolean current) {
+    public record DeviceView(long id, String account, boolean mine, String label, Instant createdAt,
+                             Instant lastSeenAt, boolean current) {
     }
 
     public record RequestView(long id, String account, boolean mine, String label, String ip, Instant createdAt,
                               Instant expiresAt, List<Integer> choices) {
     }
 
-    public record View(List<DeviceView> devices, List<RequestView> requests) {
+    /** {@code manager}: the guardian, who alone sees and manages devices (empty lists for anyone else). */
+    public record View(boolean manager, List<DeviceView> devices, List<RequestView> requests) {
     }
 
     public record Adopted(TrustedDevice device, String secret) {
@@ -167,7 +171,9 @@ public class Devices {
                 client.userAgent(), code, choices(code), now, now.plus(WAIT)));
         journal.record(now, Kind.DEVICE_PENDING, LoginThrottle.key(user.getUsername()), user.getId(), client, label);
         tell(user, true);
-        return new Asked(secret, code, request.getExpiresAt());
+        String approver = guardian(user) ? null
+                : users.findFirstByOrderByIdAsc().map(User::getDisplayName).orElse(null);
+        return new Asked(secret, code, request.getExpiresAt(), approver);
     }
 
     /** The new device asks again with its secret: still waiting, let in (once), refused, or run out. */
@@ -197,17 +203,22 @@ public class Devices {
         };
     }
 
-    /** My trusted devices, and the requests I may decide (mine; all of them for the guardian). */
+    /** For the guardian: the trusted devices of both accounts (his first), and the requests waiting. Nothing for anyone else. */
     @Transactional(readOnly = true)
     public View list(String username, Long currentDevice) {
         User me = user(username);
+        if (!guardian(me)) {
+            return new View(false, List.of(), List.of());
+        }
         Instant now = clock.instant();
-        List<DeviceView> mine = devices.findByUserIdOrderByLastSeenAtDesc(me.getId()).stream()
-                .map(d -> new DeviceView(d.getId(), d.getLabel(), d.getCreatedAt(), d.getLastSeenAt(),
-                        d.getId().equals(currentDevice)))
+        Map<Long, User> accounts = users.findAll().stream()
+                .sorted(java.util.Comparator.comparing((User u) -> !u.getId().equals(me.getId())).thenComparing(User::getId))
+                .collect(Collectors.toMap(User::getId, Function.identity(), (a, b) -> a, java.util.LinkedHashMap::new));
+        List<DeviceView> all = accounts.values().stream()
+                .flatMap(account -> devices.findByUserIdOrderByLastSeenAtDesc(account.getId()).stream()
+                        .map(d -> new DeviceView(d.getId(), account.getDisplayName(), account.getId().equals(me.getId()),
+                                d.getLabel(), d.getCreatedAt(), d.getLastSeenAt(), d.getId().equals(currentDevice))))
                 .toList();
-        Map<Long, User> accounts = (guardian(me) ? users.findAll() : List.of(me)).stream()
-                .collect(Collectors.toMap(User::getId, Function.identity()));
         List<RequestView> waiting = requests.findByUserIdInAndStatusAndExpiresAtAfterOrderByCreatedAtAsc(
                         accounts.keySet(), DeviceRequest.Status.PENDING, now).stream()
                 .map(r -> {
@@ -216,13 +227,13 @@ public class Devices {
                             r.getLabel(), r.getIp(), r.getCreatedAt(), r.getExpiresAt(), numbers(r.getChoices()));
                 })
                 .toList();
-        return new View(mine, waiting);
+        return new View(true, all, waiting);
     }
 
-    /** The number touched: the right one lets the device in, a wrong one refuses it. */
+    /** The number touched (by the guardian): the right one lets the device in, a wrong one refuses it. */
     @Transactional
     public Decision approve(String username, long requestId, int code) {
-        User me = user(username);
+        User me = requireGuardian(username);
         DeviceRequest request = decidable(me, requestId);
         Instant now = clock.instant();
         ClientInfo newcomer = new ClientInfo(request.getIp(), request.getUserAgent());
@@ -249,7 +260,7 @@ public class Devices {
     /** « Ce n'est pas moi » : refused, and its address banned for 7 days. */
     @Transactional
     public void refuse(String username, long requestId) {
-        User me = user(username);
+        User me = requireGuardian(username);
         DeviceRequest request = decidable(me, requestId);
         Instant now = clock.instant();
         if (requests.decide(requestId, DeviceRequest.Status.REFUSED, now, me.getId()) == 0) {
@@ -262,20 +273,25 @@ public class Devices {
         tell(request.getUser(), false);
     }
 
-    /** One of my devices removed: its tokens end now, its notifications go with it, its live connection closes. */
+    /**
+     * The guardian removes a device (his, or the other account's): its tokens end now, its
+     * notifications go with it, its live connection closes.
+     */
     public void remove(String username, long deviceId) {
-        User me = user(username);
+        User me = requireGuardian(username);
         TrustedDevice device = devices.findById(deviceId)
-                .filter(d -> d.getUser().getId().equals(me.getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Appareil introuvable"));
+        User owner = users.findById(device.getUser().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Appareil introuvable"));
         String label = device.getLabel();
-        if (devices.removeOwned(deviceId, me.getId()) == 0) {
+        if (devices.removeOwned(deviceId, owner.getId()) == 0) {
             throw new ResourceNotFoundException("Appareil introuvable");
         }
         tokens.forgetDevice(deviceId);
-        sockets.closeAllOf(username); // the others reconnect at once; the removed one cannot
-        journal.record(clock.instant(), Kind.DEVICE_REMOVED, LoginThrottle.key(username), me.getId(),
-                new ClientInfo(null, null), cut(label));
+        sockets.closeAllOf(owner.getUsername()); // the others reconnect at once; the removed one cannot
+        journal.record(clock.instant(), Kind.DEVICE_REMOVED, LoginThrottle.key(owner.getUsername()), owner.getId(),
+                new ClientInfo(null, null), cut(owner.getId().equals(me.getId()) ? label
+                        : label + ", retiré par " + me.getDisplayName()));
     }
 
     /** A device logged in from before trusted devices (its token names none): trusted from now on. */
@@ -297,7 +313,6 @@ public class Devices {
 
     private DeviceRequest decidable(User me, long requestId) {
         DeviceRequest request = requests.findById(requestId)
-                .filter(r -> r.getUser().getId().equals(me.getId()) || guardian(me))
                 .orElseThrow(() -> new ResourceNotFoundException("Demande introuvable"));
         if (!request.waiting(clock.instant())) {
             throw new ContentValidationException(NOT_WAITING);
@@ -309,21 +324,29 @@ public class Devices {
         return users.findFirstByOrderByIdAsc().map(u -> u.getId().equals(me.getId())).orElse(false);
     }
 
+    /** Devices are the guardian's business alone (account n°1): anyone else is refused. */
+    private User requireGuardian(String username) {
+        User me = user(username);
+        if (!guardian(me)) {
+            throw new ForbiddenException(GUARDIAN_ONLY);
+        }
+        return me;
+    }
+
     private User user(String username) {
         return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("Compte introuvable"));
     }
 
     /**
-     * The account's devices and the guardian's open views refresh (once this is saved); on a new
-     * request, they are also notified (a push, when the app is not open).
+     * The guardian's open views refresh (once this is saved); on a new request, he is also
+     * notified (a push, when the app is not open). Only him: he alone decides.
      */
     private void tell(User account, boolean newRequest) {
-        Map<Long, User> byId = new java.util.LinkedHashMap<>();
-        byId.put(account.getId(), account);
-        users.findFirstByOrderByIdAsc().ifPresent(g -> byId.putIfAbsent(g.getId(), g));
-        List<User> told = List.copyOf(byId.values());
-        Runnable send = () -> told.forEach(u -> messaging.convertAndSendToUser(u.getUsername(), QUEUE,
-                Map.of("type", "changed")));
+        User guardian = users.findFirstByOrderByIdAsc().orElse(null);
+        if (guardian == null) {
+            return;
+        }
+        Runnable send = () -> messaging.convertAndSendToUser(guardian.getUsername(), QUEUE, Map.of("type", "changed"));
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
@@ -335,12 +358,11 @@ public class Devices {
             send.run();
         }
         if (newRequest) {
-            for (User u : told) {
-                String body = u.getId().equals(account.getId())
-                        ? "🔐 Un nouvel appareil veut entrer sur ton compte : touche le bon nombre, ou refuse."
-                        : "🔐 Un nouvel appareil veut entrer sur le compte de " + account.getDisplayName() + ".";
-                events.publishEvent(new LiveEvents.Notice(u.getId(), body, "/", "device-request"));
-            }
+            String body = guardian.getId().equals(account.getId())
+                    ? "🔐 Un nouvel appareil veut entrer sur ton compte : touche le bon nombre, ou refuse."
+                    : "🔐 Un nouvel appareil veut entrer sur le compte " + of(account.getDisplayName())
+                    + " : touche le bon nombre, ou refuse.";
+            events.publishEvent(new LiveEvents.Notice(guardian.getId(), body, "/", "device-request"));
         }
     }
 
@@ -348,6 +370,11 @@ public class Devices {
      * The device's name: « MemoChat · Android » for our apps, the name it gives itself otherwise
      * (« WuOS · Pixel 8 », cleaned, 60 characters at most), else what its browser says.
      */
+    /** « d'Anya », « de Lou ». */
+    static String of(String name) {
+        return name != null && name.matches("(?iu)^[aeiouyhàâäéèêëîïôöûùü].*") ? "d'" + name : "de " + name;
+    }
+
     static String label(String name, String userAgent) {
         String device = DeviceLabel.of(userAgent);
         if (name != null && APPS.contains(name)) {

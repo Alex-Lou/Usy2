@@ -116,7 +116,8 @@ public class AuthService {
         TrustedDevice device = devices.recognise(user, deviceSecret);
         if (device == null) {
             Devices.Asked asked = devices.ask(user, client, app, deviceSecret);
-            return new LoginOutcome(null, new PendingLogin(true, asked.code(), asked.expiresAt(), asked.secret()));
+            return new LoginOutcome(null, new PendingLogin(true, asked.code(), asked.expiresAt(), asked.secret(),
+                    asked.approver()));
         }
         throttle.succeeded(LoginEvent.Kind.LOGIN_OK, user, client);
 

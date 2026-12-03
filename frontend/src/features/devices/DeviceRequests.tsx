@@ -2,15 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../../lib/api/client";
 import { ago } from "../couple/time";
-import { approveRequest, DEVICES_CHANGED, fetchDevices, refuseRequest, type DeviceRequest } from "./api";
+import { approveRequest, DEVICES_CHANGED, fetchDevices, of, refuseRequest, type DeviceRequest } from "./api";
 
 type Outcome = { tone: "ok" | "bad"; text: string; changePassword?: boolean };
 
 /**
- * On a trusted device: « Quelqu'un veut entrer sur ton compte ». The right number among three lets
- * the new device in; a wrong one refuses it; « Ce n'est pas moi » refuses it and bans its address.
- * Looked for at start, when the app comes back, and live (the server says when one comes).
- * Mounted in both apps (MemoCat's layout, MemoChat).
+ * On the guardian's devices (he alone manages devices, for both accounts): « Quelqu'un veut entrer
+ * sur ton compte » (or Anya's). The right number among three lets the new device in; a wrong one
+ * refuses it; « Ce n'est pas moi » refuses it and bans its address. Looked for at start, when the
+ * app comes back, and live (the server says when one comes). Mounted in both apps; nothing shows
+ * for the other account (the server gives it no requests).
  */
 export function DeviceRequests() {
   const [requests, setRequests] = useState<DeviceRequest[]>([]);
@@ -64,7 +65,9 @@ export function DeviceRequests() {
   const refuse = () =>
     decide(async () => {
       await refuseRequest(request.id);
-      return { tone: "bad", text: "Bloqué. Quelqu'un connaît le mot de passe : change-le.", changePassword: request.mine };
+      return request.mine
+        ? { tone: "bad", text: "Bloqué. Quelqu'un connaît ton mot de passe : change-le.", changePassword: true }
+        : { tone: "bad", text: `Bloqué. Quelqu'un connaît le mot de passe ${of(request.account)} : changez-le.` };
     });
 
   return (
@@ -87,10 +90,10 @@ export function DeviceRequests() {
         ) : (
           <div className="flex flex-col gap-3">
             <h2 id="device-request-title" className="text-lg font-bold">
-              {request.mine ? "Quelqu'un veut entrer sur ton compte" : `Quelqu'un veut entrer sur le compte de ${request.account}`}
+              {request.mine ? "Quelqu'un veut entrer sur ton compte" : `Quelqu'un veut entrer sur le compte ${of(request.account)}`}
             </h2>
             <div className="flex items-center gap-3 rounded-token-sm border border-border bg-surface-2 p-3">
-              <span className="text-2xl" aria-hidden="true">{/memochat|memocat|android|ios/i.test(request.label) ? "📱" : "💻"}</span>
+              <span className="text-2xl" aria-hidden="true">{/memochat|memocat|wuos|android|ios/i.test(request.label) ? "📱" : "💻"}</span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{request.label}</p>
                 <p className="text-xs text-text-muted">
@@ -100,7 +103,8 @@ export function DeviceRequests() {
               </div>
             </div>
             <p className="text-sm text-text-muted">
-              {request.mine ? "Si c'est toi" : `Si c'est ${request.account}`}, touche le nombre affiché sur le nouvel appareil :
+              {request.mine ? "Si c'est toi" : `Si c'est ${request.account}`}, touche le nombre affiché sur{" "}
+              {request.mine ? "le" : "son"} nouvel appareil :
             </p>
             <div className="grid grid-cols-3 gap-2">
               {request.choices.map((n) => (

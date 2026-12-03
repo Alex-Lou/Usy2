@@ -11,6 +11,7 @@ import com.memocat.repository.TrustedDeviceRepository;
 import com.memocat.repository.UserRepository;
 import com.memocat.security.TokenGate;
 import com.memocat.web.ContentValidationException;
+import com.memocat.web.ForbiddenException;
 import com.memocat.web.ResourceNotFoundException;
 import com.memocat.web.TooSoonException;
 import org.junit.jupiter.api.BeforeEach;
@@ -97,12 +98,16 @@ class DevicesTest {
         assertThat(r.getLabel()).isEqualTo("MemoChat · Android");
         assertThat(asked.expiresAt()).isEqualTo(NOW.plus(Devices.WAIT));
         verify(journal).record(NOW, Kind.DEVICE_PENDING, "anya", 2L, NEWCOMER, "MemoChat · Android");
-        // Anya's devices and the guardian's: refreshed, and notified.
-        verify(messaging).convertAndSendToUser(eq("anya"), eq(Devices.QUEUE), any());
+        assertThat(asked.approver()).as("Anya's new device: Ilya says yes").isEqualTo("Ilya");
+        // Only the guardian: refreshed, and notified.
         verify(messaging).convertAndSendToUser(eq("ilya"), eq(Devices.QUEUE), any());
-        ArgumentCaptor<Object> notices = ArgumentCaptor.forClass(Object.class);
-        verify(events, times(2)).publishEvent(notices.capture());
-        assertThat(notices.getAllValues()).extracting(n -> ((LiveEvents.Notice) n).recipientId()).containsExactly(2L, 1L);
+        verify(messaging, never()).convertAndSendToUser(eq("anya"), any(), any());
+        ArgumentCaptor<Object> notice = ArgumentCaptor.forClass(Object.class);
+        verify(events).publishEvent(notice.capture());
+        LiveEvents.Notice n = (LiveEvents.Notice) notice.getValue();
+        assertThat(n.recipientId()).isEqualTo(1L);
+        assertThat(n.body()).contains("le compte d'Anya");
+        assertThat(service.ask(ilya, NEWCOMER, null, null).approver()).as("his own: no one else").isNull();
     }
 
     @Test
@@ -131,24 +136,24 @@ class DevicesTest {
     @Test
     void theRightNumberTrustsTheNewDeviceWithItsOwnSecret() {
         DeviceRequest r = request(5, anya, 47);
-        when(requests.decide(5, DeviceRequest.Status.APPROVED, NOW, 2L)).thenReturn(1);
+        when(requests.decide(5, DeviceRequest.Status.APPROVED, NOW, 1L)).thenReturn(1);
 
-        assertThat(service.approve("anya", 5, 47)).isEqualTo(Devices.Decision.APPROVED);
+        assertThat(service.approve("ilya", 5, 47)).isEqualTo(Devices.Decision.APPROVED);
 
         ArgumentCaptor<TrustedDevice> trusted = ArgumentCaptor.forClass(TrustedDevice.class);
         verify(devices).save(trusted.capture());
         assertThat(trusted.getValue().getSecretHash()).isEqualTo(r.getSecretHash());
         assertThat(trusted.getValue().getUser()).isSameAs(anya);
         verify(journal).record(eq(NOW), eq(Kind.DEVICE_APPROVED), eq("anya"), eq(2L), eq(NEWCOMER),
-                eq("MemoChat · Android, validé par Anya"));
+                eq("MemoChat · Android, validé par Ilya"));
     }
 
     @Test
     void aWrongNumberRefusesWithoutBanning() {
         request(5, anya, 47);
-        when(requests.decide(5, DeviceRequest.Status.REFUSED, NOW, 2L)).thenReturn(1);
+        when(requests.decide(5, DeviceRequest.Status.REFUSED, NOW, 1L)).thenReturn(1);
 
-        assertThat(service.approve("anya", 5, 12)).isEqualTo(Devices.Decision.WRONG_NUMBER);
+        assertThat(service.approve("ilya", 5, 12)).isEqualTo(Devices.Decision.WRONG_NUMBER);
 
         verify(devices, never()).save(any());
         verify(journal).record(eq(NOW), eq(Kind.DEVICE_REFUSED), eq("anya"), eq(2L), eq(NEWCOMER), any());
@@ -158,24 +163,51 @@ class DevicesTest {
     @Test
     void notMeRefusesAndBansTheAddressAWeek() {
         request(5, anya, 47);
-        when(requests.decide(5, DeviceRequest.Status.REFUSED, NOW, 2L)).thenReturn(1);
+        when(requests.decide(5, DeviceRequest.Status.REFUSED, NOW, 1L)).thenReturn(1);
 
-        service.refuse("anya", 5);
+        service.refuse("ilya", 5);
 
         verify(bans).ban(NEWCOMER, "appareil refusé", IpBans.TRAP_BAN, 1);
-        verify(journal).record(NOW, Kind.DEVICE_REFUSED, "anya", 2L, NEWCOMER, "« ce n'est pas moi » (Anya)");
+        verify(journal).record(NOW, Kind.DEVICE_REFUSED, "anya", 2L, NEWCOMER, "« ce n'est pas moi » (Ilya)");
     }
 
     @Test
-    void theGuardianMayDecideForAnyaButAnyaNotForTheGuardian() {
+    void onlyTheGuardianDecidesEvenForHerOwnDevices() {
         request(5, anya, 47);
+        assertThatThrownBy(() -> service.approve("anya", 5, 47)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.refuse("anya", 5)).isInstanceOf(ForbiddenException.class);
+        verify(requests, never()).decide(anyLong(), any(), any(), any());
+
         when(requests.decide(5, DeviceRequest.Status.APPROVED, NOW, 1L)).thenReturn(1);
         assertThat(service.approve("ilya", 5, 47)).isEqualTo(Devices.Decision.APPROVED);
+    }
 
-        request(6, ilya, 33);
-        assertThatThrownBy(() -> service.approve("anya", 6, 33)).isInstanceOf(ResourceNotFoundException.class);
-        assertThatThrownBy(() -> service.refuse("anya", 6)).isInstanceOf(ResourceNotFoundException.class);
-        verify(requests, never()).decide(eq(6L), any(), any(), any());
+    @Test
+    void onlyTheGuardianSeesTheDevicesOfBothAccountsHisFirst() {
+        TrustedDevice hers = new TrustedDevice(anya, "h2", "MemoCat · Android", NOW);
+        ReflectionTestUtils.setField(hers, "id", 12L);
+        TrustedDevice his = new TrustedDevice(ilya, "h1", "MemoChat · Android", NOW);
+        ReflectionTestUtils.setField(his, "id", 11L);
+        when(devices.findByUserIdOrderByLastSeenAtDesc(1L)).thenReturn(List.of(his));
+        when(devices.findByUserIdOrderByLastSeenAtDesc(2L)).thenReturn(List.of(hers));
+        DeviceRequest r = request(5, anya, 47);
+        when(requests.findByUserIdInAndStatusAndExpiresAtAfterOrderByCreatedAtAsc(any(), eq(DeviceRequest.Status.PENDING),
+                eq(NOW))).thenReturn(List.of(r));
+
+        Devices.View forAnya = service.list("anya", null);
+        assertThat(forAnya.manager()).isFalse();
+        assertThat(forAnya.devices()).isEmpty();
+        assertThat(forAnya.requests()).isEmpty();
+
+        Devices.View forIlya = service.list("ilya", 11L);
+        assertThat(forIlya.manager()).isTrue();
+        assertThat(forIlya.devices()).extracting(Devices.DeviceView::account).containsExactly("Ilya", "Anya");
+        assertThat(forIlya.devices()).extracting(Devices.DeviceView::current).containsExactly(true, false);
+        assertThat(forIlya.requests()).singleElement().satisfies(v -> {
+            assertThat(v.account()).isEqualTo("Anya");
+            assertThat(v.mine()).isFalse();
+            assertThat(v.choices()).containsExactly(12, 47, 83);
+        });
     }
 
     @Test
@@ -184,11 +216,11 @@ class DevicesTest {
                 NOW.minusSeconds(300));
         ReflectionTestUtils.setField(old, "id", 8L);
         when(requests.findById(8L)).thenReturn(Optional.of(old));
-        assertThatThrownBy(() -> service.approve("anya", 8, 47)).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> service.approve("ilya", 8, 47)).isInstanceOf(ContentValidationException.class);
 
         request(9, anya, 47);
-        when(requests.decide(9, DeviceRequest.Status.APPROVED, NOW, 2L)).thenReturn(0); // decided meanwhile
-        assertThatThrownBy(() -> service.approve("anya", 9, 47)).isInstanceOf(ContentValidationException.class);
+        when(requests.decide(9, DeviceRequest.Status.APPROVED, NOW, 1L)).thenReturn(0); // decided meanwhile
+        assertThatThrownBy(() -> service.approve("ilya", 9, 47)).isInstanceOf(ContentValidationException.class);
         verify(devices, never()).save(any());
     }
 
@@ -231,26 +263,24 @@ class DevicesTest {
     }
 
     @Test
-    void removingADeviceEndsItsTokensAndLiveConnectionAtOnce() {
+    void theGuardianRemovesAnyasDeviceItsTokensAndLiveConnectionEndAtOnce() {
         TrustedDevice d = new TrustedDevice(anya, "h1", "Chrome sur Windows", NOW);
         ReflectionTestUtils.setField(d, "id", 11L);
         when(devices.findById(11L)).thenReturn(Optional.of(d));
+        when(users.findById(2L)).thenReturn(Optional.of(anya));
         when(devices.removeOwned(11, 2)).thenReturn(1);
 
-        service.remove("anya", 11);
+        service.remove("ilya", 11);
 
         verify(tokens).forgetDevice(11L);
         verify(sockets).closeAllOf("anya");
-        verify(journal).record(eq(NOW), eq(Kind.DEVICE_REMOVED), eq("anya"), eq(2L), any(), eq("Chrome sur Windows"));
+        verify(journal).record(eq(NOW), eq(Kind.DEVICE_REMOVED), eq("anya"), eq(2L), any(),
+                eq("Chrome sur Windows, retiré par Ilya"));
     }
 
     @Test
-    void nobodyRemovesSomeoneElsesDevice() {
-        TrustedDevice d = new TrustedDevice(anya, "h1", "Chrome sur Windows", NOW);
-        ReflectionTestUtils.setField(d, "id", 11L);
-        when(devices.findById(11L)).thenReturn(Optional.of(d));
-
-        assertThatThrownBy(() -> service.remove("ilya", 11)).isInstanceOf(ResourceNotFoundException.class);
+    void nobodyElseRemovesADevice() {
+        assertThatThrownBy(() -> service.remove("anya", 11)).isInstanceOf(ForbiddenException.class);
         verify(devices, never()).removeOwned(anyLong(), anyLong());
         verify(tokens, never()).forgetDevice(anyLong());
     }
@@ -284,5 +314,8 @@ class DevicesTest {
         }
         assertThat(Devices.newSecret()).hasSize(43).isNotEqualTo(Devices.newSecret());
         assertThat(Devices.hash("k")).hasSize(64).isEqualTo(Devices.hash("k"));
+        assertThat(Devices.of("Anya")).isEqualTo("d'Anya");
+        assertThat(Devices.of("Ilya")).isEqualTo("d'Ilya");
+        assertThat(Devices.of("Lou")).isEqualTo("de Lou");
     }
 }

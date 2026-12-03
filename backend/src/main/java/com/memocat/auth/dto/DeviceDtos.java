@@ -14,9 +14,10 @@ public final class DeviceDtos {
 
     /**
      * The right password from a device this account does not trust yet: show {@code code} and wait.
-     * {@code secret} is kept by the device (it becomes its own once approved).
+     * {@code secret} is kept by the device (it becomes its own once approved). {@code approver}: who
+     * must touch the number (« Ilya »), or null when it is the guardian's own account.
      */
-    public record PendingLogin(boolean pending, int code, Instant expiresAt, String secret) {
+    public record PendingLogin(boolean pending, int code, Instant expiresAt, String secret, String approver) {
     }
 
     public record WaitRequest(@NotBlank @Size(max = 100) String secret) {
