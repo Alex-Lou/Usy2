@@ -26,6 +26,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Map;
 
 /**
  * Delivers one notification to one MemoChat app through Firebase Cloud Messaging
@@ -113,6 +114,31 @@ public class FcmSender {
 
     /** One notification to one app; same outcomes as Web Push (GONE: uninstalled, drop it). */
     public WebPushSender.Outcome send(String appToken, PushPayload payload, boolean urgent) {
+        return post(message(appToken, payload, urgent));
+    }
+
+    /**
+     * Data for the app's own code, nothing shown by Android (MemoChat's incoming call, see
+     * CallMessagingService there), always urgent, kept no longer than {@code ttl}: a call reaching a
+     * phone too late must not ring.
+     */
+    public WebPushSender.Outcome sendData(String appToken, Map<String, String> data, Duration ttl) {
+        return post(dataMessage(appToken, data, ttl));
+    }
+
+    ObjectNode dataMessage(String appToken, Map<String, String> data, Duration ttl) {
+        ObjectNode root = json.createObjectNode();
+        ObjectNode message = root.putObject("message");
+        message.put("token", appToken);
+        ObjectNode fields = message.putObject("data");
+        data.forEach(fields::put);
+        ObjectNode android = message.putObject("android");
+        android.put("priority", "HIGH");
+        android.put("ttl", ttl.toSeconds() + "s");
+        return root;
+    }
+
+    private WebPushSender.Outcome post(ObjectNode body) {
         if (!isEnabled()) {
             return WebPushSender.Outcome.FAILED;
         }
@@ -125,7 +151,7 @@ public class FcmSender {
                     .timeout(TIMEOUT)
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + bearer)
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(message(appToken, payload, urgent))))
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(body)))
                     .build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             int status = response.statusCode();

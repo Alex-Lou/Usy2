@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.memocat.call.CallChanged;
 import com.memocat.call.CallMissed;
 import com.memocat.call.CallRinging;
 import com.memocat.chat.ChatMessageSent;
@@ -12,7 +13,9 @@ import com.memocat.chat.ThoughtAnswered;
 import com.memocat.couple.CoupleActivity;
 import com.memocat.couple.EventAdded;
 import com.memocat.couple.EventReminder;
+import com.memocat.chat.dto.MessageDto;
 import com.memocat.domain.AppDevice;
+import com.memocat.domain.Message;
 import com.memocat.domain.PushSubscription;
 import com.memocat.domain.User;
 import com.memocat.feed.FeedActivity;
@@ -57,6 +60,11 @@ public class PushNotifier {
 
     /** A call's notifications: one at a time (ringing, then missed, replace each other). */
     static final String CALL_TAG = "call";
+    /**
+     * How long an incoming call may wait to reach a MemoChat that shows it itself (as long as it
+     * rings, see CallService): later, it would ring for a call already over.
+     */
+    static final Duration CALL_TTL = Duration.ofSeconds(45);
 
     private static final Logger log = LoggerFactory.getLogger(PushNotifier.class);
 
@@ -170,12 +178,18 @@ public class PushNotifier {
         }
     }
 
-    /** A call rings: the other phone too, even with the app open (another page may be on screen). */
+    /**
+     * A call rings: the other phone too, even with the app open (another page may be on screen).
+     * A MemoChat that shows calls itself gets it as data (it rings, with « Répondre » / « Refuser »),
+     * the others a plain notification.
+     */
     @Async(PushConfig.EXECUTOR)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onCallRinging(CallRinging event) {
         String text = (event.video() ? "🎥 " : "📞 ") + event.callerName() + " t'appelle" + (event.video() ? " (vidéo)" : "");
-        Alert alert = alert(text, "/messages?call=" + event.callId(), CALL_TAG).inChat();
+        String path = "/messages?call=" + event.callId();
+        Alert alert = alert(text, path, CALL_TAG).inChat().withAppData(Map.of("type", "call", "callId", String.valueOf(event.callId()),
+                "caller", event.callerName(), "video", String.valueOf(event.video()), "path", path));
         for (User recipient : othersThan(event.callerId())) {
             send(recipient, alert, true);
         }
@@ -192,13 +206,34 @@ public class PushNotifier {
         }
     }
 
+    /**
+     * The call stopped ringing (picked up, declined, given up, missed): the phones ringing for it
+     * by themselves stop at once (a missed call then gets its own notification, see onCallMissed).
+     */
+    @Async(PushConfig.EXECUTOR)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onCallChanged(CallChanged changed) {
+        MessageDto call = changed.message();
+        if (changed.created() || Message.RINGING.equals(call.callState()) || call.sender() == null) {
+            return;
+        }
+        Map<String, String> stop = Map.of("type", "call-stop", "callId", String.valueOf(call.id()));
+        for (User recipient : othersThan(call.sender().id())) {
+            for (AppDevice app : appsOf(recipient)) {
+                if (app.hasNativeCalls() && fcm.sendData(app.getFcmToken(), stop, CALL_TTL) == WebPushSender.Outcome.GONE) {
+                    appDevices.delete(app);
+                }
+            }
+        }
+    }
+
     @Async(PushConfig.EXECUTOR)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onChatMessage(ChatMessageSent event) {
         // Like any messaging app: who, then what they wrote.
         String excerpt = previews.message(event.messageId());
         Alert payload = new Alert(event.senderName() + " t'a envoyé un message 💬", excerpt,
-                excerpt == null ? "/chat" : "/chat?m=" + event.messageId(), "chat", event.senderName() + " 💬", Side.CHAT);
+                excerpt == null ? "/chat" : "/chat?m=" + event.messageId(), "chat", event.senderName() + " 💬", Side.CHAT, null);
         for (User recipient : othersThan(event.senderId())) {
             boolean looking = presence.isLookingAtApp(recipient.getUsername());
             boolean pushed = notify(recipient, payload, true);
@@ -341,15 +376,21 @@ public class PushNotifier {
      * What to tell: the sentence, an optional excerpt, the page it opens, and a
      * tag (same tag: replaces the previous one, on the phone and in the bell).
      * {@code pushTitle}: another title over the excerpt on the phone (the chat: just the name).
+     * {@code appData}: what a MemoChat showing calls itself gets instead (an incoming call).
      */
-    private record Alert(String text, String excerpt, String url, String tag, String pushTitle, Side side) {
+    private record Alert(String text, String excerpt, String url, String tag, String pushTitle, Side side,
+                         Map<String, String> appData) {
 
         Alert inChat() {
-            return new Alert(text, excerpt, url, tag, pushTitle, Side.CHAT);
+            return new Alert(text, excerpt, url, tag, pushTitle, Side.CHAT, appData);
         }
 
         Alert inBoth() {
-            return new Alert(text, excerpt, url, tag, pushTitle, Side.BOTH);
+            return new Alert(text, excerpt, url, tag, pushTitle, Side.BOTH, appData);
+        }
+
+        Alert withAppData(Map<String, String> data) {
+            return new Alert(text, excerpt, url, tag, pushTitle, side, data);
         }
 
         /** The sentence alone, or as the title over the excerpt when there is one. */
@@ -361,11 +402,11 @@ public class PushNotifier {
     }
 
     private static Alert alert(String text, String url, String tag) {
-        return new Alert(text, null, url, tag, null, Side.MEMOCAT);
+        return new Alert(text, null, url, tag, null, Side.MEMOCAT, null);
     }
 
     private static Alert alert(String text, String excerpt, String url, String tag) {
-        return new Alert(text, excerpt, url, tag, null, Side.MEMOCAT);
+        return new Alert(text, excerpt, url, tag, null, Side.MEMOCAT, null);
     }
 
     private boolean firstInAWhile(Long listId) {
@@ -431,7 +472,10 @@ public class PushNotifier {
                     count(here, sender.send(device, bytes, urgent), () -> subscriptions.delete(device));
                 }
                 for (AppDevice app : place.apps()) {
-                    count(here, fcm.send(app.getFcmToken(), payload, urgent), () -> appDevices.delete(app));
+                    WebPushSender.Outcome outcome = alert.appData() != null && app.hasNativeCalls()
+                            ? fcm.sendData(app.getFcmToken(), alert.appData(), CALL_TTL)
+                            : fcm.send(app.getFcmToken(), payload, urgent);
+                    count(here, outcome, () -> appDevices.delete(app));
                 }
                 for (int i = 0; i < 3; i++) {
                     tally[i] += here[i];

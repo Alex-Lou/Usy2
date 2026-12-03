@@ -2,6 +2,7 @@ import type { PluginListenerHandle } from "@capacitor/core";
 import type { PushNotificationsPlugin } from "@capacitor/push-notifications";
 import { apiRequest } from "../../lib/api/client";
 import { phoneApp } from "../../lib/native";
+import { forgetCallSession, hasNativeCalls, shareCallSession } from "../calls/callBridge";
 
 /**
  * Notifications of the Android apps, MemoChat and MemoCat (Capacitor): Firebase Cloud Messaging
@@ -60,8 +61,13 @@ export function ensureNativePush(): Promise<boolean> {
       const { PushNotifications: push } = await load();
       if ((await push.checkPermissions()).receive !== "granted") return false;
       await push.createChannel(CHANNEL);
-      // Which app, so the server rings the right one (messages: MemoChat, the rest: MemoCat).
-      await apiRequest("/api/push/app-devices", { method: "POST", body: { token: await fcmToken(push), app: await phoneApp() } });
+      // Which app, so the server rings the right one (messages: MemoChat, the rest: MemoCat), and
+      // whether it shows calls itself (then it gets them as data, see PushNotifier).
+      await apiRequest("/api/push/app-devices", {
+        method: "POST",
+        body: { token: await fcmToken(push), app: await phoneApp(), nativeCalls: await hasNativeCalls() },
+      });
+      await shareCallSession();
       return true;
     } catch {
       return false; // retried on next start
@@ -74,6 +80,7 @@ export function ensureNativePush(): Promise<boolean> {
 
 /** Logout: this install's token is deleted, so the server drops it on its next send. */
 export async function unregisterNativePush(): Promise<void> {
+  await forgetCallSession();
   try {
     const { PushNotifications } = await load();
     await PushNotifications.unregister();
@@ -94,6 +101,37 @@ export function onNativeNotificationTap(open: (url: string) => void): () => void
       const url: unknown = notification.data?.url;
       if (typeof url === "string") open(url);
     }))
+    .then((h) => (stopped ? void h.remove() : (handle = h)))
+    .catch(() => {});
+  return () => {
+    stopped = true;
+    void handle?.remove();
+  };
+}
+
+let launchRead = false;
+
+/**
+ * A page of the app opened from Android (an incoming call's notification, the share sheet's
+ * contact): memochat://open?path=/messages… at start (once) or while open.
+ * @return a function that stops listening
+ */
+export function onNativeOpen(open: (path: string) => void): () => void {
+  const follow = (url: string | undefined) => {
+    if (!url?.startsWith("memochat://open")) return;
+    const path = new URL(url).searchParams.get("path");
+    if (path) open(path); // (open() keeps in-app paths only)
+  };
+  let handle: PluginListenerHandle | undefined;
+  let stopped = false;
+  void import("@capacitor/app")
+    .then(async ({ App }) => {
+      if (!launchRead) {
+        launchRead = true;
+        follow((await App.getLaunchUrl())?.url);
+      }
+      return App.addListener("appUrlOpen", ({ url }) => follow(url));
+    })
     .then((h) => (stopped ? void h.remove() : (handle = h)))
     .catch(() => {});
   return () => {

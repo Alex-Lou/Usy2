@@ -136,6 +136,48 @@ class PushNotifierTest {
     }
 
     @Test
+    void aMemoChatShowingCallsItselfGetsTheCallAsDataTheOthersANotification() {
+        AppDevice native_ = new AppDevice(sam, "token-native", AppDevice.MEMOCHAT);
+        native_.setNativeCalls(true);
+        samHas(native_, memoChat);
+        lenient().when(fcm.sendData(any(), any(), any())).thenReturn(WebPushSender.Outcome.DELIVERED);
+
+        notifier.onCallRinging(new CallRinging(1L, "Lou", 7L, true));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<java.util.Map<String, String>> data = ArgumentCaptor.forClass(java.util.Map.class);
+        verify(fcm).sendData(eq("token-native"), data.capture(), eq(PushNotifier.CALL_TTL));
+        assertThat(data.getValue()).containsEntry("type", "call").containsEntry("callId", "7").containsEntry("caller", "Lou")
+                .containsEntry("video", "true").containsEntry("path", "/messages?call=7");
+        verify(fcm, never()).send(eq("token-native"), any(), anyBoolean());
+        verify(fcm).send(eq("token-chat"), any(), eq(true)); // an older MemoChat: the plain notification
+    }
+
+    @Test
+    void aCallThatStopsRingingStopsTheRingOnTheOtherOnesPhones() {
+        AppDevice native_ = new AppDevice(sam, "token-native", AppDevice.MEMOCHAT);
+        native_.setNativeCalls(true);
+        samHas(native_, memoChat);
+        lenient().when(fcm.sendData(any(), any(), any())).thenReturn(WebPushSender.Outcome.DELIVERED);
+
+        notifier.onCallChanged(new com.memocat.call.CallChanged(call(7L, "ringing"), true));
+        notifier.onCallChanged(new com.memocat.call.CallChanged(call(7L, "ringing"), false));
+        verify(fcm, never()).sendData(any(), any(), any()); // still ringing: nothing to stop
+
+        notifier.onCallChanged(new com.memocat.call.CallChanged(call(7L, "ongoing"), false));
+        verify(fcm).sendData("token-native", java.util.Map.of("type", "call-stop", "callId", "7"), PushNotifier.CALL_TTL);
+        verify(fcm, never()).sendData(eq("token-chat"), any(), any()); // an older one has nothing ringing by itself
+        verify(appDevices, never()).findByUserIdOrderByCreatedAtAsc(1L); // the caller's phones are not ringing
+    }
+
+    /** A call message from Lou in that state. */
+    private static com.memocat.chat.dto.MessageDto call(long id, String state) {
+        com.memocat.auth.dto.UserDto lou = new com.memocat.auth.dto.UserDto(1L, "lou", "Lou", null, "cat", null);
+        return new com.memocat.chat.dto.MessageDto(id, lou, null, null, Instant.now(), List.of(), null, null, null, null, null, null,
+                "call", List.of(), null, List.of(), false, state, null);
+    }
+
+    @Test
     void aReactionToAMessageRingsInMemoChatToACommentInMemoCat() {
         samHas(memoChat, memoCat);
 

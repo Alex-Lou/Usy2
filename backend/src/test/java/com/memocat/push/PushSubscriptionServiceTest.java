@@ -134,6 +134,21 @@ class PushSubscriptionServiceTest {
     }
 
     @Test
+    void anAppSaysWhetherItShowsCallsItselfAtEachStart() {
+        when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
+        when(appDevices.findByFcmToken("token-1")).thenReturn(Optional.empty());
+        service.registerApp("lou", "token-1", AppDevice.MEMOCHAT, true);
+        ArgumentCaptor<AppDevice> saved = ArgumentCaptor.forClass(AppDevice.class);
+        verify(appDevices).save(saved.capture());
+        assertThat(saved.getValue().hasNativeCalls()).isTrue();
+
+        AppDevice updated = saved.getValue();
+        when(appDevices.findByFcmToken("token-1")).thenReturn(Optional.of(updated));
+        service.registerApp("lou", "token-1", AppDevice.MEMOCHAT, false); // back to an older version
+        assertThat(updated.hasNativeCalls()).isFalse();
+    }
+
+    @Test
     void theSameAppIsReboundWhenAnotherAccountLogsIn() {
         AppDevice existing = new AppDevice(withId(new User("sam", "hash", "Sam"), 2L), "token-1");
         when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
