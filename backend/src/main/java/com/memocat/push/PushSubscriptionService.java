@@ -9,6 +9,8 @@ import com.memocat.repository.PushSubscriptionRepository;
 import com.memocat.repository.UserRepository;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +18,8 @@ import java.util.List;
 
 @Service
 public class PushSubscriptionService {
+
+    private static final Logger log = LoggerFactory.getLogger(PushSubscriptionService.class);
 
     static final int MAX_DEVICES_PER_USER = 10;
     private static final int AUTH_SECRET_BYTES = 16;
@@ -50,12 +54,18 @@ public class PushSubscriptionService {
         registerApp(username, fcmToken, app, false);
     }
 
+    /** Told at each start of the app: what changed since (account, app, calls) is saved. */
+    @Transactional
     public void registerApp(String username, String fcmToken, String app, boolean nativeCalls) {
         User user = users.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         appDevices.findByFcmToken(fcmToken).ifPresentOrElse(
                 existing -> {
                     existing.rebind(user);
+                    if (!app.equals(existing.getApp())) {
+                        log.info("app device {} of {} is {} (was {})", existing.getId(), username, app, existing.getApp());
+                        existing.setApp(app);
+                    }
                     existing.setNativeCalls(nativeCalls);
                 },
                 () -> {

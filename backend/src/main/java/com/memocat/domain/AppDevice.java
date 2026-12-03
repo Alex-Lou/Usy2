@@ -69,6 +69,11 @@ public class AppDevice {
         this.user = user;
     }
 
+    /** Told again at each start: which app holds this token (an early wrong label is set right). */
+    public void setApp(String app) {
+        this.app = app;
+    }
+
     /** Told again at each start: an update can bring it. */
     public void setNativeCalls(boolean nativeCalls) {
         this.nativeCalls = nativeCalls;

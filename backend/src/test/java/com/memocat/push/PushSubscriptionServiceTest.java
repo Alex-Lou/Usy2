@@ -149,6 +149,18 @@ class PushSubscriptionServiceTest {
     }
 
     @Test
+    void anAppWronglyLabelledIsSetRightAtItsNextStart() {
+        AppDevice existing = new AppDevice(lou, "token-1", AppDevice.MEMOCHAT); // really the MemoCat app
+        when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
+        when(appDevices.findByFcmToken("token-1")).thenReturn(Optional.of(existing));
+
+        service.registerApp("lou", "token-1", AppDevice.MEMOCAT, false);
+
+        assertThat(existing.getApp()).isEqualTo(AppDevice.MEMOCAT);
+        verify(appDevices, never()).save(any()); // the transaction saves the change
+    }
+
+    @Test
     void theSameAppIsReboundWhenAnotherAccountLogsIn() {
         AppDevice existing = new AppDevice(withId(new User("sam", "hash", "Sam"), 2L), "token-1");
         when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
