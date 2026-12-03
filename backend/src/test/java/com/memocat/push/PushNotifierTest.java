@@ -2,7 +2,10 @@ package com.memocat.push;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.memocat.call.CallMissed;
+import com.memocat.call.CallRinging;
 import com.memocat.chat.ChatMessageSent;
+import com.memocat.chat.ThoughtAnswered;
 import com.memocat.couple.CoupleActivity;
 import com.memocat.couple.EventReminder;
 import com.memocat.domain.AppDevice;
@@ -95,54 +98,122 @@ class PushNotifierTest {
         verify(subscriptions, never()).findByUserIdOrderByCreatedAtAsc(1L); // never notify the sender
     }
 
+    private final AppDevice memoChat = new AppDevice(sam, "token-chat", AppDevice.MEMOCHAT);
+    private final AppDevice memoCat = new AppDevice(sam, "token-cat", AppDevice.MEMOCAT);
+
+    /** Sam's apps (Firebase on), every push accepted. */
+    private void samHas(AppDevice... apps) {
+        lenient().when(fcm.isEnabled()).thenReturn(true);
+        lenient().when(appDevices.findByUserIdOrderByCreatedAtAsc(2L)).thenReturn(List.of(apps));
+        lenient().when(fcm.send(any(), any(), anyBoolean())).thenReturn(WebPushSender.Outcome.DELIVERED);
+        lenient().when(sender.send(any(), any(), anyBoolean())).thenReturn(WebPushSender.Outcome.DELIVERED);
+    }
+
     @Test
-    void aMessageAlsoReachesTheMemoChatAppAndDropsAnUninstalledOne() {
-        AppDevice samsPhone = new AppDevice(sam, "token-phone");
-        AppDevice uninstalled = new AppDevice(sam, "token-old");
-        when(fcm.isEnabled()).thenReturn(true);
-        when(appDevices.findByUserIdOrderByCreatedAtAsc(2L)).thenReturn(List.of(samsPhone, uninstalled));
-        when(sender.send(any(), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
-        when(fcm.send(eq("token-phone"), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
-        when(fcm.send(eq("token-old"), any(), eq(true))).thenReturn(WebPushSender.Outcome.GONE);
+    void aMessageRingsOnlyInMemoChatNotAlsoOnTheSite() {
+        samHas(memoChat, memoCat); // and the site on two browsers (setUp)
 
         notifier.onChatMessage(new ChatMessageSent(1L, "Lou", 40L));
 
         ArgumentCaptor<PushPayload> sent = ArgumentCaptor.forClass(PushPayload.class);
-        verify(fcm).send(eq("token-phone"), sent.capture(), eq(true));
+        verify(fcm).send(eq("token-chat"), sent.capture(), eq(true));
         assertThat(sent.getValue()).isEqualTo(new PushPayload("MemoCat", "Lou t'a envoyé un message 💬", "/chat", "chat"));
-        verify(appDevices).delete(uninstalled);
-        verify(appDevices, never()).delete(samsPhone);
+        verify(fcm, never()).send(eq("token-cat"), any(), anyBoolean());
+        verify(sender, never()).send(any(), any(), anyBoolean()); // no second notification from the site
         verify(appDevices, never()).findByUserIdOrderByCreatedAtAsc(1L); // never notify the sender
     }
 
     @Test
-    void withBothAppsAMessageRingsOnlyInMemoChat() {
-        AppDevice memoChat = new AppDevice(sam, "token-chat", AppDevice.MEMOCHAT);
-        AppDevice memoCat = new AppDevice(sam, "token-cat", AppDevice.MEMOCAT);
-        when(fcm.isEnabled()).thenReturn(true);
-        when(appDevices.findByUserIdOrderByCreatedAtAsc(2L)).thenReturn(List.of(memoCat, memoChat));
-        when(sender.send(any(), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
-        when(fcm.send(eq("token-chat"), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
+    void aCallRingsOnlyInMemoChatAndItsMissedCallToo() {
+        samHas(memoChat, memoCat);
 
-        notifier.onChatMessage(new ChatMessageSent(1L, "Lou", 40L));
+        notifier.onCallRinging(new CallRinging(1L, "Lou", 7L, false));
+        notifier.onCallMissed(new CallMissed(1L, "Lou", 7L, false));
 
-        verify(fcm).send(eq("token-chat"), any(), eq(true));
+        verify(fcm, times(2)).send(eq("token-chat"), any(), anyBoolean());
         verify(fcm, never()).send(eq("token-cat"), any(), anyBoolean());
+        verify(sender, never()).send(any(), any(), anyBoolean());
     }
 
     @Test
-    void eachNotificationRingsInOneAppOrInTheOnlyOneThere() {
-        AppDevice memoChat = new AppDevice(sam, "token-chat", AppDevice.MEMOCHAT);
-        AppDevice memoCat = new AppDevice(sam, "token-cat", AppDevice.MEMOCAT);
-        List<AppDevice> both = List.of(memoChat, memoCat);
+    void aReactionToAMessageRingsInMemoChatToACommentInMemoCat() {
+        samHas(memoChat, memoCat);
 
-        assertThat(PushNotifier.ringing(both, "/chat?m=4")).containsExactly(memoChat);
-        assertThat(PushNotifier.ringing(both, "/messages?m=4")).containsExactly(memoChat);
-        assertThat(PushNotifier.ringing(both, "/posts/12")).containsExactly(memoCat);
-        assertThat(PushNotifier.ringing(both, null)).containsExactly(memoCat);
-        assertThat(PushNotifier.ringing(List.of(memoChat), "/posts/12")).containsExactly(memoChat); // the only app: all
-        assertThat(PushNotifier.ringing(List.of(memoCat), "/chat?m=4")).containsExactly(memoCat);
-        assertThat(PushNotifier.ringing(List.of(), "/chat")).isEmpty();
+        notifier.onReactionAdded(new ReactionAdded(ReactionAdded.MESSAGE, 1L, "Lou", 2L, "❤️", 40L, null));
+        verify(fcm).send(eq("token-chat"), any(), anyBoolean());
+        notifier.onReactionAdded(new ReactionAdded(ReactionAdded.COMMENT, 1L, "Lou", 2L, "😂", 41L, 9L));
+        verify(fcm).send(eq("token-cat"), any(), anyBoolean());
+        verify(sender, never()).send(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void theRestRingsInMemoCatNeverInMemoChat() {
+        samHas(memoChat, memoCat);
+
+        notifier.onFeedActivity(new FeedActivity(FeedActivity.POST, 1L, "Lou", 12L, 1L, null));
+        notifier.onCoupleActivity(new CoupleActivity(CoupleActivity.THINKING, 1L, "Lou", null, null));
+        notifier.onThoughtAnswered(new ThoughtAnswered(1L, "Lou", 40L));
+
+        verify(fcm, times(3)).send(eq("token-cat"), any(), anyBoolean());
+        verify(fcm, never()).send(eq("token-chat"), any(), anyBoolean());
+        verify(sender, never()).send(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void withMemoChatAndTheSiteMemoCatThingsGoToTheSite() {
+        samHas(memoChat); // Anya: MemoChat for the messages, the installed site for the rest
+
+        notifier.onFeedActivity(new FeedActivity(FeedActivity.POST, 1L, "Lou", 12L, 1L, null));
+
+        verify(sender).send(eq(phone), any(), anyBoolean());
+        verify(sender).send(eq(oldLaptop), any(), anyBoolean());
+        verify(fcm, never()).send(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void withOnlyOneOfThemNothingIsLost() {
+        when(subscriptions.findByUserIdOrderByCreatedAtAsc(2L)).thenReturn(List.of());
+        samHas(memoChat); // MemoChat only: MemoCat's things come there
+
+        notifier.onFeedActivity(new FeedActivity(FeedActivity.POST, 1L, "Lou", 12L, 1L, null));
+
+        verify(fcm).send(eq("token-chat"), any(), anyBoolean());
+    }
+
+    @Test
+    void whenTheChosenAppIsUninstalledTheNextPlaceGetsItAtOnce() {
+        samHas(memoChat, memoCat);
+        when(fcm.send(eq("token-chat"), any(), anyBoolean())).thenReturn(WebPushSender.Outcome.GONE);
+
+        notifier.onChatMessage(new ChatMessageSent(1L, "Lou", 40L));
+
+        verify(appDevices).delete(memoChat);
+        verify(fcm).send(eq("token-cat"), any(), anyBoolean()); // then the MemoCat app, not the site as well
+        verify(sender, never()).send(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void aFailureIsNotRetriedElsewhereSoNeverTwice() {
+        samHas(memoChat, memoCat);
+        when(fcm.send(eq("token-chat"), any(), anyBoolean())).thenReturn(WebPushSender.Outcome.FAILED);
+
+        notifier.onChatMessage(new ChatMessageSent(1L, "Lou", 40L));
+
+        verify(fcm, never()).send(eq("token-cat"), any(), anyBoolean());
+        verify(sender, never()).send(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void eachSideHasItsOrder() {
+        List<PushSubscription> site = List.of(phone);
+        List<AppDevice> both = List.of(memoCat, memoChat);
+        assertThat(PushNotifier.places(PushNotifier.Side.CHAT, site, both)).extracting(PushNotifier.Place::name)
+                .containsExactly("memochat", "memocat", "site");
+        assertThat(PushNotifier.places(PushNotifier.Side.MEMOCAT, site, both)).extracting(PushNotifier.Place::name)
+                .containsExactly("memocat", "site", "memochat");
+        assertThat(PushNotifier.places(PushNotifier.Side.CHAT, site, List.of())).extracting(PushNotifier.Place::name)
+                .containsExactly("site");
+        assertThat(PushNotifier.places(PushNotifier.Side.MEMOCAT, List.of(), List.of())).isEmpty();
     }
 
     @Test
@@ -156,11 +227,10 @@ class PushNotifierTest {
     }
 
     @Test
-    void theTestCountsTheMemoChatAppsToo() {
-        when(fcm.isEnabled()).thenReturn(true);
-        when(appDevices.findByUserIdOrderByCreatedAtAsc(2L)).thenReturn(List.of(new AppDevice(sam, "token-phone")));
-
-        assertThat(notifier.test(sam)).isEqualTo(3); // the phone, the old laptop, the app
+    void theTestCountsWhereAMessageWouldRing() {
+        assertThat(notifier.test(sam)).isEqualTo(2); // no app: the site, on two browsers
+        samHas(memoChat, memoCat);
+        assertThat(notifier.test(sam)).isEqualTo(1); // MemoChat only
     }
 
     @Test
