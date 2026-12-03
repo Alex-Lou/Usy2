@@ -61,4 +61,9 @@
     <!-- Updates of the app from inside it (ApkInstallerPlugin): Android asks once to allow it,
          then asks each time before installing. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- WuOS, our launcher: updates through it (WuosPlugin; without this Android 11+ hides it). -->
+    <queries>
+        <package android:name="app.wuos" />
+    </queries>
 </manifest>
