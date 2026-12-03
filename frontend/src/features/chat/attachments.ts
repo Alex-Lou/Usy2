@@ -1,5 +1,7 @@
-import { fetchBlobUrl } from "../../lib/api/client";
+import { apiUrl, fetchBlobUrl } from "../../lib/api/client";
 import { uploadAudioFile, uploadDocument, uploadImage, uploadVideo, type Asset } from "../../lib/api/assets";
+import { isCapacitorApp } from "../../lib/native";
+import { fileLink } from "../messages/mediaApi";
 
 /** What the document picker offers (the server checks the real content). */
 export const DOCUMENT_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv";
@@ -84,9 +86,15 @@ export async function downloadAsset(asset: Pick<Asset, "id" | "originalFilename"
 
 /**
  * Opens a document: PDFs in the browser's own viewer (new tab), anything else
- * is downloaded. Nothing is rendered inside the app.
+ * is downloaded. Nothing is rendered inside the app. In the Android apps the web view
+ * can do neither: the phone's browser downloads it (then « Ouvrir »).
  */
 export async function openDocument(asset: Asset): Promise<void> {
+  if (isCapacitorApp()) {
+    const { url } = await fileLink(asset.id);
+    window.location.href = apiUrl(url);
+    return;
+  }
   const url = await fetchBlobUrl(`/api/assets/${asset.id}`);
   const tab = asset.contentType === "application/pdf" ? window.open(url, "_blank") : null;
   if (tab) tab.opener = null;

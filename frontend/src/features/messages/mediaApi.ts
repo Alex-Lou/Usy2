@@ -45,6 +45,11 @@ export function mediaDownloadLink(assetIds: number[]): Promise<{ url: string }> 
   return apiRequest<{ url: string }>("/api/messages/media/download-link", { method: "POST", body: { assetIds } });
 }
 
+/** A single-use link (a few minutes) to download one file of the conversation, for the phone's browser. */
+export function fileLink(assetId: number): Promise<{ url: string }> {
+  return apiRequest<{ url: string }>(`/api/messages/media/${assetId}/file-link`, { method: "POST" });
+}
+
 /** What the photo viewer needs to show it. */
 export function toAsset(item: MediaItem): Asset {
   return { id: item.assetId, contentType: item.contentType, sizeBytes: item.sizeBytes, originalFilename: item.filename, width: item.width, height: item.height };
