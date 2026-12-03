@@ -52,6 +52,9 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
   const [progress, setProgress] = useState<string | null>(null); // « 2/5 » while several files go up
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
+  // Sent while a keyboard was still dictating, the keyboard may put (part of) the text back in the
+  // emptied box when it finishes: that echo is dropped, so it never goes twice.
+  const lastSent = useRef<{ text: string; at: number } | null>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -141,6 +144,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
       return;
     }
     if ((!value && pending.length === 0) || sending) return; // not connected yet: it waits in the outbox
+    if (value) lastSent.current = { text: value, at: Date.now() };
     const files = pending;
     void run(async () => {
       // One after the other, in the order picked; then one message carries them all.
@@ -269,6 +273,13 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
             placeholder="Message"
             aria-label="Message"
             onChange={(e) => {
+              const typed = e.target.value.trim();
+              const sent = lastSent.current;
+              // (all at once into the empty box: typing comes letter by letter and is never caught)
+              if (!editing && text === "" && typed.length >= 4 && sent && Date.now() - sent.at < 3000 && sent.text.includes(typed)) {
+                setText(""); // the keyboard's echo of what just went
+                return;
+              }
               setText(e.target.value);
               if (!editing) onTyping();
             }}
