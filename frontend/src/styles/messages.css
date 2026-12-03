@@ -40,6 +40,44 @@
   border-bottom: 1px solid var(--msg-line);
   background: var(--msg-bg);
 }
+/* The status bar's zone (under the clock), painted as the bar under it: the bar reaches the top,
+   nothing of the background shows above it (on every screen of MemoChat). */
+.msg-app::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 1;
+  background: var(--msg-bg);
+  pointer-events: none;
+}
+/* The conversation's bar: a soft shadow under it, in front of the messages. */
+.msg-bar--top {
+  position: relative;
+  z-index: 1;
+  box-shadow: var(--msg-bar-shadow);
+}
+/* The messages fade in under the bar (no bubble cut short). */
+.msg-scroll-fade {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 16px);
+  mask-image: linear-gradient(to bottom, transparent, black 16px);
+}
+/* The two call paws together in one capsule, a little smaller, their pads on the name's line. */
+.msg-call-capsule {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 42px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--msg-elev) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.msg-call-capsule .call-stone {
+  width: 38px;
+  height: 38px;
+  margin-top: -9px;
+}
 
 /* Bubbles: theirs on the left in graphite, mine on the right in warm umber;
    the corner on the sender's side tightens on the last one of a run. */
