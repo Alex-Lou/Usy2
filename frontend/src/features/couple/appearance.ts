@@ -30,17 +30,6 @@ export const NO_APPEARANCE: Appearance = {
   chatSize: null,
 };
 
-/** Background presets (full-screen gradients behind the app). */
-export const BACKGROUNDS: { id: Exclude<BackgroundId, "photo">; label: string; css: string }[] = [
-  { id: "sunset", label: "Coucher de soleil", css: "linear-gradient(160deg, #ff9a8b 0%, #ff6a88 45%, #ff99ac 100%)" },
-  { id: "ocean", label: "Océan", css: "linear-gradient(160deg, #2e3192 0%, #1bb5d8 100%)" },
-  { id: "forest", label: "Forêt", css: "linear-gradient(160deg, #134e5e 0%, #71b280 100%)" },
-  { id: "night", label: "Nuit", css: "linear-gradient(160deg, #0f2027 0%, #203a43 50%, #2c5364 100%)" },
-  { id: "rose", label: "Rose", css: "linear-gradient(160deg, #f8cdda 0%, #6d5a9c 100%)" },
-];
-
-export const ACCENTS = ["#ff3d9a", "#c65b7c", "#a855f7", "#3b82f6", "#14b8a6", "#22c55e", "#f59e0b", "#ef4444"];
-
 export function saveAppearance(a: Appearance): Promise<Appearance> {
   return apiRequest<Appearance>("/api/couple/appearance", { method: "PUT", body: a });
 }
