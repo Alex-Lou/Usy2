@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { AssetImage } from "../../components/AssetImage";
 import { Icon } from "../../components/ui/Icon";
+import { uploadImage } from "../../lib/api/assets";
 import { StonePawButton } from "../calls/CallButtons";
 import { ColorWheel } from "./ColorWheel";
 import { MsgIcon } from "./icons";
+import { backgroundOf, PATTERNS, sameBackground, START, tryMessageBackground, type BackgroundBase, type MessageBackground, type PatternId } from "./messageBackground";
 import { applyColors, EMERALD, inUse, PALETTES, sameColors, sampleStyle, type MessageColors, type Tint } from "./messageColors";
 
 const COUNTS = [
@@ -11,15 +14,23 @@ const COUNTS = [
   { count: 3, label: "3 couleurs", hint: "+ un reflet" },
 ] as const;
 const ROLES = ["stone", "glass", "glow"] as const;
+const KINDS = [
+  { kind: null, label: "Aucun" },
+  { kind: "photo", label: "Photo" },
+  { kind: "gradient", label: "Dégradé" },
+  { kind: "plain", label: "Couleur unie" },
+] as const;
 
 /**
  * ⋮ → Options: my MemoChat colours (theirs stay theirs). Whatever is tried shows at once on the
  * whole screen, a preview on top; « Enregistrer » keeps it on my account, leaving without it
  * goes back to the saved ones.
  */
-export function OptionsView({ saved, onSave, onBack, partnerName }: {
+export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, onBack, partnerName }: {
   saved: MessageColors;
   onSave: (colors: MessageColors) => Promise<void>;
+  savedBackground: MessageBackground | null;
+  onSaveBackground: (background: MessageBackground | null) => Promise<void>;
   onBack: () => void;
   partnerName: string;
 }) {
@@ -29,6 +40,47 @@ export function OptionsView({ saved, onSave, onBack, partnerName }: {
   keep.current = saved;
   useEffect(() => applyColors(draft), [draft]);
   useEffect(() => () => applyColors(keep.current), []); // left without saving: the saved ones again
+
+  // The background, tried the same way: on the whole screen at once, the saved one again on leaving.
+  const [background, setBackground] = useState(savedBackground);
+  const touchedBackground = useRef(false);
+  useEffect(() => {
+    if (!touchedBackground.current) setBackground(savedBackground); // came from the server after opening
+  }, [savedBackground]);
+  useEffect(() => tryMessageBackground(background), [background]);
+  useEffect(() => () => tryMessageBackground(undefined), []);
+  const [uploading, setUploading] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const changeBackground = (next: MessageBackground | null) => {
+    touchedBackground.current = true;
+    setBackground(next);
+    setState({ busy: false, text: null });
+  };
+  // Its two halves, each changed on its own: the base, and the patterns over it.
+  const base = background?.base ?? null;
+  const pattern = background?.pattern ?? null;
+  const changeBase = (next: BackgroundBase | null) => changeBackground(backgroundOf(next, pattern));
+  const changePattern = (next: PatternId | null) => changeBackground(backgroundOf(base, next));
+  const pickKind = (kind: (typeof KINDS)[number]["kind"]) => {
+    if (kind === "photo") return photoInput.current?.click(); // chosen once a photo is picked
+    if (kind === (base?.kind ?? null)) return;
+    if (kind === null) changeBase(null);
+    else if (kind === "gradient") changeBase({ kind, from: START.from, to: START.to });
+    else changeBase({ kind, color: START.plain });
+  };
+  async function choosePhoto(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    setState({ busy: false, text: null });
+    try {
+      const asset = await uploadImage(file);
+      changeBase({ kind: "photo", assetId: asset.id });
+    } catch {
+      setState({ busy: false, text: "La photo n'a pas pu être envoyée : réessaie." });
+    } finally {
+      setUploading(false);
+    }
+  }
 
   const preview = useRef<HTMLDivElement>(null);
   useEffect(() => preview.current?.setAttribute("inert", ""), []); // only to look at
@@ -47,13 +99,15 @@ export function OptionsView({ saved, onSave, onBack, partnerName }: {
     return next;
   };
   const palette = PALETTES.find((p) => sameColors(p.colors, draft));
-  const dirty = !sameColors(draft, saved);
+  const colorsDirty = !sameColors(draft, saved);
+  const backgroundDirty = !sameBackground(background, savedBackground);
+  const dirty = colorsDirty || backgroundDirty;
   const labels = draft.count === 1 ? ["Tout"] : ["Boutons", "Verre", "Reflet"];
 
   async function save() {
     setState({ busy: true, text: null });
     try {
-      await onSave(draft);
+      await Promise.all([colorsDirty && onSave(draft), backgroundDirty && onSaveBackground(background)]);
       setState({ busy: false, text: "✓ Enregistré, sur tous tes appareils." });
     } catch {
       setState({ busy: false, text: "Pas enregistré : réessaie." });
@@ -133,6 +187,68 @@ export function OptionsView({ saved, onSave, onBack, partnerName }: {
               <br />
               Toujours sombre et vitré.
             </p>
+          </section>
+
+          <section aria-labelledby="msg-bg" className="flex flex-col gap-2.5">
+            <div>
+              <h2 id="msg-bg" className="text-[17px] font-bold">Fond</h2>
+              <p className="mt-0.5 text-xs text-text-muted">Derrière ta conversation, rien que chez toi.</p>
+            </div>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="msg-bg">
+              {KINDS.map((k) => {
+                const on = (base?.kind ?? null) === k.kind;
+                return (
+                  <button
+                    key={k.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => pickKind(k.kind)}
+                    disabled={uploading}
+                    className={"msg-field msg-count rounded-full px-3.5 py-1.5 text-[13px] font-semibold press " + (on ? "msg-count--on" : "")}
+                  >
+                    {k.kind === "photo" && uploading ? "Envoi…" : k.label}
+                  </button>
+                );
+              })}
+            </div>
+            <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => { void choosePhoto(e.target.files?.[0]); e.target.value = ""; }} />
+
+            {base?.kind === "photo" && (
+              <div className="msg-field flex items-center gap-3 rounded-[18px] p-2.5">
+                <AssetImage assetId={base.assetId} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                <p className="min-w-0 flex-1 text-xs text-text-muted">Assombrie et un peu floue, pour que les bulles restent lisibles.</p>
+                <button type="button" onClick={() => photoInput.current?.click()} disabled={uploading} className="msg-cta shrink-0 rounded-full px-3 py-1.5 text-xs font-bold press">
+                  Changer
+                </button>
+              </div>
+            )}
+            {base?.kind === "gradient" && (
+              <div className="msg-field flex flex-col items-center gap-2 rounded-[18px] px-3 py-4">
+                <ColorWheel tints={[base.from, base.to]} labels={["Haut", "Bas"]} onChange={(i, t) => changeBase(i === 0 ? { ...base, from: t } : { ...base, to: t })} />
+              </div>
+            )}
+            {base?.kind === "plain" && (
+              <div className="msg-field flex flex-col items-center gap-2 rounded-[18px] px-3 py-4">
+                <ColorWheel tints={[base.color]} labels={["Fond"]} onChange={(_, t) => changeBase({ ...base, color: t })} />
+              </div>
+            )}
+
+            <h3 id="msg-patterns" className="mt-1 text-[13px] font-bold">Motifs par-dessus</h3>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="msg-patterns">
+              {[{ id: null, label: "Aucun" }, ...PATTERNS].map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={pattern === p.id}
+                  onClick={() => changePattern(p.id)}
+                  className={"msg-field msg-count rounded-full px-3.5 py-1.5 text-[13px] font-semibold press " + (pattern === p.id ? "msg-count--on" : "")}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
           </section>
 
           <div className="flex gap-2.5">

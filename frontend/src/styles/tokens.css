@@ -356,3 +356,17 @@
   --color-accent-2: var(--app-glint) !important;
   --grad: linear-gradient(135deg, var(--app-accent), var(--app-glint)) !important;
 }
+
+/* 🖼️ MemoChat's background, each person's own (Options › Fond, see
+   features/messages/messageBackground.ts): one or two colours (a hue with its strength), always
+   deep so the bubbles stay readable; the patterns' ink, very faint; the veil over a photo. */
+.msg-backdrop {
+  --msg-bg-hue-1: 268;
+  --msg-bg-sat-1: 1;
+  --msg-bg-hue-2: 188;
+  --msg-bg-sat-2: 1;
+  --msg-backdrop-1: hsl(var(--msg-bg-hue-1) calc(42% * var(--msg-bg-sat-1)) 15%);
+  --msg-backdrop-2: hsl(var(--msg-bg-hue-2) calc(45% * var(--msg-bg-sat-2)) 9%);
+  --msg-backdrop-plain: hsl(var(--msg-bg-hue-1) calc(32% * var(--msg-bg-sat-1)) 10%);
+  --msg-pattern-ink: var(--pal-white);
+}
