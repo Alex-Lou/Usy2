@@ -1,6 +1,11 @@
-# Cherche les failles connues (CVE) dans les bibliothèques du serveur (Maven) et de l'app (npm), à
-# chaque push sur main, à chaque PR et chaque lundi. Le rapport va dans l'onglet « Security » de
-# GitHub (et en clair dans le journal du job). Ne bloque jamais le déploiement : il ne fait que dire.
+# Cherche les failles connues (CVE), toutes, même faibles ou moyennes, et même celles qui n'ont pas
+# encore de correctif : un constat permanent, refait chaque jour, à chaque push sur main et à chaque PR.
+#   - « Failles connues » : les bibliothèques du serveur (Maven) et de l'app (npm), d'après le code.
+#   - « Failles des images » : ce qui tourne vraiment sur le VPS, système compris : l'image de l'app
+#     (construite comme au déploiement), Postgres, Caddy et coturn (pas sur les PR : trop long).
+# Le rapport va dans l'onglet « Security » de GitHub (une catégorie par analyse : chaque faille y reste
+# ouverte tant qu'elle n'est pas corrigée) et en clair dans le journal de chaque job. Ne bloque jamais
+# le déploiement : il ne fait que dire.
 name: Failles
 
 on:
@@ -8,7 +13,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "17 5 * * 1"
+    - cron: "17 5 * * *"
   workflow_dispatch: {}
 
 permissions:
@@ -29,8 +34,8 @@ jobs:
           scan-type: fs
           scan-ref: .
           scanners: vuln
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          ignore-unfixed: false
           format: table
           exit-code: "0"
 
@@ -40,8 +45,8 @@ jobs:
           scan-type: fs
           scan-ref: .
           scanners: vuln
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          ignore-unfixed: false
           format: sarif
           output: trivy.sarif
           exit-code: "0"
@@ -53,3 +58,60 @@ jobs:
         with:
           sarif_file: trivy.sarif
           category: trivy
+
+  images:
+    name: Failles des images (${{ matrix.name }})
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: app
+            image: memocat-app:scan
+            build: true
+          - name: postgres
+            image: postgres:17-alpine
+          - name: caddy
+            image: caddy:2-alpine
+          - name: coturn
+            image: coturn/coturn:4.18.0
+    steps:
+      - uses: actions/checkout@v4
+        if: matrix.build
+
+      - name: L'image de l'app (comme au déploiement)
+        if: matrix.build
+        run: docker build -t memocat-app:scan .
+
+      - name: Trivy (en clair)
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          scan-type: image
+          image-ref: ${{ matrix.image }}
+          scanners: vuln
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          ignore-unfixed: false
+          format: table
+          exit-code: "0"
+
+      - name: Trivy (rapport)
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          scan-type: image
+          image-ref: ${{ matrix.image }}
+          scanners: vuln
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          ignore-unfixed: false
+          format: sarif
+          output: trivy-image.sarif
+          exit-code: "0"
+          skip-setup-trivy: true
+
+      - name: Onglet Security
+        uses: github/codeql-action/upload-sarif@v3
+        continue-on-error: true
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image-${{ matrix.name }}
