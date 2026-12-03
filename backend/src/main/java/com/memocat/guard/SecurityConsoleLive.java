@@ -10,7 +10,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import java.util.Map;
 
 /**
- * The console, live: each line of the journal and each ban, once stored, to account n°1's own
+ * The console, live: each line of the journal, each ban and each try stuck in the quicksand, to account n°1's own
  * queue (/user/queue/security), nobody else's.
  */
 @Component
@@ -36,6 +36,12 @@ public class SecurityConsoleLive {
         send(changed.banned()
                 ? new Live("ban", console.toDto(changed.ban()))
                 : new Live("unban", Map.of("ip", changed.ban().getIp())));
+    }
+
+    /** A banned address stuck in the quicksand again: the console shows it sinking. */
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onStuck(IpBans.Stuck stuck) {
+        send(new Live("stuck", Map.of("ip", stuck.ip(), "at", stuck.at().toString())));
     }
 
     private void send(Live live) {

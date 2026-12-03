@@ -36,6 +36,7 @@ class LoginThrottleTest {
     private Instant now = Instant.parse("2026-09-25T10:00:00Z");
     private final List<LoginEvent> journal = new ArrayList<>();
     private final Map<String, IpBan> banned = new HashMap<>();
+    private final List<Object> said = new ArrayList<>();
     private LoginThrottle throttle;
     private IpBans ipBans;
     private int nextIp;
@@ -89,7 +90,7 @@ class LoginThrottleTest {
             }
         };
         SecurityJournal journalWriter = new SecurityJournal(events, e -> { });
-        ipBans = new IpBans(bans, events, journalWriter, e -> { }, clock);
+        ipBans = new IpBans(bans, events, journalWriter, said::add, clock);
         throttle = new LoginThrottle(events, journalWriter, ipBans, clock);
     }
 
@@ -208,6 +209,7 @@ class LoginThrottleTest {
         IpBan ban = banned.get("198.51.100.66");
         assertThat(ban.getFailures()).isEqualTo(10);
         assertThat(ban.getAttempts()).isEqualTo(2);
+        assertThat(said).filteredOn(IpBans.Stuck.class::isInstance).hasSize(2).as("each one sinks, live");
         assertThat(journal).filteredOn(e -> e.getKind() == Kind.IP_BANNED).hasSize(1);
 
         now = now.plus(Duration.ofDays(1));

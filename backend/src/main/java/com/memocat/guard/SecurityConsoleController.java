@@ -3,6 +3,7 @@ package com.memocat.guard;
 import com.memocat.guard.ConsoleDtos.BanDto;
 import com.memocat.guard.ConsoleDtos.EventPage;
 import com.memocat.guard.ConsoleDtos.Overview;
+import com.memocat.guard.ConsoleDtos.Stops;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -45,6 +46,13 @@ public class SecurityConsoleController {
                             @RequestParam(required = false) String severity) {
         console.requireGuardian(principal.getName());
         return console.events(before, limit, severity);
+    }
+
+    /** Where they stopped in the maze: ?period=1h | 24h (default) | 7d. */
+    @GetMapping("/stops")
+    public Stops stops(Principal principal, @RequestParam(required = false) String period) {
+        console.requireGuardian(principal.getName());
+        return console.stops(period);
     }
 
     @GetMapping("/bans")

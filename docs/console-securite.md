@@ -81,8 +81,52 @@ STOMP natif sur `wss://memocat.fr/ws` (sans SockJS). `CONNECT` avec l'en-tête n
 - `{ "type": "event", "data": Event }`
 - `{ "type": "ban", "data": Ban }`
 - `{ "type": "unban", "data": { "ip": "…" } }`
+- `{ "type": "stuck", "data": { "ip": "…", "at": "…Z" } }` : une adresse bannie a réessayé et s'enfonce dans les sables mouvants. Ce n'est pas écrit dans le journal, seulement compté dans `attempts`.
 
 Seul le compte n°1 reçoit quelque chose. Après un message, relire `/overview`. En repli, rafraîchir toutes les 10 s avec le même contrat.
+
+## 6. Où ils s'arrêtent
+
+`GET /api/security/stops?period=1h|24h|7d` (`24h` par défaut ; `400` sinon) :
+
+```json
+{ "period": "24h", "since": "…Z", "trap": 9, "sentinel": 2, "quicksand": 14, "lock": 2, "password": 6, "inside": 5 }
+```
+
+`trap` : pièges ouverts. `sentinel` : adresses bannies. `quicksand` : essais refusés aux adresses bannies pendant la période (comptés depuis chaque bannissement). `lock` : essais sur un nom verrouillé. `password` : mauvais mots de passe ou noms inexistants. `inside` : connexions réussies.
+
+## 7. Le labyrinthe (vue d'en haut)
+
+Maquette animée, avec des données inventées : [`docs/labyrinthe-maquette.html`](labyrinthe-maquette.html). C'est la vue validée par Ilya, à reproduire dans WuOS, sans copier un jeu existant.
+
+On entre par **Internet** (en haut) et on vise **💗 vos souvenirs** (en bas). Les portes, dans l'ordre, reprennent les `gates` de `/overview` : 1 tunnel chiffré, 2 pièges (deux culs-de-sac à pics, sur les côtés), 3 sentinelle (l'œil, avec la fosse des sables mouvants à côté), 4 verrou, 5 appareils (grisé tant que la porte `device` est `off`), 6 mot de passe poivré, 7 jeton, puis le cœur.
+
+Chaque événement est un point qui part d'Internet et s'arrête ici :
+
+| Événement | Où le point s'arrête | Marque |
+|---|---|---|
+| `TRAP` | dans un cul-de-sac des pièges (`detail` = le chemin ouvert) | ✖ |
+| `IP_BANNED` | à la sentinelle, puis il tombe dans les sables mouvants | ⌛ |
+| message temps réel `stuck` | dans les sables mouvants | ⌛ |
+| `LOCKED` | contre la porte du verrou | 🔒 |
+| `LOGIN_FAILED`, `UNKNOWN_USER`, `PASSWORD_CHANGE_FAILED` | il rebondit sur la porte du mot de passe | ✖ |
+| `LOGIN_OK` | il atteint le cœur | 💗 |
+| `PASSWORD_CHANGED`, `LOGOUT_ALL` | à la porte du jeton (une action sur un de nos comptes : « c'était vous ? ») | 🔁 |
+
+Couleur du point : **vert** si `account` n'est pas `null` (un de nous deux) ; sinon **rouge** si `device` commence par « Robot », **orange** sinon (inconnu).
+
+Le journal en mots simples, un modèle par `kind` (heure locale, `HH:mm`) :
+
+- `TRAP` : « 🤖 Un robot a ouvert la fausse porte **/wp-login.php** → piégé, banni 7 jours »
+- `IP_BANNED` : « 🛰️ Adresse 198.51.100.66 **bannie** : 10 échecs en 1 h → envoyée dans les sables mouvants » (la raison est dans `detail`)
+- `stuck` : « 🛰️ Adresse 198.51.100.66 déjà bannie → **coincée 20 s** dans les sables mouvants »
+- `UNKNOWN_USER` : « 🕵️ Quelqu'un a tenté le nom « admin » → **refusé** au mot de passe »
+- `LOGIN_FAILED` : « 🔑 Mauvais mot de passe pour **{account}** → refusé »
+- `LOCKED` : « 🔒 Compte « {username} » **verrouillé** : trop d'essais »
+- `LOGIN_OK` : « 💚 **{account}** est entré · {device} »
+- `PASSWORD_CHANGED` / `LOGOUT_ALL` : « 🔁 Mot de passe de {account} changé » / « 🔁 {account} a déconnecté tous ses appareils » → c'était vous ?
+
+Le bandeau du haut reprend `state` et `summary` de `/overview` ; le tableau « Où ils s'arrêtent » reprend `/stops` (boutons 1 h, 24 h, 7 j). En direct : chaque message `event` ou `stuck` fait partir un point, puis relire `/overview`.
 
 ## Étape 3, à venir (peut encore bouger)
 

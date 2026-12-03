@@ -76,6 +76,24 @@ class SecurityConsoleServiceTest {
     }
 
     @Test
+    void whereTheyStoppedPerDoorOverAPeriod() {
+        when(events.countKindsSince(now.minus(java.time.Duration.ofHours(1)))).thenReturn(List.of(
+                new Object[] {Kind.TRAP, 3L}, new Object[] {Kind.IP_BANNED, 1L}, new Object[] {Kind.LOCKED, 2L},
+                new Object[] {Kind.UNKNOWN_USER, 4L}, new Object[] {Kind.LOGIN_FAILED, 1L}, new Object[] {Kind.LOGIN_OK, 2L}));
+        when(bans.attemptsSince(now.minus(java.time.Duration.ofHours(1)))).thenReturn(12L);
+
+        ConsoleDtos.Stops s = console.stops("1h");
+
+        assertThat(s.period()).isEqualTo("1h");
+        assertThat(s.since()).isEqualTo(now.minus(java.time.Duration.ofHours(1)));
+        assertThat(List.of(s.trap(), s.sentinel(), s.quicksand(), s.lock(), s.password(), s.inside()))
+                .containsExactly(3L, 1L, 12L, 2L, 5L, 2L);
+        assertThat(console.stops(null).period()).isEqualTo("24h");
+        assertThat(console.stops("7d").since()).isEqualTo(now.minus(java.time.Duration.ofDays(7)));
+        assertThatThrownBy(() -> console.stops("1y")).isInstanceOf(com.memocat.web.ContentValidationException.class);
+    }
+
+    @Test
     void onlyAccountNumberOne() {
         console.requireGuardian("lou");
         assertThatThrownBy(() -> console.requireGuardian("sam")).isInstanceOf(ForbiddenException.class);
