@@ -60,6 +60,8 @@ services:
       # envoyés par securite@DOMAIN directement au serveur mail du destinataire (port 25).
       MEMOCAT_REPORT_TO: ${MEMOCAT_REPORT_TO:-}
       MEMOCAT_MAIL_DOMAIN: ${DOMAIN}
+      # Clé gratuite abuse.ch : la liste URLhaus des liens à virus en a besoin (vide = liste sautée).
+      MEMOCAT_ABUSECH_KEY: ${MEMOCAT_ABUSECH_KEY:-}
       # Vides après une migration : les comptes existent déjà (avec leurs mots de passe).
       MEMOCAT_USER1_USERNAME: ${MEMOCAT_USER1_USERNAME:-}
       MEMOCAT_USER1_PASSWORD: ${MEMOCAT_USER1_PASSWORD:-}

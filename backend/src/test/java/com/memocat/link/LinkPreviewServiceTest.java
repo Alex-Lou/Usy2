@@ -30,7 +30,7 @@ class LinkPreviewServiceTest {
 
     private final PageFetcher fetcher = mock(PageFetcher.class);
     private final LinkPreviewRepository cache = mock(LinkPreviewRepository.class);
-    private final BadLinks badLinks = new BadLinks(false);
+    private final BadLinks badLinks = new BadLinks(false, "");
     private LinkPreviewService service;
 
     @BeforeEach
