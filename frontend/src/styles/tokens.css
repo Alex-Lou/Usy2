@@ -308,3 +308,51 @@
   --msg-sample-bar: linear-gradient(90deg, hsl(var(--msg-hue-stone) calc(70% * var(--msg-sat-stone)) 24%),
     hsl(var(--msg-hue-glass) calc(70% * var(--msg-sat-glass)) 30%), hsl(var(--msg-hue-glow) calc(70% * var(--msg-sat-glow)) 24%));
 }
+
+/* 🎨 MemoCat's colours, each person's own (Mes couleurs, see features/profile/appColors.ts): the
+   accent (title, buttons, links), the tint of the background and cards, the glint (the gradient
+   of the title, badges), each a hue with its strength (1: full, 0: grey). Set on the page while
+   MemoCat is open (data-app-colors: how many count; none: the app's own look), and on an
+   .app-colors sample. A person's own colours win over the shared accent, set inline on the page
+   by SharedLook: hence !important. */
+:root,
+.app-colors {
+  --app-hue-accent: 187;
+  --app-sat-accent: 1;
+  --app-hue-tint: 215;
+  --app-sat-tint: 0.4;
+  --app-hue-glint: 187;
+  --app-sat-glint: 1;
+  --app-accent: hsl(var(--app-hue-accent) calc(78% * var(--app-sat-accent)) 66%);
+  --app-accent-ink: hsl(var(--app-hue-accent) calc(60% * var(--app-sat-accent)) 10%);
+  --app-glint: hsl(var(--app-hue-glint) calc(70% * var(--app-sat-glint)) 66%);
+  --app-tint-bg: hsl(var(--app-hue-tint) calc(28% * var(--app-sat-tint)) 6.5%);
+  --app-tint-bg-2: hsl(var(--app-hue-tint) calc(26% * var(--app-sat-tint)) 8%);
+  --app-tint-surface: hsl(var(--app-hue-tint) calc(24% * var(--app-sat-tint)) 11%);
+  --app-tint-surface-2: hsl(var(--app-hue-tint) calc(22% * var(--app-sat-tint)) 14.5%);
+  --app-tint-border: hsl(var(--app-hue-tint) calc(20% * var(--app-sat-tint)) 20%);
+  /* The tint as a sample shows it (a palette, a tile): lighter than the background it gives. */
+  --app-tint-swatch: hsl(var(--app-hue-tint) calc(55% * var(--app-sat-tint)) 38%);
+}
+/* 1 colour and more: the accent. */
+:root[data-app-colors] {
+  --color-primary: var(--app-accent) !important;
+  --color-accent: var(--app-accent) !important;
+  --color-primary-foreground: var(--app-accent-ink) !important;
+  --grad: linear-gradient(var(--app-accent), var(--app-accent)) !important;
+}
+/* 2 and 3: the background and the cards take the tint. */
+:root[data-app-colors="2"],
+:root[data-app-colors="3"] {
+  --color-bg: var(--app-tint-bg) !important;
+  --app-bg: var(--app-tint-bg) !important;
+  --color-bg-2: var(--app-tint-bg-2) !important;
+  --color-surface: var(--app-tint-surface) !important;
+  --color-surface-2: var(--app-tint-surface-2) !important;
+  --color-border: var(--app-tint-border) !important;
+}
+/* 3: the glint, a second accent and the gradient towards it. */
+:root[data-app-colors="3"] {
+  --color-accent-2: var(--app-glint) !important;
+  --grad: linear-gradient(135deg, var(--app-accent), var(--app-glint)) !important;
+}

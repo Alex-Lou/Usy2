@@ -14,6 +14,7 @@
 @import "./crossword.css";
 @import "./messages.css";
 @import "./calls.css";
+@import "./app-colors.css";
 
 @tailwind base;
 @tailwind components;

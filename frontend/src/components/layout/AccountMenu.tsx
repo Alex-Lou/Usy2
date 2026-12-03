@@ -9,6 +9,7 @@ const LINKS: { to: string; label: string; emoji: string }[] = [
   { to: "/profile/moi", label: "Modifier mon profil", emoji: "✏️" },
   { to: "/profile/nous", label: "Notre profil", emoji: "💑" },
   { to: "/profile/barre", label: "Ma barre latérale", emoji: "🧩" },
+  { to: "/profile/couleurs", label: "Mes couleurs", emoji: "🎨" },
 ];
 
 /**

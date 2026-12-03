@@ -21,6 +21,7 @@ const PostPage = lazy(() => import("./features/feed/PostPage").then((m) => ({ de
 const ProfilePage = lazy(() => import("./features/profile/ProfilePage").then((m) => ({ default: m.ProfilePage })));
 const MyProfilePage = lazy(() => import("./features/profile/MyProfilePage").then((m) => ({ default: m.MyProfilePage })));
 const SharedWidgetsPage = lazy(() => import("./features/couple/SharedWidgetsPage").then((m) => ({ default: m.SharedWidgetsPage })));
+const MyColorsPage = lazy(() => import("./features/profile/MyColorsPage").then((m) => ({ default: m.MyColorsPage })));
 const OurProfilePage = lazy(() => import("./features/couple/OurProfilePage").then((m) => ({ default: m.OurProfilePage })));
 const JournalPage = lazy(() => import("./features/journal/JournalPage").then((m) => ({ default: m.JournalPage })));
 const ChallengePage = lazy(() => import("./features/challenge/ChallengePage").then((m) => ({ default: m.ChallengePage })));
@@ -78,6 +79,7 @@ export function App() {
         <Route path="/profile/moi" element={<MyProfilePage />} />
         <Route path="/profile/nous" element={<OurProfilePage />} />
         <Route path="/profile/barre" element={<SharedWidgetsPage />} />
+        <Route path="/profile/couleurs" element={<MyColorsPage />} />
         <Route path="/profile/edit" element={<Navigate to="/profile/moi" replace />} />
         <Route path="/widgets" element={<Navigate to="/profile/barre" replace />} />
         <Route path="/dates" element={<DatesPage />} />

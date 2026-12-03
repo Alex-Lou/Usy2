@@ -1,0 +1,47 @@
+/* 🎨 « Mes couleurs » (features/profile/MyColorsPage.tsx): the samples of MemoCat's own colours.
+   Each sample is an .app-colors element with its own --app-hue-* / --app-sat-* (tokens.css). */
+
+/* A palette: the accent, ringed by the background it gives; the glint, a dot (3 colours). */
+.app-swatch {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--app-accent);
+  box-shadow: inset 0 0 0 6px var(--app-tint-swatch);
+}
+.app-swatch--one {
+  box-shadow: inset 0 0 0 6px var(--color-surface-2);
+}
+.app-swatch--on {
+  outline: 2px solid var(--color-text);
+  outline-offset: 3px;
+}
+.app-swatch--custom {
+  background: var(--msg-wheel);
+  box-shadow: none;
+}
+.app-swatch-glint {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--app-glint);
+  border: 2px solid var(--color-bg);
+}
+
+/* How many: the colours that count, side by side. */
+.app-count-bar {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+.app-count-bar > i {
+  flex: 1;
+}
+.app-count-bar > .accent { background: var(--app-accent); }
+.app-count-bar > .tint { background: var(--app-tint-swatch); }
+.app-count-bar > .glint { background: var(--app-glint); }
