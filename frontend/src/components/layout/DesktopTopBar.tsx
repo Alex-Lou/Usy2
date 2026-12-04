@@ -1,6 +1,7 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { openTab } from "../../lib/refresh";
 import { useAuth } from "../../features/auth/useAuth";
+import { tapMessages } from "../../features/messages/memoChatApp";
 import { Icon } from "../ui/Icon";
 import { AccountMenu } from "./AccountMenu";
 import { useUnreadMessages } from "../../features/chat/unread";
@@ -19,6 +20,7 @@ export function DesktopTopBar({ railOpen, onRail }: { railOpen: boolean; onRail:
   // The profile lives in the account menu, on the right.
   const tabs = navItems(user?.id).filter((it) => it.to !== "/profile");
   const unread = useUnreadMessages();
+  const navigate = useNavigate();
 
   return (
     <header className="fixed inset-x-0 top-0 z-40 hidden h-desk-bar items-center border-b mc-bar lg:flex">
@@ -32,7 +34,7 @@ export function DesktopTopBar({ railOpen, onRail }: { railOpen: boolean; onRail:
       <nav className="flex h-full flex-1 items-stretch justify-center gap-1" aria-label="Sections">
         {tabs.map((it) => (
           <NavLink
-            onClick={openTab}
+            onClick={it.to === "/messages" ? (e) => tapMessages(e, navigate) : openTab}
             key={it.to}
             to={it.to}
             end={it.end}

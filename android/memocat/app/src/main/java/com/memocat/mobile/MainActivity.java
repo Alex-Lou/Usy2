@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ApkInstallerPlugin.class); // before super: the bridge is built there
         registerPlugin(WuosPlugin.class);
+        registerPlugin(MemoChatPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
