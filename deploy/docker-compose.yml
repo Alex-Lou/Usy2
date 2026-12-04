@@ -86,6 +86,8 @@ services:
       DOMAIN: ${DOMAIN:?DOMAIN manque dans deploy/.env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Les mises à jour des applis (apps.DOMAIN), en lecture seule : déposées par deploy-apps.
+      - /srv/apps:/srv/apps:ro
       - caddy_data:/data
       - caddy_config:/config
 
