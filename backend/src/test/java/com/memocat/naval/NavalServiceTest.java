@@ -1,6 +1,6 @@
 package com.memocat.naval;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.domain.NavalGame;
 import com.memocat.domain.User;
 import com.memocat.repository.NavalGameRepository;

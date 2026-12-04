@@ -1,7 +1,7 @@
 package com.memocat.couple;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.couple.dto.NousThemeDto;
 import com.memocat.domain.Asset;
 import com.memocat.domain.CoupleSettings;
@@ -84,7 +84,7 @@ public class NousThemeService {
         }
         try {
             return objectMapper.readValue(s.getNousThemeJson(), NousThemeDto.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to read the Nous theme", e);
         }
     }
@@ -92,7 +92,7 @@ public class NousThemeService {
     private String write(NousThemeDto theme) {
         try {
             return objectMapper.writeValueAsString(theme);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize the Nous theme", e);
         }
     }

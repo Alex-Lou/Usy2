@@ -1,6 +1,6 @@
 package com.memocat.crossword;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.couple.CoupleActivity;
 import com.memocat.crossword.CrosswordDtos.Change;
 import com.memocat.domain.CrosswordGame;
@@ -49,7 +49,7 @@ class CrosswordServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CrosswordService(games, users, new ArrowWords(), new ObjectMapper().findAndRegisterModules(), events,
+        service = new CrosswordService(games, users, new ArrowWords(), new ObjectMapper(), events,
                 Clock.fixed(Instant.parse("2026-10-01T10:00:00Z"), ZoneOffset.UTC), new Random(7));
         lou = user(1L, "lou", "Lou");
         sam = user(2L, "sam", "Sam");

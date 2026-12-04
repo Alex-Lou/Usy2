@@ -1,6 +1,6 @@
 package com.memocat.couple;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.couple.dto.SharedWidgetsDto;
 import com.memocat.domain.CoupleSettings;
 import com.memocat.domain.User;

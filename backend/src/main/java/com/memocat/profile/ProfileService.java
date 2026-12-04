@@ -1,8 +1,8 @@
 package com.memocat.profile;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.asset.Framing;
 import com.memocat.domain.Asset;
 import com.memocat.domain.Profile;
@@ -283,7 +283,7 @@ public class ProfileService {
     private String writeJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize profile content", e);
         }
     }
@@ -291,7 +291,7 @@ public class ProfileService {
     private <T> T readJson(String json, TypeReference<T> type) {
         try {
             return objectMapper.readValue(json, type);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to read stored profile content", e);
         }
     }

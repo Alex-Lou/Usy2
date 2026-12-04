@@ -1,6 +1,6 @@
 package com.memocat.gif;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.asset.AssetService;
 import com.memocat.asset.dto.AssetDto;
 import com.memocat.web.ContentValidationException;

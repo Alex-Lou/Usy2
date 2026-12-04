@@ -1,6 +1,6 @@
 package com.memocat.petitbac;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.couple.CoupleActivity;
 import com.memocat.domain.PetitBacEntry;
 import com.memocat.domain.PetitBacGame;
@@ -97,7 +97,7 @@ class PetitBacServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PetitBacService(games, rounds, entries, users, new ObjectMapper().findAndRegisterModules(), events,
+        service = new PetitBacService(games, rounds, entries, users, new ObjectMapper(), events,
                 clock, new Random(3));
         lou = user(1L, "lou", "Lou");
         sam = user(2L, "sam", "Sam");

@@ -1,8 +1,8 @@
 package com.memocat.naval;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.domain.NavalGame;
 import com.memocat.domain.User;
 import com.memocat.live.LiveEvents;
@@ -327,7 +327,7 @@ public class NavalService {
     private <T> T read(String value, TypeReference<T> type) {
         try {
             return json.readValue(value, type);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Unreadable naval game", e);
         }
     }
@@ -335,7 +335,7 @@ public class NavalService {
     private String write(Object value) {
         try {
             return json.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Unwritable naval game", e);
         }
     }

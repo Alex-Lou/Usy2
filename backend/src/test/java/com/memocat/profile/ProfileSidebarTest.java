@@ -1,6 +1,6 @@
 package com.memocat.profile;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.couple.CoupleActivity;
 import com.memocat.domain.Profile;
 import com.memocat.domain.User;

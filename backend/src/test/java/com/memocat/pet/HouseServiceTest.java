@@ -1,6 +1,6 @@
 package com.memocat.pet;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.domain.HouseLayout;
 import com.memocat.domain.Pet;
 import com.memocat.domain.PetItem;

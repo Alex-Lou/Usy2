@@ -1,7 +1,9 @@
 package com.memocat.export;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonGenerator;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -37,7 +39,8 @@ public class ExportService {
             "app_user", Set.of("password_hash", "tokens_valid_after"));
 
     private final JdbcTemplate jdbc;
-    private final JsonFactory json = new JsonFactory();
+    /** Indented, as before: the file may be opened by a person. */
+    private final ObjectMapper json = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
 
     public ExportService(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
@@ -68,7 +71,6 @@ public class ExportService {
     private void writeTable(String table, OutputStream out) throws IOException {
         Set<String> skipped = SKIPPED_COLUMNS.getOrDefault(table, Set.of());
         JsonGenerator gen = json.createGenerator(new NonClosing(out));
-        gen.useDefaultPrettyPrinter();
         gen.writeStartArray();
         try {
             jdbc.query("select * from " + table, rs -> {
@@ -94,7 +96,7 @@ public class ExportService {
                 continue;
             }
             Object value = rs.getObject(i);
-            gen.writeFieldName(column);
+            gen.writeName(column);
             if (value == null) {
                 gen.writeNull();
             } else if (value instanceof Number n) {

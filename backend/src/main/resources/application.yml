@@ -1,6 +1,10 @@
 spring:
   application:
     name: memocat-backend
+  jackson:
+    # Spring Boot 4 uses Jackson 3: same JSON as before (dates, nulls, unknown fields…) for the
+    # apps and WuOS, which read this API.
+    use-jackson2-defaults: true
   datasource:
     # MEMOCAT_DB_URL wins if set; otherwise the URL is composed from host/port/name
     # (so a managed Postgres that exposes those parts separately works out of the box).
@@ -32,7 +36,12 @@ server:
   port: ${PORT:${MEMOCAT_SERVER_PORT:8080}}
   # Behind Caddy: the visitor's real address (X-Forwarded-For), trusted only from a private
   # network (Caddy's, in Docker), for the security journal and the address bans.
-  forward-headers-strategy: native
+  # (Spring Boot 4: was forward-headers-strategy: native.)
+  request:
+    header:
+      forwarded:
+        strategy: web-server
+        naming: x-forwarded
   # Two people: 20 request threads instead of 200 (each one reserves memory).
   tomcat:
     threads:

@@ -1,8 +1,9 @@
 package com.memocat.push;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import com.memocat.push.dto.PushPayload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -102,7 +103,7 @@ public class FcmSender {
             Credentials credentials = Credentials.fromJson(json.readTree(Base64.getDecoder().decode(base64.trim())));
             log.info("MemoChat app notifications on (Firebase project {})", credentials.projectId());
             return credentials;
-        } catch (IOException | GeneralSecurityException | IllegalArgumentException e) {
+        } catch (JacksonException | GeneralSecurityException | IllegalArgumentException e) {
             log.error("MemoChat app notifications off: unreadable Firebase key ({})", e.getClass().getSimpleName());
             return null;
         }
@@ -168,7 +169,7 @@ public class FcmSender {
             }
             log.warn("Firebase answered {} {}", status, error);
             return WebPushSender.Outcome.FAILED;
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             log.warn("Firebase unreachable: {}", e.getClass().getSimpleName());
             return WebPushSender.Outcome.FAILED;
         } catch (InterruptedException e) {
@@ -242,7 +243,7 @@ public class FcmSender {
             rsa.initSign(credentials.privateKey());
             rsa.update(unsigned.getBytes(StandardCharsets.US_ASCII));
             return unsigned + "." + WebPushCrypto.b64url(rsa.sign());
-        } catch (GeneralSecurityException | IOException e) {
+        } catch (GeneralSecurityException | JacksonException e) {
             throw new IllegalStateException("Cannot sign the Firebase assertion", e);
         }
     }
@@ -255,7 +256,7 @@ public class FcmSender {
                 if (detail.hasNonNull("errorCode")) return detail.get("errorCode").asText();
             }
             return error.isTextual() ? error.asText() : error.path("status").asText("");
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException e) { // a JSON error (unchecked in Jackson 3) or anything else
             return "";
         }
     }

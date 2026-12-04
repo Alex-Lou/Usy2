@@ -1,7 +1,8 @@
 package com.memocat.gif;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.asset.AssetService;
 import com.memocat.asset.dto.AssetDto;
 import com.memocat.web.ContentValidationException;
@@ -12,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.io.IOException;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -140,7 +140,7 @@ public class GifService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "GIPHY ne répond pas"));
         try {
             return json.readTree(body);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "GIPHY ne répond pas");
         }
     }
