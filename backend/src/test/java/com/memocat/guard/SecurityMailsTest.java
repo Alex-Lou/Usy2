@@ -114,6 +114,8 @@ class SecurityMailsTest {
         assertThat(week.title()).isEqualTo("🛡️ MemoCat · rapport des 7 derniers jours : vigilance");
         assertThat(week.state()).isEqualTo("watch");
         assertThat(week.figures()).isEqualTo("7 j : 9 entrées · 40 refusés · 12 bloqués · 0 adresse bannie");
+        assertThat(week.counts()).containsExactly(new ConsoleDtos.Count("Réussies", 9, "ok"),
+                new ConsoleDtos.Count("Refusées", 40, "refused"), new ConsoleDtos.Count("Bloquées", 12, "blocked"));
         assertThat(week.sections()).extracting(ConsoleDtos.ReportSection::title)
                 .containsExactly("🔑 Qui est entré", "🌀 Repoussé", "🚫 Adresses bannies en ce moment", "🧱 Les portes");
         assertThat(week.sections().get(0).lines()).containsExactly("1 déc. 08:00 · Anya · MemoChat · Android · 81.2.69.160 · 📍 Paris, France");

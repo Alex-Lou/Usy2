@@ -48,9 +48,15 @@ public final class ConsoleDtos {
                         long inside, long maze, long drip, long honeytoken) {
     }
 
-    /** The report to read in the console (the words of the morning mail): over 24h or 7d. */
+    /**
+     * The report to read in the console (the words of the morning mail): over 24h or 7d.
+     * {@code counts}: the same figures as numbers, to colour them (tone ok | refused | blocked).
+     */
     public record ReportDto(String period, Instant since, String title, String state, String summary, String figures,
-                            List<ReportSection> sections, String footer) {
+                            List<Count> counts, List<ReportSection> sections, String footer) {
+    }
+
+    public record Count(String label, long value, String tone) {
     }
 
     public record ReportSection(String title, List<String> lines) {

@@ -1,6 +1,7 @@
 package com.memocat.guard;
 
 import com.memocat.auth.SecurityJournal;
+import com.memocat.guard.ConsoleDtos.Count;
 import com.memocat.guard.ConsoleDtos.Overview;
 import com.memocat.guard.ConsoleDtos.ReportDto;
 import com.memocat.guard.SecurityReport.Mail;
@@ -137,8 +138,11 @@ public class SecurityAlerts {
         Instant now = clock.instant();
         Instant since = now.minus(length);
         Overview o = console.overview();
-        Report r = SecurityReport.report(p, o, console.totals(since), console.since(since), console.bans(), zone, now);
-        return new ReportDto(p, since, r.subject(), o.state(), o.summary(), r.figures(), r.sections(), r.footer());
+        SecurityReport.Totals t = console.totals(since);
+        Report r = SecurityReport.report(p, o, t, console.since(since), console.bans(), zone, now);
+        List<Count> counts = List.of(new Count("Réussies", t.success(), "ok"), new Count("Refusées", t.refused(), "refused"),
+                new Count("Bloquées", t.blocked(), "blocked"));
+        return new ReportDto(p, since, r.subject(), o.state(), o.summary(), r.figures(), counts, r.sections(), r.footer());
     }
 
     /** The report asked by hand (the console): once a minute at most. */

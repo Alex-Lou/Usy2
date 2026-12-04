@@ -92,6 +92,11 @@ Nos appareils passent toujours, même depuis une adresse bannie (une adresse de 
   "title": "🛡️ MemoCat · rapport des 7 derniers jours : vigilance",
   "state": "calm | watch | alert", "summary": "11 essais repoussés en 24 h · 2 adresses bannies",
   "figures": "7 j : 9 entrées · 40 refusés · 12 bloqués · 2 adresses bannies",
+  "counts": [
+    { "label": "Réussies", "value": 9, "tone": "ok" },
+    { "label": "Refusées", "value": 40, "tone": "refused" },
+    { "label": "Bloquées", "value": 12, "tone": "blocked" }
+  ],
   "sections": [
     { "title": "🔑 Qui est entré", "lines": ["1 déc. 08:00 · Anya · MemoChat · Android · 81.2.69.160 · 📍 Paris, France"] },
     { "title": "🌀 Repoussé", "lines": ["198.51.100.66 · 3 essais · Robot (curl) · noms : admin · dernier le 2 déc. 08:00"] }
@@ -100,7 +105,8 @@ Nos appareils passent toujours, même depuis une adresse bannie (une adresse de 
 }
 ```
 
-- `state` et `summary` : l'état d'**en ce moment** (comme `/overview`). `figures` : les comptes de la période.
+- `state` et `summary` : l'état d'**en ce moment** (comme `/overview`). `figures` : les comptes de la période, en une phrase.
+- `counts` : les mêmes comptes en nombres, toujours ces trois-là et dans cet ordre, pour les colorer selon `tone` : `ok` (vert), `refused` (ambre), `blocked` (rouge). Un `tone` inconnu s'affiche de façon neutre.
 - `sections`, dans l'ordre : « 🔑 Qui est entré », « ⚠️ Changements sur vos comptes » (seulement s'il y en a), « 🌀 Repoussé » (une ligne par adresse), « 🚫 Adresses bannies en ce moment », « 🧱 Les portes ». Une section vide a une ligne : « Personne. », « Rien. » ou « Aucune. ».
 - Les heures sont celles du couple : « HH:mm » sur 24 h, « d MMM HH:mm » sur 7 jours.
 - « Qui est entré » : `· 📍 {location}` quand le lieu est connu, puis `· ⚠️ pays inhabituel` quand `unusual`.
