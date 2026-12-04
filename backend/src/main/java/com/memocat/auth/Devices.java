@@ -233,6 +233,29 @@ public class Devices {
         return request.getCode() > 0 ? request.getCode() : null;
     }
 
+    /**
+     * Anya's right password, not after many mistakes (see AuthService): in at once, nothing to decide.
+     * A device not hers yet becomes hers (written down: Ilya sees it in the Dash, and can remove it);
+     * {@code reason}: stopped at the door (a robot's address…), whose ban is lifted for her.
+     */
+    @Transactional
+    public Adopted admit(User user, ClientInfo client, String name, String key, String reason) {
+        Instant now = clock.instant();
+        String secret = key != null && KEY.matcher(key).matches() ? key : newSecret();
+        String secretHash = hash(secret);
+        TrustedDevice device = devices.findBySecretHashAndUserId(secretHash, user.getId()).orElse(null);
+        if (device == null) {
+            device = devices.save(new TrustedDevice(user, secretHash, label(name, client.userAgent()), now));
+            journal.record(now, Kind.DEVICE_APPROVED, LoginThrottle.key(user.getUsername()), user.getId(), client,
+                    cut(device.getLabel() + ", entrée directe : bon mot de passe"));
+        }
+        device.seen(now);
+        if (reason != null && client.ip() != null) {
+            bans.lift(client.ip()); // her address, not a robot's for us
+        }
+        return new Adopted(device, secret);
+    }
+
     /** Ilya may be asked to let this account in (Anya's: not his own, he decides). */
     public boolean helpable(User user) {
         return user != null && !guardian(user);

@@ -81,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await loginRequest(username, password, deviceSecret(), await appName());
     void rememberInWuos(username, password); // the server took this password (in, or a device to approve)
     if (isPending(response)) return response;
+    if (response.device) rememberDevice(response.device); // trusted just now: recognised next time
     setToken(response.token);
     setUser(response.user);
     return null;

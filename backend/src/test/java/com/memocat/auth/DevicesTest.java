@@ -145,6 +145,27 @@ class DevicesTest {
     }
 
     @Test
+    void herRightPasswordTrustsANewDeviceAtOnceAndLiftsTheBanOfHerAddress() {
+        Devices.Adopted fresh = service.admit(anya, NEWCOMER, "MemoChat", null, null);
+
+        ArgumentCaptor<TrustedDevice> saved = ArgumentCaptor.forClass(TrustedDevice.class);
+        verify(devices).save(saved.capture());
+        assertThat(saved.getValue().getUser()).isSameAs(anya);
+        assertThat(saved.getValue().getSecretHash()).isEqualTo(Devices.hash(fresh.secret()));
+        verify(journal).record(NOW, Kind.DEVICE_APPROVED, "anya", 2L, NEWCOMER, "MemoChat · Android, entrée directe : bon mot de passe");
+        verify(bans, never()).lift(any());
+        verify(requests, never()).save(any()); // nothing for Ilya to decide
+
+        // Already hers, stopped at the door: no second device, the ban of her address lifted.
+        String hers = "h".repeat(43);
+        TrustedDevice known = new TrustedDevice(anya, Devices.hash(hers), "MemoChat · Android", NOW.minusSeconds(60));
+        when(devices.findBySecretHashAndUserId(Devices.hash(hers), 2L)).thenReturn(Optional.of(known));
+        assertThat(service.admit(anya, NEWCOMER, "MemoChat", hers, "adresse bannie").device()).isSameAs(known);
+        verify(devices).save(any()); // still the one above only
+        verify(bans).lift(NEWCOMER.ip());
+    }
+
+    @Test
     void aDeviceWithItsOwnKeyKeepsItAndAskingAgainReplacesTheEarlierRequest() {
         String own = "k".repeat(43);
 

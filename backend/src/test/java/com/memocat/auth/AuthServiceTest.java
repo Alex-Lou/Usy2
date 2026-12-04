@@ -117,18 +117,66 @@ class AuthServiceTest {
     }
 
     @Test
-    void stoppedAtTheDoorWithHerRightPasswordIlyaIsAsked() {
+    void stoppedAtTheDoorWithHerRightPasswordSheIsLetInAtOnce() {
         when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
         when(devices.trusts(user, DEVICE)).thenReturn(true);
         when(devices.helpable(user)).thenReturn(true);
         when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
+        when(devices.admit(user, CLIENT, "MemoChat", DEVICE, "adresse bannie")).thenReturn(new Devices.Adopted(trusted, DEVICE));
+        when(jwtService.generate("alice", 7L)).thenReturn(new JwtService.IssuedToken("t7", Instant.now()));
+
+        AuthService.LoginOutcome outcome = authService.login("alice", RIGHT, DEVICE, "MemoChat", CLIENT, "adresse bannie");
+
+        assertThat(outcome.login().token()).isEqualTo("t7");
+        verify(devices, never()).ask(any(), any(), any(), any(), any());
+        verify(throttle).succeeded(Kind.LOGIN_OK, user, CLIENT);
+        verify(throttle, never()).refuses(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
+    void stoppedAtTheDoorAfterManyMistakesIlyaDecides() {
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(devices.trusts(user, DEVICE)).thenReturn(true);
+        when(devices.helpable(user)).thenReturn(true);
+        when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
+        when(throttle.failuresInARow("alice")).thenReturn((long) LoginThrottle.FIRST_LOCK);
         when(devices.ask(user, CLIENT, "MemoChat", DEVICE, "adresse bannie")).thenReturn(asked("adresse bannie"));
 
         AuthService.LoginOutcome outcome = authService.login("alice", RIGHT, DEVICE, "MemoChat", CLIENT, "adresse bannie");
 
         assertThat(outcome.pending().reason()).isEqualTo("adresse bannie");
-        assertThat(outcome.pending().code()).as("her own device: nothing to show").isNull();
-        verify(throttle, never()).refuses(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+        verify(devices, never()).admit(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void herRightPasswordOnANewDeviceLetsHerInAndTheDeviceKeepsItsSecret() {
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
+        when(devices.helpable(user)).thenReturn(true);
+        when(devices.admit(user, CLIENT, "MemoChat", null, null)).thenReturn(new Devices.Adopted(trusted, "n".repeat(43)));
+        when(jwtService.generate("alice", 7L)).thenReturn(new JwtService.IssuedToken("t7", Instant.now()));
+
+        AuthService.LoginOutcome outcome = authService.login("alice", RIGHT, null, "MemoChat", CLIENT);
+
+        assertThat(outcome.pending()).isNull();
+        assertThat(outcome.login().token()).isEqualTo("t7");
+        assertThat(outcome.login().device()).as("kept for her next logins").isEqualTo("n".repeat(43));
+        verify(devices, never()).ask(any(), any(), any(), any());
+    }
+
+    @Test
+    void herRightPasswordOnANewDeviceAfterManyMistakesIlyaDecides() {
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
+        when(devices.helpable(user)).thenReturn(true);
+        when(throttle.failuresInARow("alice")).thenReturn((long) LoginThrottle.FIRST_LOCK);
+        when(devices.ask(user, CLIENT, "MemoChat", null)).thenReturn(asked(null));
+
+        AuthService.LoginOutcome outcome = authService.login("alice", RIGHT, null, "MemoChat", CLIENT);
+
+        assertThat(outcome.login()).isNull();
+        assertThat(outcome.pending()).isNotNull();
+        verify(devices, never()).admit(any(), any(), any(), any(), any());
     }
 
     @Test
