@@ -88,6 +88,8 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # Les mises à jour des applis (apps.DOMAIN), en lecture seule : déposées par deploy-apps.
       - /srv/apps:/srv/apps:ro
+      # Les autres sites de ce serveur (hors du dépôt, voir deploy/README.md).
+      - ./sites:/etc/caddy/sites:ro
       - caddy_data:/data
       - caddy_config:/config
 

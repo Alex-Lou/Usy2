@@ -18,6 +18,10 @@ frontend/src-tauri/gen/
 .env
 *.local
 
+# The server's other sites (VPS only, see deploy/README.md)
+deploy/sites/
+deploy/docker-compose.override.yml
+
 # Uploads (local file storage)
 data/uploads/
 backend/data/

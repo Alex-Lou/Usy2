@@ -4,7 +4,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-compose() { docker compose -f deploy/docker-compose.yml "$@"; }
+# deploy/docker-compose.override.yml, s'il existe (hors du dépôt) : ce dont les autres sites du serveur
+# ont besoin en plus (un dossier, l'accès à la machine…), voir deploy/README.md.
+compose() {
+  local files=(-f deploy/docker-compose.yml)
+  if [ -f deploy/docker-compose.override.yml ]; then files+=(-f deploy/docker-compose.override.yml); fi
+  docker compose "${files[@]}" "$@"
+}
 
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 ok() { printf '\033[32m✔ %s\033[0m\n' "$*"; }

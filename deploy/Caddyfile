@@ -26,3 +26,7 @@ apps.{$DOMAIN} {
 		hide .*
 	}
 }
+
+# Les autres sites de ce serveur : un fichier .caddy chacun dans deploy/sites/ du VPS, hors du dépôt
+# (voir deploy/README.md). Les mises à jour de MemoCat n'y touchent jamais ; aucun fichier, rien de plus.
+import /etc/caddy/sites/*.caddy

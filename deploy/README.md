@@ -253,6 +253,28 @@ Il demande un mot de passe (tape-le deux fois et note-le), puis ton nom, etc. : 
 1. Sur GitHub, va dans *Actions → Apps Android (MemoChat, MemoCat) → Run workflow* et choisis l'app. Ça prend environ 5 minutes.
 2. Sur le téléphone, ouvre la page *Releases* du dépôt et la dernière « messenger-vN » (MemoChat) ou « memocat-vN » (MemoCat). Télécharge le `.apk`, ouvre-le, puis autorise l'installation quand Android le demande. Les versions suivantes sont proposées dans l'app.
 
+## D'autres sites sur le même serveur (optionnel)
+
+Caddy peut servir d'autres sites que MemoCat. Ils vivent seulement sur le serveur, hors du dépôt : les mises à jour de MemoCat n'y touchent jamais, et ne modifie jamais `deploy/Caddyfile` à la main (la mise à jour suivante s'arrêterait).
+
+- `deploy/sites/<nom>.caddy` : le bloc Caddy du site (par exemple `exemple.fr { … }`). Caddy lit tous les `.caddy` de ce dossier.
+- `deploy/docker-compose.override.yml`, si le site a besoin de plus : un dossier à servir, ou un programme qui tourne sur la machine. Par exemple :
+  ```yaml
+  services:
+    caddy:
+      volumes:
+        - /var/www/exemple:/srv/exemple:ro      # dans le bloc : root * /srv/exemple
+      extra_hosts:
+        - host.docker.internal:host-gateway     # dans le bloc : reverse_proxy host.docker.internal:3000
+  ```
+  Les scripts (`deploy.sh`…) le prennent tout seuls. À la main, ajoute `-f deploy/docker-compose.override.yml` après `-f deploy/docker-compose.yml`, sinon Caddy repart sans.
+
+Pour vérifier avant d'appliquer, puis appliquer :
+```bash
+source deploy/scripts/common.sh && need_env && compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
+source deploy/scripts/common.sh && need_env && compose up -d caddy
+```
+
 ## Déploiement automatique (optionnel)
 
 Pour que le serveur se mette à jour seul après chaque merge sur `main` (une fois la CI verte), comme Render aujourd'hui :
@@ -275,4 +297,4 @@ Tant que `DEPLOY_HOST` n'existe pas, le workflow `Déploiement` ne fait rien.
 - **Le site ne s'ouvre pas en HTTPS** : le domaine ne pointe peut-être pas encore vers le serveur (`ping ton-domaine.fr`), ou les ports 80/443 sont fermés chez Hetzner (*Firewalls* de la console : n'en mets pas, ou ouvre 22, 80 et 443). Les journaux : `docker compose -f deploy/docker-compose.yml logs caddy`.
 - **L'app ne démarre pas** : `docker compose -f deploy/docker-compose.yml logs --tail=200 app`.
 - **Disque plein** : `./deploy/scripts/status.sh`. Copie les vieilles sauvegardes ailleurs puis supprime-les, ou agrandis le serveur (*Rescale* chez Hetzner).
-- **Plus de place pour les photos** : augmente `MEMOCAT_STORAGE_QUOTA_MB` dans `deploy/.env`, puis `docker compose -f deploy/docker-compose.yml up -d`.
+- **Plus de place pour les photos** : augmente `MEMOCAT_STORAGE_QUOTA_MB` dans `deploy/.env`, puis `docker compose -f deploy/docker-compose.yml up -d app`.
