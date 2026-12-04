@@ -118,6 +118,14 @@ public class Devices {
     public record Adopted(TrustedDevice device, String secret) {
     }
 
+    /** Someone waits to come in: the guardian's MemoChat rings like an alarm until he decides (push/PushNotifier). */
+    public record EntryAsked(long requestId, long guardianId, String title, String body, Instant expiresAt) {
+    }
+
+    /** A request was decided (or replaced): the alarm stops wherever it rings. */
+    public record EntryClosed(long requestId, long guardianId) {
+    }
+
     private final TrustedDeviceRepository devices;
     private final DeviceRequestRepository requests;
     private final UserRepository users;
@@ -320,7 +328,7 @@ public class Devices {
             }
             journal.record(now, Kind.DEVICE_REFUSED, key, request.getUser().getId(), newcomer,
                     cut("mauvais nombre touché par " + me.getDisplayName()));
-            tell(request.getUser(), null);
+            closed(request);
             return Decision.WRONG_NUMBER;
         }
         if (requests.decide(requestId, DeviceRequest.Status.APPROVED, now, me.getId()) == 0) {
@@ -335,7 +343,7 @@ public class Devices {
         journal.record(now, Kind.DEVICE_APPROVED, key, request.getUser().getId(), newcomer,
                 cut(request.getLabel() + (request.getReason() == null ? ", validé par " : ", entrée accordée par ")
                         + me.getDisplayName()));
-        tell(request.getUser(), null);
+        closed(request);
         return Decision.APPROVED;
     }
 
@@ -352,7 +360,7 @@ public class Devices {
         journal.record(now, Kind.DEVICE_REFUSED, LoginThrottle.key(request.getUser().getUsername()),
                 request.getUser().getId(), newcomer, cut("« ce n'est pas moi » (" + me.getDisplayName() + ")"));
         bans.ban(newcomer, "appareil refusé", IpBans.TRAP_BAN, 1);
-        tell(request.getUser(), null);
+        closed(request);
     }
 
     /**
@@ -385,6 +393,21 @@ public class Devices {
         journal.record(now, Kind.DEVICE_ADOPTED, LoginThrottle.key(user.getUsername()), user.getId(), client,
                 device.getLabel());
         return new Adopted(device, secret);
+    }
+
+    /** A request decided: the guardian's views refresh, and the alarm for it stops wherever it rings. */
+    private void closed(DeviceRequest request) {
+        tell(request.getUser(), null);
+        users.findFirstByOrderByIdAsc().ifPresent(g -> events.publishEvent(new EntryClosed(request.getId(), g.getId())));
+    }
+
+    /** « Anya veut entrer », « Anya n'arrive pas à entrer », « Quelqu'un veut entrer sur ton compte ». */
+    private String entryTitle(User account, DeviceRequest asked) {
+        if (guardian(account)) {
+            return "Quelqu'un veut entrer sur ton compte";
+        }
+        return account.getDisplayName() + (asked.getReason() != null && asked.getReason().startsWith(REFUSED)
+                ? " n'arrive pas à entrer" : " veut entrer");
     }
 
     /** Requests are kept 30 days (the journal keeps the story). */
@@ -429,6 +452,10 @@ public class Devices {
             return;
         }
         Runnable send = () -> messaging.convertAndSendToUser(guardian.getUsername(), QUEUE, Map.of("type", "changed"));
+        if (asked != null) {
+            events.publishEvent(new EntryAsked(asked.getId(), guardian.getId(), entryTitle(account, asked),
+                    asked.getLabel() + (asked.getReason() == null ? "" : " · " + asked.getReason()), asked.getExpiresAt()));
+        }
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override

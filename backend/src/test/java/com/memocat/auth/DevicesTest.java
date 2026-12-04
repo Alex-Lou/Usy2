@@ -82,7 +82,13 @@ class DevicesTest {
         when(users.findByUsername("anya")).thenReturn(Optional.of(anya));
         when(users.findFirstByOrderByIdAsc()).thenReturn(Optional.of(ilya));
         when(users.findAll()).thenReturn(List.of(ilya, anya));
-        when(requests.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(requests.save(any())).thenAnswer(i -> {
+            DeviceRequest saved = i.getArgument(0);
+            if (saved.getId() == null) {
+                ReflectionTestUtils.setField(saved, "id", 99L); // as the database gives one
+            }
+            return saved;
+        });
         when(devices.save(any())).thenAnswer(i -> i.getArgument(0));
     }
 
@@ -104,8 +110,12 @@ class DevicesTest {
         verify(messaging).convertAndSendToUser(eq("ilya"), eq(Devices.QUEUE), any());
         verify(messaging, never()).convertAndSendToUser(eq("anya"), any(), any());
         ArgumentCaptor<Object> notice = ArgumentCaptor.forClass(Object.class);
-        verify(events).publishEvent(notice.capture());
-        LiveEvents.Notice n = (LiveEvents.Notice) notice.getValue();
+        verify(events, org.mockito.Mockito.atLeastOnce()).publishEvent(notice.capture());
+        LiveEvents.Notice n = notice.getAllValues().stream().filter(LiveEvents.Notice.class::isInstance)
+                .map(LiveEvents.Notice.class::cast).findFirst().orElseThrow();
+        assertThat(notice.getAllValues()).as("and his MemoChat rings like an alarm")
+                .anyMatch(e -> e instanceof Devices.EntryAsked a && a.requestId() == 99L && a.guardianId() == 1L
+                        && a.title().equals("Anya veut entrer"));
         assertThat(n.recipientId()).isEqualTo(1L);
         assertThat(n.body()).contains("le compte d'Anya");
         assertThat(service.ask(ilya, NEWCOMER, null, null).approver()).as("his own: no one else").isNull();
@@ -142,8 +152,10 @@ class DevicesTest {
         assertThat(asked.reason()).isEqualTo("adresse bannie");
         verify(journal).record(NOW, Kind.HELP_ASKED, "anya", 2L, NEWCOMER, "adresse bannie · MemoChat · Android");
         ArgumentCaptor<Object> notice = ArgumentCaptor.forClass(Object.class);
-        verify(events).publishEvent(notice.capture());
-        assertThat(((LiveEvents.Notice) notice.getValue()).body())
+        verify(events, org.mockito.Mockito.atLeastOnce()).publishEvent(notice.capture());
+        assertThat(notice.getAllValues()).anyMatch(e -> e instanceof Devices.EntryAsked a && a.body().equals("MemoChat · Android · adresse bannie"));
+        assertThat(notice.getAllValues().stream().filter(LiveEvents.Notice.class::isInstance)
+                .map(LiveEvents.Notice.class::cast).findFirst().orElseThrow().body())
                 .isEqualTo("🔐 Anya veut entrer : bloquée (adresse bannie), son mot de passe est bon. Touche pour décider.");
     }
 
@@ -176,6 +188,7 @@ class DevicesTest {
 
         verify(devices, never()).save(any()); // already hers
         verify(bans).lift(NEWCOMER.ip());
+        verify(events).publishEvent(new Devices.EntryClosed(9L, 1L)); // its alarm stops wherever it rings
         verify(journal).record(NOW, Kind.DEVICE_APPROVED, "anya", 2L, NEWCOMER, "MemoChat · Android, entrée accordée par Ilya");
     }
 

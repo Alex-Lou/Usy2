@@ -154,6 +154,34 @@ class PushNotifierTest {
     }
 
     @Test
+    void someoneWaitingToComeInRingsTheGuardiansMemoChatLikeAnAlarmThenStops() {
+        AppDevice native_ = new AppDevice(sam, "token-native", AppDevice.MEMOCHAT);
+        native_.setNativeCalls(true);
+        samHas(native_, memoChat);
+        lenient().when(users.findById(2L)).thenReturn(java.util.Optional.of(sam));
+        lenient().when(fcm.sendData(any(), any(), any())).thenReturn(WebPushSender.Outcome.DELIVERED);
+        java.time.Instant until = java.time.Instant.now().plus(java.time.Duration.ofMinutes(9));
+
+        notifier.onEntryAsked(new com.memocat.auth.Devices.EntryAsked(12L, 2L, "Anya veut entrer",
+                "MemoChat · Android · adresse bannie", until));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<java.util.Map<String, String>> data = ArgumentCaptor.forClass(java.util.Map.class);
+        ArgumentCaptor<java.time.Duration> ttl = ArgumentCaptor.forClass(java.time.Duration.class);
+        verify(fcm).sendData(eq("token-native"), data.capture(), ttl.capture());
+        assertThat(data.getValue()).containsEntry("type", "entry").containsEntry("requestId", "12")
+                .containsEntry("title", "Anya veut entrer").containsEntry("until", String.valueOf(until.toEpochMilli()));
+        assertThat(ttl.getValue()).as("never longer than the request waits").isLessThanOrEqualTo(java.time.Duration.ofMinutes(9));
+        verify(fcm, never()).sendData(eq("token-chat"), any(), any()); // an older MemoChat: the notice only
+
+        notifier.onEntryClosed(new com.memocat.auth.Devices.EntryClosed(12L, 2L));
+        verify(fcm).sendData("token-native", java.util.Map.of("type", "entry-stop", "requestId", "12"), PushNotifier.ENTRY_TTL);
+
+        notifier.onEntryAsked(new com.memocat.auth.Devices.EntryAsked(13L, 2L, "x", "y", java.time.Instant.now().minusSeconds(1)));
+        verify(fcm, never()).sendData(any(), org.mockito.ArgumentMatchers.argThat(m -> "13".equals(m.get("requestId"))), any());
+    }
+
+    @Test
     void aCallThatStopsRingingStopsTheRingOnTheOtherOnesPhones() {
         AppDevice native_ = new AppDevice(sam, "token-native", AppDevice.MEMOCHAT);
         native_.setNativeCalls(true);
