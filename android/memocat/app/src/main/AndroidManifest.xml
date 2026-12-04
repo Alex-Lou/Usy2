@@ -62,8 +62,10 @@
          then asks each time before installing. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- WuOS, our launcher: updates through it (WuosPlugin; without this Android 11+ hides it). -->
+    <!-- WuOS, our launcher: updates through it (WuosPlugin); MemoChat, opened from « Messages »
+         (MemoChatPlugin). Without these, Android 11+ hides them. -->
     <queries>
         <package android:name="app.wuos" />
+        <package android:name="com.memocat.messenger" />
     </queries>
 </manifest>

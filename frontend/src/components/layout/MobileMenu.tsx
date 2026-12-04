@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { openTab } from "../../lib/refresh";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/useAuth";
+import { tapMessages } from "../../features/messages/memoChatApp";
 import { Avatar } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
 import { HomeWidgets } from "../../features/feed/HomeWidgets";
@@ -18,6 +19,7 @@ export function MobileMenu() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const items = navItems(user?.id);
 
   // Close on navigation and on Escape.
@@ -71,7 +73,8 @@ export function MobileMenu() {
             <nav className="flex flex-col gap-1">
               {items.map((it) => (
                 <NavLink
-                  onClick={openTab}
+                  // MemoChat may open instead (no navigation then): the menu closes all the same.
+                  onClick={it.to === "/messages" ? (e) => { setOpen(false); tapMessages(e, navigate); } : openTab}
                   key={it.to}
                   to={it.to}
                   end={it.end}
