@@ -121,6 +121,9 @@ class SecurityConsoleServiceTest {
         assertThat(console.toDto(event(5, now, Kind.LOCKED, "sam", null)).severity()).as("one of ours").isEqualTo("critical");
         assertThat(console.toDto(event(6, now, Kind.LOCKED, "admin", null)).severity()).as("a robot's guess").isEqualTo("warning");
         assertThat(console.toDto(event(7, now, Kind.PASSWORD_CHANGED, "lou", null)).severity()).isEqualTo("critical");
+        assertThat(console.toDto(event(7, now, Kind.PASSWORD_CHANGED, "lou", null)).door()).as("an action on our account: the token's door").isEqualTo("token");
+        assertThat(console.toDto(event(7, now, Kind.LOGOUT_ALL, "lou", null)).door()).isEqualTo("token");
+        assertThat(console.toDto(event(7, now, Kind.PASSWORD_CHANGE_FAILED, "lou", null)).door()).as("bounced off the password").isEqualTo("password");
         assertThat(console.toDto(event(8, now, Kind.LOGIN_OK, "lou", null)).severity()).isEqualTo("info");
         assertThat(console.toDto(event(9, now, Kind.LOGIN_OK, "lou", null)).account()).isEqualTo("Ilya");
     }
