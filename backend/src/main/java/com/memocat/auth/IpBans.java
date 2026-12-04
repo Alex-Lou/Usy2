@@ -19,7 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Banned addresses: refused everywhere, slowly (see Thorns). Each ban is longer than the one
- * before for the same address: a day, then a week, then a month; a trap is a week at least.
+ * before for the same address: a week, then a month, then a year; a fake credential used, a year
+ * at once (Honeytokens).
  * Never a private address (a proxy wrongly seen as the visitor must not lock everyone out), nor
  * one of ours: an address one of us logged in from within the last 30 days (a trap opened by
  * mistake from home is written down, never a week locked out). The bans in force are also kept in
@@ -29,6 +30,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class IpBans {
 
     static final Duration TRAP_BAN = Duration.ofDays(7);
+    /** The longest: a fake credential used, or the third time. */
+    static final Duration YEAR = Duration.ofDays(365);
     /** An ended ban is remembered this long, so a comeback counts as a repeat. */
     static final Duration REMEMBERED = Duration.ofDays(90);
     /** An address one of us logged in from this recently is ours: never banned. */
@@ -96,6 +99,35 @@ public class IpBans {
     }
 
     /**
+     * Someone used a fake credential (Honeytokens) {@code where}: written down, and banned a year.
+     * Already banned a year: only counted, like a try from a banned address.
+     */
+    @Transactional
+    public void honeytoken(ClientInfo client, String where) {
+        Instant now = clock.instant();
+        IpBan ban = bans.findById(client.ip()).orElse(null);
+        boolean inForce = ban != null && now.isBefore(ban.getUntil());
+        if (inForce && Duration.between(ban.getCreatedAt(), ban.getUntil()).compareTo(YEAR) >= 0) {
+            refusedOnce(client.ip());
+            return;
+        }
+        journal.record(now, Kind.HONEYTOKEN, null, null, client, where);
+        if (inForce) {
+            lift(client.ip()); // banned for less: made a year
+        }
+        ban(client, "faux identifiant (" + where + ")", YEAR, 1);
+    }
+
+    /** Reported to AbuseIPDB (guard/AbuseReports) at this moment. */
+    @Transactional
+    public void reported(String ip, Instant at) {
+        bans.findById(ip).ifPresent(b -> {
+            b.reported(at);
+            bans.save(b);
+        });
+    }
+
+    /**
      * Bans this address (unless it is already, private or ours): for {@code minimum} at least, longer
      * for a repeat offender. Written down, and said to the console.
      */
@@ -148,9 +180,9 @@ public class IpBans {
 
     static Duration forStrike(int strikes) {
         if (strikes >= 3) {
-            return Duration.ofDays(30);
+            return YEAR;
         }
-        return strikes == 2 ? Duration.ofDays(7) : Duration.ofDays(1);
+        return strikes == 2 ? Duration.ofDays(30) : Duration.ofDays(7);
     }
 
     private void load() {

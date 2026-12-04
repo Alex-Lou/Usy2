@@ -197,7 +197,7 @@ class LoginThrottleTest {
     }
 
     @Test
-    void anAddressWithTenFailuresInAnHourIsBannedADayWhateverTheNames() {
+    void anAddressWithTenFailuresInAnHourIsBannedAWeekWhateverTheNames() {
         ClientInfo bot = new ClientInfo("198.51.100.66", "curl/8");
         for (int i = 0; i < 10; i++) {
             throttle.failed(Kind.UNKNOWN_USER, "admin" + i, null, bot);
@@ -212,6 +212,8 @@ class LoginThrottleTest {
         assertThat(said).filteredOn(IpBans.Stuck.class::isInstance).hasSize(2).as("each one sinks, live");
         assertThat(journal).filteredOn(e -> e.getKind() == Kind.IP_BANNED).hasSize(1);
 
+        now = now.plus(Duration.ofDays(6));
+        assertThat(throttle.refuses("lou", bot)).isTrue();
         now = now.plus(Duration.ofDays(1));
         assertThat(throttle.refuses("lou", bot)).isFalse();
     }
@@ -254,18 +256,18 @@ class LoginThrottleTest {
     }
 
     @Test
-    void aRepeatOffenderIsBannedAWeekThenAMonth() {
+    void aRepeatOffenderIsBannedAWeekThenAMonthThenAYear() {
         ClientInfo bot = new ClientInfo("198.51.100.90", "curl/8");
         hammer(bot);
-        assertThat(banned.get("198.51.100.90").getUntil()).isEqualTo(now.minusSeconds(10).plus(Duration.ofDays(1)));
-        now = now.plus(Duration.ofDays(2));
+        assertThat(banned.get("198.51.100.90").getUntil()).isEqualTo(now.minusSeconds(10).plus(Duration.ofDays(7)));
+        now = now.plus(Duration.ofDays(8));
         hammer(bot);
         IpBan ban = banned.get("198.51.100.90");
         assertThat(ban.getStrikes()).isEqualTo(2);
-        assertThat(Duration.between(ban.getCreatedAt(), ban.getUntil())).isEqualTo(Duration.ofDays(7));
-        now = now.plus(Duration.ofDays(8));
-        hammer(bot);
         assertThat(Duration.between(ban.getCreatedAt(), ban.getUntil())).isEqualTo(Duration.ofDays(30));
+        now = now.plus(Duration.ofDays(31));
+        hammer(bot);
+        assertThat(Duration.between(ban.getCreatedAt(), ban.getUntil())).isEqualTo(Duration.ofDays(365));
         assertThat(journal).filteredOn(e -> e.getKind() == Kind.IP_BANNED)
                 .extracting(LoginEvent::getDetail).last().asString().contains("récidive n°3");
     }
@@ -279,6 +281,46 @@ class LoginThrottleTest {
                 .isEqualTo(Duration.ofDays(7));
         assertThat(journal).extracting(LoginEvent::getKind).containsExactly(Kind.TRAP, Kind.IP_BANNED);
         assertThat(journal.get(0).getDetail()).isEqualTo("/wp-login.php");
+    }
+
+    @Test
+    void ourTrustedDeviceIsNotStoppedByItsAddressBanButStillByALock() {
+        ClientInfo shared = new ClientInfo("198.51.100.94", "Phone");
+        ipBans.trap(shared, "/wp-login.php"); // a robot on the same phone network's address
+        assertThat(throttle.refuses("lou", shared)).isTrue();
+        assertThat(throttle.refuses("lou", shared, true)).as("one of our trusted devices").isFalse();
+        fail("lou", LoginThrottle.FIRST_LOCK);
+        assertThat(throttle.refuses("lou", shared, true)).as("a locked account stays locked").isTrue();
+    }
+
+    @Test
+    void aFakeCredentialIsAYearsBanEvenOverAShorterOne() {
+        ClientInfo bot = new ClientInfo("198.51.100.93", "python-requests");
+        ipBans.trap(bot, "/.env");
+        ipBans.honeytoken(bot, "connexion");
+        IpBan ban = banned.get("198.51.100.93");
+        assertThat(ipBans.isBanned("198.51.100.93")).isTrue();
+        assertThat(Duration.between(now, ban.getUntil())).isEqualTo(Duration.ofDays(365));
+        assertThat(ban.getReason()).isEqualTo("faux identifiant (connexion)");
+        assertThat(journal).extracting(LoginEvent::getKind)
+                .containsExactly(Kind.TRAP, Kind.IP_BANNED, Kind.HONEYTOKEN, Kind.IP_BANNED);
+        ipBans.reported("198.51.100.93", now);
+        assertThat(ban.getReportedAt()).isEqualTo(now);
+
+        now = now.plusSeconds(60);
+        ipBans.honeytoken(bot, "connexion");
+        assertThat(banned.get("198.51.100.93").getStrikes()).as("used again: only counted").isEqualTo(ban.getStrikes());
+        assertThat(ban.getAttempts()).isEqualTo(1);
+        assertThat(journal).filteredOn(e -> e.getKind() == Kind.HONEYTOKEN).hasSize(1);
+    }
+
+    @Test
+    void aFakeCredentialFromAnAddressOfOursIsWrittenDownNeverBanned() {
+        ClientInfo home = new ClientInfo("198.51.100.6", "Chrome");
+        throttle.succeeded(Kind.LOGIN_OK, lou(), home);
+        ipBans.honeytoken(home, "connexion");
+        assertThat(banned).isEmpty();
+        assertThat(journal).extracting(LoginEvent::getKind).contains(Kind.HONEYTOKEN);
     }
 
     @Test

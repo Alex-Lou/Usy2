@@ -33,7 +33,10 @@ export function isPending(r: LoginResponse | PendingLogin): r is PendingLogin {
   return (r as PendingLogin).pending === true;
 }
 
-/** `device`: this device's secret once trusted; `app`: MemoChat or MemoCat (none in a browser), for its name. */
+/**
+ * `device`: this device's secret once trusted; `app`: MemoChat or MemoCat (none in a browser), for its name.
+ * The secret also goes in a header: from an address a robot got banned, the server lets a trusted device through.
+ */
 export function login(
   username: string,
   password: string,
@@ -44,6 +47,7 @@ export function login(
     method: "POST",
     body: { username, password, device: device ?? undefined, app: app ?? undefined },
     auth: false,
+    headers: device ? { "X-Memocat-Device": device } : undefined,
   });
 }
 

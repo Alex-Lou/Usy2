@@ -37,6 +37,10 @@ public class IpBan {
     @Column(nullable = false)
     private int strikes = 1;
 
+    /** When it was last reported to AbuseIPDB (guard/AbuseReports), null if never. */
+    @Column(name = "reported_at")
+    private Instant reportedAt;
+
     protected IpBan() {
         // for JPA
     }
@@ -75,6 +79,14 @@ public class IpBan {
 
     public int getStrikes() {
         return strikes;
+    }
+
+    public Instant getReportedAt() {
+        return reportedAt;
+    }
+
+    public void reported(Instant at) {
+        this.reportedAt = at;
     }
 
     public void refusedOnce() {

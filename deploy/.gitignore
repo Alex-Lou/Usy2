@@ -1,3 +1,5 @@
 # Secrets et sauvegardes : restent sur le serveur, jamais dans git.
 .env
 backups/
+# Les bans des robots écrits par l'app pour le pare-feu (deploy/scripts/firewall-sync.sh).
+guard/

@@ -67,6 +67,9 @@ class AuthServiceTest {
     @Mock
     private Devices devices;
 
+    @Mock
+    private Honeytokens honeytokens;
+
     @InjectMocks
     private AuthService authService;
 
@@ -124,6 +127,17 @@ class AuthServiceTest {
     }
 
     @Test
+    void aFakeCredentialFromATrapIsAYearsBanAndNeverChecked() {
+        when(honeytokens.isBait("bait-password-from-env-file")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.login("admin", "bait-password-from-env-file", null, null, CLIENT))
+                .isInstanceOf(BadCredentialsException.class);
+        verify(ipBans).honeytoken(CLIENT, "connexion");
+        verifyNoInteractions(userRepository, jwtService, throttle);
+        verify(passwordEncoder, never()).matches(any(), any());
+    }
+
+    @Test
     void loginFailsForWrongPasswordAndIsWrittenDown() {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(WRONG, STORED)).thenReturn(false);
@@ -161,7 +175,7 @@ class AuthServiceTest {
 
     @Test
     void aRefusedTryNeverReachesThePassword() {
-        when(throttle.refuses("alice", CLIENT)).thenReturn(true);
+        when(throttle.refuses("alice", CLIENT, true)).thenReturn(true);
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
         when(devices.trusts(user, DEVICE)).thenReturn(true);
 
@@ -174,7 +188,7 @@ class AuthServiceTest {
 
     @Test
     void onADeviceItDoesNotTrustTheRefusalComesWithTheTrapSameMessage() {
-        when(throttle.refuses("alice", CLIENT)).thenReturn(true);
+        when(throttle.refuses("alice", CLIENT, false)).thenReturn(true);
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
         when(devices.trusts(user, null)).thenReturn(false);
 

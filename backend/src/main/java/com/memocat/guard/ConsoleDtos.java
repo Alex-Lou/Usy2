@@ -17,8 +17,9 @@ public final class ConsoleDtos {
     public record EventPage(List<EventDto> items, Long nextBefore) {
     }
 
+    /** {@code reportedAt}: when it was last reported to AbuseIPDB, null if never. */
     public record BanDto(String ip, Instant bannedAt, Instant until, String reason, int failures, int attempts,
-                         int strikes, boolean active) {
+                         int strikes, boolean active, Instant reportedAt) {
     }
 
     public record Last24h(long success, long refused, long blocked) {
@@ -34,9 +35,13 @@ public final class ConsoleDtos {
                            Now now, List<Gate> gates) {
     }
 
-    /** Where they stopped in the maze over a period (1h, 24h, 7d): one count per door. */
+    /**
+     * Where they stopped in the maze over a period (1h, 24h, 7d): one count per door; then what the
+     * thorns cost them: fake pages served ({@code maze}), seconds held ({@code drip}), both counted
+     * since the server started, and fake credentials used ({@code honeytoken}).
+     */
     public record Stops(String period, Instant since, long trap, long sentinel, long quicksand, long lock, long password,
-                        long inside) {
+                        long inside, long maze, long drip, long honeytoken) {
     }
 
     /** One live message: type event | ban | unban | stuck. */

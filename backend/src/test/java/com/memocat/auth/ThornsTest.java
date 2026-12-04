@@ -1,11 +1,14 @@
 package com.memocat.auth;
 
+import com.memocat.repository.TrustedDeviceRepository;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,7 +24,11 @@ class ThornsTest {
     private final IpBans bans = mock(IpBans.class);
     private final BadAddresses bad = mock(BadAddresses.class);
     private final com.memocat.security.TokenGate tokens = mock(com.memocat.security.TokenGate.class);
-    private final Thorns thorns = new Thorns(bans, bad, tokens, Duration.ofMillis(50));
+    private final Honeytokens honey = new Honeytokens("a-test-secret-that-is-long-enough-1234");
+    private final ThornStats stats = new ThornStats();
+    private final TrustedDeviceRepository trusted = mock(TrustedDeviceRepository.class);
+    private final Thorns thorns = new Thorns(bans, bad, tokens, honey, stats, trusted,
+            Duration.ofMillis(10), Duration.ofMillis(50));
     private final FilterChain chain = mock(FilterChain.class);
 
     private static MockHttpServletRequest request(String path, String ip) {
@@ -32,10 +39,17 @@ class ThornsTest {
         return r;
     }
 
+    /** The value of {@code name=} in the fake .env. */
+    private String fromEnv(String name) {
+        return honey.fileFor("/.env").lines().filter(l -> l.startsWith(name + "=")).findFirst().orElseThrow()
+                .substring(name.length() + 1);
+    }
+
     @Test
     void doorsOnlyRobotsTry() {
-        for (String trap : new String[] {"/wp-login.php", "/wp-admin/", "/.env", "/.git/config", "/admin", "/ADMIN/x",
-                "/phpmyadmin/index.php", "/index.php", "/x/y.asp", "/backup.sql", "/actuator/health", "/cgi-bin/luci"}) {
+        for (String trap : new String[] {"/wp-login.php", "/wp-admin/", "/.env", "/.env.local", "/.env.production",
+                "/.aws/credentials", "/.git/config", "/admin", "/ADMIN/x", "/phpmyadmin/index.php", "/index.php",
+                "/x/y.asp", "/backup.sql", "/actuator/health", "/cgi-bin/luci", "/config.php"}) {
             assertThat(Thorns.isTrap(trap)).as(trap).isTrue();
         }
     }
@@ -44,13 +58,13 @@ class ThornsTest {
     void neverOneOfOurs() {
         for (String ours : new String[] {"/", "/messages", "/api/auth/login", "/api/security/bans/198.51.100.7",
                 "/assets/index-abc123.js", "/profile/moi", "/sw.js", "/manifest.webmanifest", "/icons/icon-192.png",
-                "/.well-known/assetlinks.json", "/ws", "/jeux/sudoku", "/administration", "", null}) {
+                "/.well-known/assetlinks.json", "/ws", "/jeux/sudoku", "/administration", "/environment", "", null}) {
             assertThat(Thorns.isTrap(ours)).as(String.valueOf(ours)).isFalse();
         }
     }
 
     @Test
-    void aTrapIsWrittenDownThenAnsweredSlowly() throws Exception {
+    void aTrapIsWrittenDownThenLeadsIntoTheMazeSlowly() throws Exception {
         MockHttpServletRequest request = request("/wp-login.php", "198.51.100.66");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -59,8 +73,45 @@ class ThornsTest {
         verify(bans).trap(any(ClientInfo.class), eq("/wp-login.php"));
         verify(chain, never()).doFilter(any(), any());
         assertThat(request.isAsyncStarted()).as("still waiting").isTrue();
+        assertThat(response.getStatus()).as("a page that seems real").isEqualTo(200);
         Thread.sleep(300);
-        assertThat(response.getStatus()).isEqualTo(404);
+        assertThat(response.getContentAsString()).contains("Index of /wp-login.php").contains("<a href=\"/");
+        assertThat(stats.since(Instant.now().minusSeconds(60)).pages()).isEqualTo(1);
+    }
+
+    @Test
+    void aFakeEnvFileHoldsFakeCredentials() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        thorns.doFilter(request("/.env", "198.51.100.66"), response, chain);
+
+        Thread.sleep(300);
+        assertThat(response.getContentAsString()).contains("DB_PASSWORD=").contains("AWS_SECRET_ACCESS_KEY=");
+        assertThat(honey.isBait(fromEnv("DB_PASSWORD"))).isTrue();
+        assertThat(honey.isBait(fromEnv("AWS_ACCESS_KEY_ID"))).isTrue();
+    }
+
+    @Test
+    void aBannedAddressWanderingInTheMazeIsCountedNotBannedAgain() throws Exception {
+        when(bans.isBanned("198.51.100.66")).thenReturn(true);
+
+        thorns.doFilter(request("/wp-admin/setup.php", "198.51.100.66"), new MockHttpServletResponse(), chain);
+
+        verify(bans).refusedOnce("198.51.100.66");
+        verify(bans, never()).trap(any(), any());
+    }
+
+    @Test
+    void aFakeCredentialInTheAuthorizationHeaderIsAYearsBan() throws Exception {
+        MockHttpServletRequest request = request("/api/messages", "198.51.100.70");
+        request.addHeader("Authorization", "Bearer " + fromEnv("AWS_SECRET_ACCESS_KEY"));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        thorns.doFilter(request, response, chain);
+
+        verify(bans).honeytoken(any(ClientInfo.class), eq("en-tête Authorization"));
+        verify(chain, never()).doFilter(any(), any());
+        assertThat(response.getStatus()).isEqualTo(403);
     }
 
     @Test
@@ -73,8 +124,51 @@ class ThornsTest {
 
         verify(bans).refusedOnce("198.51.100.66");
         verify(chain, never()).doFilter(any(), any());
-        Thread.sleep(300);
+        assertThat(request.isAsyncStarted()).as("drop by drop").isTrue();
         assertThat(response.getStatus()).isEqualTo(403);
+        Thread.sleep(300);
+        assertThat(response.getContentAsString()).contains("403 Forbidden");
+    }
+
+    @Test
+    void ourTrustedDeviceAlwaysPassesEvenFromABannedAddress() throws Exception {
+        when(bans.isBanned("198.51.100.66")).thenReturn(true);
+        String secret = "a-trusted-device-secret-0123456789abcdef";
+        when(trusted.existsBySecretHash(Devices.hash(secret))).thenReturn(true);
+        MockHttpServletRequest request = request("/api/auth/login", "198.51.100.66");
+        request.addHeader(Thorns.DEVICE_HEADER, secret);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        thorns.doFilter(request, response, chain);
+
+        verify(chain).doFilter(request, response);
+        verify(bans, never()).refusedOnce(anyString());
+    }
+
+    @Test
+    void anUnknownDeviceKeyFromABannedAddressIsRefused() throws Exception {
+        when(bans.isBanned("198.51.100.66")).thenReturn(true);
+        MockHttpServletRequest request = request("/api/auth/login", "198.51.100.66");
+        request.addHeader(Thorns.DEVICE_HEADER, "not-one-of-ours-0123456789abcdef-xyz");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        thorns.doFilter(request, response, chain);
+
+        verify(chain, never()).doFilter(any(), any());
+        verify(bans).refusedOnce("198.51.100.66");
+    }
+
+    @Test
+    void ourAppsLoggedInAlwaysPassEvenFromABannedAddress() throws Exception {
+        when(bans.isBanned("198.51.100.66")).thenReturn(true);
+        when(tokens.authenticate("good")).thenReturn(Optional.of("sam"));
+        MockHttpServletRequest request = request("/api/messages", "198.51.100.66");
+        request.addHeader("Authorization", "Bearer good");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        thorns.doFilter(request, response, chain);
+
+        verify(chain).doFilter(request, response);
     }
 
     @Test
@@ -86,21 +180,21 @@ class ThornsTest {
 
         verify(chain).doFilter(request, response);
         verify(bans, never()).trap(any(), any());
+        verify(bans, never()).honeytoken(any(), any());
     }
 
     @Test
     void anAddressOnTheWorldsBlocklistsIsBannedAtItsFirstTry() throws Exception {
         when(bad.contains("198.51.100.99")).thenReturn(true);
         when(bans.ban(any(ClientInfo.class), eq("liste noire mondiale"), eq(Duration.ofDays(1)), eq(1)))
-                .thenReturn(new com.memocat.domain.IpBan("198.51.100.99", java.time.Instant.now(),
-                        java.time.Instant.now().plus(Duration.ofDays(1)), 1, "liste noire mondiale"));
+                .thenReturn(new com.memocat.domain.IpBan("198.51.100.99", Instant.now(),
+                        Instant.now().plus(Duration.ofDays(7)), 1, "liste noire mondiale"));
         MockHttpServletRequest request = request("/", "198.51.100.99");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         thorns.doFilter(request, response, chain);
 
         verify(chain, never()).doFilter(any(), any());
-        Thread.sleep(300);
         assertThat(response.getStatus()).isEqualTo(403);
     }
 
@@ -118,7 +212,7 @@ class ThornsTest {
     @Test
     void ourAppsWithAValidTokenAreNeverTurnedAwayByAList() throws Exception {
         when(bad.contains("198.51.100.97")).thenReturn(true);
-        when(tokens.authenticate("good")).thenReturn(java.util.Optional.of("sam"));
+        when(tokens.authenticate("good")).thenReturn(Optional.of("sam"));
         MockHttpServletRequest request = request("/api/messages", "198.51.100.97");
         request.addHeader("Authorization", "Bearer good");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -158,10 +252,10 @@ class ThornsTest {
     }
 
     @Test
-    void tooManyWaitingAlreadyAnswersAtOnce() throws Exception {
-        Thorns slow = new Thorns(bans, bad, tokens, Duration.ofSeconds(5));
+    void tooManyHeldAlreadyAnswersAtOnce() throws Exception {
+        Thorns slow = new Thorns(bans, bad, tokens, honey, stats, trusted, Duration.ofSeconds(5), Duration.ofMinutes(3));
         when(bans.isBanned("198.51.100.66")).thenReturn(true);
-        for (int i = 0; i < Thorns.MAX_STUCK; i++) {
+        for (int i = 0; i < Thorns.MAX_HELD; i++) {
             slow.doFilter(request("/x", "198.51.100.66"), new MockHttpServletResponse(), chain);
         }
         MockHttpServletRequest last = request("/x", "198.51.100.66");
@@ -171,5 +265,12 @@ class ThornsTest {
 
         assertThat(last.isAsyncStarted()).isFalse();
         assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(response.getContentAsString()).contains("403 Forbidden");
+    }
+
+    @Test
+    void aShortBodyIsPaddedToLastTheWholeDrip() {
+        assertThat(Thorns.padded("ab".getBytes(), 5)).containsExactly('\n', '\n', '\n', 'a', 'b');
+        assertThat(Thorns.padded("abcdef".getBytes(), 5)).containsExactly('a', 'b', 'c', 'd', 'e', 'f');
     }
 }

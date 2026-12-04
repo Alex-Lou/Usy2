@@ -3,6 +3,7 @@ package com.memocat.guard;
 import com.memocat.auth.BadAddresses;
 import com.memocat.auth.IpBans;
 import com.memocat.auth.LoginThrottle;
+import com.memocat.auth.ThornStats;
 import com.memocat.domain.IpBan;
 import com.memocat.domain.LoginEvent;
 import com.memocat.domain.LoginEvent.Kind;
@@ -55,7 +56,8 @@ public class SecurityConsoleService {
     static final Set<Kind> SUCCESS = EnumSet.of(Kind.LOGIN_OK, Kind.PASSWORD_CHANGED, Kind.LOGOUT_ALL,
             Kind.DEVICE_APPROVED, Kind.DEVICE_REMOVED, Kind.DEVICE_ADOPTED);
     static final Set<Kind> REFUSED = EnumSet.of(Kind.LOGIN_FAILED, Kind.UNKNOWN_USER, Kind.PASSWORD_CHANGE_FAILED);
-    static final Set<Kind> BLOCKED = EnumSet.of(Kind.LOCKED, Kind.IP_BANNED, Kind.TRAP, Kind.DEVICE_REFUSED);
+    static final Set<Kind> BLOCKED = EnumSet.of(Kind.LOCKED, Kind.IP_BANNED, Kind.TRAP, Kind.DEVICE_REFUSED,
+            Kind.HONEYTOKEN);
     /** Done to one of our accounts: was it us? (A new device with the right password, its yes or no, one removed.) */
     static final Set<Kind> ACCOUNT_CHANGES = EnumSet.of(Kind.PASSWORD_CHANGED, Kind.LOGOUT_ALL,
             Kind.DEVICE_PENDING, Kind.DEVICE_APPROVED, Kind.DEVICE_REFUSED, Kind.DEVICE_REMOVED);
@@ -71,18 +73,20 @@ public class SecurityConsoleService {
     private final BadAddresses bad;
     private final TrustedDeviceRepository trusted;
     private final DeviceRequestRepository requests;
+    private final ThornStats thorns;
     private final Clock clock;
 
     @Autowired
     public SecurityConsoleService(LoginEventRepository events, IpBanRepository bans, IpBans ipBans,
                                   LoginThrottle throttle, UserRepository users, BadAddresses bad,
-                                  TrustedDeviceRepository trusted, DeviceRequestRepository requests) {
-        this(events, bans, ipBans, throttle, users, bad, trusted, requests, Clock.systemUTC());
+                                  TrustedDeviceRepository trusted, DeviceRequestRepository requests,
+                                  ThornStats thorns) {
+        this(events, bans, ipBans, throttle, users, bad, trusted, requests, thorns, Clock.systemUTC());
     }
 
     SecurityConsoleService(LoginEventRepository events, IpBanRepository bans, IpBans ipBans, LoginThrottle throttle,
                            UserRepository users, BadAddresses bad, TrustedDeviceRepository trusted,
-                           DeviceRequestRepository requests, Clock clock) {
+                           DeviceRequestRepository requests, ThornStats thorns, Clock clock) {
         this.events = events;
         this.bans = bans;
         this.ipBans = ipBans;
@@ -91,6 +95,7 @@ public class SecurityConsoleService {
         this.bad = bad;
         this.trusted = trusted;
         this.requests = requests;
+        this.thorns = thorns;
         this.clock = clock;
     }
 
@@ -136,13 +141,15 @@ public class SecurityConsoleService {
         List<Gate> gates = List.of(
                 new Gate("tunnel", "Tunnel chiffré", "HTTPS forcé (TLS 1.3, HSTS 1 an) : rien ne circule en clair.",
                         "on", "actif"),
-                new Gate("trap", "Pièges", "Fausses portes que seuls les robots essaient (/wp-admin, /.env…) et "
-                        + "comptes-leurres (« admin », « root »…) : y toucher, c'est être banni 7 jours.", "on",
+                new Gate("trap", "Pièges", "Fausses portes que seuls les robots essaient (/wp-admin, /.env…), qui "
+                        + "mènent à un labyrinthe sans fin, et comptes-leurres (« admin », « root »…) : y toucher, c'est "
+                        + "être banni 7 jours. Les faux identifiants qu'on y trouve : banni 1 an.", "on",
                         month.getOrDefault(Kind.TRAP, 0L) + " déclenché" + plural(month.getOrDefault(Kind.TRAP, 0L))
                                 + " (30 j)"),
                 new Gate("sentinel", "Sentinelle d'adresses", "Listes noires mondiales (botnets, Spamhaus, abuse.ch) "
-                        + "mises à jour chaque jour, ou 10 échecs en 1 h : bannie 1 jour, puis 7, puis 30 ; chacune de ses "
-                        + "demandes attend 20 s pour rien. Plus de 60 appels sans jeton par minute : freinée.",
+                        + "mises à jour chaque jour, ou 10 échecs en 1 h : bannie 7 jours, puis 30, puis 1 an ; chacune de "
+                        + "ses demandes s'enlise jusqu'à 3 min pour rien. Nos appareils de confiance passent toujours. "
+                        + "Plus de 60 appels sans jeton par minute : freinée.",
                         bannedIps > 0 ? "warn" : "on", bannedIps + " bannie" + plural(bannedIps)
                         + (bad.size() > 0 ? " · " + bad.size() + " plages sur liste noire" : "")),
                 new Gate("lock", "Verrou qui s'aggrave", "5 échecs : 15 min · 10 : 1 h · 15 et plus : 24 h. "
@@ -204,9 +211,10 @@ public class SecurityConsoleService {
         }
         Instant since = clock.instant().minus(length);
         Map<Kind, Long> c = counts(since);
+        ThornStats.Totals cost = thorns.since(since);
         return new Stops(p, since, c.getOrDefault(Kind.TRAP, 0L), c.getOrDefault(Kind.IP_BANNED, 0L),
                 bans.attemptsSince(since), c.getOrDefault(Kind.LOCKED, 0L), sum(c, REFUSED),
-                c.getOrDefault(Kind.LOGIN_OK, 0L));
+                c.getOrDefault(Kind.LOGIN_OK, 0L), cost.pages(), cost.heldSeconds(), c.getOrDefault(Kind.HONEYTOKEN, 0L));
     }
 
     /** The journal since then, oldest first (the daily report): 500 lines at most. */
@@ -244,7 +252,7 @@ public class SecurityConsoleService {
 
     private static BanDto toDto(IpBan b, Instant now) {
         return new BanDto(b.getIp(), b.getCreatedAt(), b.getUntil(), b.getReason(), b.getFailures(), b.getAttempts(),
-                b.getStrikes(), now.isBefore(b.getUntil()));
+                b.getStrikes(), now.isBefore(b.getUntil()), b.getReportedAt());
     }
 
     static String severity(Kind kind, boolean ourAccount) {
@@ -267,8 +275,9 @@ public class SecurityConsoleService {
         }
         return switch (e.getKind()) {
             case LOCKED -> "lock";
-            case TRAP -> "trap";
-            case IP_BANNED -> e.getDetail() != null && e.getDetail().startsWith("piège") ? "trap" : "sentinel";
+            case TRAP, HONEYTOKEN -> "trap";
+            case IP_BANNED -> e.getDetail() != null
+                    && (e.getDetail().startsWith("piège") || e.getDetail().startsWith("faux identifiant")) ? "trap" : "sentinel";
             // An action on one of our accounts (« c'était vous ? »), at the token's door (docs/console-securite.md § 7).
             case LOGOUT_ALL, PASSWORD_CHANGED -> "token";
             default -> "password";

@@ -38,6 +38,8 @@ interface RequestOptions {
   method?: string;
   body?: unknown;
   auth?: boolean;
+  /** Extra headers (e.g. the trusted device's key when logging in). */
+  headers?: Record<string, string>;
 }
 
 export async function apiRequest<T>(
@@ -46,7 +48,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const { method = "GET", body, auth = true } = options;
 
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...options.headers };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
