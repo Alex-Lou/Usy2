@@ -4,9 +4,10 @@ import { isCapacitorApp } from "../../lib/native";
 import { openTab } from "../../lib/refresh";
 
 /**
- * « Messages » in MemoCat's menus: in the MemoCat app, the MemoChat app itself when it is on the
- * phone (android/memocat MemoChatPlugin); else, as before, the messages page. On the website, in
- * MemoChat, or in an older MemoCat app (no module), always the page.
+ * « Messages » in MemoCat's menus, and a notification that leads to the messages: in the MemoCat
+ * app, the MemoChat app itself when it is on the phone (android/memocat MemoChatPlugin); else, as
+ * before, the messages page. On the website, in MemoChat, or in an older MemoCat app (no module),
+ * always the page.
  */
 
 interface MemoChatPlugin {
@@ -32,6 +33,25 @@ async function openMemoChatApp(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** A page of the messages (/messages…, or /chat… which leads there): MemoChat shows them itself. */
+function isMessagesPage(url: string): boolean {
+  return /^\/(?:messages|chat)(?:[/?#]|$)/.test(url);
+}
+
+/**
+ * A notification opening `url` (the phone's, the bell's, the banner's): a page of the messages, in
+ * an app, opens MemoChat first; anything else, or MemoChat not there, `go()` as before.
+ */
+export function openNotification(url: string, go: () => void): void {
+  if (!isCapacitorApp() || !isMessagesPage(url)) {
+    go();
+    return;
+  }
+  void openMemoChatApp().then((opened) => {
+    if (!opened) go();
+  });
 }
 
 /** A tap on « Messages » (a NavLink to /messages): on the website the link as before, in an app MemoChat first. */

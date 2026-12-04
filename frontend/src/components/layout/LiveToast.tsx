@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { openNotification } from "../../features/messages/memoChatApp";
 import type { NotificationEntry } from "../../features/notifications/api";
 import { onToast } from "../../features/notifications/liveToast";
 import { NotifFace } from "../../features/notifications/NotifFace";
@@ -33,7 +34,7 @@ export function LiveToast() {
           type="button"
           onClick={() => {
             setShown(null);
-            if (/^\/(?!\/)/.test(shown.url)) navigate(shown.url); // in-app pages only
+            if (/^\/(?!\/)/.test(shown.url)) openNotification(shown.url, () => navigate(shown.url)); // in-app pages only (the messages: MemoChat first)
           }}
           className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 text-left press"
         >
