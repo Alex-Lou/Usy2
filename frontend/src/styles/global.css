@@ -17,6 +17,7 @@
 @import "./app-colors.css";
 @import "./style.css";
 @import "./neon.css";
+@import "./entry.css";
 
 @tailwind base;
 @tailwind components;

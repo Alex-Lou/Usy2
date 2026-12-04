@@ -32,12 +32,8 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Base64;
-import java.util.Collections;
 import java.util.HexFormat;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,9 +42,9 @@ import java.util.stream.Collectors;
 
 /**
  * Trusted devices: on a device it does not know, the right password is not enough any more.
- * The new device shows a number; on a trusted device of the guardian (account n°1, Ilya: he alone
- * manages devices, for both accounts), the right number among three must be touched. A wrong number
- * refuses; « Ce n'est pas moi » refuses and bans the address for 7 days. Every step goes in the
+ * The new device waits; on a trusted device of the guardian (account n°1, Ilya: he alone manages
+ * devices, for both accounts), « Laisser entrer » lets it in, whenever he wants, with no number to
+ * read or touch; « Refuser » refuses and bans the address for 7 days. Every step goes in the
  * security journal (and the alert mail). A device holds a random key, its own (WuOS) or one given
  * here at its first request (the apps), kept for good; only its SHA-256 is stored, once per account.
  * Removing a device ends its tokens and its notifications at once.
@@ -78,8 +74,8 @@ public class Devices {
 
     /**
      * A request made: what the device shows and keeps; {@code approver}: who must say yes (null: the
-     * guardian himself). {@code code}: the number to show, null when Ilya only has to say yes (one of
-     * her devices, stopped for {@code reason}).
+     * guardian himself). {@code code}: the number to show, only when she got it wrong many times (he
+     * may ask her for it; his yes never depends on it), else null.
      */
     public record Asked(String secret, Integer code, Instant expiresAt, String approver, String reason) {
     }
@@ -92,23 +88,22 @@ public class Devices {
         static final String EXPIRED = "expired";
     }
 
-    public enum Decision {
-        APPROVED, WRONG_NUMBER
-    }
-
     public record DeviceView(long id, String account, boolean mine, String label, Instant createdAt,
                              Instant lastSeenAt, boolean current) {
     }
 
     /**
      * {@code reason}: null for a new device, else why she is stopped (« adresse bannie »…);
-     * {@code needsCode}: the right number among {@code choices} must be touched (a device not hers yet),
-     * else only yes or no; {@code passwordOk}: the password typed was the right one; {@code location}:
-     * where the address is (« Marbella, Espagne »), or null.
+     * {@code newDevice}: the device asking is not one of the account's yet; {@code passwordOk}: the
+     * password typed was the right one; {@code location}: where the address is (« Marbella, Espagne »),
+     * or null; {@code check}: the number her screen shows, only when she got it wrong many times (to
+     * check it is her, if he wants), else null. {@code choices} (always empty) and {@code needsCode}
+     * (always false): no number to pick any more, only yes or no; kept for the app screens of before,
+     * which then show the two buttons.
      */
     public record RequestView(long id, String account, boolean mine, String label, String ip, Instant createdAt,
                               Instant expiresAt, List<Integer> choices, String reason, boolean needsCode,
-                              boolean passwordOk, String location) {
+                              boolean passwordOk, String location, boolean newDevice, Integer check) {
     }
 
     /** {@code manager}: the guardian, who alone sees and manages devices (empty lists for anyone else). */
@@ -136,18 +131,20 @@ public class Devices {
     private final SimpMessagingTemplate messaging;
     private final ApplicationEventPublisher events;
     private final GeoIp geo;
+    private final LoginThrottle throttle;
     private final Clock clock;
 
     @Autowired
     public Devices(TrustedDeviceRepository devices, DeviceRequestRepository requests, UserRepository users,
                    SecurityJournal journal, IpBans bans, TokenGate tokens, LiveSockets sockets,
-                   SimpMessagingTemplate messaging, ApplicationEventPublisher events, GeoIp geo) {
-        this(devices, requests, users, journal, bans, tokens, sockets, messaging, events, geo, Clock.systemUTC());
+                   SimpMessagingTemplate messaging, ApplicationEventPublisher events, GeoIp geo, LoginThrottle throttle) {
+        this(devices, requests, users, journal, bans, tokens, sockets, messaging, events, geo, throttle, Clock.systemUTC());
     }
 
     Devices(TrustedDeviceRepository devices, DeviceRequestRepository requests, UserRepository users,
             SecurityJournal journal, IpBans bans, TokenGate tokens, LiveSockets sockets,
-            SimpMessagingTemplate messaging, ApplicationEventPublisher events, GeoIp geo, Clock clock) {
+            SimpMessagingTemplate messaging, ApplicationEventPublisher events, GeoIp geo, LoginThrottle throttle,
+            Clock clock) {
         this.devices = devices;
         this.requests = requests;
         this.users = users;
@@ -158,6 +155,7 @@ public class Devices {
         this.messaging = messaging;
         this.events = events;
         this.geo = geo;
+        this.throttle = throttle;
         this.clock = clock;
     }
 
@@ -193,9 +191,8 @@ public class Devices {
     /**
      * As above; {@code reason}: Anya stopped for a reason (an address banned by a robot, a locked
      * account, a password refused twice from her own device): Ilya is asked whether to let her in.
-     * From one of her devices, no number (it is already hers): only yes or no; from a device not hers
-     * yet, the number as for any new device. The same device asking again while its request waits
-     * gets the same one, told once.
+     * Whatever the device, only yes or no. The same device asking again while its request waits gets
+     * the same one, told once.
      */
     @Transactional
     public Asked ask(User user, ClientInfo client, String name, String key, String reason) {
@@ -213,12 +210,13 @@ public class Devices {
                 >= MAX_WAITING) {
             throw new TooSoonException(TOO_MANY);
         }
-        boolean hers = devices.findBySecretHashAndUserId(secretHash, user.getId()).isPresent();
-        int code = hers ? 0 : 10 + RANDOM.nextInt(90);
         String label = label(name, client.userAgent());
         String why = reason == null ? null : (reason.length() <= 80 ? reason : reason.substring(0, 80));
+        // Wrong many times (as many as it takes to lock, LoginThrottle): a number too, on both screens,
+        // for him to check it is her if he wants. Never one to pick: his yes never depends on it.
+        int code = throttle.failuresInARow(user.getUsername()) >= LoginThrottle.FIRST_LOCK ? 10 + RANDOM.nextInt(90) : 0;
         DeviceRequest request = requests.save(new DeviceRequest(user, secretHash, label, client.ip(),
-                client.userAgent(), code, hers ? "" : choices(code), now, now.plus(WAIT), why));
+                client.userAgent(), code, "", now, now.plus(WAIT), why));
         journal.record(now, why == null ? Kind.DEVICE_PENDING : Kind.HELP_ASKED, LoginThrottle.key(user.getUsername()),
                 user.getId(), client, why == null ? label : cut(why + " · " + label));
         tell(user, request);
@@ -227,8 +225,12 @@ public class Devices {
 
     private Asked asked(DeviceRequest request, String secret, User user) {
         String approver = guardian(user) ? null : APPROVER;
-        return new Asked(secret, request.needsCode() ? request.getCode() : null, request.getExpiresAt(), approver,
-                request.getReason());
+        return new Asked(secret, check(request), request.getExpiresAt(), approver, request.getReason());
+    }
+
+    /** The number shown on both screens, when she got it wrong many times; null otherwise. */
+    private static Integer check(DeviceRequest request) {
+        return request.getCode() > 0 ? request.getCode() : null;
     }
 
     /** Ilya may be asked to let this account in (Anya's: not his own, he decides). */
@@ -302,35 +304,27 @@ public class Devices {
                     GeoIp.Place place = geo.locate(r.getIp());
                     return new RequestView(r.getId(), account.getDisplayName(), account.getId().equals(me.getId()),
                             r.getLabel(), r.getIp(), r.getCreatedAt(), r.getExpiresAt(),
-                            r.needsCode() ? numbers(r.getChoices()) : List.of(), r.getReason(), r.needsCode(),
+                            List.of(), r.getReason(), false,
                             r.getReason() == null || !r.getReason().startsWith(REFUSED),
-                            place == null ? null : place.label());
+                            place == null ? null : place.label(),
+                            devices.findBySecretHashAndUserId(r.getSecretHash(), r.getUser().getId()).isEmpty(),
+                            check(r));
                 })
                 .toList();
         return new View(true, all, waiting);
     }
 
     /**
-     * The number touched (by the guardian): the right one lets the device in, a wrong one refuses it.
-     * For one of her devices stopped for a reason, no number: his yes lets her in, and lifts the ban
-     * of her address if there was one.
+     * « Laisser entrer » (the guardian, whenever he wants, no number): the device is trusted and let
+     * in; for her stopped for a reason, the ban of her address is lifted too, if there was one.
      */
     @Transactional
-    public Decision approve(String username, long requestId, Integer code) {
+    public void approve(String username, long requestId) {
         User me = requireGuardian(username);
         DeviceRequest request = decidable(me, requestId);
         Instant now = clock.instant();
         ClientInfo newcomer = new ClientInfo(request.getIp(), request.getUserAgent());
         String key = LoginThrottle.key(request.getUser().getUsername());
-        if (request.needsCode() && (code == null || code != request.getCode())) {
-            if (requests.decide(requestId, DeviceRequest.Status.REFUSED, now, me.getId()) == 0) {
-                throw new ContentValidationException(NOT_WAITING);
-            }
-            journal.record(now, Kind.DEVICE_REFUSED, key, request.getUser().getId(), newcomer,
-                    cut("mauvais nombre touché par " + me.getDisplayName()));
-            closed(request);
-            return Decision.WRONG_NUMBER;
-        }
         if (requests.decide(requestId, DeviceRequest.Status.APPROVED, now, me.getId()) == 0) {
             throw new ContentValidationException(NOT_WAITING);
         }
@@ -344,10 +338,9 @@ public class Devices {
                 cut(request.getLabel() + (request.getReason() == null ? ", validé par " : ", entrée accordée par ")
                         + me.getDisplayName()));
         closed(request);
-        return Decision.APPROVED;
     }
 
-    /** « Ce n'est pas moi » : refused, and its address banned for 7 days. */
+    /** « Refuser » : refused, and its address banned for 7 days (her own devices still pass, auth/Thorns). */
     @Transactional
     public void refuse(String username, long requestId) {
         User me = requireGuardian(username);
@@ -470,9 +463,9 @@ public class Devices {
             String reason = asked.getReason();
             String body = reason == null
                     ? (guardian.getId().equals(account.getId())
-                            ? "🔐 Un nouvel appareil veut entrer sur ton compte : touche le bon nombre, ou refuse."
+                            ? "🔐 Un nouvel appareil veut entrer sur ton compte : laisse-le entrer, ou refuse."
                             : "🔐 Un nouvel appareil veut entrer sur le compte " + of(account.getDisplayName())
-                            + " : touche le bon nombre, ou refuse.")
+                            + " : laisse-le entrer, ou refuse.")
                     : reason.startsWith(REFUSED)
                     ? "🆘 " + account.getDisplayName() + " n'arrive pas à entrer (" + reason + ") depuis « "
                     + asked.getLabel() + " » : touche pour l'aider."
@@ -501,22 +494,6 @@ public class Devices {
             return given.length() <= 60 ? given : given.substring(0, 59) + "…";
         }
         return cut(device);
-    }
-
-    /** Three different numbers from 10 to 99, the right one among them, in any order: "12,47,83". */
-    static String choices(int code) {
-        Set<Integer> picked = new LinkedHashSet<>();
-        picked.add(code);
-        while (picked.size() < 3) {
-            picked.add(10 + RANDOM.nextInt(90));
-        }
-        List<Integer> shuffled = new ArrayList<>(picked);
-        Collections.shuffle(shuffled, RANDOM);
-        return shuffled.stream().map(String::valueOf).collect(Collectors.joining(","));
-    }
-
-    static List<Integer> numbers(String choices) {
-        return Arrays.stream(choices.split(",")).map(Integer::valueOf).toList();
     }
 
     /** 32 random bytes, URL-safe. */

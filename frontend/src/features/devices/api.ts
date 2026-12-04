@@ -20,15 +20,16 @@ export interface DeviceRequest {
   ip: string | null;
   createdAt: string;
   expiresAt: string;
-  choices: number[];
   /** Why Anya is stopped (« adresse bannie », « mot de passe refusé 2 fois »…); null: a new device. */
   reason?: string | null;
-  /** The right number must be touched (a device not hers yet); else only yes or no. */
-  needsCode?: boolean;
   /** The password she typed was the right one. */
   passwordOk?: boolean;
   /** « Marbella, Espagne », or null. */
   location?: string | null;
+  /** The device asking is not one of the account's yet. */
+  newDevice?: boolean;
+  /** The number her screen shows, only when she got it wrong many times (to check it is her, if he wants). */
+  check?: number | null;
 }
 
 /** `manager`: this account manages devices (the guardian, account n°1); empty lists for anyone else. */
@@ -47,12 +48,12 @@ export function fetchDevices(): Promise<DevicesView> {
   return apiRequest<DevicesView>("/api/devices");
 }
 
-/** The number touched: approved, or wrong-number (then refused). */
-export function approveRequest(id: number, code: number | null): Promise<{ result: "approved" | "wrong-number" }> {
-  return apiRequest(`/api/devices/requests/${id}/approve`, { method: "POST", body: { code } });
+/** « Laisser entrer »: the device is let in (no number). */
+export function approveRequest(id: number): Promise<{ result: "approved" }> {
+  return apiRequest(`/api/devices/requests/${id}/approve`, { method: "POST", body: {} });
 }
 
-/** « Ce n'est pas moi » : refused, and its address banned for 7 days. */
+/** « Refuser » : refused, and its address banned for 7 days. */
 export function refuseRequest(id: number): Promise<void> {
   return apiRequest<void>(`/api/devices/requests/${id}/refuse`, { method: "POST" });
 }

@@ -37,8 +37,8 @@ public class DevicesController {
 
     @PostMapping("/requests/{id}/approve")
     public ApproveResponse approve(Principal principal, @PathVariable long id, @Valid @RequestBody ApproveRequest request) {
-        Devices.Decision decision = devices.approve(principal.getName(), id, request.code());
-        return new ApproveResponse(decision == Devices.Decision.APPROVED ? "approved" : "wrong-number");
+        devices.approve(principal.getName(), id); // no number any more: the body's code is not looked at
+        return new ApproveResponse("approved");
     }
 
     /** « Ce n'est pas moi » : refused, and its address banned for 7 days. */
