@@ -36,7 +36,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   partnerName: string;
 }) {
   const [draft, setDraft] = useState(saved);
-  const [state, setState] = useState<{ busy: boolean; text: string | null }>({ busy: false, text: null });
+  const [state, setState] = useState<{ busy: boolean; text: string | null; ok?: boolean }>({ busy: false, text: null });
   const keep = useRef(saved);
   keep.current = saved;
   useEffect(() => applyColors(draft), [draft]);
@@ -109,7 +109,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
     setState({ busy: true, text: null });
     try {
       await Promise.all([colorsDirty && onSave(draft), backgroundDirty && onSaveBackground(background)]);
-      setState({ busy: false, text: "✓ Enregistré, sur tous tes appareils." });
+      setState({ busy: false, text: "Enregistré, sur tous tes appareils.", ok: true });
     } catch {
       setState({ busy: false, text: "Pas enregistré : réessaie." });
     }
@@ -260,7 +260,12 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
               {state.busy ? "…" : "Enregistrer"}
             </button>
           </div>
-          {state.text && <p role="status" className="-mt-1 text-center text-xs text-text-muted">{state.text}</p>}
+          {state.text && (
+            <p role="status" className="-mt-1 flex items-center justify-center gap-1 text-center text-xs text-text-muted">
+              {state.ok && <Icon name="check" size={13} className="text-primary" />}
+              {state.text}
+            </p>
+          )}
           <AppCredit app="MemoChat" />
         </div>
       </div>

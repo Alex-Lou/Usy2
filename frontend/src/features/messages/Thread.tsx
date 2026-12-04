@@ -12,7 +12,7 @@ import { CallBubble } from "../calls/CallBubble";
 import { MsgIcon } from "./icons";
 import { MediaGrid } from "./MediaGrid";
 import { LongPress, ReactionBar, ReactionPills } from "../chat/MessageReactions";
-import { quoteText } from "../chat/Quote";
+import { QuoteText } from "../chat/Quote";
 import { EmojiSheet } from "./EmojiSheet";
 import { FIXED_REACTIONS, readReactionRecents, rememberReaction } from "./reactionEmojis";
 import type { Message } from "../chat/types";
@@ -134,8 +134,8 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
               {day}
               <div id={`msg-${m.id}`} className="my-3 flex flex-col items-center">
                 <div className={"msg-thought flex items-center gap-1.5 py-2 pl-4 text-[14px] " + (canAnswer ? "pr-1.5" : "pr-4")}>
-                  <span>
-                    <span className="mr-1.5" aria-hidden="true">💭</span>
+                  <span className="flex items-center">
+                    <Icon name="thought" glass size={17} className="mr-1.5 shrink-0 text-primary" />
                     {mine ? <>Tu as pensé à <b>{partnerName}</b></> : <><b>{partnerName}</b> pense à toi</>}
                   </span>
                   {canAnswer && (
@@ -154,8 +154,8 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                 {answered && (
                   // The one who answered is the one it was sent to: the other side from the sender.
                   <div className={"mt-2 flex flex-col " + (mine ? "-translate-x-8 items-start" : "translate-x-8 items-end")}>
-                    <div className={"msg-thought px-3.5 py-1.5 text-[13.5px] " + (mine ? "" : "msg-thought--right")}>
-                      <span className="mr-1" aria-hidden="true">💞</span>
+                    <div className={"msg-thought flex items-center px-3.5 py-1.5 text-[13.5px] " + (mine ? "" : "msg-thought--right")}>
+                      <Icon name="hearts" glass size={15} className="mr-1 shrink-0 text-primary" />
                       {mine ? <><b>{partnerName}</b> aussi</> : "Moi aussi"}
                     </div>
                     <span className="msg-meta mt-4 px-1 text-[11px]">{time(m.answeredAt!)}</span>
@@ -180,7 +180,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                         )}
                         <span className="min-w-0 flex-1">
                           <b className="block text-xs">{m.replyTo.senderId === myId ? "Toi" : partnerName}</b>
-                          <span className="line-clamp-2 opacity-90">{quoteText(m.replyTo)}</span>
+                          <span className="line-clamp-2 opacity-90"><QuoteText m={m.replyTo} /></span>
                         </span>
                       </button>
                     )}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Icon } from "../../components/ui/Icon";
 import { type PendingLogin, waitForApproval } from "./api";
 import { useAuth } from "./useAuth";
 
@@ -69,7 +70,7 @@ export function DeviceWait({ pending, onCancel }: { pending: PendingLogin; onCan
   const who = pending.approver;
   return (
     <div className="flex flex-col items-center gap-2 text-center">
-      <span className="text-4xl" aria-hidden="true">🐾</span>
+      <Icon name="paw" glass size={40} className="text-primary" />
       <h2 className="mt-2 text-xl font-bold">{who ? `${who} est prévenu` : "En attente de ton accord"}</h2>
       <p className="text-sm text-text-muted">
         {!pending.reason

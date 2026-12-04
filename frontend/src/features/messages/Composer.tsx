@@ -6,7 +6,7 @@ import { Icon } from "../../components/ui/Icon";
 import { uploadAudio, type Asset } from "../../lib/api/assets";
 import { AUDIO_ACCEPT, checkFile, DOCUMENT_ACCEPT, isImage, PDF_ACCEPT, uploadAttachment, VIDEO_ACCEPT } from "../chat/attachments";
 import { onHandedToChat, takeForChat } from "../feed/sharedContent";
-import { quoteText } from "../chat/Quote";
+import { QuoteText } from "../chat/Quote";
 import type { Message } from "../chat/types";
 import { canRecordVoice, formatDuration, MAX_VOICE_SECONDS, useVoiceRecorder } from "../chat/useVoiceRecorder";
 import { MsgIcon } from "./icons";
@@ -197,7 +197,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
           )}
           <span className="min-w-0 flex-1 text-[12.5px]">
             <b className="block text-xs">{editing ? "Modifier le message" : `Répondre à ${context.sender.id === myId ? "toi" : partnerName}`}</b>
-            <span className="block truncate text-text-muted">{quoteText(context)}</span>
+            <span className="block truncate text-text-muted"><QuoteText m={context} /></span>
           </span>
           <button type="button" onClick={onCancel} aria-label="Annuler" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-text-muted press">
             <Icon name="x" size={16} />

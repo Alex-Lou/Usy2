@@ -38,9 +38,113 @@ export type IconName =
   | "download"
   | "mic"
   | "play"
-  | "pause";
+  | "pause"
+  | FamilyName;
+
+/** The family drawn to replace the emojis of the screens (below). */
+type FamilyName =
+  | "reply"
+  | "edit"
+  | "copy"
+  | "check"
+  | "thought"
+  | "hearts"
+  | "paw"
+  | "lock"
+  | "phone"
+  | "laptop"
+  | "place"
+  | "note"
+  | "folder"
+  | "video"
+  | "film";
+
+// The family drawn to replace the emojis of the screens (actions, menus, states). Their body is
+// marked « ic-b »: with `glass`, it takes a veil of the colour, like the glass of the bubbles.
+const FAMILY: Record<FamilyName, JSX.Element> = {
+  reply: <path d="M9 6.5 4 11.5l5 5M4 11.5h10a6 6 0 0 1 6 6V19" />,
+  edit: (
+    <>
+      <path className="ic-b" d="M15.5 4.5l4 4L9 19l-5 1 1-5z" />
+      <path d="M13.3 6.7l4 4" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect className="ic-b" x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5" />
+      <path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" />
+    </>
+  ),
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  thought: (
+    <>
+      <path className="ic-b" d="M7 15.5a4 4 0 0 1-.6-7.9 5 5 0 0 1 9.3-1.5A4.2 4.2 0 1 1 17.5 15.5z" />
+      <circle className="ic-b" cx="7.5" cy="19" r="1.4" />
+      <circle className="ic-b" cx="4.5" cy="21.5" r=".7" />
+    </>
+  ),
+  hearts: (
+    <>
+      <path className="ic-b" d="M15 21 8.9 15.1a3.8 3.8 0 0 1 5.4-5.4l.7.7.7-.7a3.8 3.8 0 0 1 5.4 5.4z" />
+      <path d="M10 6.7l-.5-.5a3.3 3.3 0 0 0-4.7 4.7l2.7 2.7" />
+    </>
+  ),
+  paw: (
+    <>
+      <path className="ic-b" d="M12 12.5c2.6 0 5 2.3 5 4.6 0 1.8-1.4 2.9-3 2.9-.8 0-1.4-.4-2-.4s-1.2.4-2 .4c-1.6 0-3-1.1-3-2.9 0-2.3 2.4-4.6 5-4.6z" />
+      <ellipse className="ic-b" cx="5.6" cy="11" rx="1.8" ry="2.3" />
+      <ellipse className="ic-b" cx="9.3" cy="6.6" rx="1.8" ry="2.4" />
+      <ellipse className="ic-b" cx="14.7" cy="6.6" rx="1.8" ry="2.4" />
+      <ellipse className="ic-b" cx="18.4" cy="11" rx="1.8" ry="2.3" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect className="ic-b" x="4.5" y="10.5" width="15" height="10" rx="2.5" />
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5V17" />
+    </>
+  ),
+  phone: (
+    <>
+      <rect className="ic-b" x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+      <path d="M10.5 18.5h3" />
+    </>
+  ),
+  laptop: (
+    <>
+      <rect className="ic-b" x="4" y="5" width="16" height="11" rx="1.8" />
+      <path d="M2.5 19.5h19" />
+    </>
+  ),
+  place: (
+    <>
+      <path className="ic-b" d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+      <circle cx="12" cy="10" r="2.3" />
+    </>
+  ),
+  note: (
+    <>
+      <path className="ic-b" d="M5 4.5A1.5 1.5 0 0 1 6.5 3H15l4 4v12.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5z" />
+      <path d="M8.5 11h7M8.5 14.5h7M8.5 18h4" />
+    </>
+  ),
+  folder: <path className="ic-b" d="M3 6.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
+  video: (
+    <>
+      <rect className="ic-b" x="3" y="6.5" width="12.5" height="11" rx="2.5" />
+      <path className="ic-b" d="M15.5 10.5l5-3v9l-5-3z" />
+    </>
+  ),
+  film: (
+    <>
+      <rect className="ic-b" x="3" y="4.5" width="18" height="15" rx="2.5" />
+      <path d="M7.5 4.5v15M16.5 4.5v15M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21" />
+    </>
+  ),
+};
 
 const PATHS: Record<IconName, JSX.Element> = {
+  ...FAMILY,
   mic: (
     <>
       <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -209,13 +313,15 @@ const PATHS: Record<IconName, JSX.Element> = {
   ),
 };
 
+/** `glass`: the body of the family's icons takes a veil of their colour (global.css, .ic-glass). */
 export function Icon({
   name,
   size = 22,
   strokeWidth = 2,
+  glass = false,
   className,
   ...rest
-}: { name: IconName; size?: number; strokeWidth?: number } & SVGProps<SVGSVGElement>) {
+}: { name: IconName; size?: number; strokeWidth?: number; glass?: boolean } & SVGProps<SVGSVGElement>) {
   return (
     <svg
       width={size}
@@ -226,7 +332,7 @@ export function Icon({
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={className}
+      className={glass ? `ic-glass ${className ?? ""}` : className}
       aria-hidden="true"
       {...rest}
     >

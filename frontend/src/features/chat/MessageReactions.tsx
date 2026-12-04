@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type R
 import { createPortal } from "react-dom";
 import type { MessageReaction } from "./types";
 import { feel } from "../../lib/feel";
+import { Icon, type IconName } from "../../components/ui/Icon";
 
 const HOLD_MS = 450;
 const MOVE_TOLERANCE = 10; // px: more than this is a scroll (or a swipe), not a press
@@ -95,11 +96,11 @@ export function LongPress({
     >
       {onSwipe && dx > 0 && (
         <span
-          className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-lg text-primary"
+          className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-primary"
           style={{ opacity: Math.min(1, dx / SWIPE_REPLY), transform: `translate(${dx / 2 - 24}px, -50%)` }}
           aria-hidden="true"
         >
-          ↩
+          <Icon name="reply" size={20} />
         </span>
       )}
       <div style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: dx ? "none" : "transform 0.2s ease-out" }}>
@@ -146,12 +147,12 @@ export function ReactionBar({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // Emojis on one row; the actions (Répondre, Modifier, Copier) on a second one, so they
-  // always fit on a phone instead of being pushed out of the bar.
+  // Emojis on one row (they are what one says); the actions (Répondre, Modifier, Copier) on a
+  // second one, our icons in glass over their word, so they always fit on a phone.
   const extras = (copyText ? 1 : 0) + (onReply ? 1 : 0) + (onEdit ? 1 : 0);
-  const barH = 52 + (extras ? 40 : 0);
+  const barH = 52 + (extras ? 56 : 0);
   const shown = emojis.length + Math.min(recents?.length ?? 0, 3) + (onMore ? 1 : 0);
-  const width = Math.min(window.innerWidth - 16, Math.max(shown * 44 + 16, extras * 96));
+  const width = Math.min(window.innerWidth - 16, Math.max(shown * 44 + 16, extras * 84));
   const emojiButton = (e: string) => (
     <button
       key={e}
@@ -189,56 +190,64 @@ export function ReactionBar({
             <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
               {(recents ?? []).filter((e) => !emojis.includes(e)).map(emojiButton)}
             </div>
-            <button type="button" onClick={onMore} aria-label="Plus d'emojis" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-xl leading-none text-text-muted press">
-              +
+            <button type="button" onClick={onMore} aria-label="Plus d'emojis" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-text-muted press">
+              <Icon name="plus" size={18} />
             </button>
           </div>
         ) : (
           <div className="no-scrollbar flex h-[52px] shrink-0 items-center gap-0.5 overflow-x-auto px-2">{emojis.map(emojiButton)}</div>
         )}
         {extras > 0 && (
-          <div className="flex h-10 items-center justify-around border-t border-border px-2">
+          <div className="flex h-14 items-center justify-around gap-1 border-t border-border px-2">
             {onReply && (
-              <button
-                type="button"
+              <BarAction
+                icon="reply"
+                label="Répondre"
                 onClick={() => {
                   onReply();
                   onClose();
                 }}
-                className="rounded-full px-3 py-1 text-sm font-semibold text-text-muted press hover:text-text"
-              >
-                ↩ Répondre
-              </button>
+              />
             )}
             {onEdit && (
-              <button
-                type="button"
+              <BarAction
+                icon="edit"
+                label="Modifier"
                 onClick={() => {
                   onEdit();
                   onClose();
                 }}
-                className="rounded-full px-3 py-1 text-sm font-semibold text-text-muted press hover:text-text"
-              >
-                ✏️ Modifier
-              </button>
+              />
             )}
             {copyText && (
-              <button
-                type="button"
+              <BarAction
+                icon={copied ? "check" : "copy"}
+                label={copied ? "Copié" : "Copier"}
                 onClick={() => {
                   void navigator.clipboard?.writeText(copyText).then(() => setCopied(true)).catch(() => {});
                   window.setTimeout(onClose, 500);
                 }}
-                className="rounded-full px-3 py-1 text-sm font-semibold text-text-muted press hover:text-text"
-              >
-                {copied ? "Copié ✓" : "Copier"}
-              </button>
+              />
             )}
           </div>
         )}
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** One action of the bar: our icon in glass, in the app's colour, over its word. */
+function BarAction({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-w-[64px] flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-semibold text-text-muted press hover:bg-primary/10 hover:text-text"
+    >
+      <Icon name={icon} glass size={20} className="text-primary" />
+      {label}
+    </button>
   );
 }
 

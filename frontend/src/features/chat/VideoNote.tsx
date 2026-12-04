@@ -48,7 +48,10 @@ export function VideoNote({ asset, mine }: { asset: Asset; mine: boolean }) {
         <Icon name="play" size={18} className={loading ? "animate-pulse" : ""} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">🎬 Vidéo</span>
+        <span className="flex items-center gap-1 truncate text-sm font-semibold">
+          <Icon name="video" glass size={15} />
+          Vidéo
+        </span>
         <span className={"block text-xs " + (mine ? "opacity-80" : "text-text-muted")}>
           {error ? "Lecture impossible, réessaie" : loading ? "Chargement…" : `${formatSize(asset.sizeBytes)} · Toucher pour lire`}
         </span>

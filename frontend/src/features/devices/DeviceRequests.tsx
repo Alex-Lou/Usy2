@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Icon } from "../../components/ui/Icon";
 import { ApiError } from "../../lib/api/client";
 import { ago } from "../couple/time";
 import { approveRequest, DEVICES_CHANGED, fetchDevices, of, refuseRequest, type DeviceRequest } from "./api";
@@ -75,7 +76,7 @@ export function DeviceRequests() {
   const approve = () =>
     decide(async () => {
       await approveRequest(request.id);
-      return { tone: "ok", text: `✅ ${request.mine ? "Cet appareil entre" : `${request.account} entre`} maintenant.` };
+      return { tone: "ok", text: `${request.mine ? "Cet appareil entre" : `${request.account} entre`} maintenant.` };
     });
 
   const refuse = () =>
@@ -105,6 +106,7 @@ export function DeviceRequests() {
       <div className="flex h-full w-full max-w-md flex-col overflow-y-auto px-5 pb-6 pt-10 animate-fade-up">
         {outcome ? (
           <div className="my-auto flex flex-col gap-4 text-center">
+            {outcome.tone === "ok" && <Icon name="check" glass size={44} className="mx-auto text-[var(--color-success)]" />}
             <p className={outcome.tone === "ok" ? "text-lg font-semibold" : "text-lg font-semibold text-danger"} role="alert">
               {outcome.text}
             </p>
@@ -119,7 +121,10 @@ export function DeviceRequests() {
           </div>
         ) : (
           <>
-            <p className="text-center text-xs font-bold uppercase tracking-widest text-primary">🔐 Entrée</p>
+            <p className="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
+              <Icon name="lock" glass size={14} />
+              Entrée
+            </p>
             <div
               className="mx-auto mt-10 grid h-24 w-24 place-items-center rounded-full bg-surface-2 font-display text-4xl font-bold ring-2 ring-primary/50 ring-offset-8 ring-offset-bg"
               aria-hidden="true"
@@ -132,23 +137,23 @@ export function DeviceRequests() {
             <p className={`mt-1 text-center text-sm font-semibold ${request.reason ? "text-accent" : "text-primary"}`}>{why}</p>
             <ul className="card mt-5 flex flex-col px-4 text-sm">
               <li className="flex items-center gap-3 py-2.5">
-                <span aria-hidden="true">{refusedPassword ? "❌" : "✅"}</span>
+                <Icon name={refusedPassword ? "x" : "check"} size={17} className={refusedPassword ? "text-danger" : "text-[var(--color-success)]"} />
                 <span className="font-semibold">{refusedPassword ? "Son mot de passe n'a pas été accepté" : "Son mot de passe est bon"}</span>
               </li>
               <li className="flex items-center gap-3 border-t border-border py-2.5">
-                <span aria-hidden="true">{/memochat|memocat|wuos|android|ios/i.test(request.label) ? "📱" : "💻"}</span>
+                <Icon name={/memochat|memocat|wuos|android|ios/i.test(request.label) ? "phone" : "laptop"} glass size={17} className="text-primary" />
                 <span className="min-w-0 flex-1 truncate">{request.label}</span>
                 <span className="text-xs text-text-muted">{request.newDevice ? "nouveau" : "son appareil"}</span>
               </li>
               {(request.location || request.ip) && (
                 <li className="flex items-center gap-3 border-t border-border py-2.5">
-                  <span aria-hidden="true">📍</span>
+                  <Icon name="place" glass size={17} className="text-primary" />
                   <span className="min-w-0 flex-1 truncate">{request.location ?? "Lieu inconnu"}</span>
                   <span className="text-xs text-text-muted">{request.ip}</span>
                 </li>
               )}
               <li className="flex items-center gap-3 border-t border-border py-2.5">
-                <span aria-hidden="true">🕒</span>
+                <Icon name="clock" size={17} className="text-primary" />
                 <span className="flex-1">{ago(request.createdAt)}</span>
                 <Countdown until={request.expiresAt} />
               </li>
