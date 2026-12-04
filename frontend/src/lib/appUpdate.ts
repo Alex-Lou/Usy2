@@ -9,10 +9,11 @@ import { updateThroughWuos } from "./wuos";
  *   a new version is downloaded, then used at « Redémarrer » or the next time the app is left
  *   (useLiveUpdate() tells where it stands, shown in Infos)
  *   (Capgo's updater, self-hosted: nothing goes to Capgo, see capacitor.config.ts);
- * - a change of the app itself (rare: a permission, an icon) needs a new APK from GitHub:
- *   the app downloads it in the background, then useApkUpdate() offers it and installApk()
- *   opens Android's installer (Android installs an APK only when the person accepts).
- *   Apps older than this (no ApkInstaller in them) open GitHub's link instead.
+ * - a change of the app itself (rare: a permission, an icon) needs a new APK, from our server
+ *   (apps.DOMAIN, its size and SHA-256 checked), else from GitHub: the app downloads it in the
+ *   background, then useApkUpdate() offers it and installApk() opens Android's installer
+ *   (Android installs an APK only when the person accepts, and only if signed like the app).
+ *   Apps older than this (no ApkInstaller in them) open the APK's link instead.
  * Both modules load only inside the app.
  */
 
@@ -135,7 +136,12 @@ export function startLiveUpdates(): void {
   document.addEventListener("visibilitychange", () => void fetchNewScreens());
 }
 
-/** The apps' APKs, published by .github/workflows/android-messenger.yml (tag <app>-v<versionCode>). */
+/**
+ * The apps' APKs, published by .github/workflows/android-messenger.yml: first on our own server
+ * (apps.DOMAIN, deploy/Caddyfile: <app>/latest.json and the APK it names), and on GitHub (tag
+ * <app>-v<versionCode>), read only when our server does not answer as expected.
+ */
+const OUR_APPS = "https://apps.memocat.fr";
 const RELEASES = "https://api.github.com/repos/Alex-Lou/Usy2/releases?per_page=20";
 const APK_TAG: Record<PhoneApp, RegExp> = { memochat: /^messenger-v(\d+)$/, memocat: /^memocat-v(\d+)$/ };
 
@@ -144,19 +150,63 @@ interface Release {
   assets?: { name: string; browser_download_url: string }[];
 }
 
-/** The address of this app's newest APK on GitHub (newest releases first), null when none or offline. */
-export async function latestApk(app: PhoneApp): Promise<string | null> {
+/** An APK found: its number and address; from our server, also its size and SHA-256 (checked by the installer). */
+interface FoundApk {
+  version: number;
+  url: string;
+  sha256?: string;
+  size?: number;
+}
+
+/** This app's newest APK on our server, or null (none, offline, slow, or not as expected: then GitHub). */
+async function latestOnOurServer(app: PhoneApp): Promise<FoundApk | null> {
+  const abort = new AbortController();
+  const timer = window.setTimeout(() => abort.abort(), 5000);
+  try {
+    const response = await fetch(`${OUR_APPS}/${app}/latest.json`, { cache: "no-store", signal: abort.signal });
+    if (!response.ok) return null;
+    const latest = (await response.json()) as { build?: unknown; apk?: unknown; sha256?: unknown; size?: unknown };
+    const { build, apk, sha256, size } = latest;
+    if (typeof build !== "number" || !Number.isInteger(build) || build <= 0) return null;
+    if (typeof apk !== "string" || !/^[A-Za-z0-9._-]+\.apk$/.test(apk) || apk.includes("..")) return null;
+    if (typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256)) return null;
+    if (typeof size !== "number" || !Number.isInteger(size) || size <= 0) return null;
+    return { version: build, url: `${OUR_APPS}/${app}/${apk}`, sha256, size };
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+/** This app's newest APK on GitHub (newest releases first), or null (none, offline). */
+async function latestOnGitHub(app: PhoneApp): Promise<FoundApk | null> {
   try {
     const response = await fetch(RELEASES, { headers: { Accept: "application/vnd.github+json" } });
     if (!response.ok) return null;
-    const release = ((await response.json()) as Release[]).find((r) => APK_TAG[app].test(r.tag_name ?? ""));
-    return release?.assets?.find((a) => a.name.endsWith(".apk"))?.browser_download_url ?? null;
+    for (const release of (await response.json()) as Release[]) {
+      const tag = APK_TAG[app].exec(release.tag_name ?? "");
+      if (!tag) continue; // another app's release
+      const apk = release.assets?.find((a) => a.name.endsWith(".apk"));
+      return apk ? { version: Number(tag[1]), url: apk.browser_download_url } : null;
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
-/** A newer APK of this app: its number, its address on GitHub, and whether the app already holds it. */
+/** This app's newest APK: on our server, else on GitHub. */
+async function latestFound(app: PhoneApp): Promise<FoundApk | null> {
+  return (await latestOnOurServer(app)) ?? (await latestOnGitHub(app));
+}
+
+/** The address of this app's newest APK (our server, else GitHub), null when none or offline. */
+export async function latestApk(app: PhoneApp): Promise<string | null> {
+  return (await latestFound(app))?.url ?? null;
+}
+
+/** A newer APK of this app: its number, its address, and whether the app already holds it. */
 export interface ApkUpdate {
   version: number;
   url: string;
@@ -165,7 +215,7 @@ export interface ApkUpdate {
 
 /** The app's own installer (android/<app>/.../ApkInstallerPlugin.java). */
 interface ApkInstaller {
-  download(options: { url: string; version: number }): Promise<void>;
+  download(options: { url: string; version: number; sha256?: string; size?: number }): Promise<void>;
   install(options: { version: number }): Promise<void>;
   clear(): Promise<void>;
 }
@@ -194,26 +244,35 @@ function findNewerApk(): Promise<ApkUpdate | null> {
     try {
       const [info, app] = await Promise.all([appInfo(), phoneApp()]);
       if (!info || !app) return null;
-      const response = await fetch(RELEASES, { headers: { Accept: "application/vnd.github+json" } });
-      if (!response.ok) return null;
-      for (const release of (await response.json()) as Release[]) {
-        const tag = APK_TAG[app].exec(release.tag_name ?? "");
-        if (!tag) continue; // another app's release
-        const apk = release.assets?.find((a) => a.name.endsWith(".apk"));
-        const version = Number(tag[1]);
-        if (!apk || version <= Number(info.build)) break; // this app's newest is the one installed
-        const update = { version, url: apk.browser_download_url, downloaded: false };
-        const own = await apkInstaller();
-        if (!own) return update; // an older app: GitHub's link
+      const found = await latestFound(app);
+      if (!found) return null; // offline: next launch
+      if (found.version <= Number(info.build)) {
+        // this app's newest is the one installed: what an earlier launch downloaded goes
+        void apkInstaller().then((own) => own?.plugin.clear()).catch(() => {});
+        return null;
+      }
+      const own = await apkInstaller();
+      if (!own) return { version: found.version, url: found.url, downloaded: false }; // an older app: the link
+      const download = async (apk: FoundApk): Promise<ApkUpdate> => {
+        await own.plugin.download({ url: apk.url, version: apk.version, sha256: apk.sha256, size: apk.size });
+        return { version: apk.version, url: apk.url, downloaded: true };
+      };
+      try {
+        return await download(found);
+      } catch {
+        // not downloaded: network, not the announced file, or an installer older than our server (GitHub only)
+      }
+      // From our server: GitHub's, as before our server (never our file unchecked).
+      const fallback = found.sha256 ? await latestOnGitHub(app) : found;
+      if (!fallback || fallback.version <= Number(info.build)) return null;
+      if (fallback !== found) {
         try {
-          await own.plugin.download({ url: update.url, version });
-          return { ...update, downloaded: true };
+          return await download(fallback);
         } catch {
-          return update; // not downloaded (network): GitHub's link
+          // not downloaded (network): its link
         }
       }
-      void apkInstaller().then((own) => own?.plugin.clear()).catch(() => {});
-      return null;
+      return { version: fallback.version, url: fallback.url, downloaded: false };
     } catch {
       return null; // offline: next launch
     }
