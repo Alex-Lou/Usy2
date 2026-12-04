@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { setSounds, setVibrations, soundsOn, vibrationsOn } from "../../lib/feel";
+import { Icon } from "../ui/Icon";
 
 /** « Sons et vibrations » of this device (see feel.ts). */
 export function FeelToggle() {
@@ -17,7 +18,7 @@ export function FeelToggle() {
         className={base + (vibrate ? " seg-on" : " text-text-muted hover:text-text")}
         aria-pressed={vibrate}
       >
-        <span className="mc-emoji" aria-hidden="true">📳</span> Vibrations
+        <Icon name="vibrate" glass size={16} /> Vibrations
       </button>
       <button
         type="button"
@@ -28,7 +29,7 @@ export function FeelToggle() {
         className={base + (sound ? " seg-on" : " text-text-muted hover:text-text")}
         aria-pressed={sound}
       >
-        <span className="mc-emoji" aria-hidden="true">{sound ? "🔔" : "🔕"}</span> Sons
+        <Icon name={sound ? "bell" : "bellOff"} glass size={16} /> Sons
       </button>
     </div>
   );

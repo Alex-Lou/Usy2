@@ -232,7 +232,7 @@ export function MyProfilePage() {
             <Button onClick={save} disabled={saving} className="!px-4 !py-1.5 text-sm">{saving ? "…" : "Enregistrer"}</Button>
           </>
         ) : savedOnce ? (
-          <Link to={`/profile/${base.userId}`} className="chip press text-sm font-semibold text-primary">Enregistré ✓ · Voir</Link>
+          <Link to={`/profile/${base.userId}`} className="chip press flex items-center gap-1 text-sm font-semibold text-primary"><Icon name="check" size={14} /> Enregistré · Voir</Link>
         ) : (
           <span className="hidden px-2 text-xs sm:inline text-text-muted">Rien n'est visible avant « Enregistrer »</span>
         )}

@@ -274,7 +274,7 @@ export function Composer({
             <div className="mt-2 rounded-token border border-border bg-bg-2/40 px-3 py-2">
               <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
                 <input type="checkbox" checked={toAlbum} onChange={(e) => setToAlbum(e.target.checked)} className="h-4 w-4 accent-[var(--color-primary)]" />
-                📁 Aussi dans un album
+                <Icon name="folder" glass size={16} className="text-primary" /> Aussi dans un album
               </label>
               {toAlbum && (
                 <div className="mt-2 flex flex-col gap-2 sm:flex-row">
@@ -284,7 +284,7 @@ export function Composer({
                     aria-label="Album"
                     className="rounded-token-sm border border-border bg-surface px-2 py-1.5 text-sm outline-none focus:border-primary/70"
                   >
-                    <option value="new">➕ Nouvel album</option>
+                    <option value="new">+ Nouvel album</option>
                     {(albums ?? []).map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.title} ({a.photoCount})

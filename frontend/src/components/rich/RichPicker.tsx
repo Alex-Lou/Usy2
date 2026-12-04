@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../ui/Icon";
 import { EMOJI_GROUPS } from "./emojiData";
@@ -104,7 +104,7 @@ export function RichPicker({ onEmoji, onSticker }: { onEmoji: (emoji: string) =>
   }
 
   const emojis = group === RECENT ? recents : EMOJI_GROUPS.find((g) => g.id === group)?.emojis ?? [];
-  const groupBtn = (id: string, icon: string, label: string) => (
+  const groupBtn = (id: string, icon: ReactNode, label: string) => (
     <button
       key={id}
       type="button"
@@ -161,7 +161,7 @@ export function RichPicker({ onEmoji, onSticker }: { onEmoji: (emoji: string) =>
               {tab === "emoji" ? (
                 <>
                   <div className="flex gap-0.5 overflow-x-auto border-b border-border px-1 py-1 no-scrollbar">
-                    {groupBtn(RECENT, "🕘", "Récents")}
+                    {groupBtn(RECENT, <Icon name="clock" size={18} className="text-primary" />, "Récents")}
                     {EMOJI_GROUPS.map((g) => groupBtn(g.id, g.icon, g.label))}
                   </div>
                   <div className="grid flex-1 auto-rows-[2.5rem] grid-cols-8 content-start sm:grid-cols-10 lg:grid-cols-12 overflow-y-auto p-1">

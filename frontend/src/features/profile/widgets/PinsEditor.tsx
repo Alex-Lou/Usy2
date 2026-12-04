@@ -1,6 +1,7 @@
 import { Input } from "../../../components/ui/Input";
 import type { Pin } from "../types";
 import { isWebAddress, MAX_PINS, normalizePinUrl, PIN_SUGGESTIONS } from "./pinSuggestions";
+import { Icon } from "../../../components/ui/Icon";
 
 /** Edits a pins widget: title, the list of links, and one-tap suggestions. */
 export function PinsEditor({
@@ -39,7 +40,7 @@ export function PinsEditor({
             aria-label={`Retirer ${pin.label || pin.url || "ce lien"}`}
             className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-text-muted press hover:text-danger"
           >
-            ✕
+            <Icon name="x" size={16} />
           </button>
         </div>
       ))}
@@ -66,7 +67,7 @@ export function PinsEditor({
                     onClick={() => onChange({ pins: [...pins.filter((p) => p.url.trim()), s] })}
                     className="chip press disabled:opacity-50"
                   >
-                    {has(s.url) ? "✓ " : "+ "}
+                    <Icon name={has(s.url) ? "check" : "plus"} size={13} className="mr-1 inline-block align-[-2px]" />
                     {s.label}
                   </button>
                 ))}

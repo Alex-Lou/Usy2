@@ -57,7 +57,28 @@ type FamilyName =
   | "note"
   | "folder"
   | "video"
-  | "film";
+  | "film"
+  | "gear"
+  | "bellOff"
+  | "vibrate"
+  | "palette"
+  | "news"
+  | "shield"
+  | "warn"
+  | "reset"
+  | "pin"
+  | "tag"
+  | "book"
+  | "bookOpen"
+  | "letter"
+  | "cards"
+  | "key"
+  | "eraser"
+  | "undo"
+  | "redo"
+  | "minus"
+  | "bulb"
+  | "target";
 
 // The family drawn to replace the emojis of the screens (actions, menus, states). Their body is
 // marked « ic-b »: with `glass`, it takes a veil of the colour, like the glass of the bubbles.
@@ -139,6 +160,114 @@ const FAMILY: Record<FamilyName, JSX.Element> = {
     <>
       <rect className="ic-b" x="3" y="4.5" width="18" height="15" rx="2.5" />
       <path d="M7.5 4.5v15M16.5 4.5v15M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21" />
+    </>
+  ),
+  gear: (
+    <>
+      <path className="ic-b" d="M10.3 3h3.4l.6 2.4 1.9.8 2.1-1.3 2.4 2.4-1.3 2.1.8 1.9 2.4.6v3.4l-2.4.6-.8 1.9 1.3 2.1-2.4 2.4-2.1-1.3-1.9.8-.6 2.4h-3.4l-.6-2.4-1.9-.8-2.1 1.3-2.4-2.4 1.3-2.1-.8-1.9-2.4-.6v-3.4l2.4-.6.8-1.9-1.3-2.1 2.4-2.4 2.1 1.3 1.9-.8z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  bellOff: (
+    <>
+      <path className="ic-b" d="M6 16.5V11a6 6 0 0 1 9.5-4.9M18 11v5.5l1.5 2H8" />
+      <path d="M10 21a2.2 2.2 0 0 0 4 0M3.5 3.5l17 17" />
+    </>
+  ),
+  vibrate: (
+    <>
+      <rect className="ic-b" x="7.5" y="3.5" width="9" height="17" rx="2" />
+      <path d="M4 8.5v7M20 8.5v7M1.5 10.5v3M22.5 10.5v3" />
+    </>
+  ),
+  palette: (
+    <>
+      <path className="ic-b" d="M12 3a9 9 0 0 0 0 18c1.2 0 1.8-.9 1.8-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8h2.1A4.3 4.3 0 0 0 21 10.5C21 6.4 17 3 12 3z" />
+      <circle cx="7.5" cy="11" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="10.5" cy="7.2" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="7.5" r="1.1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  news: (
+    <>
+      <rect className="ic-b" x="3" y="4.5" width="14.5" height="15" rx="2" />
+      <path d="M17.5 8.5h3V18a1.5 1.5 0 0 1-3 0M6.5 8.5h7.5M6.5 12h7.5M6.5 15.5h5" />
+    </>
+  ),
+  shield: (
+    <>
+      <path className="ic-b" d="M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z" />
+      <path d="M8.5 12l2.5 2.5 4.5-5" />
+    </>
+  ),
+  warn: (
+    <>
+      <path className="ic-b" d="M10.3 4.5a2 2 0 0 1 3.4 0l7.6 13a2 2 0 0 1-1.7 3H4.4a2 2 0 0 1-1.7-3z" />
+      <path d="M12 9.5V14M12 17.2v.1" />
+    </>
+  ),
+  reset: <path d="M4 11a8 8 0 1 1 2.3 5.7M4 4v7h7" />,
+  pin: (
+    <>
+      <path className="ic-b" d="M9 3.5h6l-1 5 3 3v2H7v-2l3-3z" />
+      <path d="M12 13.5V21" />
+    </>
+  ),
+  tag: (
+    <>
+      <path className="ic-b" d="M3.5 12.6V5a1.5 1.5 0 0 1 1.5-1.5h7.6l8 8a1.5 1.5 0 0 1 0 2.1l-7.5 7.5a1.5 1.5 0 0 1-2.1 0z" />
+      <circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none" />
+    </>
+  ),
+  book: (
+    <>
+      <path className="ic-b" d="M5 3.5h11.5a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5z" />
+      <path d="M8.5 3.5v17M11.5 8h4M11.5 11h4" />
+    </>
+  ),
+  bookOpen: (
+    <>
+      <path className="ic-b" d="M2.5 5.5c3-1 6.5-1 9.5 1.5v13c-3-2.5-6.5-2.5-9.5-1.5zM21.5 5.5c-3-1-6.5-1-9.5 1.5v13c3-2.5 6.5-2.5 9.5-1.5z" />
+    </>
+  ),
+  letter: (
+    <>
+      <rect className="ic-b" x="3" y="5.5" width="18" height="13" rx="2.5" />
+      <path d="M3.5 7l8.5 6 8.5-6" />
+    </>
+  ),
+  cards: (
+    <>
+      <rect className="ic-b" x="7.5" y="3.5" width="13" height="13" rx="2.5" />
+      <path d="M16.5 20.5h-10a3 3 0 0 1-3-3v-10" />
+    </>
+  ),
+  key: (
+    <>
+      <circle className="ic-b" cx="8" cy="15.5" r="4.5" />
+      <path d="M11.3 12.2 20 3.5M16.5 7l2.5 2.5M14.2 9.3l2 2" />
+    </>
+  ),
+  eraser: (
+    <>
+      <path className="ic-b" d="M8.5 20.5 3.6 15.6a2 2 0 0 1 0-2.8l9.2-9.2a2 2 0 0 1 2.8 0l4.9 4.9a2 2 0 0 1 0 2.8l-9.4 9.2z" />
+      <path d="M8.5 20.5h12M9 9.5l5.5 5.5" />
+    </>
+  ),
+  undo: <path d="M8 5 3.5 9.5 8 14M3.5 9.5H14a6 6 0 0 1 0 12h-3" />,
+  redo: <path d="M16 5l4.5 4.5L16 14M20.5 9.5H10a6 6 0 0 0 0 12h3" />,
+  minus: <path d="M5 12h14" />,
+  bulb: (
+    <>
+      <path className="ic-b" d="M9 17.5v-1.7a6.5 6.5 0 1 1 6 0v1.7z" />
+      <path d="M9.5 20.5h5M12 11v3" />
+    </>
+  ),
+  target: (
+    <>
+      <circle className="ic-b" cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
     </>
   ),
 };

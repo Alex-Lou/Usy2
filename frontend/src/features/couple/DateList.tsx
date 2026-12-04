@@ -1,4 +1,5 @@
 import { whenLabel, yearsLabel, type DateEntry } from "./dates";
+import { Icon } from "../../components/ui/Icon";
 
 /**
  * Dates as rows: emoji, title, when. Shared events open for editing when
@@ -29,7 +30,7 @@ export function DateList({
         const content = (
           <>
             <span className={`grid shrink-0 place-items-center rounded-full bg-surface-2 ${compact ? "h-8 w-8 text-base" : "h-10 w-10 text-xl"}`} aria-hidden="true">
-              {entry.emoji || "📅"}
+              {entry.emoji || <Icon name="calendar" size={compact ? 16 : 20} className="text-primary" />}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold text-text">{entry.title}</span>

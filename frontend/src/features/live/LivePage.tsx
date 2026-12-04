@@ -12,6 +12,7 @@ import {
   acceptLive, answerLive, createLive, declineLive, getCurrentLive, isActive, nudgeLive, onLive, quitLive, resumeLive,
   type LiveKind, type LiveRound, type LiveView,
 } from "./api";
+import { Icon } from "../../components/ui/Icon";
 
 const QUIZ_COLOR = "var(--live-quiz)";
 const NOUS_COLOR = "var(--live-nous)";
@@ -131,7 +132,7 @@ function Start({ onCreate, onCancel }: { onCreate: (kind: LiveKind, theme: strin
   }
   return (
     <section className="flex flex-col gap-3 animate-fade-up" aria-label="Nouvelle partie en direct">
-      {onCancel && <button type="button" onClick={onCancel} className="chip press self-start text-sm">✕ Revenir</button>}
+      {onCancel && <button type="button" onClick={onCancel} className="chip press flex items-center gap-1 self-start text-sm"><Icon name="x" size={14} /> Revenir</button>}
       <div className="card flex flex-col gap-3 p-4">
         <h2 className="font-display text-lg font-bold">🎯 Quiz : duel en direct</h2>
         <p className="text-sm text-text-muted">20 s par question. Le plus rapide à trouver gagne le plus de points.</p>
@@ -338,9 +339,9 @@ function Question({ g, host, other, color, now, run, scores }: {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3 text-sm" aria-live="polite">
-        {iAnswered && <span className="font-semibold">✓ Répondu{theyAnswered ? "" : ` · on attend ${other}…`}</span>}
-        {!iAnswered && over && <span className="font-semibold text-danger">⏱ Temps écoulé…</span>}
-        {theyAnswered && <span className="qz-pop text-text-muted">{other} a répondu ✓</span>}
+        {iAnswered && <span className="flex items-center gap-1 font-semibold"><Icon name="check" size={15} className="text-primary" /> Répondu{theyAnswered ? "" : ` · on attend ${other}…`}</span>}
+        {!iAnswered && over && <span className="flex items-center gap-1 font-semibold text-danger"><Icon name="clock" size={15} /> Temps écoulé…</span>}
+        {theyAnswered && <span className="qz-pop flex items-center gap-1 text-text-muted">{other} a répondu <Icon name="check" size={14} className="text-primary" /></span>}
         <span className="ml-auto"><Quit g={g} run={run} /></span>
       </div>
     </section>

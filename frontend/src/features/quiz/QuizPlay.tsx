@@ -3,6 +3,7 @@ import { ApiError } from "../../lib/api/client";
 import { Confetti } from "../games/Confetti";
 import { ShareScore } from "../games/ShareScore";
 import { answerRun, type QuizQuestion, type QuizResult, type QuizRun } from "./api";
+import { Icon } from "../../components/ui/Icon";
 
 const LETTERS = ["A", "B", "C", "D"];
 const PAUSE_MS = 1300; // time to see the right answer before the next question
@@ -137,7 +138,7 @@ export function QuizPlay({ begin, color, title, partnerName, onExit, onNext, onD
   return (
     <div className="flex flex-col gap-4" style={accent} data-quiz-play="">
       <div className="flex items-center gap-3">
-        <button type="button" onClick={onExit} aria-label="Quitter la partie" className="chip press text-sm">✕</button>
+        <button type="button" onClick={onExit} aria-label="Quitter la partie" className="chip press text-sm"><Icon name="x" size={15} /></button>
         <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={question.total} aria-valuenow={question.index - 1}>
           <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${((question.index - (picked ? 0 : 1)) / question.total) * 100}%`, background: color }} />
         </div>
@@ -172,7 +173,7 @@ export function QuizPlay({ begin, color, title, partnerName, onExit, onNext, onD
               style={{ animationDelay: `${i * 60}ms` }}
             >
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm" style={{ background: color, color: "var(--color-on-accent)" }} aria-hidden="true">
-                {isRight ? "✓" : isWrongPick ? "✕" : LETTERS[i]}
+                {isRight ? <Icon name="check" size={16} strokeWidth={2.6} /> : isWrongPick ? <Icon name="x" size={15} strokeWidth={2.6} /> : LETTERS[i]}
               </span>
               <span>{o}</span>
             </button>
@@ -281,7 +282,7 @@ function ResultCard({ result, color, title, onReplay, onExit, onNext }: {
       {result.newBest && <p className="qz-pop chip text-sm font-semibold">🏆 Nouveau record</p>}
       {result.unlockedNext && <p className="qz-pop chip text-sm font-semibold">🔓 Niveau suivant débloqué</p>}
       <div className="mt-2 flex flex-wrap justify-center gap-2">
-        <button type="button" onClick={onReplay} className="chip press">↻ Rejouer</button>
+        <button type="button" onClick={onReplay} className="chip press flex items-center gap-1.5"><Icon name="refresh" size={15} /> Rejouer</button>
         {onNext && <button type="button" onClick={onNext} className="btn-brand press rounded-token px-4 py-2 font-semibold">Niveau suivant →</button>}
         <button type="button" onClick={onExit} className="chip press">Carte</button>
       </div>

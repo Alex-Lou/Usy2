@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { Icon, type IconName } from "../../components/ui/Icon";
 
 /**
  * One category of « Réglages », like WuOS's: closed, its glyph, title and what is in it; open,
@@ -13,7 +14,7 @@ export function SettingsCategory({
   onToggle,
   children,
 }: {
-  glyph: string;
+  glyph: IconName;
   title: string;
   /** « pour moi » / « pour vous deux »: whose setting it is. */
   who?: string;
@@ -32,7 +33,9 @@ export function SettingsCategory({
         aria-controls={id}
         className="flex w-full items-center gap-3 px-4 py-3.5 text-left press"
       >
-        <span className="mc-emoji w-8 shrink-0 text-center text-2xl" aria-hidden="true">{glyph}</span>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary" aria-hidden="true">
+          <Icon name={glyph} glass size={20} />
+        </span>
         <span className="min-w-0 flex-1">
           <span className="block font-bold">
             {title}

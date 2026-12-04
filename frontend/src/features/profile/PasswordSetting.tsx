@@ -4,6 +4,7 @@ import { Input } from "../../components/ui/Input";
 import { ApiError, apiRequest } from "../../lib/api/client";
 import { rememberInWuos } from "../../lib/wuos";
 import { useAuth } from "../auth/useAuth";
+import { Icon } from "../../components/ui/Icon";
 
 /** As the server checks them (AuthService.changePassword): bcrypt reads no further than 72 bytes. */
 const MIN_LENGTH = 12;
@@ -54,7 +55,7 @@ export function PasswordSetting() {
   return (
     <section className="card flex flex-col gap-3 p-4" aria-label="Mon mot de passe">
       <div>
-        <h2 className="font-semibold">🔑 Mon mot de passe</h2>
+        <h2 className="flex items-center gap-2 font-semibold"><Icon name="key" glass size={18} className="text-primary" /> Mon mot de passe</h2>
         <p className="text-xs text-text-muted">
           Au moins {MIN_LENGTH} caractères. Le plus sûr : 4 ou 5 mots au hasard, comme « cornichon-lavande-phare-trottinette »
           (pas celui-là 😉). Ensuite, tous tes appareils sont déconnectés, celui-ci compris : reconnecte-toi avec le nouveau.

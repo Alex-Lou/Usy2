@@ -4,6 +4,7 @@ import { daysBetween, nextOccurrence, today } from "../../features/couple/dates"
 import { useDates } from "../../features/couple/useDates";
 import { CoupleStrip } from "../../features/feed/CoupleStrip";
 import { HomeWidgets } from "../../features/feed/HomeWidgets";
+import { Icon } from "../ui/Icon";
 
 /**
  * 🖥️ The desktop right rail: on the home page our « Nous » block (moods,
@@ -60,7 +61,7 @@ function NextDates() {
             return (
               <li key={e.id}>
                 <Link to="/dates" className="card press flex items-center gap-3 p-2.5 hover:border-primary/40">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-token-sm bg-surface-2 text-lg" aria-hidden="true">{e.emoji ?? "📅"}</span>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-token-sm bg-surface-2 text-lg" aria-hidden="true">{e.emoji ?? <Icon name="calendar" size={18} className="text-primary" />}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{e.title}</span>
                     <span className="block text-xs text-text-muted">

@@ -3,6 +3,7 @@ import { ApiError } from "../../lib/api/client";
 import { Confetti } from "../games/Confetti";
 import { ShareScore } from "../games/ShareScore";
 import { getDuel, MIX, type QuizChallenge, type QuizChallenges, type QuizDuel, type QuizTheme } from "./api";
+import { Icon } from "../../components/ui/Icon";
 
 const SHOWN_DONE = 5;
 
@@ -42,7 +43,7 @@ export function DuelsCard({ data, onNew, onPlay, onOpen }: {
         disabled={!data.partnerName || full}
         className="btn-brand press mt-3 rounded-token px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
       >
-        ⚔️ Défier {data.partnerName ?? ""}
+        <span className="flex items-center justify-center gap-1.5"><Icon name="target" glass size={16} /> Défier {data.partnerName ?? ""}</span>
       </button>
       {full && <p className="mt-1 text-xs text-text-muted">{partner} a déjà {data.maxOpen} défis à relever : attends qu'un défi soit joué.</p>}
 
@@ -108,7 +109,7 @@ export function ChallengePicker({ themes, partnerName, onPick, onClose }: {
   return (
     <section className="card flex flex-col gap-3 p-4 animate-fade-up" aria-label="Nouveau défi">
       <div className="flex items-center gap-3">
-        <button type="button" onClick={onClose} aria-label="Fermer" className="chip press text-sm">✕</button>
+        <button type="button" onClick={onClose} aria-label="Fermer" className="chip press text-sm"><Icon name="x" size={15} /></button>
         <h2 className="font-display text-lg font-bold">Défier {partnerName ?? ""}</h2>
       </div>
       <button

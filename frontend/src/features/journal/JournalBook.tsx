@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { getJournal, type JournalEntry } from "./api";
 import { parseDay } from "./dates";
+import { Icon } from "../../components/ui/Icon";
 
 /**
  * « Le livre de l'année »: every line of a year, oldest first, laid out like a
@@ -67,8 +68,8 @@ export function JournalBook({
 
       <article className="mx-auto max-w-xl px-6 pb-16 pt-10">
         <header className="book-cover mb-10 text-center">
-          <p className="text-5xl" aria-hidden="true">
-            📓
+          <p className="flex justify-center text-primary" aria-hidden="true">
+            <Icon name="book" glass size={52} />
           </p>
           <h1 className="mt-3 font-display text-4xl font-bold">Notre carnet</h1>
           <p className="mt-1 text-lg text-text-muted">{year}</p>

@@ -49,31 +49,31 @@ export function SettingsPage() {
     <div className="mx-auto flex w-full max-w-md flex-col gap-3 pb-10">
       <PageHeader title="Réglages" />
 
-      <SettingsCategory glyph="🎨" title="Mon apparence" who="pour moi" summary="Mes couleurs · Verre dépoli" open={open === "look"} onToggle={toggle("look")}>
+      <SettingsCategory glyph="palette" title="Mon apparence" who="pour moi" summary="Mes couleurs · Verre dépoli" open={open === "look"} onToggle={toggle("look")}>
         <PageLink to="/profile/couleurs" label="Mes couleurs" hint="Rien que chez toi, sur tous tes appareils" />
         <GlassSetting />
       </SettingsCategory>
 
-      <SettingsCategory glyph="💞" title="Style de MemoCat" who="pour vous deux" summary="Couleurs, fond, motifs et matière" open={open === "style"} onToggle={toggle("style")}>
+      <SettingsCategory glyph="hearts" title="Style de MemoCat" who="pour vous deux" summary="Couleurs, fond, motifs et matière" open={open === "style"} onToggle={toggle("style")}>
         <PageLink to="/profile/style" label="Couleurs, fond, motifs et matière" hint="Vous voyez le même MemoCat" />
       </SettingsCategory>
 
-      <SettingsCategory glyph="🔔" title="Notifications et sons" summary={`${PERMISSION_SUMMARY[permission]} · Sons et vibrations`} open={open === "alerts"} onToggle={toggle("alerts")}>
+      <SettingsCategory glyph="bell" title="Notifications et sons" summary={`${PERMISSION_SUMMARY[permission]} · Sons et vibrations`} open={open === "alerts"} onToggle={toggle("alerts")}>
         <NotificationsSetting onPermission={onPermission} />
       </SettingsCategory>
 
-      <SettingsCategory glyph="📰" title="Mon fil et ma barre" summary="Onglet Actus · Barre latérale" open={open === "feed"} onToggle={toggle("feed")}>
+      <SettingsCategory glyph="news" title="Mon fil et ma barre" summary="Onglet Actus · Barre latérale" open={open === "feed"} onToggle={toggle("feed")}>
         <NewsSetting />
         <PageLink to="/profile/barre" label="Ma barre latérale" hint="Les blocs à côté de ton fil" />
       </SettingsCategory>
 
-      <SettingsCategory glyph="🔐" title="Sécurité" summary="Mot de passe et connexions" open={open === "security"} onToggle={toggle("security")}>
+      <SettingsCategory glyph="shield" title="Sécurité" summary="Mot de passe et connexions" open={open === "security"} onToggle={toggle("security")}>
         <PasswordSetting />
         <DevicesSetting />
         <DangerZone />
       </SettingsCategory>
 
-      <SettingsCategory glyph="💾" title="Nos souvenirs" summary="Tout télécharger en un fichier" open={open === "memories"} onToggle={toggle("memories")}>
+      <SettingsCategory glyph="download" title="Nos souvenirs" summary="Tout télécharger en un fichier" open={open === "memories"} onToggle={toggle("memories")}>
         <ExportSetting />
       </SettingsCategory>
 

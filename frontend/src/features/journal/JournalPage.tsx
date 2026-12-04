@@ -75,11 +75,11 @@ export function JournalPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="📓 Notre carnet"
+        title={<span className="inline-flex items-center gap-2"><Icon name="book" glass size={26} className="text-primary" />Notre carnet</span>}
         subtitle="Une ligne par jour, quand on veut."
         action={
-          <button type="button" onClick={() => setBook(bookYears[0])} className="chip press hover:border-primary/50">
-            📖 Le livre
+          <button type="button" onClick={() => setBook(bookYears[0])} className="chip press flex items-center gap-1.5 hover:border-primary/50">
+            <Icon name="bookOpen" glass size={15} className="text-primary" /> Le livre
           </button>
         }
       />
@@ -142,8 +142,9 @@ export function JournalPage() {
                   </div>
                 ) : (
                   canWrite && (
-                    <button type="button" onClick={() => setEditing(day)} className="mt-2 text-sm text-primary underline-offset-2 hover:underline">
-                      {myLine ? "✏️ Modifier ma ligne" : "+ Écrire ma ligne d'hier"}
+                    <button type="button" onClick={() => setEditing(day)} className="mt-2 flex items-center gap-1 text-sm text-primary underline-offset-2 hover:underline">
+                      <Icon name={myLine ? "edit" : "plus"} glass size={14} />
+                      {myLine ? "Modifier ma ligne" : "Écrire ma ligne d'hier"}
                     </button>
                   )
                 )}

@@ -14,6 +14,7 @@ import { copiesOfLinked } from "./linked";
 import { arrange, linkedKey, saveSidebarPrefs, sidebarItems, useMySidebarPrefs, type SidebarItem } from "./sidebar";
 import type { SharedWidgets } from "./types";
 import { PageHeader } from "../../components/ui/PageHeader";
+import { Icon } from "../../components/ui/Icon";
 
 /**
  * "Ma barre latérale": everything the side menu shows, and my say on it.
@@ -207,8 +208,8 @@ export function SharedWidgetsPage() {
                   </div>
                   <span className="min-w-0 flex-1 text-sm text-text-muted">{source(it)}</span>
                   <span className="flex flex-wrap gap-1">
-                    <button type="button" className={small} disabled={busy || i === 0} onClick={() => move(it.key, -1)} aria-label="Monter">↑</button>
-                    <button type="button" className={small} disabled={busy || i === shown.length - 1} onClick={() => move(it.key, 1)} aria-label="Descendre">↓</button>
+                    <button type="button" className={small} disabled={busy || i === 0} onClick={() => move(it.key, -1)} aria-label="Monter"><Icon name="arrowUp" size={14} /></button>
+                    <button type="button" className={small} disabled={busy || i === shown.length - 1} onClick={() => move(it.key, 1)} aria-label="Descendre"><Icon name="arrowDown" size={14} /></button>
                     <button type="button" className={small} disabled={busy} onClick={() => void hide(it.key)}>Masquer chez moi</button>
                     {it.source === "common" && (
                       <button type="button" className={small + " text-danger"} disabled={busy} onClick={() => deleteCommon(it)}>Supprimer</button>

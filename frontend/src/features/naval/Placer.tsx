@@ -6,6 +6,7 @@ import { Board, cellName } from "./Board";
 import { emptyFleet, fits, randomFleet, startAt, turned, type Fleet } from "./fleet";
 import { Ship } from "./Ship";
 import { themeOf } from "./themes";
+import { Icon } from "../../components/ui/Icon";
 
 /** A ship in the hand: where it was, which of its cells is under the finger, where it would land. */
 interface Drag {
@@ -221,7 +222,7 @@ export function Placer({ theme, captain, busy, initial, onReady }: {
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={busy} onClick={() => setFleet(randomFleet())} className="chip press text-sm">🎲 Au hasard</button>
-        <button type="button" disabled={busy || !placed} onClick={() => setFleet(emptyFleet())} className="chip press text-sm disabled:opacity-40">↺ Tout retirer</button>
+        <button type="button" disabled={busy || !placed} onClick={() => setFleet(emptyFleet())} className="chip press flex items-center gap-1.5 text-sm disabled:opacity-40"><Icon name="reset" size={14} /> Tout retirer</button>
         <button
           type="button"
           disabled={!ready || busy}

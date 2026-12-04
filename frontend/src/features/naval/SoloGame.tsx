@@ -8,6 +8,7 @@ import { randomFleet } from "./fleet";
 import { Steps, ThemePicker } from "./parts";
 import { Placer } from "./Placer";
 import { themeOf } from "./themes";
+import { Icon } from "../../components/ui/Icon";
 
 type Phase = "setup" | "placing" | "playing" | "done";
 type Side = "me" | "ai";
@@ -207,8 +208,8 @@ export function SoloGame({ onBusy }: { onBusy: (busy: boolean) => void }) {
             </p>
             <p className="text-sm">Contre {foe} : toi <b>{record.me}</b> · IA <b>{record.ai}</b></p>
             <div className="mt-2 flex flex-wrap justify-center gap-2">
-              <button type="button" onClick={() => setPhase("placing")} className="btn-brand press rounded-token px-5 py-2 font-semibold">🔁 Revanche</button>
-              <button type="button" onClick={() => setPhase("setup")} className="chip press text-sm">⚙️ Niveau ou thème</button>
+              <button type="button" onClick={() => setPhase("placing")} className="btn-brand press flex items-center gap-1.5 rounded-token px-5 py-2 font-semibold"><Icon name="refresh" size={16} /> Revanche</button>
+              <button type="button" onClick={() => setPhase("setup")} className="chip press flex items-center gap-1.5 text-sm"><Icon name="gear" glass size={15} className="text-primary" /> Niveau ou thème</button>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2">

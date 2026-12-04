@@ -129,7 +129,7 @@ export function LoginPage() {
             required
             className={fromWuos ? "mb-2" : "mb-5"}
           />
-          {fromWuos && <p className="mb-4 text-xs text-text-muted">🔑 Rempli par WuOS</p>}
+          {fromWuos && <p className="mb-4 flex items-center gap-1 text-xs text-text-muted"><Icon name="key" size={13} className="text-primary" /> Rempli par WuOS</p>}
 
           {error && (
             <p role="alert" className="mb-4 rounded-token-sm border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { linkify } from "../../components/rich/links";
 import { ProfileLink } from "../../components/ui/ProfileLink";
 import { getAllProfiles } from "../profile/api";
+import { Icon } from "../../components/ui/Icon";
 
 /** 🏷️ Someone who can be tagged: "@" + their name, as the server reads it (Mentions.java). */
 export interface Person {
@@ -93,9 +94,9 @@ export function MentionSuggest({ text, caret, people, myId, onPick }: {
             const inserted = `@${p.name} `;
             onPick(text.slice(0, at.start) + inserted + text.slice(caret), at.start + inserted.length);
           }}
-          className="chip press text-sm"
+          className="chip press flex items-center gap-1 text-sm"
         >
-          🏷️ @{p.name}
+          <Icon name="tag" glass size={13} className="text-primary" /> @{p.name}
         </button>
       ))}
     </div>

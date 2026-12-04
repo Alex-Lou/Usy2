@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../../lib/api/client";
 import { feel } from "../../lib/feel";
 import { thinkOfYou } from "./api";
+import { Icon } from "../../components/ui/Icon";
 
 const QUIET_MS = 60_000; // same minute as the server's limit
 
@@ -44,7 +45,7 @@ export function ThinkingButton() {
         data-thinking=""
         className={"chip press relative flex items-center gap-1.5 text-sm " + (resting ? "text-text-muted" : "hover:border-primary/50")}
       >
-        <span className="mc-emoji" aria-hidden="true">💭</span> {resting ? "Envoyé" : "Je pense à toi"}
+        <Icon name="thought" glass size={16} className="text-primary" /> {resting ? "Envoyé" : "Je pense à toi"}
         {hearts.map((h) => (
           <span key={h} aria-hidden="true" data-heart-fly="" className="mc-emoji animate-heart-fly pointer-events-none absolute -top-1 right-2">
             ❤️

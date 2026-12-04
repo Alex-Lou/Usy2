@@ -10,6 +10,7 @@ import { AppColorsPicker } from "../profile/AppColorsPicker";
 import { useAppColors, type AppColors } from "../profile/appColors";
 import { GlassSetting } from "../profile/GlassSetting";
 import { MATERIALS, NO_STYLE, sameStyle, STYLE_PATTERNS, tryCoupleStyle, useCoupleStyle, type CoupleStyle, type StylePattern } from "./coupleStyle";
+import { Icon } from "../../components/ui/Icon";
 
 const BASES = [
   { kind: null, label: "Aucun" },
@@ -28,7 +29,7 @@ export function StylePage() {
   const { style: saved, save } = useCoupleStyle();
   const mine = useAppColors(user?.id).colors; // my own colours win on my screen
   const [draft, setDraft] = useState<CoupleStyle>(saved);
-  const [state, setState] = useState<{ busy: boolean; text: string | null }>({ busy: false, text: null });
+  const [state, setState] = useState<{ busy: boolean; text: string | null; ok?: boolean }>({ busy: false, text: null });
   const [uploading, setUploading] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   // The saved one may come from the server (or the other person) after the page opened: followed until something is tried.
@@ -75,7 +76,7 @@ export function StylePage() {
     try {
       await save(draft);
       touched.current = false; // follow the saved copy again
-      setState({ busy: false, text: "✓ Enregistré pour vous deux." });
+      setState({ busy: false, text: "Enregistré pour vous deux.", ok: true });
     } catch {
       setState({ busy: false, text: "Pas enregistré : réessaie." });
     }
@@ -205,7 +206,12 @@ export function StylePage() {
           {state.busy ? "…" : "Enregistrer pour nous deux"}
         </button>
       </div>
-      {state.text && <p role="status" className="-mt-1 text-center text-xs text-text-muted">{state.text}</p>}
+      {state.text && (
+        <p role="status" className="-mt-1 flex items-center justify-center gap-1 text-center text-xs text-text-muted">
+          {state.ok && <Icon name="check" size={13} className="text-primary" />}
+          {state.text}
+        </p>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../lib/api/client";
 import { ago } from "../couple/time";
 import { DEVICES_CHANGED, fetchDevices, removeDevice, type DevicesView, type TrustedDevice } from "../devices/api";
+import { Icon } from "../../components/ui/Icon";
 
 /**
  * « Appareils de confiance », for the guardian alone (account n°1; nothing shows for the other
@@ -48,7 +49,7 @@ export function DevicesSetting() {
   return (
     <section className="card flex flex-col gap-3 p-4" aria-label="Appareils de confiance">
       <div>
-        <h2 className="font-semibold">🔐 Appareils de confiance</h2>
+        <h2 className="flex items-center gap-2 font-semibold"><Icon name="lock" glass size={18} className="text-primary" /> Appareils de confiance</h2>
         <p className="text-xs text-text-muted">
           Sur ces appareils, le mot de passe suffit. Ailleurs, c'est toi qui valides en touchant le bon nombre, pour vos
           deux comptes.
@@ -65,8 +66,8 @@ export function DevicesSetting() {
               .filter((d) => d.account === account)
               .map((d) => (
                 <li key={d.id} className="flex items-center gap-3 border-t border-border py-2.5 first:border-t-0">
-                  <span className="w-7 text-center text-xl" aria-hidden="true">
-                    {/memochat|memocat|wuos|android|ios/i.test(d.label) ? "📱" : "💻"}
+                  <span className="grid w-7 place-items-center text-primary" aria-hidden="true">
+                    <Icon name={/memochat|memocat|wuos|android|ios/i.test(d.label) ? "phone" : "laptop"} glass size={20} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">

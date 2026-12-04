@@ -3,6 +3,7 @@ import { getHistory, getScores, telepathy, type NousHistory, type NousResetState
 import { FilterChip } from "./NousCategories";
 import { colorOf, RevealCard, said, VerdictChip } from "./NousGuess";
 import { ResetPanel } from "./NousReset";
+import { Icon } from "../../components/ui/Icon";
 
 type Show = "all" | "right" | "close" | "wrong" | "say";
 const RESULTS: { id: Show; label: string }[] = [
@@ -126,7 +127,7 @@ export function ResultsView({ side, themes, partnerName, toGuess, pending, initi
             </dl>
             {r.note && <p className="nd-note rounded-token px-2.5 py-1.5 text-xs">💬 {r.note}</p>}
             {r.verdict == null && (side === "me"
-              ? <button type="button" onClick={() => setOpen(r.guessId)} className="chip press self-start text-sm font-semibold">✍️ Dire si c'était ça</button>
+              ? <button type="button" onClick={() => setOpen(r.guessId)} className="chip press flex items-center gap-1.5 self-start text-sm font-semibold"><Icon name="edit" glass size={14} className="text-primary" /> Dire si c'était ça</button>
               : <p className="text-xs text-text-muted">{partnerName} n'a pas encore dit si c'était proche.</p>)}
           </li>
         ))}

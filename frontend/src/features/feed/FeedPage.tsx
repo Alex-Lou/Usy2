@@ -178,9 +178,10 @@ export function FeedPage() {
                 role="tab"
                 aria-selected={tab === t}
                 onClick={() => setTab(t)}
-                className={"rounded-full px-3 py-1 text-sm font-semibold transition press " + (tab === t ? "seg-on" : "text-text-muted hover:text-text")}
+                className={"flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold transition press " + (tab === t ? "seg-on" : "text-text-muted hover:text-text")}
               >
-                {t === "nous" ? "💞 Nous" : "📰 Actus"}
+                <Icon name={t === "nous" ? "hearts" : "news"} glass size={15} />
+                {t === "nous" ? "Nous" : "Actus"}
               </button>
             ))}
           </div>

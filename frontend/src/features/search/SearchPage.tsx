@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AssetImage } from "../../components/AssetImage";
-import { Icon } from "../../components/ui/Icon";
+import { Icon, type IconName } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { search, type SearchHit, type SearchKind } from "./api";
 
-const GROUPS: { kind: SearchKind; label: string }[] = [
-  { kind: "message", label: "💬 Messages" },
-  { kind: "post", label: "📝 Posts" },
-  { kind: "comment", label: "💭 Commentaires" },
-  { kind: "photo", label: "🖼️ Photos" },
-  { kind: "album", label: "📚 Albums" },
-  { kind: "note", label: "💌 Mots" },
+const GROUPS: { kind: SearchKind; label: string; icon: IconName }[] = [
+  { kind: "message", label: "Messages", icon: "chat" },
+  { kind: "post", label: "Posts", icon: "note" },
+  { kind: "comment", label: "Commentaires", icon: "thought" },
+  { kind: "photo", label: "Photos", icon: "images" },
+  { kind: "album", label: "Albums", icon: "folder" },
+  { kind: "note", label: "Mots", icon: "letter" },
 ];
 
 /** The word found, highlighted, with a bit of text around it (a date search: the whole text). */
@@ -96,12 +96,13 @@ export function SearchPage() {
       ) : hits.length === 0 ? (
         <p className="text-center text-sm text-text-muted">Rien trouvé pour « {q} ».</p>
       ) : (
-        GROUPS.map(({ kind, label }) => {
+        GROUPS.map(({ kind, label, icon }) => {
           const group = hits.filter((h) => h.kind === kind);
           if (group.length === 0) return null;
           return (
             <section key={kind} className="flex flex-col gap-2 animate-fade-up">
-              <h2 className="text-sm font-semibold text-text-muted">
+              <h2 className="flex items-center gap-1.5 text-sm font-semibold text-text-muted">
+                <Icon name={icon} glass size={15} className="text-primary" />
                 {label} <span className="font-normal">· {group.length === 20 ? "20+" : group.length}</span>
               </h2>
               <ul className="card divide-y divide-border overflow-hidden p-0">

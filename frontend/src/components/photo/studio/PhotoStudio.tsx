@@ -560,9 +560,9 @@ export function PhotoStudio({
           disabled={history.current.past.length === 0 && sameEdit(history.current.current, edit)}
           aria-label="Annuler la dernière retouche"
           title="Annuler la dernière retouche"
-          className="grid h-9 w-9 place-items-center rounded-full text-lg text-text-muted press hover:text-text disabled:opacity-30"
+          className="grid h-9 w-9 place-items-center rounded-full text-text-muted press hover:text-text disabled:opacity-30"
         >
-          ↶
+          <Icon name="undo" size={19} />
         </button>
         <button
           type="button"
@@ -570,9 +570,9 @@ export function PhotoStudio({
           disabled={history.current.future.length === 0}
           aria-label="Rétablir"
           title="Rétablir"
-          className="grid h-9 w-9 place-items-center rounded-full text-lg text-text-muted press hover:text-text disabled:opacity-30"
+          className="grid h-9 w-9 place-items-center rounded-full text-text-muted press hover:text-text disabled:opacity-30"
         >
-          ↷
+          <Icon name="redo" size={19} />
         </button>
         <button type="button" onClick={save} disabled={!src || saving} className="rounded-full btn-brand px-4 py-2 text-sm press disabled:opacity-50">
           {saving ? "…" : "Terminé"}
@@ -718,13 +718,13 @@ export function PhotoStudio({
       {sel && (
         <div className="flex items-center justify-center gap-2 px-3 pb-2">
           {[
-            { label: "Plus petit", icon: "−", run: () => patchLayer(sel.id, { scale: Math.max(0.06, sel.scale / 1.15) }) },
-            { label: "Plus grand", icon: "+", run: () => patchLayer(sel.id, { scale: Math.min(1.6, sel.scale * 1.15) }) },
-            { label: "Tourner à gauche", icon: "↺", run: () => patchLayer(sel.id, { rotation: sel.rotation - 15 }) },
-            { label: "Tourner à droite", icon: "↻", run: () => patchLayer(sel.id, { rotation: sel.rotation + 15 }) },
+            { label: "Plus petit", icon: "minus" as const, run: () => patchLayer(sel.id, { scale: Math.max(0.06, sel.scale / 1.15) }) },
+            { label: "Plus grand", icon: "plus" as const, run: () => patchLayer(sel.id, { scale: Math.min(1.6, sel.scale * 1.15) }) },
+            { label: "Tourner à gauche", icon: "reset" as const, run: () => patchLayer(sel.id, { rotation: sel.rotation - 15 }) },
+            { label: "Tourner à droite", icon: "refresh" as const, run: () => patchLayer(sel.id, { rotation: sel.rotation + 15 }) },
           ].map((b) => (
-            <button key={b.label} type="button" aria-label={b.label} onClick={b.run} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-surface text-lg press">
-              {b.icon}
+            <button key={b.label} type="button" aria-label={b.label} onClick={b.run} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-surface press">
+              <Icon name={b.icon} size={18} />
             </button>
           ))}
           <button
@@ -788,9 +788,9 @@ export function PhotoStudio({
                 <button
                   type="button"
                   onClick={() => updateFrame({ ...frame, rotation: (((frame.rotation + 90) % 360) as Frame["rotation"]), panX: 0, panY: 0 })}
-                  className="chip press"
+                  className="chip press flex items-center gap-1.5"
                 >
-                  ↻ Pivoter
+                  <Icon name="refresh" size={14} /> Pivoter
                 </button>
               </div>
               <label className="flex items-center gap-3 text-xs text-text-muted">
@@ -977,14 +977,14 @@ export function PhotoStudio({
           {tab === "draw" && (
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => setEraser(false)} aria-pressed={!eraser} className={"chip press " + (!eraser ? "border-primary text-primary" : "")}>
-                  ✏️ Pinceau
+                <button type="button" onClick={() => setEraser(false)} aria-pressed={!eraser} className={"chip press flex items-center gap-1.5 " + (!eraser ? "border-primary text-primary" : "")}>
+                  <Icon name="edit" glass size={15} /> Pinceau
                 </button>
-                <button type="button" onClick={() => setEraser(true)} aria-pressed={eraser} className={"chip press " + (eraser ? "border-primary text-primary" : "")}>
-                  🧽 Gomme
+                <button type="button" onClick={() => setEraser(true)} aria-pressed={eraser} className={"chip press flex items-center gap-1.5 " + (eraser ? "border-primary text-primary" : "")}>
+                  <Icon name="eraser" glass size={15} /> Gomme
                 </button>
-                <button type="button" onClick={() => setStrokes((ss) => ss.slice(0, -1))} disabled={strokes.length === 0} className="chip press disabled:opacity-40">
-                  ↶ Annuler
+                <button type="button" onClick={() => setStrokes((ss) => ss.slice(0, -1))} disabled={strokes.length === 0} className="chip press flex items-center gap-1.5 disabled:opacity-40">
+                  <Icon name="undo" size={15} /> Annuler
                 </button>
                 <button type="button" onClick={() => setStrokes([])} disabled={strokes.length === 0} className="chip press text-danger disabled:opacity-40">
                   Tout effacer

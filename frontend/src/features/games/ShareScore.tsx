@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { ApiError } from "../../lib/api/client";
 import { createPost } from "../feed/api";
+import { Icon } from "../../components/ui/Icon";
 
 const MAX_TEXT = 2000; // same limit as the server's posts
 
@@ -18,7 +19,7 @@ export function ShareScore({ text, className = "" }: { text: string; className?:
   const [postId, setPostId] = useState<number | null>(null);
 
   if (postId != null) {
-    return <Link to={`/posts/${postId}`} className={"chip press text-sm font-semibold " + className}>✓ Partagé · voir le post</Link>;
+    return <Link to={`/posts/${postId}`} className={"chip press inline-flex items-center gap-1 text-sm font-semibold " + className}><Icon name="check" size={14} className="text-primary" /> Partagé · voir le post</Link>;
   }
 
   const publish = async () => {

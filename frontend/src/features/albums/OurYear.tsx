@@ -44,9 +44,7 @@ export function OurYear() {
 
   return (
     <section className="card flex flex-wrap items-center gap-3 p-4 animate-fade-up">
-      <span className="text-3xl" aria-hidden="true">
-        🎞️
-      </span>
+      <Icon name="film" glass size={30} className="shrink-0 text-primary" />
       <div className="min-w-0 flex-1">
         <p className="font-semibold">Notre année</p>
         <p className="text-sm text-text-muted">{error ? "Le diaporama n'a pas pu se charger." : "Toutes nos photos de l'année, en diaporama."}</p>

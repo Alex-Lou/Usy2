@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { apiRequest, apiUrl } from "../../lib/api/client";
+import { Icon } from "../../components/ui/Icon";
 
 /**
  * « Nos souvenirs » : everything in the app as one ZIP (messages, posts, notes,
@@ -28,7 +29,7 @@ export function ExportSetting() {
   return (
     <section className="card flex flex-col gap-3 p-4" aria-label="Nos souvenirs">
       <div>
-        <h2 className="font-semibold">💾 Nos souvenirs : tout télécharger</h2>
+        <h2 className="flex items-center gap-2 font-semibold"><Icon name="download" size={18} className="text-primary" /> Nos souvenirs : tout télécharger</h2>
         <p className="text-xs text-text-muted">
           Un fichier .zip avec tout ce qu'on a mis dans l'appli : messages, posts, commentaires, mots, humeurs, listes, dates,
           albums, jeux… et toutes les photos, notes vocales et documents. À garder bien au chaud 🔒 (pas de mots de passe dedans).

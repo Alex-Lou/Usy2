@@ -9,6 +9,7 @@ import { feel } from "../../lib/feel";
 import { useOnRefresh } from "../../lib/refresh";
 import { onCoupleActivity } from "../couple/activity";
 import { getChallenge, getHistory, playJoker, postEntry, type ChallengeEntry, type ChallengeWeek, type PastWeek } from "./api";
+import { Icon } from "../../components/ui/Icon";
 
 function weekLabel(monday: string): string {
   const [y, m, d] = monday.split("-").map(Number);
@@ -105,7 +106,7 @@ export function ChallengePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="📸 Défi photo" subtitle="Un thème par semaine, une photo chacun." />
+      <PageHeader title={<span className="inline-flex items-center gap-2"><Icon name="camera" size={26} className="text-primary" />Défi photo</span>} subtitle="Un thème par semaine, une photo chacun." />
 
       {!week ? (
         <p className="text-center text-sm text-text-muted">{error ?? "Chargement…"}</p>
@@ -126,8 +127,8 @@ export function ChallengePage() {
                 <Button onClick={joker} disabled={busy || !jokerText.trim()} className="shrink-0 !px-3 text-sm">
                   OK
                 </Button>
-                <Button variant="surface" onClick={() => setJokerOpen(false)} className="shrink-0 !px-3 text-sm">
-                  ✕
+                <Button variant="surface" onClick={() => setJokerOpen(false)} aria-label="Fermer" className="shrink-0 !px-3 text-sm">
+                  <Icon name="x" size={15} />
                 </Button>
               </div>
             )}

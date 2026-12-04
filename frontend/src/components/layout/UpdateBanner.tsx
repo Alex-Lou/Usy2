@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { installApk, restartOnNewScreens, useApkUpdate, useLiveUpdate } from "../../lib/appUpdate";
+import { Icon } from "../ui/Icon";
 
 const CHECK_EVERY_MS = 10 * 60_000;
 
@@ -55,13 +56,13 @@ export function UpdateBanner() {
   if (apk) {
     action = (
       <button type="button" onClick={() => void installApk(apk)} className={pill}>
-        ✨ Nouvelle version de l'appli · {apk.downloaded ? "Mettre à jour" : "Installer"}
+        <Icon name="sparkles" glass size={16} /> Nouvelle version de l'appli · {apk.downloaded ? "Mettre à jour" : "Installer"}
       </button>
     );
   } else if (live.status === "ready") {
-    action = <button type="button" onClick={() => void restartOnNewScreens()} className={pill}>✨ Nouvelle version · Redémarrer</button>;
+    action = <button type="button" onClick={() => void restartOnNewScreens()} className={pill}><Icon name="sparkles" glass size={16} /> Nouvelle version · Redémarrer</button>;
   } else if (fresh) {
-    action = <button type="button" onClick={() => window.location.reload()} className={pill}>✨ Nouvelle version de MemoCat · Actualiser</button>;
+    action = <button type="button" onClick={() => window.location.reload()} className={pill}><Icon name="sparkles" glass size={16} /> Nouvelle version de MemoCat · Actualiser</button>;
   }
   if (!action) return null;
   return (

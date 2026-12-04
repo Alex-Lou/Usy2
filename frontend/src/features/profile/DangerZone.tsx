@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "../auth/useAuth";
 import { ApiError, apiRequest } from "../../lib/api/client";
+import { Icon } from "../../components/ui/Icon";
 
 // Tailwind's opacity modifiers don't apply to the CSS-variable colours: mix by hand.
 const RED_BORDER = { borderColor: "color-mix(in srgb, var(--color-danger) 55%, transparent)" };
@@ -33,7 +34,7 @@ export function DangerZone() {
     <section className="card flex flex-col gap-3 border-2 p-4" style={{ ...RED_BORDER, ...RED_TINT }} aria-label="Zone rouge">
       <div>
         <h2 className="flex items-center gap-2 font-semibold text-danger">
-          <span className="mc-emoji" aria-hidden="true">⛔</span> Zone rouge
+          <Icon name="warn" glass size={18} /> Zone rouge
         </h2>
         <p className="text-xs text-text-muted">
           Téléphone perdu ou volé ? Déconnecte ton compte de tous les appareils, celui-ci compris. Les notifications s'arrêtent partout ;

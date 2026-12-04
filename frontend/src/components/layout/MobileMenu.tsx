@@ -97,7 +97,7 @@ export function MobileMenu() {
                 onClick={() => setOpen(false)}
                 className="flex items-center gap-3 rounded-token border border-primary/50 bg-surface-2 px-3 py-2.5 font-semibold press hover:border-primary"
               >
-                <span className="mc-emoji" aria-hidden="true">⚙️</span>
+                <Icon name="gear" glass size={20} className="text-primary" />
                 <span className="flex-1">Réglages<span className="block text-[11px] font-normal text-text-muted">Apparence, notifications, sécurité…</span></span>
                 <Icon name="chevronDown" size={16} className="-rotate-90 text-text-muted" />
               </Link>
