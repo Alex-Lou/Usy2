@@ -79,7 +79,7 @@ export function DeviceRequests() {
               {outcome.text}
             </p>
             {outcome.changePassword && (
-              <Link to="/profile/moi" onClick={() => setOutcome(null)} className="text-sm font-semibold text-primary press">
+              <Link to="/reglages?ouvrir=securite" onClick={() => setOutcome(null)} className="text-sm font-semibold text-primary press">
                 Changer mon mot de passe
               </Link>
             )}

@@ -4,7 +4,7 @@ import { useAuth } from "../auth/useAuth";
 
 /**
  * My two spaces: my profile (« Modifier » on it opens the editor) and ours.
- * My settings and my side menu live in the editor, under « Moi ».
+ * My settings and my side menu live in « Réglages » (features/settings).
  */
 export function SpaceSwitcher() {
   const { user } = useAuth();

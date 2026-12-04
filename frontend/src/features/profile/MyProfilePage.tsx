@@ -9,12 +9,6 @@ import type { Framing } from "../../lib/framing";
 import { useAuth } from "../auth/useAuth";
 import { getMyProfile, updateMyProfile } from "./api";
 import { emitMyThemeSaved } from "./AppFonts";
-import { DangerZone } from "./DangerZone";
-import { ExportSetting } from "./ExportSetting";
-import { GlassSetting } from "./GlassSetting";
-import { NewsSetting } from "./NewsSetting";
-import { DevicesSetting } from "./DevicesSetting";
-import { PasswordSetting } from "./PasswordSetting";
 import { compact, partsOf, PRESETS, type Parts } from "./partStyle";
 import { ProfileBody } from "./ProfileBody";
 import { GAPS, MAX_CELLS, widthOf } from "./ProfileGrid";
@@ -27,11 +21,11 @@ import { cleanWidget, defaultWidget, missingImage, WidgetEditor } from "./widget
 // The profile banner on a phone (ProfileBody: full width × h-56), so the framing shows what the profile will.
 const COVER_ASPECT = 1.6;
 
-type Panel = "add" | "look" | "me";
+// My settings (« Moi » before) are in « Réglages » (features/settings): here, only my profile.
+type Panel = "add" | "look";
 const PANELS: { id: Panel; label: string }[] = [
   { id: "add", label: "Ajouter" },
   { id: "look", label: "Ambiance" },
-  { id: "me", label: "Moi" },
 ];
 
 /** The blocks one can add, in plain words, the most used first. */
@@ -356,21 +350,6 @@ export function MyProfilePage() {
                       void upload(f, (id) => setPart("page", { ...draft.theme.parts?.page, photoAssetId: id, veil: draft.theme.parts?.page?.veil ?? 40 }))
                     }
                   />
-                )}
-
-                {panel === "me" && (
-                  <div className="flex flex-col gap-4">
-                    <GlassSetting />
-                    <NewsSetting />
-                    <Link to="/profile/barre" className="card flex items-center justify-between p-4 text-sm font-semibold press hover:border-primary/50">
-                      Ma barre latérale
-                      <Icon name="chevronDown" size={16} className="-rotate-90 text-text-muted" />
-                    </Link>
-                    <ExportSetting />
-                    <DevicesSetting />
-                    <PasswordSetting />
-                    <DangerZone />
-                  </div>
                 )}
               </div>
             </>

@@ -7,7 +7,6 @@ import { Avatar } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
 import { HomeWidgets } from "../../features/feed/HomeWidgets";
 import { navItems } from "./nav";
-import { FeelToggle } from "./FeelToggle";
 
 /**
  * Mobile-only slide-in menu (burger). Gives phones access to everything the
@@ -92,27 +91,16 @@ export function MobileMenu() {
             <HomeWidgets />
 
             <div className="mt-auto flex flex-col gap-3">
+              {/* The styles, my colours, sounds, security…: all in « Réglages », in folding categories. */}
               <Link
-                to="/profile/style"
+                to="/reglages"
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-3 rounded-token border border-border bg-surface-2 px-3 py-2.5 font-semibold press hover:border-primary/50"
+                className="flex items-center gap-3 rounded-token border border-primary/50 bg-surface-2 px-3 py-2.5 font-semibold press hover:border-primary"
               >
-                <span aria-hidden="true">💞</span>
-                <span className="flex-1">Style de MemoCat<span className="block text-[11px] font-normal text-text-muted">pour vous deux</span></span>
+                <span className="mc-emoji" aria-hidden="true">⚙️</span>
+                <span className="flex-1">Réglages<span className="block text-[11px] font-normal text-text-muted">Apparence, notifications, sécurité…</span></span>
+                <Icon name="chevronDown" size={16} className="-rotate-90 text-text-muted" />
               </Link>
-              <Link
-                to="/profile/couleurs"
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-3 rounded-token border border-border bg-surface-2 px-3 py-2.5 font-semibold press hover:border-primary/50"
-              >
-                <span aria-hidden="true">🎨</span>
-                Mes couleurs
-              </Link>
-              <div>
-                <p className="mb-1.5 text-xs font-semibold text-text-muted">Sons et vibrations</p>
-                <FeelToggle />
-                <p className="mt-1 text-[11px] text-text-muted">Dans l'appli seulement : les notifications du téléphone gardent leur son.</p>
-              </div>
               <button
                 onClick={logout}
                 className="flex items-center justify-center gap-2 rounded-token border border-border bg-surface-2 px-3 py-2.5 font-semibold text-danger press hover:border-danger/50"
