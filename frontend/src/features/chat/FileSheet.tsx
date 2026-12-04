@@ -97,7 +97,16 @@ export function FileSheet({ asset, onClose }: { asset: Asset; onClose: () => voi
             <p className="truncate text-[15px] font-bold">{state.step === "saved" ? state.file.name : asset.originalFilename}</p>
             <p className="text-xs text-text-muted" role="status">
               {ext} · {formatSize(asset.sizeBytes)} ·{" "}
-              {state.step === "saving" ? "enregistrement…" : state.step === "saved" ? "✓ dans Téléchargements › MemoChat" : state.text}
+              {state.step === "saving" ? (
+                "enregistrement…"
+              ) : state.step === "saved" ? (
+                <>
+                  <Icon name="check" size={12} className="mr-0.5 inline-block align-[-1px] text-primary" />
+                  dans Téléchargements › MemoChat
+                </>
+              ) : (
+                state.text
+              )}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Fermer" className="grid h-10 w-10 shrink-0 place-items-center rounded-full press">
@@ -114,9 +123,9 @@ export function FileSheet({ asset, onClose }: { asset: Asset; onClose: () => voi
         ) : (
           <div className={"flex flex-col px-2 pt-1 " + (ready ? "" : "pointer-events-none opacity-50")} aria-busy={!ready}>
             {ready && state.targets.kitnnote && (
-              <Choice icon="📝" label="Ouvrir dans Kit-nNote" hint="le lire, le garder en note" onClick={() => void open("kitnnote")} />
+              <Choice icon={<Icon name="note" glass size={22} />} label="Ouvrir dans Kit-nNote" hint="le lire, le garder en note" onClick={() => void open("kitnnote")} />
             )}
-            {ready && state.targets.foldup && <Choice icon="📁" label="Voir dans Fold-Up" hint="dans son dossier" onClick={() => void open("foldup")} />}
+            {ready && state.targets.foldup && <Choice icon={<Icon name="folder" glass size={22} />} label="Voir dans Fold-Up" hint="dans son dossier" onClick={() => void open("foldup")} />}
             <Choice icon={<Icon name="paperclip" size={20} />} label="Ouvrir avec…" hint="une autre appli" onClick={() => void open("other")} disabled={!ready} />
           </div>
         )}

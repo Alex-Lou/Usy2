@@ -189,7 +189,7 @@ export function Comments({
       {/* The box comes first: nothing moves when the comments finish loading. */}
       {replyTo && (
         <p className="mb-1.5 flex items-center gap-2 text-xs text-text-muted">
-          <span>↩ Réponse à <b className="text-text">{replyTo.name}</b></span>
+          <span className="flex items-center gap-1"><Icon name="reply" size={13} className="text-primary" /> Réponse à <b className="text-text">{replyTo.name}</b></span>
           <button type="button" onClick={() => setReplyTo(null)} aria-label="Ne plus répondre" className="press hover:text-text">
             <Icon name="x" size={12} />
           </button>

@@ -67,7 +67,7 @@ export function LinkPreview({
         className={`rounded-token border-2 border-danger px-3 py-2 text-left text-sm ${className}`}
         style={{ background: "color-mix(in srgb, var(--color-danger) 10%, var(--color-surface))" }}
       >
-        <span className="block font-semibold text-danger">⚠️ Lien dangereux : ne l'ouvre pas</span>
+        <span className="flex items-center gap-1.5 font-semibold text-danger"><Icon name="warn" glass size={16} /> Lien dangereux : ne l'ouvre pas</span>
         <span className="block text-xs text-text-muted">
           {domainOf(url)} · {data.danger}
         </span>

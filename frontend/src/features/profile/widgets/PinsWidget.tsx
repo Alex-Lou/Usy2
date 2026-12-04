@@ -3,6 +3,7 @@ import { useInView } from "../../../hooks/useInView";
 import { getLinkPreview, getLinkPreviewImage } from "../../../lib/api/linkPreview";
 import type { Pin } from "../types";
 import { domainOf, isWebAddress } from "./pinSuggestions";
+import { Icon } from "../../../components/ui/Icon";
 
 /** One pinned site: the page's own picture when it has one (server-side preview), else its initial. */
 export function PinCard({ pin, index }: { pin: Pin; index: number }) {
@@ -36,8 +37,8 @@ export function PinCard({ pin, index }: { pin: Pin; index: number }) {
       className="pin-float group relative block press"
       style={{ ["--tilt" as string]: `${tilt}deg`, animationDelay: `${(index % 4) * 0.6}s` }}
     >
-      <span className="absolute -top-2 left-1/2 z-10 -translate-x-1/2 text-lg drop-shadow" aria-hidden="true">
-        📌
+      <span className="absolute -top-2 left-1/2 z-10 -translate-x-1/2 text-primary drop-shadow" aria-hidden="true">
+        <Icon name="pin" glass size={18} />
       </span>
       <span className="block overflow-hidden rounded-token border border-border bg-surface shadow-md transition group-hover:shadow-lg">
         {image ? (

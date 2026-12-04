@@ -13,20 +13,21 @@ import { getNousTheme, saveNousTheme } from "./api";
 import { NousPanel } from "./NousPanel";
 import { SharedAppearancePanel } from "./SharedAppearancePanel";
 import { PageHeader } from "../../components/ui/PageHeader";
+import { Icon, type IconName } from "../../components/ui/Icon";
 
 type Tab = "nous" | "allure" | "reglages";
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: "nous", label: "Nous", icon: "💞" },
-  { id: "allure", label: "Allure", icon: "🎨" },
-  { id: "reglages", label: "Réglages communs", icon: "🎛️" },
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: "nous", label: "Nous", icon: "hearts" },
+  { id: "allure", label: "Allure", icon: "palette" },
+  { id: "reglages", label: "Réglages communs", icon: "sliders" },
 ];
 
 type NousParts = { page?: PartStyle; cards?: PartStyle };
 type Target = "presets" | "page" | "cards";
-const TARGETS: { id: Target; label: string; icon: string }[] = [
-  { id: "presets", label: "Thèmes prêts", icon: "✨" },
-  { id: "page", label: "Fond", icon: "🖼️" },
-  { id: "cards", label: "Cartes", icon: "🗂️" },
+const TARGETS: { id: Target; label: string; icon: IconName }[] = [
+  { id: "presets", label: "Thèmes prêts", icon: "sparkles" },
+  { id: "page", label: "Fond", icon: "images" },
+  { id: "cards", label: "Cartes", icon: "cards" },
 ];
 
 /** Our space in its own look: its background behind the page, its cards dressed. */
@@ -107,7 +108,7 @@ export function OurProfilePage() {
             onClick={() => go(t.id)}
             className={"chip press flex shrink-0 items-center gap-1.5 text-sm " + (tab === t.id ? "border-primary bg-surface-2 font-semibold text-primary" : "text-text-muted hover:border-primary/50")}
           >
-            <span className="mc-emoji" aria-hidden="true">{t.icon}</span> {t.label}
+            <Icon name={t.icon} glass size={15} /> {t.label}
           </button>
         ))}
       </div>
@@ -137,7 +138,7 @@ export function OurProfilePage() {
                   onClick={() => setTarget(t.id)}
                   className={"chip press flex items-center gap-1.5 text-sm " + (target === t.id ? "border-primary bg-surface-2 font-semibold text-primary" : "text-text-muted hover:border-primary/50")}
                 >
-                  <span className="mc-emoji" aria-hidden="true">{t.icon}</span> {t.label}
+                  <Icon name={t.icon} glass size={15} /> {t.label}
                 </button>
               ))}
             </div>

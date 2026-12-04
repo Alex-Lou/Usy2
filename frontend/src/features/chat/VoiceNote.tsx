@@ -94,8 +94,15 @@ export function VoiceNote({ asset, mine }: { asset: Asset; mine: boolean }) {
             style={{ width: `${progress * 100}%` }}
           />
         </span>
-        <span className={"text-xs tabular-nums " + (mine ? "opacity-90" : "text-text-muted")}>
-          {error ? "Lecture impossible" : `${title ? "🎵" : "🎤"} ${formatDuration(playing || current > 0 ? current : duration ?? 0)}`}
+        <span className={"flex items-center gap-1 text-xs tabular-nums " + (mine ? "opacity-90" : "text-text-muted")}>
+          {error ? (
+            "Lecture impossible"
+          ) : (
+            <>
+              <Icon name={title ? "music" : "mic"} size={12} />
+              {formatDuration(playing || current > 0 ? current : duration ?? 0)}
+            </>
+          )}
         </span>
       </span>
       {src && (

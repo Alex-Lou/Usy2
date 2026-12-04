@@ -49,6 +49,7 @@ export function AlbumPage() {
   const [framingPhoto, setFramingPhoto] = useState<Photo | null>(null); // cover being framed
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMessage, setProfileMessage] = useState<string | null>(null);
+  const [profileDone, setProfileDone] = useState(false); // the message says it worked: a tick before it
   const [slideshow, setSlideshow] = useState(false);
 
   const refresh = useCallback(() => {
@@ -100,9 +101,11 @@ export function AlbumPage() {
     setProfileMessage(null);
     try {
       await setProfilePhoto(kind, assetId);
-      setProfileMessage(kind === "avatar" ? "✓ C'est ta photo de profil" : "✓ C'est ta couverture de profil");
+      setProfileMessage(kind === "avatar" ? "C'est ta photo de profil" : "C'est ta couverture de profil");
+      setProfileDone(true);
     } catch {
       setProfileMessage("La photo n'a pas pu être utilisée pour ton profil.");
+      setProfileDone(false);
     } finally {
       setProfileSaving(false);
     }
@@ -153,7 +156,7 @@ export function AlbumPage() {
 
       {photos.length === 0 ? (
         <div className="card flex flex-col items-center gap-2 p-10 text-center">
-          <span className="text-4xl">🖼️</span>
+          <Icon name="images" size={40} className="text-primary" />
           <p className="text-text-muted">Aucune photo. Ajoutez-en depuis votre téléphone.</p>
         </div>
       ) : !editing ? (
@@ -214,7 +217,7 @@ export function AlbumPage() {
           <LightboxPhoto assetId={photos[lightbox].assetId} caption={photos[lightbox].caption} />
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {album.coverAssetId === photos[lightbox].assetId && (
-              <span className="rounded-full bg-white/15 px-4 py-2 text-sm font-semibold text-white">✓ Photo à la une de l'album</span>
+              <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-sm font-semibold text-white"><Icon name="check" size={15} /> Photo à la une de l'album</span>
             )}
             <button
               type="button"
@@ -250,7 +253,12 @@ export function AlbumPage() {
             </button>
             <button className="rounded-full btn-brand px-5 py-2 text-sm font-semibold press">Fermer</button>
           </div>
-          {profileMessage && <p className="mt-2 text-center text-sm text-white">{profileMessage}</p>}
+          {profileMessage && (
+            <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-sm text-white">
+              {profileDone && <Icon name="check" size={15} />}
+              {profileMessage}
+            </p>
+          )}
         </div>
       )}
 

@@ -1,5 +1,6 @@
 import type { NavalTheme } from "./api";
 import { THEMES } from "./themes";
+import { Icon } from "../../components/ui/Icon";
 
 /** The four looks, as cards to pick from. */
 export function ThemePicker({ value, onPick }: { value: NavalTheme; onPick: (t: NavalTheme) => void }) {
@@ -30,7 +31,7 @@ export function Steps({ steps, at }: { steps: string[]; at: number }) {
     <ol className="nv-steps" aria-label="Étapes">
       {steps.map((s, i) => (
         <li key={s} className={i < at ? "nv-step--done" : i === at ? "nv-step--on" : ""} aria-current={i === at ? "step" : undefined}>
-          <span className="nv-step-dot" aria-hidden="true">{i < at ? "✓" : i + 1}</span>
+          <span className="nv-step-dot" aria-hidden="true">{i < at ? <Icon name="check" size={12} strokeWidth={2.6} /> : i + 1}</span>
           <span className="nv-step-label">{s}</span>
         </li>
       ))}

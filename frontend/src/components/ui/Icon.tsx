@@ -38,9 +38,242 @@ export type IconName =
   | "download"
   | "mic"
   | "play"
-  | "pause";
+  | "pause"
+  | FamilyName;
+
+/** The family drawn to replace the emojis of the screens (below). */
+type FamilyName =
+  | "reply"
+  | "edit"
+  | "copy"
+  | "check"
+  | "thought"
+  | "hearts"
+  | "paw"
+  | "lock"
+  | "phone"
+  | "laptop"
+  | "place"
+  | "note"
+  | "folder"
+  | "video"
+  | "film"
+  | "gear"
+  | "bellOff"
+  | "vibrate"
+  | "palette"
+  | "news"
+  | "shield"
+  | "warn"
+  | "reset"
+  | "pin"
+  | "tag"
+  | "book"
+  | "bookOpen"
+  | "letter"
+  | "cards"
+  | "key"
+  | "eraser"
+  | "undo"
+  | "redo"
+  | "minus"
+  | "bulb"
+  | "target";
+
+// The family drawn to replace the emojis of the screens (actions, menus, states). Their body is
+// marked « ic-b »: with `glass`, it takes a veil of the colour, like the glass of the bubbles.
+const FAMILY: Record<FamilyName, JSX.Element> = {
+  reply: <path d="M9 6.5 4 11.5l5 5M4 11.5h10a6 6 0 0 1 6 6V19" />,
+  edit: (
+    <>
+      <path className="ic-b" d="M15.5 4.5l4 4L9 19l-5 1 1-5z" />
+      <path d="M13.3 6.7l4 4" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect className="ic-b" x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5" />
+      <path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" />
+    </>
+  ),
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  thought: (
+    <>
+      <path className="ic-b" d="M7 15.5a4 4 0 0 1-.6-7.9 5 5 0 0 1 9.3-1.5A4.2 4.2 0 1 1 17.5 15.5z" />
+      <circle className="ic-b" cx="7.5" cy="19" r="1.4" />
+      <circle className="ic-b" cx="4.5" cy="21.5" r=".7" />
+    </>
+  ),
+  hearts: (
+    <>
+      <path className="ic-b" d="M15 21 8.9 15.1a3.8 3.8 0 0 1 5.4-5.4l.7.7.7-.7a3.8 3.8 0 0 1 5.4 5.4z" />
+      <path d="M10 6.7l-.5-.5a3.3 3.3 0 0 0-4.7 4.7l2.7 2.7" />
+    </>
+  ),
+  paw: (
+    <>
+      <path className="ic-b" d="M12 12.5c2.6 0 5 2.3 5 4.6 0 1.8-1.4 2.9-3 2.9-.8 0-1.4-.4-2-.4s-1.2.4-2 .4c-1.6 0-3-1.1-3-2.9 0-2.3 2.4-4.6 5-4.6z" />
+      <ellipse className="ic-b" cx="5.6" cy="11" rx="1.8" ry="2.3" />
+      <ellipse className="ic-b" cx="9.3" cy="6.6" rx="1.8" ry="2.4" />
+      <ellipse className="ic-b" cx="14.7" cy="6.6" rx="1.8" ry="2.4" />
+      <ellipse className="ic-b" cx="18.4" cy="11" rx="1.8" ry="2.3" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect className="ic-b" x="4.5" y="10.5" width="15" height="10" rx="2.5" />
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5V17" />
+    </>
+  ),
+  phone: (
+    <>
+      <rect className="ic-b" x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+      <path d="M10.5 18.5h3" />
+    </>
+  ),
+  laptop: (
+    <>
+      <rect className="ic-b" x="4" y="5" width="16" height="11" rx="1.8" />
+      <path d="M2.5 19.5h19" />
+    </>
+  ),
+  place: (
+    <>
+      <path className="ic-b" d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+      <circle cx="12" cy="10" r="2.3" />
+    </>
+  ),
+  note: (
+    <>
+      <path className="ic-b" d="M5 4.5A1.5 1.5 0 0 1 6.5 3H15l4 4v12.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5z" />
+      <path d="M8.5 11h7M8.5 14.5h7M8.5 18h4" />
+    </>
+  ),
+  folder: <path className="ic-b" d="M3 6.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
+  video: (
+    <>
+      <rect className="ic-b" x="3" y="6.5" width="12.5" height="11" rx="2.5" />
+      <path className="ic-b" d="M15.5 10.5l5-3v9l-5-3z" />
+    </>
+  ),
+  film: (
+    <>
+      <rect className="ic-b" x="3" y="4.5" width="18" height="15" rx="2.5" />
+      <path d="M7.5 4.5v15M16.5 4.5v15M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21" />
+    </>
+  ),
+  gear: (
+    <>
+      <path className="ic-b" d="M10.3 3h3.4l.6 2.4 1.9.8 2.1-1.3 2.4 2.4-1.3 2.1.8 1.9 2.4.6v3.4l-2.4.6-.8 1.9 1.3 2.1-2.4 2.4-2.1-1.3-1.9.8-.6 2.4h-3.4l-.6-2.4-1.9-.8-2.1 1.3-2.4-2.4 1.3-2.1-.8-1.9-2.4-.6v-3.4l2.4-.6.8-1.9-1.3-2.1 2.4-2.4 2.1 1.3 1.9-.8z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  bellOff: (
+    <>
+      <path className="ic-b" d="M6 16.5V11a6 6 0 0 1 9.5-4.9M18 11v5.5l1.5 2H8" />
+      <path d="M10 21a2.2 2.2 0 0 0 4 0M3.5 3.5l17 17" />
+    </>
+  ),
+  vibrate: (
+    <>
+      <rect className="ic-b" x="7.5" y="3.5" width="9" height="17" rx="2" />
+      <path d="M4 8.5v7M20 8.5v7M1.5 10.5v3M22.5 10.5v3" />
+    </>
+  ),
+  palette: (
+    <>
+      <path className="ic-b" d="M12 3a9 9 0 0 0 0 18c1.2 0 1.8-.9 1.8-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8h2.1A4.3 4.3 0 0 0 21 10.5C21 6.4 17 3 12 3z" />
+      <circle cx="7.5" cy="11" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="10.5" cy="7.2" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="7.5" r="1.1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  news: (
+    <>
+      <rect className="ic-b" x="3" y="4.5" width="14.5" height="15" rx="2" />
+      <path d="M17.5 8.5h3V18a1.5 1.5 0 0 1-3 0M6.5 8.5h7.5M6.5 12h7.5M6.5 15.5h5" />
+    </>
+  ),
+  shield: (
+    <>
+      <path className="ic-b" d="M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z" />
+      <path d="M8.5 12l2.5 2.5 4.5-5" />
+    </>
+  ),
+  warn: (
+    <>
+      <path className="ic-b" d="M10.3 4.5a2 2 0 0 1 3.4 0l7.6 13a2 2 0 0 1-1.7 3H4.4a2 2 0 0 1-1.7-3z" />
+      <path d="M12 9.5V14M12 17.2v.1" />
+    </>
+  ),
+  reset: <path d="M4 11a8 8 0 1 1 2.3 5.7M4 4v7h7" />,
+  pin: (
+    <>
+      <path className="ic-b" d="M9 3.5h6l-1 5 3 3v2H7v-2l3-3z" />
+      <path d="M12 13.5V21" />
+    </>
+  ),
+  tag: (
+    <>
+      <path className="ic-b" d="M3.5 12.6V5a1.5 1.5 0 0 1 1.5-1.5h7.6l8 8a1.5 1.5 0 0 1 0 2.1l-7.5 7.5a1.5 1.5 0 0 1-2.1 0z" />
+      <circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none" />
+    </>
+  ),
+  book: (
+    <>
+      <path className="ic-b" d="M5 3.5h11.5a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5z" />
+      <path d="M8.5 3.5v17M11.5 8h4M11.5 11h4" />
+    </>
+  ),
+  bookOpen: (
+    <>
+      <path className="ic-b" d="M2.5 5.5c3-1 6.5-1 9.5 1.5v13c-3-2.5-6.5-2.5-9.5-1.5zM21.5 5.5c-3-1-6.5-1-9.5 1.5v13c3-2.5 6.5-2.5 9.5-1.5z" />
+    </>
+  ),
+  letter: (
+    <>
+      <rect className="ic-b" x="3" y="5.5" width="18" height="13" rx="2.5" />
+      <path d="M3.5 7l8.5 6 8.5-6" />
+    </>
+  ),
+  cards: (
+    <>
+      <rect className="ic-b" x="7.5" y="3.5" width="13" height="13" rx="2.5" />
+      <path d="M16.5 20.5h-10a3 3 0 0 1-3-3v-10" />
+    </>
+  ),
+  key: (
+    <>
+      <circle className="ic-b" cx="8" cy="15.5" r="4.5" />
+      <path d="M11.3 12.2 20 3.5M16.5 7l2.5 2.5M14.2 9.3l2 2" />
+    </>
+  ),
+  eraser: (
+    <>
+      <path className="ic-b" d="M8.5 20.5 3.6 15.6a2 2 0 0 1 0-2.8l9.2-9.2a2 2 0 0 1 2.8 0l4.9 4.9a2 2 0 0 1 0 2.8l-9.4 9.2z" />
+      <path d="M8.5 20.5h12M9 9.5l5.5 5.5" />
+    </>
+  ),
+  undo: <path d="M8 5 3.5 9.5 8 14M3.5 9.5H14a6 6 0 0 1 0 12h-3" />,
+  redo: <path d="M16 5l4.5 4.5L16 14M20.5 9.5H10a6 6 0 0 0 0 12h3" />,
+  minus: <path d="M5 12h14" />,
+  bulb: (
+    <>
+      <path className="ic-b" d="M9 17.5v-1.7a6.5 6.5 0 1 1 6 0v1.7z" />
+      <path d="M9.5 20.5h5M12 11v3" />
+    </>
+  ),
+  target: (
+    <>
+      <circle className="ic-b" cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+    </>
+  ),
+};
 
 const PATHS: Record<IconName, JSX.Element> = {
+  ...FAMILY,
   mic: (
     <>
       <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -209,13 +442,15 @@ const PATHS: Record<IconName, JSX.Element> = {
   ),
 };
 
+/** `glass`: the body of the family's icons takes a veil of their colour (global.css, .ic-glass). */
 export function Icon({
   name,
   size = 22,
   strokeWidth = 2,
+  glass = false,
   className,
   ...rest
-}: { name: IconName; size?: number; strokeWidth?: number } & SVGProps<SVGSVGElement>) {
+}: { name: IconName; size?: number; strokeWidth?: number; glass?: boolean } & SVGProps<SVGSVGElement>) {
   return (
     <svg
       width={size}
@@ -226,7 +461,7 @@ export function Icon({
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={className}
+      className={glass ? `ic-glass ${className ?? ""}` : className}
       aria-hidden="true"
       {...rest}
     >

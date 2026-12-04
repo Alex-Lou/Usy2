@@ -87,7 +87,7 @@ export function NewsSettings({ sources, prefs, onSaved, onClose }: { sources: Ne
       <p className="-mt-2 text-xs text-text-muted">Seulement pour toi. Rien n'est activé tant que tu ne le choisis pas ; aucun compte, aucune inscription.</p>
 
       <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-semibold">📰 Sites</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Icon name="news" glass size={15} className="text-primary" /> Sites</h3>
         <div className="flex flex-wrap gap-1.5">
           {sources.map((s) => {
             const on = prefs.sources.includes(s.id);
@@ -100,7 +100,7 @@ export function NewsSettings({ sources, prefs, onSaved, onClose }: { sources: Ne
                 aria-pressed={on}
                 className={"chip press text-sm " + (on ? "border-primary bg-surface-2 font-semibold text-primary" : "text-text-muted hover:border-primary/50")}
               >
-                {on ? "✓ " : ""}
+                {on && <Icon name="check" size={13} className="mr-1 inline-block align-[-2px]" />}
                 {s.label}
               </button>
             );
@@ -109,7 +109,7 @@ export function NewsSettings({ sources, prefs, onSaved, onClose }: { sources: Ne
       </section>
 
       <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-semibold">➕ Mes ajouts : sites, comptes publics</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Icon name="plus" size={15} className="text-primary" /> Mes ajouts : sites, comptes publics</h3>
         {prefs.follows.length > 0 && (
           <ul className="flex flex-col gap-1">
             {prefs.follows.map((f) => (

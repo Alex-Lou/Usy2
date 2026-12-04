@@ -107,7 +107,7 @@ function Lobby() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="✏️ Mots fléchés" subtitle="Une nouvelle grille à chaque partie." />
+      <PageHeader title={<span className="inline-flex items-center gap-2"><Icon name="edit" glass size={26} className="text-primary" />Mots fléchés</span>} subtitle="Une nouvelle grille à chaque partie." />
 
       {daily && <DailyCard daily={daily} busy={busy} onOpen={openDaily} />}
 

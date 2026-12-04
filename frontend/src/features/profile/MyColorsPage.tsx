@@ -3,6 +3,7 @@ import { PageHeader } from "../../components/ui/PageHeader";
 import { useAuth } from "../auth/useAuth";
 import { sameColors, tryAppColors, useAppColors, type AppColors } from "./appColors";
 import { AppColorsPicker } from "./AppColorsPicker";
+import { Icon } from "../../components/ui/Icon";
 
 /**
  * « Mes couleurs » (menu of my avatar): my own MemoCat colours, like MemoChat's Options › Couleurs.
@@ -13,7 +14,7 @@ export function MyColorsPage() {
   const { user } = useAuth();
   const { colors: saved, save } = useAppColors(user?.id);
   const [draft, setDraft] = useState<AppColors | null>(saved);
-  const [state, setState] = useState<{ busy: boolean; text: string | null }>({ busy: false, text: null });
+  const [state, setState] = useState<{ busy: boolean; text: string | null; ok?: boolean }>({ busy: false, text: null });
   // The saved ones may come from the server after the page opened: followed until something is tried.
   const touched = useRef(false);
   useEffect(() => {
@@ -33,7 +34,7 @@ export function MyColorsPage() {
     setState({ busy: true, text: null });
     try {
       await save(draft);
-      setState({ busy: false, text: "✓ Enregistré, sur tous tes appareils." });
+      setState({ busy: false, text: "Enregistré, sur tous tes appareils.", ok: true });
     } catch {
       setState({ busy: false, text: "Pas enregistré : réessaie." });
     }
@@ -63,7 +64,12 @@ export function MyColorsPage() {
           {state.busy ? "…" : "Enregistrer"}
         </button>
       </div>
-      {state.text && <p role="status" className="-mt-1 text-center text-xs text-text-muted">{state.text}</p>}
+      {state.text && (
+        <p role="status" className="-mt-1 flex items-center justify-center gap-1 text-center text-xs text-text-muted">
+          {state.ok && <Icon name="check" size={13} className="text-primary" />}
+          {state.text}
+        </p>
+      )}
     </div>
   );
 }

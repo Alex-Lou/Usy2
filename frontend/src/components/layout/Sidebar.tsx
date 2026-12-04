@@ -16,8 +16,8 @@ const SHORTCUTS: { to: string; label: string; icon: IconName }[] = [
 ];
 
 /** All the settings (MemoCat's look, mine, alerts, security…), in one page. */
-const STYLE: { to: string; label: string; emoji: string }[] = [
-  { to: "/reglages", label: "Réglages", emoji: "⚙️" },
+const STYLE: { to: string; label: string; icon: IconName }[] = [
+  { to: "/reglages", label: "Réglages", icon: "gear" },
 ];
 
 const row = ({ isActive }: { isActive: boolean }) =>
@@ -54,7 +54,9 @@ export function Sidebar() {
       <nav className="flex flex-col gap-0.5" aria-label="Réglages">
         {STYLE.map((s) => (
           <NavLink onClick={openTab} key={s.to} to={s.to} className={row}>
-            <span className="mc-emoji grid h-9 w-9 shrink-0 place-items-center rounded-token-sm bg-surface-2" aria-hidden="true">{s.emoji}</span>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-token-sm bg-surface-2 text-primary" aria-hidden="true">
+              <Icon name={s.icon} glass size={18} />
+            </span>
             <span className="truncate">{s.label}</span>
           </NavLink>
         ))}

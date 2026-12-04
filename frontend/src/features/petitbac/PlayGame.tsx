@@ -639,7 +639,7 @@ function Checking({
                       : "border-primary bg-primary/15 text-text")
                   }
                 >
-                  {no ? "✗" : "✓"}
+                  <Icon name={no ? "x" : "check"} size={16} />
                 </button>
               ) : (
                 <span className="shrink-0 text-xs text-text-muted">

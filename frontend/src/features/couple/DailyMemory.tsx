@@ -75,7 +75,7 @@ export function DailyMemory() {
     >
       <div onClick={(e) => e.stopPropagation()} className="flex w-full max-w-md flex-col items-center gap-3">
         <p className="text-xs font-semibold uppercase tracking-widest text-white/70">Souvenir du jour</p>
-        <h2 className="font-display text-2xl font-bold">{yearsLabel(m.yearsAgo)} 💞</h2>
+        <h2 className="flex items-center gap-2 font-display text-2xl font-bold">{yearsLabel(m.yearsAgo)} <Icon name="hearts" glass size={22} /></h2>
 
         {m.assetId != null ? (
           <AssetImage assetId={m.assetId} className="max-h-[52dvh] max-w-full rounded-token object-contain shadow-card" />

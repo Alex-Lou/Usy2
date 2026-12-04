@@ -464,14 +464,14 @@ export function PlayGrid({ id }: { id: number }) {
           <>
             {filled > 0 && (
               <button type="button" onClick={restart} aria-label="Recommencer la grille" title="Recommencer la grille" className="chip press hover:border-primary/50">
-                ↺
+                <Icon name="reset" size={15} />
               </button>
             )}
-            <button type="button" onClick={check} aria-label="Vérifier le mot" title="Vérifier le mot" className="chip press hover:border-primary/50">
-              ✓<span className="hidden sm:inline"> Mot</span>
+            <button type="button" onClick={check} aria-label="Vérifier le mot" title="Vérifier le mot" className="chip press flex items-center gap-1 hover:border-primary/50">
+              <Icon name="check" size={15} /><span className="hidden sm:inline">Mot</span>
             </button>
-            <button type="button" onClick={reveal} aria-label="Révéler la lettre" title="Révéler la lettre" className="chip press hover:border-primary/50">
-              💡<span className="hidden sm:inline"> Lettre</span>
+            <button type="button" onClick={reveal} aria-label="Révéler la lettre" title="Révéler la lettre" className="chip press flex items-center gap-1 hover:border-primary/50">
+              <Icon name="bulb" glass size={15} /><span className="hidden sm:inline">Lettre</span>
             </button>
           </>
         )}

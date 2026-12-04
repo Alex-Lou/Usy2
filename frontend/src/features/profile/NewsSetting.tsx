@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getNewsPrefs, getNewsSources, saveNewsPrefs, type NewsPrefs, type NewsSource } from "../news/api";
 import { NewsSettings } from "../news/NewsSettings";
+import { Icon } from "../../components/ui/Icon";
 
 /**
  * 📰 "Actus", for me only: off, the feed is just ours; on, a second tab
@@ -36,7 +37,7 @@ export function NewsSetting() {
     <section className="card flex flex-col gap-3 p-4" aria-label="Actus">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold">📰 Pour toi : onglet Actus dans ton fil</h2>
+          <h2 className="flex items-center gap-2 font-semibold"><Icon name="news" glass size={18} className="text-primary" /> Pour toi : onglet Actus dans ton fil</h2>
           <p className="text-xs text-text-muted">
             Articles de sites geek et posts publics (Bluesky, Mastodon, Reddit, X), dans un second onglet de <strong>ton</strong> fil seulement. Votre fil à deux ne change pas.
           </p>
@@ -55,7 +56,7 @@ export function NewsSetting() {
       </div>
       {on && prefs && (
         <>
-          <p className="text-xs text-primary">C'est activé : tes actus sont dans le fil, onglet « 📰 Actus ». Tes sources, ici ou dans l'onglet :</p>
+          <p className="text-xs text-primary">C'est activé : tes actus sont dans le fil, onglet « Actus ». Tes sources, ici ou dans l'onglet :</p>
           <NewsSettings sources={sources} prefs={prefs} onSaved={setPrefs} />
         </>
       )}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MsgIcon } from "../messages/icons";
 import { callSetup, openCallSetting, type CallSetting, type CallSetupState } from "./callBridge";
 
 /** A brand's own « start in the background » page cannot be read: the person says it is done. */
@@ -84,7 +85,7 @@ export function CallSetupPrompt() {
   return (
     <section role="status" aria-label="Réglages des appels" className="msg-sheet mx-auto mt-2 w-[calc(100%-1.5rem)] max-w-3xl rounded-2xl px-4 py-3 text-[13px]">
       <div className="mb-2 flex items-center gap-2">
-        <span aria-hidden="true">📞</span>
+        <MsgIcon name="phone" size={16} className="shrink-0 text-primary" />
         <b className="min-w-0 flex-1">Pour que les appels sonnent toujours</b>
         <button type="button" onClick={postpone} className="shrink-0 rounded-full px-2 py-1 text-[12px] opacity-70 press">
           Plus tard

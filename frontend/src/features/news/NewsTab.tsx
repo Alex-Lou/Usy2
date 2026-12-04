@@ -3,6 +3,7 @@ import { Skeleton } from "../../components/ui/Skeleton";
 import { getFailingSources, getNews, getNewsPrefs, getNewsSources, type NewsItem, type NewsPrefs, type NewsSource } from "./api";
 import { KIND_ICON, NewsCard } from "./NewsCard";
 import { NewsSettings } from "./NewsSettings";
+import { Icon } from "../../components/ui/Icon";
 
 /**
  * 📰 "Actus": articles and posts from the sources I chose, newest first,
@@ -56,10 +57,10 @@ export function NewsTab() {
       <div className="flex items-center gap-2">
         <p className="text-sm text-text-muted">{chosen ? `${chosen} source${chosen > 1 ? "s" : ""} choisie${chosen > 1 ? "s" : ""}` : "Aucune source pour l'instant"}</p>
         <button type="button" onClick={load} aria-label="Actualiser" className="chip press ml-auto text-sm text-text-muted hover:border-primary/50">
-          ↻
+          <Icon name="refresh" size={15} />
         </button>
-        <button type="button" onClick={() => setEditing((e) => !e)} aria-expanded={editing} className="chip press text-sm hover:border-primary/50">
-          ⚙️ Mes sources
+        <button type="button" onClick={() => setEditing((e) => !e)} aria-expanded={editing} className="chip press flex items-center gap-1.5 text-sm hover:border-primary/50">
+          <Icon name="gear" glass size={15} className="text-primary" /> Mes sources
         </button>
       </div>
 
@@ -76,8 +77,9 @@ export function NewsTab() {
       )}
 
       {muted.length > 0 && (
-        <p className="text-xs text-text-muted" role="status">
-          ⚠️ Sans réponse pour l'instant : {muted.join(", ")}. Nouvel essai dans quelques minutes (↻).
+        <p className="flex items-start gap-1.5 text-xs text-text-muted" role="status">
+          <Icon name="warn" size={14} className="mt-px shrink-0" />
+          <span>Sans réponse pour l'instant : {muted.join(", ")}. Nouvel essai dans quelques minutes.</span>
         </p>
       )}
 

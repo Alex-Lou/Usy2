@@ -1,3 +1,4 @@
+import { Icon, type IconName } from "../../components/ui/Icon";
 import type { Message, ReplyPreview } from "./types";
 
 const STICKER = /\[\[s:[a-z0-9-]+\]\]/g;
@@ -9,15 +10,39 @@ export function plainText(text: string): string {
   return t.replace(STICKER, "✨");
 }
 
-/** One line for a quoted message: its text, or what it carries. */
-export function quoteText(m: Pick<Message, "content" | "attachment"> | ReplyPreview): string {
-  const text = plainText("excerpt" in m ? m.excerpt : m.content);
+/** What a message carries, as our icon and its word (no text: a photo, a voice message…). */
+const CARRIES: Record<string, { icon: IconName; word: string }> = {
+  gif: { icon: "film", word: "GIF" },
+  image: { icon: "camera", word: "Photo" },
+  audio: { icon: "mic", word: "Message vocal" },
+  video: { icon: "video", word: "Vidéo" },
+  file: { icon: "paperclip", word: "Fichier" },
+};
+
+/** One line for a quoted message: its text, or what it carries (our icon, then its word). */
+export function QuoteText({ m }: { m: Pick<Message, "content" | "attachment"> | ReplyPreview }) {
+  const raw = "excerpt" in m ? m.excerpt : m.content;
+  if (/^\[\[s:[a-z0-9-]+\]\]$/.test(raw.trim())) {
+    return (
+      <>
+        <Icon name="sparkles" size={13} className="mr-1 inline-block align-[-2px]" />
+        Sticker
+      </>
+    );
+  }
+  const text = plainText(raw);
+  if (text) return <>{text}</>;
   const type = "excerpt" in m ? null : m.attachment?.contentType;
   const kind = "excerpt" in m ? m.attachment
-    : !type ? null : type.startsWith("image/") ? "image" : type.startsWith("audio/") ? "audio" : type.startsWith("video/") ? "video" : "file";
-  if (text) return text;
-  if (type === "image/gif" || kind === "gif") return "🎞️ GIF";
-  return kind === "image" ? "📷 Photo" : kind === "audio" ? "🎤 Message vocal" : kind === "video" ? "🎬 Vidéo" : kind === "file" ? "📎 Fichier" : "…";
+    : !type ? null : type === "image/gif" ? "gif" : type.startsWith("image/") ? "image" : type.startsWith("audio/") ? "audio" : type.startsWith("video/") ? "video" : "file";
+  const carries = kind ? CARRIES[kind] : undefined;
+  if (!carries) return <>…</>;
+  return (
+    <>
+      <Icon name={carries.icon} size={13} className="mr-1 inline-block align-[-2px]" />
+      {carries.word}
+    </>
+  );
 }
 
 /** The quoted message above a reply; a tap scrolls to the original when it is loaded. */
@@ -37,7 +62,7 @@ export function Quote({ reply, myId }: { reply: ReplyPreview; myId: number | und
       className="block w-full min-w-40 max-w-72 rounded-token-sm border-l-4 border-primary bg-surface-2 px-2.5 py-1.5 text-left text-xs press"
     >
       <span className="block font-semibold text-primary">{reply.senderId === myId ? "Toi" : reply.senderName}</span>
-      <span className="line-clamp-2 block text-text-muted">{quoteText(reply)}</span>
+      <span className="line-clamp-2 block text-text-muted"><QuoteText m={reply} /></span>
     </button>
   );
 }

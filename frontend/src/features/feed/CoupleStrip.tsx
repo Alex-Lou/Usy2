@@ -98,7 +98,7 @@ export function CoupleStrip() {
       <div className="flex items-center justify-between gap-2">
         {couple.togetherSince && folded ? (
           // Folded: one short line.
-          <span className="min-w-0 truncate font-display font-bold text-text">💞 {daysSince(couple.togetherSince).toLocaleString("fr-FR")} jours</span>
+          <span className="flex min-w-0 items-center gap-1.5 truncate font-display font-bold text-text"><Icon name="hearts" glass size={17} className="shrink-0 text-primary" />{daysSince(couple.togetherSince).toLocaleString("fr-FR")} jours</span>
         ) : couple.togetherSince ? (
           <TogetherSince value={couple.togetherSince} />
         ) : (
@@ -116,8 +116,8 @@ export function CoupleStrip() {
               );
             })}
           {folded && theirNote && (
-            <span className="mc-emoji" title={`Un mot de ${theirNote.author.displayName}`} aria-label={`Un mot de ${theirNote.author.displayName}`}>
-              💌
+            <span className="text-primary" title={`Un mot de ${theirNote.author.displayName}`} aria-label={`Un mot de ${theirNote.author.displayName}`}>
+              <Icon name="letter" glass size={18} />
             </span>
           )}
           {myId != null && !folded && (
@@ -176,11 +176,11 @@ export function CoupleStrip() {
                 {theirNote ? "Répondre par un mot" : "Laisser un mot"}
               </button>
               <ThinkingButton />
-              <Link to="/carnet" className="chip press hover:border-primary/50">
-                📓 Carnet
+              <Link to="/carnet" className="chip press flex items-center gap-1.5 hover:border-primary/50">
+                <Icon name="book" glass size={15} className="text-primary" /> Carnet
               </Link>
-              <Link to="/defi" className="chip press hover:border-primary/50">
-                📸 Défi
+              <Link to="/defi" className="chip press flex items-center gap-1.5 hover:border-primary/50">
+                <Icon name="camera" size={15} className="text-primary" /> Défi
               </Link>
             </div>
           )}

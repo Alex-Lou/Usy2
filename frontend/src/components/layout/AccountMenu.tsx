@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../features/auth/useAuth";
 import { Avatar } from "../ui/Avatar";
-import { Icon } from "../ui/Icon";
+import { Icon, type IconName } from "../ui/Icon";
 
-const LINKS: { to: string; label: string; emoji: string }[] = [
-  { to: "/profile/moi", label: "Modifier mon profil", emoji: "✏️" },
-  { to: "/profile/nous", label: "Notre profil", emoji: "💑" },
+const LINKS: { to: string; label: string; icon: IconName }[] = [
+  { to: "/profile/moi", label: "Modifier mon profil", icon: "edit" },
+  { to: "/profile/nous", label: "Notre profil", icon: "hearts" },
   // The bar, the styles, my colours, sounds…: all in « Réglages », in folding categories.
-  { to: "/reglages", label: "Réglages", emoji: "⚙️" },
+  { to: "/reglages", label: "Réglages", icon: "gear" },
 ];
 
 /**
@@ -61,7 +61,7 @@ export function AccountMenu() {
           <hr className="my-1 border-border" />
           {LINKS.map((l) => (
             <Link key={l.to} to={l.to} role="menuitem" className="flex items-center gap-3 rounded-token-sm px-2 py-2 text-sm font-semibold hover:bg-surface-2">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-surface-2" aria-hidden="true">{l.emoji}</span>
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/15 text-primary" aria-hidden="true"><Icon name={l.icon} glass size={17} /></span>
               {l.label}
             </Link>
           ))}

@@ -58,6 +58,11 @@
     -webkit-backdrop-filter: blur(14px);
     border: 1px solid var(--color-border);
   }
+  /* Our icons in glass (components/ui/Icon, `glass`): a veil of their colour inside the shape. */
+  .ic-glass .ic-b {
+    fill: currentColor;
+    fill-opacity: 0.18;
+  }
   .btn-brand {
     background-image: var(--grad);
     @apply font-semibold text-primary-foreground shadow-glow;

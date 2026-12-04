@@ -60,7 +60,7 @@ export function StyleControls({
     <div className="flex flex-col rounded-token border border-border bg-surface" aria-label={`Style : ${title}`} role="group">
       <div className="flex items-center gap-2 px-4 pt-3">
         <h3 className="mr-auto truncate font-semibold">{title}</h3>
-        <button type="button" onClick={onReset} className="chip press text-xs hover:border-primary/50">↺ Par défaut</button>
+        <button type="button" onClick={onReset} className="chip press flex items-center gap-1 text-xs hover:border-primary/50"><Icon name="reset" size={12} /> Par défaut</button>
       </div>
       <div role="tablist" className="flex shrink-0 border-b border-border px-2">
         {tabs.map((t) => (
@@ -239,8 +239,8 @@ function ColorRow({ label, value, fallback, onChange }: { label: string; value?:
         <span className="flex items-center gap-2">
           {!value && <span className="text-xs text-text-muted">{fallback ? "hérité" : "par défaut"}</span>}
           {value && (
-            <button type="button" onClick={() => onChange(undefined)} className="text-xs text-text-muted underline-offset-2 hover:underline">
-              ↺ défaut
+            <button type="button" onClick={() => onChange(undefined)} className="flex items-center gap-1 text-xs text-text-muted underline-offset-2 hover:underline">
+              <Icon name="reset" size={11} /> défaut
             </button>
           )}
           <label className="relative h-8 w-12 cursor-pointer overflow-hidden rounded-token-sm border border-border" style={{ background: current ?? "transparent" }} title="Autre couleur">

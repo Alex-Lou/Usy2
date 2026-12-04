@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Icon } from "../../../components/ui/Icon";
+import { Icon, type IconName } from "../../../components/ui/Icon";
 import { Confetti } from "../Confetti";
 import { ShareScore } from "../ShareScore";
 import { boxOf, colOf, generate, LEVELS, PEERS, rowOf, type Level } from "./engine";
@@ -203,10 +203,12 @@ export function SudokuPage() {
           </p>
         </div>
         <span className="ml-auto rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-semibold tabular-nums" aria-label="Temps">
-          ⏱ {clock(game.seconds)}
+          <Icon name="clock" size={13} className="mr-1 inline-block align-[-2px]" />
+          {clock(game.seconds)}
         </span>
         <span className={"rounded-full border px-3 py-1.5 text-sm font-semibold " + (game.mistakes ? "border-danger text-danger" : "border-border text-text-muted")} aria-label="Erreurs">
-          ✗ {game.mistakes}
+          <Icon name="x" size={13} className="mr-1 inline-block align-[-2px]" />
+          {game.mistakes}
         </span>
       </header>
 
@@ -302,10 +304,10 @@ export function SudokuPage() {
       </div>
 
       <div className="grid grid-cols-4 gap-1.5">
-        <Tool icon="↶" label="Annuler" onClick={undo} disabled={history.length === 0 || game.done} />
-        <Tool icon="✏️" label={pencil ? "Notes : oui" : "Notes"} onClick={() => setPencil((p) => !p)} pressed={pencil} />
-        <Tool icon="⌫" label="Effacer" onClick={erase} disabled={game.done} />
-        <Tool icon="💡" label={game.hints ? `Indice (${game.hints})` : "Indice"} onClick={hint} disabled={game.done} />
+        <Tool icon="undo" label="Annuler" onClick={undo} disabled={history.length === 0 || game.done} />
+        <Tool icon="edit" label={pencil ? "Notes : oui" : "Notes"} onClick={() => setPencil((p) => !p)} pressed={pencil} />
+        <Tool icon="eraser" label="Effacer" onClick={erase} disabled={game.done} />
+        <Tool icon="bulb" label={game.hints ? `Indice (${game.hints})` : "Indice"} onClick={hint} disabled={game.done} />
       </div>
 
       <div className="grid grid-cols-9 gap-1" role="group" aria-label="Chiffres">
@@ -323,12 +325,12 @@ export function SudokuPage() {
           </button>
         ))}
       </div>
-      <p className="text-center text-[11px] text-text-muted">Touche une case puis un chiffre. ✏️ pour noter des possibilités.</p>
+      <p className="text-center text-[11px] text-text-muted">Touche une case puis un chiffre. « Notes » pour noter des possibilités.</p>
     </div>
   );
 }
 
-function Tool({ icon, label, onClick, disabled, pressed }: { icon: string; label: string; onClick: () => void; disabled?: boolean; pressed?: boolean }) {
+function Tool({ icon, label, onClick, disabled, pressed }: { icon: IconName; label: string; onClick: () => void; disabled?: boolean; pressed?: boolean }) {
   return (
     <button
       type="button"
@@ -340,7 +342,7 @@ function Tool({ icon, label, onClick, disabled, pressed }: { icon: string; label
         (pressed ? "border-primary bg-surface-2 text-primary" : "border-border bg-surface text-text-muted hover:border-primary/50")
       }
     >
-      <span className="text-lg" aria-hidden="true">{icon}</span>
+      <Icon name={icon} glass size={20} />
       {label}
     </button>
   );

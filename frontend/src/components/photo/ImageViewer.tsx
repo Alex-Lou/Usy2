@@ -36,6 +36,7 @@ export function ImageViewer({
   const { refreshUser } = useAuth();
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [done, setDone] = useState(false); // the message says it worked: a tick before it
 
   const go = (delta: number) => {
     if (!gallery) return;
@@ -61,10 +62,12 @@ export function ImageViewer({
     setMessage(null);
     try {
       await setProfilePhoto(kind, asset.id);
-      setMessage(kind === "avatar" ? "✓ C'est ta photo de profil" : "✓ C'est ta couverture de profil");
+      setMessage(kind === "avatar" ? "C'est ta photo de profil" : "C'est ta couverture de profil");
+      setDone(true);
       if (kind === "avatar") void refreshUser().catch(() => {}); // header/avatar reflect the new photo
     } catch {
       setMessage("La photo n'a pas pu être utilisée pour ton profil.");
+      setDone(false);
     } finally {
       setSaving(false);
     }
@@ -86,7 +89,10 @@ export function ImageViewer({
           onClick={(e) => {
             e.stopPropagation();
             setMessage(null);
-            downloadAsset(asset).catch(() => setMessage("La photo n'a pas pu être enregistrée."));
+            downloadAsset(asset).catch(() => {
+              setDone(false);
+              setMessage("La photo n'a pas pu être enregistrée.");
+            });
           }}
           aria-label="Enregistrer"
           className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white press hover:bg-white/20"
@@ -163,7 +169,12 @@ export function ImageViewer({
             Couverture du profil
           </button>
         </div>
-        {message && <p className="text-center text-sm text-white">{message}</p>}
+        {message && (
+          <p className="flex items-center justify-center gap-1.5 text-center text-sm text-white">
+            {done && <Icon name="check" size={15} />}
+            {message}
+          </p>
+        )}
         {hiddenNotes && <HiddenNotesPanel assetId={asset.id} notes={hidden.notes} revealed={hidden.revealed} onChanged={hidden.reload} />}
       </div>
     </div>,

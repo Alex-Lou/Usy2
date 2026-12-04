@@ -82,7 +82,7 @@ export function SharedAppearancePanel() {
       </div>
 
       <Link to="/profile/style" className="flex items-center gap-3 rounded-token border border-primary/50 bg-surface-2 px-3 py-3 press hover:border-primary">
-        <span className="text-xl" aria-hidden="true">💞</span>
+        <Icon name="hearts" glass size={20} className="shrink-0 text-primary" />
         <span className="flex-1">
           <span className="block font-semibold">Style de MemoCat</span>
           <span className="block text-xs text-text-muted">Les couleurs, le fond et ses motifs, pour vous deux.</span>

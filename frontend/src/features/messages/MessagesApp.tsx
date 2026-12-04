@@ -348,7 +348,13 @@ function ConversationScreen() {
           {chat.outbox.map((o) => (
             <div key={o.key} className="msg-out msg-tail mt-0.5 flex flex-col items-end">
               <div className="msg-bubble max-w-[82%] opacity-70">
-                {o.text || (o.attachments.length > 1 ? `📎 ${o.attachments.length} fichiers` : o.attachments.length ? "📎 Pièce jointe" : "")}
+                {o.text ||
+                  (o.attachments.length > 0 && (
+                    <>
+                      <Icon name="paperclip" size={14} className="mr-1 inline-block align-[-2px]" />
+                      {o.attachments.length > 1 ? `${o.attachments.length} fichiers` : "Pièce jointe"}
+                    </>
+                  ))}
                 <span className="msg-meta float-right ml-4 mt-1 leading-none">En attente…</span>
               </div>
             </div>

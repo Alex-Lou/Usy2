@@ -3,6 +3,7 @@ import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { setMood } from "./api";
 import type { Mood } from "./types";
+import { Icon } from "../../components/ui/Icon";
 
 // Plain, everyday moods — one tap to set.
 const MOODS = [
@@ -79,9 +80,9 @@ export function MoodPicker({
           onClick={() => void save(emoji)}
           aria-label="Enregistrer le petit mot"
           title={emoji ? "Enregistrer" : "Choisis d'abord un emoji"}
-          className="grid w-10 shrink-0 place-items-center rounded-token text-xl font-bold text-[var(--color-success)] press hover:bg-surface-2 disabled:opacity-40"
+          className="grid w-10 shrink-0 place-items-center rounded-token text-[var(--color-success)] press hover:bg-surface-2 disabled:opacity-40"
         >
-          ✓
+          <Icon name="check" size={22} />
         </button>
         <button
           type="button"
@@ -89,9 +90,9 @@ export function MoodPicker({
           onClick={clearLabel}
           aria-label="Effacer le petit mot"
           title="Effacer"
-          className="grid w-10 shrink-0 place-items-center rounded-token text-xl font-bold text-danger press hover:bg-surface-2 disabled:opacity-40"
+          className="grid w-10 shrink-0 place-items-center rounded-token text-danger press hover:bg-surface-2 disabled:opacity-40"
         >
-          ✗
+          <Icon name="x" size={20} />
         </button>
         <Button variant="surface" type="button" onClick={onClose} className="!px-3">
           Fermer
