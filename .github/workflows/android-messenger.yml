@@ -147,17 +147,26 @@ jobs:
         run: |
           apk=$(ls *.apk)          # <App>-<tag>.apk, nommée par le build
           name=${apk%%-*}; tag=${apk#*-}; tag=${tag%.apk}
-          gh release create "$tag" "$apk" --prerelease --latest=false --target "$GITHUB_SHA" \
-            --title "$name $tag" \
-            --notes "APK Android de $name (vraie app, sans Chrome). Sur le téléphone : télécharge le fichier .apk ci-dessous, ouvre-le, autorise l'installation."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            # Une relance (après une panne de GitHub, par exemple) : la pré-release est là, l'APK y est remise.
+            gh release upload "$tag" "$apk" --clobber
+          else
+            gh release create "$tag" "$apk" --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "$name $tag" \
+              --notes "APK Android de $name (vraie app, sans Chrome). Sur le téléphone : télécharge le fichier .apk ci-dessous, ouvre-le, autorise l'installation."
+          fi
       - name: Dépôt sur apps.<domaine> (les mises à jour, lues avant GitHub)
         env:
           KEY: ${{ secrets.APPS_DEPLOY_KEY }}
           HOST_KEY: ${{ secrets.APPS_HOST_KEY }}
           HOST: ${{ vars.MESSAGES_HOST }}
         run: |
-          if [ -z "$KEY" ] || [ -z "$HOST_KEY" ] || [ -z "$HOST" ]; then
-            echo "::warning::APPS_DEPLOY_KEY, APPS_HOST_KEY ou MESSAGES_HOST absent : APK publiée sur GitHub seulement"; exit 0
+          missing=""
+          [ -n "$KEY" ] || missing="$missing secret APPS_DEPLOY_KEY,"
+          [ -n "$HOST_KEY" ] || missing="$missing secret APPS_HOST_KEY,"
+          [ -n "$HOST" ] || missing="$missing variable MESSAGES_HOST,"
+          if [ -n "$missing" ]; then
+            echo "::warning::Absent :${missing%,} : APK publiée sur GitHub seulement"; exit 0
           fi
           apk=$(ls *.apk)
           case "$apk" in
