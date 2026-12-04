@@ -177,6 +177,10 @@ class SecurityConsoleServiceTest {
         assertThat(console.toDto(event(4, now, Kind.IP_BANNED, null, "faux identifiant (connexion)")).door()).isEqualTo("trap");
         assertThat(console.toDto(event(4, now, Kind.HONEYTOKEN, null, "connexion")).door()).isEqualTo("trap");
         assertThat(console.toDto(event(4, now, Kind.HONEYTOKEN, null, "connexion")).result()).isEqualTo("blocked");
+        EventDto held = console.toDto(event(4, now, Kind.LOGIN_HELD, "sam", "adresse bannie"));
+        assertThat(held.door()).as("one of ours held at the door, before the password").isEqualTo("sentinel");
+        assertThat(held.result()).isEqualTo("blocked");
+        assertThat(held.account()).isEqualTo("Anya");
 
         assertThat(console.toDto(event(5, now, Kind.LOCKED, "sam", null)).severity()).as("one of ours").isEqualTo("critical");
         assertThat(console.toDto(event(6, now, Kind.LOCKED, "admin", null)).severity()).as("a robot's guess").isEqualTo("warning");

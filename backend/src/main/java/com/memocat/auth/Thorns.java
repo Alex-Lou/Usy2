@@ -32,6 +32,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The thorns, before anything else (even the login):
@@ -42,8 +44,10 @@ import java.util.concurrent.atomic.AtomicReference;
  * « .env », a « config.php », AWS credentials, a fake file holding fake credentials (Honeytokens):
  * whoever then uses one is banned a year;</li>
  * <li>an address on the world's lists of bad addresses (BadAddresses) is banned at its first try,
- * unless the request carries a valid connection token (one of our apps, already logged in: a list's
- * mistake must never lock us out);</li>
+ * unless the request carries a valid connection token or a trusted device's key (one of our apps,
+ * logged in or logging in again: a list's mistake must never lock us out);</li>
+ * <li>a login stopped here, before its password, is told to the console when the name typed is one
+ * of ours (IpBans#held): one of us held at the door must show;</li>
  * <li>without a connection token, an address may call the API {@link #ANONYMOUS_PER_MINUTE} times
  * a minute (logins, single-use downloads): past that, refused until the next minute. Our apps,
  * once logged in, always carry their token: never slowed;</li>
@@ -66,6 +70,10 @@ public class Thorns extends OncePerRequestFilter {
     /** Sent by our apps when logging in: the device's secret (as in the login's body). */
     static final String DEVICE_HEADER = "X-Memocat-Device";
     static final String FORBIDDEN = "<!doctype html><html><body><h1>403 Forbidden</h1></body></html>\n";
+    static final String LOGIN = "/api/auth/login";
+    /** The name in a login's body (JSON): read only on a login refused here, never passed on. */
+    private static final Pattern USERNAME = Pattern.compile("\"username\"\\s*:\\s*\"([^\"\\\\]{1,64})\"");
+    private static final int MAX_BODY = 4096;
 
     /** First path segments only robots try. */
     static final Set<String> TRAP_SEGMENTS = Set.of(
@@ -139,20 +147,46 @@ public class Thorns extends OncePerRequestFilter {
                 chain.doFilter(request, response); // one of our devices, from an address a robot shares
                 return;
             }
+            held(request, "adresse bannie");
             bans.refusedOnce(ip);
             drip(request, response, HttpServletResponse.SC_FORBIDDEN, FORBIDDEN, "text/html");
             return;
         }
-        if (bad.contains(ip) && !ours(request)
+        // Never one of our devices, even one whose connection ran out: a list's mistake must never lock us out.
+        if (bad.contains(ip) && !ours(request) && !trustedDevice(request)
                 && bans.ban(ClientInfo.from(request), "liste noire mondiale", Duration.ofDays(1), 1) != null) {
+            held(request, "liste noire mondiale");
             drip(request, response, HttpServletResponse.SC_FORBIDDEN, FORBIDDEN, "text/html");
             return;
         }
         if (path.startsWith("/api/") && request.getHeader("Authorization") == null && tooManyAnonymous(ip)) {
+            held(request, "trop d'appels sans connexion (" + ANONYMOUS_PER_MINUTE + " par minute)");
             response.setStatus(429);
             return;
         }
         chain.doFilter(request, response);
+    }
+
+    /** A login refused here, before its password: the console is told when it was one of ours. */
+    private void held(HttpServletRequest request, String why) {
+        String name = typedName(request);
+        if (name != null) {
+            bans.held(ClientInfo.from(request), name, why);
+        }
+    }
+
+    /** The name typed in a login (its body is read: the request ends here), or null. */
+    static String typedName(HttpServletRequest request) {
+        if (!"POST".equals(request.getMethod()) || !LOGIN.equals(request.getRequestURI())) {
+            return null;
+        }
+        try {
+            byte[] body = request.getInputStream().readNBytes(MAX_BODY);
+            Matcher m = USERNAME.matcher(new String(body, StandardCharsets.UTF_8));
+            return m.find() ? m.group(1) : null;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** The request carries a valid connection token (one of our apps). */
