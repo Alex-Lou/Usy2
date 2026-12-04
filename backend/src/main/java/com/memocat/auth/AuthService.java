@@ -88,17 +88,18 @@ public class AuthService {
      * Every try is written down; a banned address or a locked name is refused before any
      * password check (see {@link LoginThrottle}): on a device the account does not trust, that
      * refusal comes with the trap's questions (they never open anything). A password stored the
-     * old way (plain bcrypt) is stored again peppered once it has opened. The right password
-     * opens only on a trusted device ({@code deviceSecret}); elsewhere it starts a request that a
-     * trusted device must approve (see {@link Devices}). The name is found whatever its capitals and
-     * spaces around (« Anya », a phone's keyboard).
+     * old way (plain bcrypt) is stored again peppered once it has opened. For Ilya's own account,
+     * the right password opens only on a trusted device ({@code deviceSecret}); elsewhere it starts a
+     * request that a trusted device must approve (see {@link Devices}). The name is found whatever its
+     * capitals and spaces around (« Anya », a phone's keyboard).
      * <p>
-     * Anya stuck (not Ilya's own account: he decides): Ilya is asked to let her in, and her device waits
-     * (see {@link Devices#ask}) when the door stopped her before the password ({@code held}: a banned
-     * address, the world's lists, too many calls) and her password is right; when her account is
-     * locked and the right password comes from one of her devices; when her password was refused
-     * {@link #HELP_AFTER} times in a row from one of her devices. From a device not hers, refused
-     * twice: Ilya is only told (it may be anyone).
+     * Anya (as Ilya chose): her right password lets her in at once, from any device, even stopped at
+     * the door ({@code held}: a banned address, the world's lists, too many calls), the device then
+     * trusted (see {@link Devices#admit}). Only after many mistakes (as many as lock) does Ilya decide,
+     * with a number to check (see {@link Devices#ask}): the right password stopped at the door or on a
+     * new device, her account locked with the right password on one of her devices. Her password
+     * refused {@link #HELP_AFTER} times in a row from one of her devices: Ilya is asked too. From a
+     * device not hers, refused twice: Ilya is only told (it may be anyone).
      */
     public LoginOutcome login(String username, String rawPassword, String deviceSecret, String app, ClientInfo client) {
         return login(username, rawPassword, deviceSecret, app, client, null);
@@ -126,6 +127,9 @@ public class AuthService {
                     return new LoginOutcome(null, help);
                 }
                 throw new ForbiddenException("Forbidden");
+            }
+            if (!manyMistakes(user)) {
+                return admitted(user, devices.admit(user, client, app, deviceSecret, held), client);
             }
             return new LoginOutcome(null, pending(devices.ask(user, client, app, deviceSecret, held)));
         }
@@ -170,6 +174,9 @@ public class AuthService {
         }
         TrustedDevice device = devices.recognise(user, deviceSecret);
         if (device == null) {
+            if (devices.helpable(user) && !manyMistakes(user)) {
+                return admitted(user, devices.admit(user, client, app, deviceSecret, null), client);
+            }
             return new LoginOutcome(null, pending(devices.ask(user, client, app, deviceSecret)));
         }
         throttle.succeeded(LoginEvent.Kind.LOGIN_OK, user, client);
@@ -195,6 +202,18 @@ public class AuthService {
             devices.tellFailed(user, client, app, failures);
         }
         return null;
+    }
+
+    /** Wrong as many times as it takes to lock, lately: then Ilya decides (with the number), even with the right password. */
+    private boolean manyMistakes(User user) {
+        return throttle.failuresInARow(user.getUsername()) >= LoginThrottle.FIRST_LOCK;
+    }
+
+    /** Anya in at once (auth/Devices.admit): her connection, naming the device, and its secret to keep. */
+    private LoginOutcome admitted(User user, Devices.Adopted adopted, ClientInfo client) {
+        throttle.succeeded(LoginEvent.Kind.LOGIN_OK, user, client);
+        JwtService.IssuedToken issued = jwtService.generate(user.getUsername(), adopted.device().getId());
+        return new LoginOutcome(new LoginResponse(issued.token(), issued.expiresAt(), UserDto.from(user), adopted.secret()), null);
     }
 
     private static PendingLogin pending(Devices.Asked asked) {

@@ -14,6 +14,8 @@ export interface LoginResponse {
   token: string;
   expiresAt: string;
   user: User;
+  /** This device's secret, when it has just become trusted on the spot (Anya's right password): kept for next time. */
+  device?: string | null;
 }
 
 /**
