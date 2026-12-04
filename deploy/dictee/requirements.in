@@ -1,0 +1,12 @@
+# Ce que la dictée installe, et seulement ça (rien de Hugging Face). Versions et empreintes figées dans
+# requirements.txt, refait par la commande en tête de ce fichier-là ; Whisper lui-même est dans whisper.txt.
+# PyTorch sans carte graphique (son propre dépôt) ; tout le reste vient de PyPI.
+torch==2.15.0+cpu
+# Ce que Whisper d'OpenAI importe (sa liste, sans triton qui ne sert qu'aux cartes graphiques).
+numpy
+numba
+tiktoken
+more-itertools
+tqdm
+# La lecture du son (Ogg/Opus, MP4/AAC), en mémoire.
+av

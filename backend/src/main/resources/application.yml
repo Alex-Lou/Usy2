@@ -87,6 +87,10 @@ memocat:
     # Where the robots' bans are written for the server's firewall (guard/FirewallExport,
     # deploy/scripts/firewall-sync.sh). Empty: no file.
     firewall-file: ${MEMOCAT_GUARD_FIREWALL_FILE:}
+  dictee:
+    # The WuOS keyboard's dictation (dictee/DicteeService): the dictee service of the compose file
+    # (deploy/dictee, OpenAI's Whisper). Empty: no dictation, POST /api/dictee answers 503.
+    url: ${MEMOCAT_DICTEE_URL:}
   geo:
     # Where the addresses are (guard/GeoIp): DB-IP's free city file, fetched at each build (Dockerfile).
     # Missing: no places in the console, nothing else changes.

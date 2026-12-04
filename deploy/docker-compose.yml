@@ -66,6 +66,8 @@ services:
       MEMOCAT_ABUSEIPDB_KEY: ${MEMOCAT_ABUSEIPDB_KEY:-}
       # Les bans des robots, pour le pare-feu du serveur (deploy/scripts/firewall-sync.sh).
       MEMOCAT_GUARD_FIREWALL_FILE: /guard/bans.txt
+      # La dictée du clavier WuOS (service dictee ci-dessous). Vide = coupée.
+      MEMOCAT_DICTEE_URL: http://dictee:8000
       # Vides après une migration : les comptes existent déjà (avec leurs mots de passe).
       MEMOCAT_USER1_USERNAME: ${MEMOCAT_USER1_USERNAME:-}
       MEMOCAT_USER1_PASSWORD: ${MEMOCAT_USER1_PASSWORD:-}
@@ -75,6 +77,8 @@ services:
       MEMOCAT_USER2_DISPLAY_NAME: ${MEMOCAT_USER2_DISPLAY_NAME:-}
     volumes:
       - ./guard:/guard
+    # Le réseau commun, plus celui de la dictée (privé : elle seule et l'app y sont).
+    networks: [default, dictee]
     # Le Dockerfile règle Java sur 40 % de cette limite (~400 Mo de mémoire Java).
     mem_limit: 1g
 
@@ -129,6 +133,33 @@ services:
       - --log-file=stdout
     mem_limit: 128m
 
+  # La dictée du clavier WuOS : le son devient texte ici (Whisper d'OpenAI, modèle « small »), jamais
+  # chez Google, rien de Hugging Face. Seule l'app le joint (http://dictee:8000), après avoir vérifié
+  # qui demande. Enfermé : réseau privé sans Internet ni base, fichiers en lecture seule, aucun
+  # privilège, pas root. Les deux processeurs, mais après l'app et les appels (priorité basse) ;
+  # le modèle (~1,5 Go en marche) est chargé à la première dictée et libéré après 15 minutes sans
+  # dictée (~30 Mo au repos).
+  dictee:
+    build:
+      context: ./dictee
+    image: memocat-dictee:latest
+    restart: unless-stopped
+    init: true
+    environment:
+      DICTEE_THREADS: "2"
+      DICTEE_IDLE_SECONDS: "900"
+    networks: [dictee]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    cpus: 2.0
+    cpu_shares: 256
+    mem_limit: 2g
+    memswap_limit: 2g
+
   # Sauvegarde de la base chaque nuit dans deploy/backups/ (voir scripts/backup-loop.sh).
   backup:
     image: postgres:${POSTGRES_VERSION:-17}-alpine
@@ -153,3 +184,8 @@ volumes:
   db:
   caddy_data:
   caddy_config:
+
+networks:
+  # Celui de la dictée : sans sortie vers Internet (internal), et seule l'app y entre.
+  dictee:
+    internal: true

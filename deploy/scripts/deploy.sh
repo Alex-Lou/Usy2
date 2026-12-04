@@ -6,8 +6,8 @@ source "$(dirname "$0")/common.sh"
 need_env
 say "Récupération du code"
 git pull --ff-only
-say "Construction de l'app (quelques minutes)"
-compose build app
+say "Construction de l'app et de la dictée (quelques minutes ; la première fois, le modèle de dictée se télécharge)"
+compose build app dictee
 say "Redémarrage"
 compose up -d
 docker image prune -f >/dev/null
