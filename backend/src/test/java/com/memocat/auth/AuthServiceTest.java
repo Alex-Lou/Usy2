@@ -316,8 +316,8 @@ class AuthServiceTest {
     }
 
     @Test
-    void changePasswordIsRefusedWhileLockedOrBanned() {
-        when(throttle.refuses("alice", CLIENT)).thenReturn(true);
+    void changePasswordIsRefusedWhileLocked() {
+        when(throttle.refuses("alice", CLIENT, true)).thenReturn(true);
 
         assertThatThrownBy(() -> authService.changePassword("alice", CURRENT, NEW, CLIENT))
                 .isInstanceOf(TooSoonException.class);
