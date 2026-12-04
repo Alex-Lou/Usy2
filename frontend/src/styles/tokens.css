@@ -194,6 +194,8 @@
   --call-glass-on-ink: var(--pal-slate-950);
   --call-paw-shine: var(--pal-white);
   --call-paw-edge: rgba(255, 255, 255, 0.45);
+  --call-paw-sparkle: var(--pal-white);
+  --call-paw-depth: rgba(0, 0, 0, 0.28);
   --call-accept-hi: var(--pal-teal-300);
   --call-accept: var(--pal-teal-400);
   --call-accept-lo: var(--pal-teal-600);

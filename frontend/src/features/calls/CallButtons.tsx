@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 
 /**
  * The call's buttons: round glass for the controls (mute, camera…), a glossy glass paw for
@@ -36,6 +36,27 @@ function Shape(props: { fill?: string }) {
   );
 }
 
+/** Fine sparkles held in the paw's glass: [x, y, radius, delay in s] (inside the pad and the toes). */
+const SPARKLES: [number, number, number, number][] = [
+  [26, 46, 0.55, 0], [33, 41, 0.4, 1.1], [47, 40, 0.5, 0.5], [54, 47, 0.45, 1.7], [22, 56, 0.4, 2.2],
+  [58, 57, 0.55, 0.8], [35, 62, 0.35, 1.4], [46, 64, 0.45, 2.6], [40, 37, 0.35, 2], [30, 52, 0.3, 0.3],
+  [51, 53, 0.3, 1.9], [15, 29, 0.35, 0.9], [29, 16, 0.4, 1.6], [52, 17, 0.35, 0.2], [65, 28, 0.4, 2.4],
+];
+/** The burst when pressed: [angle in deg, distance in px, size in px]. */
+const BURST: [number, number, number][] = [
+  [-90, 40, 4], [-60, 34, 3], [-30, 42, 3.5], [0, 36, 3], [30, 40, 4], [60, 32, 3], [90, 38, 3.5],
+  [120, 34, 3], [150, 42, 4], [180, 36, 3], [210, 40, 3.5], [240, 32, 3],
+];
+
+/** A light touch felt under the finger (where the phone can), then a firmer one when it is done. */
+function buzz(ms: number) {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    // no vibration here
+  }
+}
+
 export function PawButton({ tone, label, children, size = "md", onClick }: {
   tone: "accept" | "decline";
   label: string;
@@ -44,34 +65,82 @@ export function PawButton({ tone, label, children, size = "md", onClick }: {
   onClick: () => void;
 }) {
   const id = useId().replace(/:/g, "");
-  const color = (part: string) => ({ stopColor: `var(--call-${tone}${part})` });
+  const [burst, setBurst] = useState(0);
+  const color = (part: string, opacity = 1) => ({ stopColor: `var(--call-${tone}${part})`, stopOpacity: opacity });
+  const shine = (opacity: number) => ({ stopColor: "var(--call-paw-shine)", stopOpacity: opacity });
+  const press = () => {
+    buzz(10);
+    setBurst((n) => n + 1);
+  };
+  const click = () => {
+    buzz(28);
+    onClick();
+  };
   return (
     <div className="call-control">
-      <button type="button" onClick={onClick} aria-label={label} className={`call-paw call-paw--${size} call-paw--${tone} press`}>
+      <button type="button" onPointerDown={press} onClick={click} aria-label={label} className={`call-paw call-paw--${size} call-paw--${tone}`}>
         <svg viewBox="0 0 80 80" aria-hidden="true">
           <defs>
+            {/* The glass: its colour, deeper at the bottom, a little see-through. */}
             <linearGradient id={`${id}g`} gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="10" y2="72">
-              <stop offset="0" style={color("-hi")} />
-              <stop offset=".55" style={color("")} />
-              <stop offset="1" style={color("-lo")} />
+              <stop offset="0" style={color("-hi", 0.92)} />
+              <stop offset=".55" style={color("", 0.9)} />
+              <stop offset="1" style={color("-lo", 0.96)} />
             </linearGradient>
-            <radialGradient id={`${id}s`} cx=".5" cy=".3" r=".6">
-              <stop offset="0" style={{ stopColor: "var(--call-paw-shine)", stopOpacity: 0.42 }} />
-              <stop offset=".75" style={{ stopColor: "var(--call-paw-shine)", stopOpacity: 0 }} />
+            {/* Light through the glass, gathered at the bottom of the pad. */}
+            <radialGradient id={`${id}c`} cx=".55" cy=".92" r=".42">
+              <stop offset="0" style={color("-hi", 0.85)} />
+              <stop offset=".6" style={color("-hi", 0.12)} />
+              <stop offset="1" style={color("-hi", 0)} />
             </radialGradient>
+            {/* The gloss: a clean band of light across the top of the pad. */}
+            <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style={shine(0.62)} />
+              <stop offset="1" style={shine(0)} />
+            </linearGradient>
+            {/* The rim: bright where the light falls, faint below. */}
+            <linearGradient id={`${id}r`} gradientUnits="userSpaceOnUse" x1="14" y1="14" x2="66" y2="74">
+              <stop offset="0" style={shine(0.9)} />
+              <stop offset=".35" style={shine(0.2)} />
+              <stop offset=".75" style={shine(0.08)} />
+              <stop offset="1" style={shine(0.5)} />
+            </linearGradient>
+            <linearGradient id={`${id}t`} x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" style={shine(0)} />
+              <stop offset=".6" style={shine(0.75)} />
+              <stop offset="1" style={shine(0)} />
+            </linearGradient>
             <clipPath id={`${id}k`}><Shape /></clipPath>
             <filter id={`${id}f`} x="-40%" y="-40%" width="180%" height="190%">
-              <feDropShadow dx="0" dy="6" stdDeviation="6" style={{ floodColor: `var(--call-${tone}-glow)` }} />
+              <feDropShadow dx="0" dy="7" stdDeviation="7" style={{ floodColor: `var(--call-${tone}-glow)` }} />
+              <feDropShadow dx="0" dy="2" stdDeviation="2" style={{ floodColor: "var(--call-shadow)" }} />
             </filter>
+            <filter id={`${id}b`}><feGaussianBlur stdDeviation="1.3" /></filter>
           </defs>
           <g filter={`url(#${id}f)`} fill={`url(#${id}g)`}><Shape /></g>
           <g clipPath={`url(#${id}k)`}>
-            <ellipse cx="38" cy="42" rx="20" ry="8" fill={`url(#${id}s)`} />
-            {TOES.map(([x, y]) => <ellipse key={x} cx={x - 1} cy={y - 3.5} rx="3.4" ry="2.4" className="call-paw-glint" />)}
+            <rect width="80" height="80" fill={`url(#${id}c)`} />
+            <g filter={`url(#${id}b)`} fill="none" className="call-paw-depth" strokeWidth="3.4"><Shape /></g>
+            <path d="M18 47C20 38 29 33 40 33C51 33 60 38 62 47C55 42 47 40.5 40 40.5C33 40.5 25 42 18 47Z" fill={`url(#${id}s)`} />
+            {SPARKLES.map(([x, y, r, delay]) => (
+              <circle key={`${x}-${y}`} cx={x} cy={y} r={r} className="call-paw-sparkle" style={{ animationDelay: `${delay}s` }} />
+            ))}
+            {TOES.map(([x, y, turn]) => (
+              <path key={x} d={`M${x - 3.6} ${y + 1}C${x - 3.4} ${y - 3} ${x - 1.4} ${y - 5.4} ${x + 0.6} ${y - 5.6}`} transform={`rotate(${turn} ${x} ${y})`}
+                fill="none" stroke={`url(#${id}t)`} strokeWidth="1" strokeLinecap="round" />
+            ))}
           </g>
-          <g className="call-paw-edge"><Shape fill="none" /></g>
+          <g fill="none" stroke={`url(#${id}r)`} strokeWidth="1"><Shape /></g>
         </svg>
         <span className="call-paw-icon">{children}</span>
+        {burst > 0 && (
+          <span key={burst} className="call-paw-burst" aria-hidden="true">
+            <b className="call-paw-ripple" />
+            {BURST.map(([angle, distance, dot]) => (
+              <i key={angle} style={{ "--a": `${angle}deg`, "--d": `${distance}px`, "--s": `${dot}px` } as CSSProperties} />
+            ))}
+          </span>
+        )}
       </button>
       <span className="call-label" aria-hidden="true">{label}</span>
     </div>

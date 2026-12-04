@@ -95,12 +95,16 @@ export function CallScreen({ call, partner }: { call: Call; partner: Profile | n
   const status = over ? over.text
     : phase === "incoming" ? (video ? "Appel vidéo entrant…" : "Appel vocal entrant…")
     : phase === "outgoing" ? "Appel…"
+    : call.reconnecting ? "Reconnexion…"
     : phase === "connecting" ? "Connexion…"
     : clock(seconds);
-  const neon = over ? "no" : phase === "active" ? "yes" : "ringing";
+  const neon = over ? "no" : phase === "active" && !call.reconnecting ? "yes" : "ringing"; // lost a moment: it pulses again
   const controls = (
     <>
       <GlassButton label="Muet" on={muted} onClick={call.toggleMute}><MsgIcon name="micOff" size={24} /></GlassButton>
+      {call.speaker !== null && (
+        <GlassButton label="Haut-parleur" on={call.speaker} onClick={call.toggleSpeaker}><MsgIcon name="speaker" size={24} /></GlassButton>
+      )}
       <GlassButton label="Caméra" on={cameraOn} onClick={() => void call.toggleCamera()}><MsgIcon name="video" size={24} /></GlassButton>
       {cameraOn && <GlassButton label="Retourner" onClick={call.flipCamera}><MsgIcon name="flip" size={24} /></GlassButton>}
       <PawButton tone="decline" label="Raccrocher" size="sm" onClick={call.hangUp}><MsgIcon name="hangup" size={21} /></PawButton>

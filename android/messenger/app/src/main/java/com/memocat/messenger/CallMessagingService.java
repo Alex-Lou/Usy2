@@ -21,6 +21,7 @@ public class CallMessagingService extends MessagingService {
             return;
         }
         if ("call-stop".equals(type)) {
+            Ringer.stop();
             CallNotifier.stop(this);
             return;
         }

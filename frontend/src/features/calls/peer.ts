@@ -13,6 +13,8 @@ export interface Peer {
   answer(offer: string): Promise<string>;
   /** Caller: the called phone's answer. */
   accept(answer: string): Promise<void>;
+  /** Caller, the connection lost (a network change): a new offer, to find a new path between the phones. */
+  restart(): Promise<string>;
   /** A network path from the other phone (kept until the other one's description is known). */
   addIce(candidate: string): Promise<void>;
   setMuted(muted: boolean): void;
@@ -71,8 +73,13 @@ export async function createPeer({ iceServers, video, onIce, onState }: Options)
       return JSON.stringify(pc.localDescription);
     },
     async accept(answer) {
+      if (pc.signalingState !== "have-local-offer") return; // an answer already taken (sent twice)
       await pc.setRemoteDescription(JSON.parse(answer) as RTCSessionDescriptionInit);
       await flushIce();
+    },
+    async restart() {
+      await pc.setLocalDescription(await pc.createOffer({ iceRestart: true }));
+      return JSON.stringify(pc.localDescription);
     },
     async addIce(candidate) {
       const init = JSON.parse(candidate) as RTCIceCandidateInit;

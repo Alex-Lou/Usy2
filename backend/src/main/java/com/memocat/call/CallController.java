@@ -1,5 +1,6 @@
 package com.memocat.call;
 
+import com.memocat.call.dto.CallSignal;
 import com.memocat.call.dto.IceServersDto;
 import com.memocat.chat.dto.MessageDto;
 import com.memocat.domain.User;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
+import java.util.List;
 
 /** Voice and video calls (see CallService); the phones then talk through CallSignalController. */
 @RestController
@@ -52,6 +54,12 @@ public class CallController {
     @PostMapping("/{id}/end")
     public MessageDto end(Principal principal, @PathVariable Long id) {
         return calls.end(principal.getName(), id);
+    }
+
+    /** What the caller said while it rang (offer, network paths): the one called connects at once. */
+    @GetMapping("/{id}/early")
+    public List<CallSignal> early(Principal principal, @PathVariable Long id) {
+        return calls.early(principal.getName(), id);
     }
 
     /** « Still here », every few seconds during a call (see CallService#sweep). */

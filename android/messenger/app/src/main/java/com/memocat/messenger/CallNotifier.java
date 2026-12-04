@@ -42,7 +42,8 @@ final class CallNotifier {
             return;
         }
         if (CallBridgePlugin.conversationOnScreen()) {
-            return; // the conversation is on screen: it rings there
+            Ringer.start(context, data); // the conversation is on screen: it rings there, with the phone's ringtone
+            return;
         }
         if (Build.VERSION.SDK_INT >= 33
                 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -112,7 +113,7 @@ final class CallNotifier {
     }
 
     /** « Appels »: the phone's ringtone, as a call (the person can change it in Android's settings). */
-    private static void ensureChannel(Context context, NotificationManager manager) {
+    static void ensureChannel(Context context, NotificationManager manager) {
         if (manager.getNotificationChannel(CHANNEL) != null) {
             return;
         }
