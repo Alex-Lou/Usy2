@@ -283,6 +283,17 @@ Mise en place (une fois) :
 
 Ensuite, chaque APK publiée par *Apps Android* y est déposée (`.github/scripts/apps-deposit.sh`, les 3 dernières gardées). Rien à sauvegarder : tout se reconstruit depuis les dépôts.
 
+## La dictée du clavier WuOS
+
+Le service `dictee` (dossier `deploy/dictee`) transcrit la voix en texte sur le serveur même : faster-whisper, modèle « small », sur le processeur. Rien ne part chez Google ni ailleurs.
+- **Accès** : aucun port ouvert. Seule l'app le joint, par `POST /api/dictee`, avec le jeton du compte (doc : `docs/dictee.md`).
+- **Ressources** : un seul processeur sur deux, 1,2 Go au plus. Une dictée à la fois, trois au plus en file d'attente, sinon « occupé ».
+- **Mémoire** : le modèle (~820 Mo en marche) est chargé à la première dictée, puis libéré après 15 minutes sans dictée.
+- **Ce qui est écrit au journal** : seulement la taille du son et le temps de calcul, jamais le son ni le texte (`docker compose -f deploy/docker-compose.yml logs dictee`).
+- **Premier déploiement** : il télécharge le modèle (~480 Mo, une fois).
+
+Pour couper la dictée : `MEMOCAT_DICTEE_URL=` (vide) dans `docker-compose.yml`, puis `./deploy/scripts/deploy.sh`.
+
 ## Déploiement automatique (optionnel)
 
 Pour que le serveur se mette à jour seul après chaque merge sur `main` (une fois la CI verte), comme Render aujourd'hui :

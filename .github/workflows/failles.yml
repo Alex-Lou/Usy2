@@ -1,8 +1,8 @@
 # Cherche les failles connues (CVE), toutes, même faibles ou moyennes, et même celles qui n'ont pas
 # encore de correctif : un constat permanent, refait chaque jour, à chaque push sur main et à chaque PR.
 #   - « Failles connues » : les bibliothèques du serveur (Maven) et de l'app (npm), d'après le code.
-#   - « Failles des images » : ce qui tourne vraiment sur le VPS, système compris : l'image de l'app
-#     (construite comme au déploiement), Postgres, Caddy et coturn (pas sur les PR : trop long).
+#   - « Failles des images » : ce qui tourne vraiment sur le VPS, système compris : les images de l'app
+#     et de la dictée (construites comme au déploiement), Postgres, Caddy et coturn (pas sur les PR : trop long).
 # Le rapport va dans l'onglet « Security » de GitHub (une catégorie par analyse : chaque faille y reste
 # ouverte tant qu'elle n'est pas corrigée) et en clair dans le journal de chaque job. Ne bloque jamais
 # le déploiement : il ne fait que dire.
@@ -71,6 +71,11 @@ jobs:
           - name: app
             image: memocat-app:scan
             build: true
+            context: .
+          - name: dictee
+            image: memocat-dictee:scan
+            build: true
+            context: deploy/dictee
           - name: postgres
             image: postgres:18-alpine # comme POSTGRES_VERSION dans le .env du VPS
           - name: caddy
@@ -81,9 +86,9 @@ jobs:
       - uses: actions/checkout@v4
         if: matrix.build
 
-      - name: L'image de l'app (comme au déploiement)
+      - name: L'image (comme au déploiement)
         if: matrix.build
-        run: docker build -t memocat-app:scan .
+        run: docker build -t ${{ matrix.image }} ${{ matrix.context }}
 
       - name: Trivy (en clair)
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0

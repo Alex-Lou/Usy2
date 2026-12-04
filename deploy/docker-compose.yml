@@ -66,6 +66,8 @@ services:
       MEMOCAT_ABUSEIPDB_KEY: ${MEMOCAT_ABUSEIPDB_KEY:-}
       # Les bans des robots, pour le pare-feu du serveur (deploy/scripts/firewall-sync.sh).
       MEMOCAT_GUARD_FIREWALL_FILE: /guard/bans.txt
+      # La dictée du clavier WuOS (service dictee ci-dessous). Vide = coupée.
+      MEMOCAT_DICTEE_URL: http://dictee:8000
       # Vides après une migration : les comptes existent déjà (avec leurs mots de passe).
       MEMOCAT_USER1_USERNAME: ${MEMOCAT_USER1_USERNAME:-}
       MEMOCAT_USER1_PASSWORD: ${MEMOCAT_USER1_PASSWORD:-}
@@ -128,6 +130,21 @@ services:
       - --total-quota=60
       - --log-file=stdout
     mem_limit: 128m
+
+  # La dictée du clavier WuOS : le son devient texte ici (faster-whisper, modèle « small »), jamais
+  # chez Google. Aucun port ouvert : seule l'app le joint (http://dictee:8000), après avoir vérifié qui
+  # demande. Un seul processeur sur les deux, pour que MemoCat ne souffre pas ; le modèle (~820 Mo en
+  # marche) est chargé à la première dictée et libéré après 15 minutes sans dictée.
+  dictee:
+    build:
+      context: ./dictee
+    image: memocat-dictee:latest
+    restart: unless-stopped
+    environment:
+      DICTEE_THREADS: "1"
+      DICTEE_IDLE_SECONDS: "900"
+    cpus: 1.0
+    mem_limit: 1200m
 
   # Sauvegarde de la base chaque nuit dans deploy/backups/ (voir scripts/backup-loop.sh).
   backup:
