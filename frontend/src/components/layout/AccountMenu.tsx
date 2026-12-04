@@ -3,19 +3,17 @@ import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../features/auth/useAuth";
 import { Avatar } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
-import { FeelToggle } from "./FeelToggle";
 
 const LINKS: { to: string; label: string; emoji: string }[] = [
   { to: "/profile/moi", label: "Modifier mon profil", emoji: "✏️" },
   { to: "/profile/nous", label: "Notre profil", emoji: "💑" },
-  { to: "/profile/barre", label: "Ma barre latérale", emoji: "🧩" },
-  { to: "/profile/style", label: "Style de MemoCat", emoji: "💞" },
-  { to: "/profile/couleurs", label: "Mes couleurs", emoji: "🎨" },
+  // The bar, the styles, my colours, sounds…: all in « Réglages », in folding categories.
+  { to: "/reglages", label: "Réglages", emoji: "⚙️" },
 ];
 
 /**
- * The avatar at the top right of the desktop bar: my profile spaces, the app
- * theme and logging out. Closes on a click outside, Escape or a new page.
+ * The avatar at the top right of the desktop bar: my profile spaces, the
+ * settings and logging out. Closes on a click outside, Escape or a new page.
  */
 export function AccountMenu() {
   const { user, logout } = useAuth();
@@ -67,12 +65,6 @@ export function AccountMenu() {
               {l.label}
             </Link>
           ))}
-          <hr className="my-1 border-border" />
-          <div className="px-2 py-1">
-            <p className="mb-1.5 text-xs font-semibold text-text-muted">Sons et vibrations</p>
-            <FeelToggle />
-            <p className="mt-1 text-[11px] text-text-muted">Dans l'appli seulement : les notifications du téléphone gardent leur son.</p>
-          </div>
           <hr className="my-1 border-border" />
           <button type="button" role="menuitem" onClick={logout} className="flex items-center gap-3 rounded-token-sm px-2 py-2 text-left text-sm font-semibold text-text-muted hover:bg-surface-2 hover:text-danger">
             <span className="grid h-8 w-8 place-items-center rounded-full bg-surface-2" aria-hidden="true"><Icon name="logout" size={16} /></span>
