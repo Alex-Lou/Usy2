@@ -72,7 +72,7 @@ jobs:
             image: memocat-app:scan
             build: true
           - name: postgres
-            image: postgres:17-alpine
+            image: postgres:18-alpine # comme POSTGRES_VERSION dans le .env du VPS
           - name: caddy
             image: caddy:2-alpine
           - name: coturn
