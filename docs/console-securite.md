@@ -51,11 +51,13 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
   "door": "password | lock | sentinel | trap | token | device",
   "username": "sam | null", "account": "Anya | null",
   "ip": "203.0.113.7", "device": "Chrome sur Android", "userAgent": "Mozilla/5.0 …",
+  "location": "Paris, France | null", "unusual": false,
   "detail": "/wp-login.php | piège /wp-login.php · récidive n°2 | null"
 }
 ```
 
 - `username` : le nom tapé, en minuscules, même s'il n'existe pas. `account` : le prénom si c'est un de nos comptes.
+- `location` : la ville et le pays de l'`ip`, calculés côté serveur (géo-IP), ou `null` si inconnu. `unusual` : `true` quand le serveur juge cette connexion inhabituelle pour ce compte (nouveau lieu/pays jamais vu pour lui), surtout sur `LOGIN_OK` — c'est ce qui déclenche « c'était bien toi ? » côté client. Les deux sont **optionnels** : un client qui ne les connaît pas les ignore, un serveur qui ne les fournit pas encore les omet.
 - `critical` : un mot de passe changé, « tout déconnecter », un de nos comptes verrouillé, ou un appareil (demande avec le bon mot de passe, validé, refusé, retiré).
 - Appareils (`door: "device"`) : `DEVICE_PENDING` un appareil inconnu a donné le bon mot de passe (`detail` = son nom) ; `DEVICE_APPROVED` validé (`detail` = « nom, validé par Ilya ») ; `DEVICE_REFUSED` refusé (`detail` = « mauvais nombre touché par … » ou « « ce n'est pas moi » (…) », l'adresse est alors bannie 7 jours) ; `DEVICE_REMOVED` retiré de « Mes appareils » ; `DEVICE_ADOPTED` un appareil déjà connecté avant les appareils de confiance, devenu de confiance (info).
 - `HONEYTOKEN` (`door: "trap"`, `result: "blocked"`) : un **faux identifiant** a été utilisé. Les fausses portes `/.env`, `/config.php`, `/.aws/credentials` montrent aux robots de faux fichiers avec de faux mots de passe et de fausses clés AWS, que personne d'autre ne voit jamais : qui s'en sert les a lus dans un piège. `detail` = où : « connexion » ou « en-tête Authorization ». Il est suivi d'un `IP_BANNED` « faux identifiant (…) » : **banni 1 an** d'emblée.
@@ -142,7 +144,7 @@ Le journal en mots simples, un modèle par `kind` (heure locale, `HH:mm`) :
 - `UNKNOWN_USER` : « 🕵️ Quelqu'un a tenté le nom « admin » → **refusé** au mot de passe »
 - `LOGIN_FAILED` : « 🔑 Mauvais mot de passe pour **{account}** → refusé »
 - `LOCKED` : « 🔒 Compte « {username} » **verrouillé** : trop d'essais »
-- `LOGIN_OK` : « 💚 **{account}** est entré · {device} »
+- `LOGIN_OK` : « 💚 **{account}** est entré · {device} » — suivi de « · 📍 {location} » quand `location` est connu, et « · ⚠️ lieu inhabituel » quand `unusual` est `true`.
 - `PASSWORD_CHANGED` / `LOGOUT_ALL` : « 🔁 Mot de passe de {account} changé » / « 🔁 {account} a déconnecté tous ses appareils » → c'était vous ?
 - `DEVICE_PENDING` : « 📱 Un appareil inconnu ({detail}) a donné le **bon mot de passe** de {account} → il attend un oui »
 - `DEVICE_APPROVED` : « ✅ Nouvel appareil de confiance pour {account} : {detail} »
