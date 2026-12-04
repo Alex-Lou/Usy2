@@ -6,6 +6,7 @@ import com.memocat.domain.LoginEvent.Kind;
 import com.memocat.domain.TrustedDevice;
 import com.memocat.domain.User;
 import com.memocat.guard.DeviceLabel;
+import com.memocat.guard.GeoIp;
 import com.memocat.live.LiveEvents;
 import com.memocat.repository.DeviceRequestRepository;
 import com.memocat.repository.TrustedDeviceRepository;
@@ -66,9 +67,21 @@ public class Devices {
     private static final SecureRandom RANDOM = new SecureRandom();
     /** A device's own key: 32 random bytes or more, URL-safe base64 (as given by {@link #newSecret()}). */
     private static final java.util.regex.Pattern KEY = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{43,100}");
+    /** Why Anya is stopped, when Ilya is asked to let her in (besides the door's reasons, auth/Thorns). */
+    public static final String LOCKED = "compte verrouillé";
+    public static final String REFUSED = "mot de passe refusé";
+    /**
+     * Who must say yes, as shown on the device asking to come in: never the guardian's own name (whoever
+     * asks may not be Anya).
+     */
+    static final String APPROVER = "Cybwu";
 
-    /** A request made: what the new device shows and keeps; {@code approver}: who must say yes (null: the guardian himself). */
-    public record Asked(String secret, int code, Instant expiresAt, String approver) {
+    /**
+     * A request made: what the device shows and keeps; {@code approver}: who must say yes (null: the
+     * guardian himself). {@code code}: the number to show, null when Ilya only has to say yes (one of
+     * her devices, stopped for {@code reason}).
+     */
+    public record Asked(String secret, Integer code, Instant expiresAt, String approver, String reason) {
     }
 
     /** A request as the new device sees it when it asks again; the device is set once, when it is just let in. */
@@ -87,8 +100,15 @@ public class Devices {
                              Instant lastSeenAt, boolean current) {
     }
 
+    /**
+     * {@code reason}: null for a new device, else why she is stopped (« adresse bannie »…);
+     * {@code needsCode}: the right number among {@code choices} must be touched (a device not hers yet),
+     * else only yes or no; {@code passwordOk}: the password typed was the right one; {@code location}:
+     * where the address is (« Marbella, Espagne »), or null.
+     */
     public record RequestView(long id, String account, boolean mine, String label, String ip, Instant createdAt,
-                              Instant expiresAt, List<Integer> choices) {
+                              Instant expiresAt, List<Integer> choices, String reason, boolean needsCode,
+                              boolean passwordOk, String location) {
     }
 
     /** {@code manager}: the guardian, who alone sees and manages devices (empty lists for anyone else). */
@@ -107,18 +127,19 @@ public class Devices {
     private final LiveSockets sockets;
     private final SimpMessagingTemplate messaging;
     private final ApplicationEventPublisher events;
+    private final GeoIp geo;
     private final Clock clock;
 
     @Autowired
     public Devices(TrustedDeviceRepository devices, DeviceRequestRepository requests, UserRepository users,
                    SecurityJournal journal, IpBans bans, TokenGate tokens, LiveSockets sockets,
-                   SimpMessagingTemplate messaging, ApplicationEventPublisher events) {
-        this(devices, requests, users, journal, bans, tokens, sockets, messaging, events, Clock.systemUTC());
+                   SimpMessagingTemplate messaging, ApplicationEventPublisher events, GeoIp geo) {
+        this(devices, requests, users, journal, bans, tokens, sockets, messaging, events, geo, Clock.systemUTC());
     }
 
     Devices(TrustedDeviceRepository devices, DeviceRequestRepository requests, UserRepository users,
             SecurityJournal journal, IpBans bans, TokenGate tokens, LiveSockets sockets,
-            SimpMessagingTemplate messaging, ApplicationEventPublisher events, Clock clock) {
+            SimpMessagingTemplate messaging, ApplicationEventPublisher events, GeoIp geo, Clock clock) {
         this.devices = devices;
         this.requests = requests;
         this.users = users;
@@ -128,6 +149,7 @@ public class Devices {
         this.sockets = sockets;
         this.messaging = messaging;
         this.events = events;
+        this.geo = geo;
         this.clock = clock;
     }
 
@@ -153,27 +175,73 @@ public class Devices {
     /**
      * The right password from a device this account does not trust: a request, its number, and
      * the trusted devices (and the guardian) told. At most {@value #MAX_WAITING} waiting at once.
-     * The device's own key is used when it has one ({@code key}), else one is made for it; the same
-     * device asking again replaces its earlier request.
+     * The device's own key is used when it has one ({@code key}), else one is made for it.
      */
     @Transactional
     public Asked ask(User user, ClientInfo client, String name, String key) {
+        return ask(user, client, name, key, null);
+    }
+
+    /**
+     * As above; {@code reason}: Anya stopped for a reason (an address banned by a robot, a locked
+     * account, a password refused twice from her own device): Ilya is asked whether to let her in.
+     * From one of her devices, no number (it is already hers): only yes or no; from a device not hers
+     * yet, the number as for any new device. The same device asking again while its request waits
+     * gets the same one, told once.
+     */
+    @Transactional
+    public Asked ask(User user, ClientInfo client, String name, String key, String reason) {
         Instant now = clock.instant();
         String secret = key != null && KEY.matcher(key).matches() ? key : newSecret();
-        requests.forgetSecret(hash(secret));
+        String secretHash = hash(secret);
+        DeviceRequest waiting = requests.findBySecretHash(secretHash)
+                .filter(r -> r.getUser().getId().equals(user.getId()) && r.waiting(now))
+                .orElse(null);
+        if (waiting != null) {
+            return asked(waiting, secret, user);
+        }
+        requests.forgetSecret(secretHash);
         if (requests.countByUserIdAndStatusAndExpiresAtAfter(user.getId(), DeviceRequest.Status.PENDING, now)
                 >= MAX_WAITING) {
             throw new TooSoonException(TOO_MANY);
         }
-        int code = 10 + RANDOM.nextInt(90);
+        boolean hers = devices.findBySecretHashAndUserId(secretHash, user.getId()).isPresent();
+        int code = hers ? 0 : 10 + RANDOM.nextInt(90);
         String label = label(name, client.userAgent());
-        DeviceRequest request = requests.save(new DeviceRequest(user, hash(secret), label, client.ip(),
-                client.userAgent(), code, choices(code), now, now.plus(WAIT)));
-        journal.record(now, Kind.DEVICE_PENDING, LoginThrottle.key(user.getUsername()), user.getId(), client, label);
-        tell(user, true);
-        String approver = guardian(user) ? null
-                : users.findFirstByOrderByIdAsc().map(User::getDisplayName).orElse(null);
-        return new Asked(secret, code, request.getExpiresAt(), approver);
+        String why = reason == null ? null : (reason.length() <= 80 ? reason : reason.substring(0, 80));
+        DeviceRequest request = requests.save(new DeviceRequest(user, secretHash, label, client.ip(),
+                client.userAgent(), code, hers ? "" : choices(code), now, now.plus(WAIT), why));
+        journal.record(now, why == null ? Kind.DEVICE_PENDING : Kind.HELP_ASKED, LoginThrottle.key(user.getUsername()),
+                user.getId(), client, why == null ? label : cut(why + " · " + label));
+        tell(user, request);
+        return asked(request, secret, user);
+    }
+
+    private Asked asked(DeviceRequest request, String secret, User user) {
+        String approver = guardian(user) ? null : APPROVER;
+        return new Asked(secret, request.needsCode() ? request.getCode() : null, request.getExpiresAt(), approver,
+                request.getReason());
+    }
+
+    /** Ilya may be asked to let this account in (Anya's: not his own, he decides). */
+    public boolean helpable(User user) {
+        return user != null && !guardian(user);
+    }
+
+    /**
+     * Anya's password refused {@code failures} times from a device that is not hers: Ilya is told,
+     * with nothing to approve (it may be anyone). Once, at the threshold (see AuthService).
+     */
+    public void tellFailed(User account, ClientInfo client, String name, long failures) {
+        User guardian = users.findFirstByOrderByIdAsc().orElse(null);
+        if (guardian == null) {
+            return;
+        }
+        GeoIp.Place place = geo.locate(client.ip());
+        String body = "⚠️ " + account.getDisplayName() + " n'arrive pas à entrer : mot de passe refusé " + failures
+                + " fois depuis un appareil inconnu (" + label(name, client.userAgent())
+                + (place == null ? "" : ", " + place.label()) + "). Si c'est elle, appelle-la.";
+        events.publishEvent(new LiveEvents.Notice(guardian.getId(), body, "/", "entry-failed"));
     }
 
     /** The new device asks again with its secret: still waiting, let in (once), refused, or run out. */
@@ -223,37 +291,51 @@ public class Devices {
                         accounts.keySet(), DeviceRequest.Status.PENDING, now).stream()
                 .map(r -> {
                     User account = accounts.get(r.getUser().getId());
+                    GeoIp.Place place = geo.locate(r.getIp());
                     return new RequestView(r.getId(), account.getDisplayName(), account.getId().equals(me.getId()),
-                            r.getLabel(), r.getIp(), r.getCreatedAt(), r.getExpiresAt(), numbers(r.getChoices()));
+                            r.getLabel(), r.getIp(), r.getCreatedAt(), r.getExpiresAt(),
+                            r.needsCode() ? numbers(r.getChoices()) : List.of(), r.getReason(), r.needsCode(),
+                            r.getReason() == null || !r.getReason().startsWith(REFUSED),
+                            place == null ? null : place.label());
                 })
                 .toList();
         return new View(true, all, waiting);
     }
 
-    /** The number touched (by the guardian): the right one lets the device in, a wrong one refuses it. */
+    /**
+     * The number touched (by the guardian): the right one lets the device in, a wrong one refuses it.
+     * For one of her devices stopped for a reason, no number: his yes lets her in, and lifts the ban
+     * of her address if there was one.
+     */
     @Transactional
-    public Decision approve(String username, long requestId, int code) {
+    public Decision approve(String username, long requestId, Integer code) {
         User me = requireGuardian(username);
         DeviceRequest request = decidable(me, requestId);
         Instant now = clock.instant();
         ClientInfo newcomer = new ClientInfo(request.getIp(), request.getUserAgent());
         String key = LoginThrottle.key(request.getUser().getUsername());
-        if (code != request.getCode()) {
+        if (request.needsCode() && (code == null || code != request.getCode())) {
             if (requests.decide(requestId, DeviceRequest.Status.REFUSED, now, me.getId()) == 0) {
                 throw new ContentValidationException(NOT_WAITING);
             }
             journal.record(now, Kind.DEVICE_REFUSED, key, request.getUser().getId(), newcomer,
                     cut("mauvais nombre touché par " + me.getDisplayName()));
-            tell(request.getUser(), false);
+            tell(request.getUser(), null);
             return Decision.WRONG_NUMBER;
         }
         if (requests.decide(requestId, DeviceRequest.Status.APPROVED, now, me.getId()) == 0) {
             throw new ContentValidationException(NOT_WAITING);
         }
-        devices.save(new TrustedDevice(request.getUser(), request.getSecretHash(), request.getLabel(), now));
+        if (devices.findBySecretHashAndUserId(request.getSecretHash(), request.getUser().getId()).isEmpty()) {
+            devices.save(new TrustedDevice(request.getUser(), request.getSecretHash(), request.getLabel(), now));
+        }
+        if (request.getReason() != null && request.getIp() != null) {
+            bans.lift(request.getIp()); // let in from there: that address is not a robot's for us
+        }
         journal.record(now, Kind.DEVICE_APPROVED, key, request.getUser().getId(), newcomer,
-                cut(request.getLabel() + ", validé par " + me.getDisplayName()));
-        tell(request.getUser(), false);
+                cut(request.getLabel() + (request.getReason() == null ? ", validé par " : ", entrée accordée par ")
+                        + me.getDisplayName()));
+        tell(request.getUser(), null);
         return Decision.APPROVED;
     }
 
@@ -270,7 +352,7 @@ public class Devices {
         journal.record(now, Kind.DEVICE_REFUSED, LoginThrottle.key(request.getUser().getUsername()),
                 request.getUser().getId(), newcomer, cut("« ce n'est pas moi » (" + me.getDisplayName() + ")"));
         bans.ban(newcomer, "appareil refusé", IpBans.TRAP_BAN, 1);
-        tell(request.getUser(), false);
+        tell(request.getUser(), null);
     }
 
     /**
@@ -341,7 +423,7 @@ public class Devices {
      * The guardian's open views refresh (once this is saved); on a new request, he is also
      * notified (a push, when the app is not open). Only him: he alone decides.
      */
-    private void tell(User account, boolean newRequest) {
+    private void tell(User account, DeviceRequest asked) {
         User guardian = users.findFirstByOrderByIdAsc().orElse(null);
         if (guardian == null) {
             return;
@@ -357,11 +439,18 @@ public class Devices {
         } else {
             send.run();
         }
-        if (newRequest) {
-            String body = guardian.getId().equals(account.getId())
-                    ? "🔐 Un nouvel appareil veut entrer sur ton compte : touche le bon nombre, ou refuse."
-                    : "🔐 Un nouvel appareil veut entrer sur le compte " + of(account.getDisplayName())
-                    + " : touche le bon nombre, ou refuse.";
+        if (asked != null) {
+            String reason = asked.getReason();
+            String body = reason == null
+                    ? (guardian.getId().equals(account.getId())
+                            ? "🔐 Un nouvel appareil veut entrer sur ton compte : touche le bon nombre, ou refuse."
+                            : "🔐 Un nouvel appareil veut entrer sur le compte " + of(account.getDisplayName())
+                            + " : touche le bon nombre, ou refuse.")
+                    : reason.startsWith(REFUSED)
+                    ? "🆘 " + account.getDisplayName() + " n'arrive pas à entrer (" + reason + ") depuis « "
+                    + asked.getLabel() + " » : touche pour l'aider."
+                    : "🔐 " + account.getDisplayName() + " veut entrer : bloquée (" + reason
+                    + "), son mot de passe est bon. Touche pour décider.";
             events.publishEvent(new LiveEvents.Notice(guardian.getId(), body, "/", "device-request"));
         }
     }

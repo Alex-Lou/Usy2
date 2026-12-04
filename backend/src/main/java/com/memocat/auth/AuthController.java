@@ -36,8 +36,9 @@ public class AuthController {
     /** 200 with the connection on a trusted device; 202 with a number to show on any other (see Devices). */
     @PostMapping("/login")
     public ResponseEntity<Object> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        Object held = http.getAttribute(Thorns.HELD); // stopped at the door, let through for her password (auth/Thorns)
         AuthService.LoginOutcome outcome = authService.login(request.username(), request.password(), request.key(),
-                request.name(), ClientInfo.from(http));
+                request.name(), ClientInfo.from(http), held instanceof String why ? why : null);
         return outcome.pending() != null
                 ? ResponseEntity.status(HttpStatus.ACCEPTED).body(outcome.pending())
                 : ResponseEntity.ok(outcome.login());

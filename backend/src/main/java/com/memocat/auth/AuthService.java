@@ -15,6 +15,7 @@ import com.memocat.security.JwtService;
 import com.memocat.security.TokenGate;
 import com.memocat.web.ChallengeException;
 import com.memocat.web.ContentValidationException;
+import com.memocat.web.ForbiddenException;
 import com.memocat.web.TooSoonException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -29,6 +30,8 @@ import java.util.Set;
 public class AuthService {
 
     static final int MIN_PASSWORD_LENGTH = 12;
+    /** Anya's password refused this many times in a row: Ilya is told, and from her device asked to let her in. */
+    static final int HELP_AFTER = 2;
     /**
      * Names only robots try: typing one (when no account has it) bans the address a week at once
      * (the answer stays the same as any wrong name: nothing tells it was a decoy).
@@ -87,17 +90,56 @@ public class AuthService {
      * refusal comes with the trap's questions (they never open anything). A password stored the
      * old way (plain bcrypt) is stored again peppered once it has opened. The right password
      * opens only on a trusted device ({@code deviceSecret}); elsewhere it starts a request that a
-     * trusted device must approve (see {@link Devices}).
+     * trusted device must approve (see {@link Devices}). The name is found whatever its capitals and
+     * spaces around (« Anya », a phone's keyboard).
+     * <p>
+     * Anya stuck (not Ilya's own account: he decides): Ilya is asked to let her in, and her device waits
+     * (see {@link Devices#ask}) when the door stopped her before the password ({@code held}: a banned
+     * address, the world's lists, too many calls) and her password is right; when her account is
+     * locked and the right password comes from one of her devices; when her password was refused
+     * {@link #HELP_AFTER} times in a row from one of her devices. From a device not hers, refused
+     * twice: Ilya is only told (it may be anyone).
      */
     public LoginOutcome login(String username, String rawPassword, String deviceSecret, String app, ClientInfo client) {
+        return login(username, rawPassword, deviceSecret, app, client, null);
+    }
+
+    public LoginOutcome login(String username, String rawPassword, String deviceSecret, String app, ClientInfo client,
+                              String held) {
         if (honeytokens.isBait(rawPassword) || honeytokens.isBait(username)) {
             // A fake credential, only ever shown to robots in a fake file: banned a year, told as a failure.
             ipBans.honeytoken(client, "connexion");
             throw new BadCredentialsException("Invalid username or password");
         }
-        User user = userRepository.findByUsername(username).orElse(null);
+        username = username == null ? "" : username.strip();
+        User user = userRepository.findByUsernameIgnoreCase(username).orElse(null);
         boolean trustedDevice = devices.trusts(user, deviceSecret);
+        if (held != null) {
+            // Let through by the door (auth/Thorns) only for one of ours: her password says whether to ask Ilya.
+            if (!devices.helpable(user) || (!trustedDevice && throttle.isLocked(user.getUsername()))) {
+                throw new ForbiddenException("Forbidden"); // and the lock holds for a device not hers
+            }
+            if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
+                throttle.failed(LoginEvent.Kind.LOGIN_FAILED, user.getUsername(), user, client);
+                PendingLogin help = helpAfterFailures(user, client, app, deviceSecret, trustedDevice);
+                if (help != null) {
+                    return new LoginOutcome(null, help);
+                }
+                throw new ForbiddenException("Forbidden");
+            }
+            return new LoginOutcome(null, pending(devices.ask(user, client, app, deviceSecret, held)));
+        }
         if (throttle.refuses(username, client, trustedDevice)) {
+            if (trustedDevice && devices.helpable(user)) {
+                // Her own device, her account locked: the right password asks Ilya to let her in.
+                if (passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
+                    return new LoginOutcome(null, pending(devices.ask(user, client, app, deviceSecret, Devices.LOCKED)));
+                }
+                PendingLogin help = helpAfterFailures(user, client, app, deviceSecret, true);
+                if (help != null) {
+                    return new LoginOutcome(null, help);
+                }
+            }
             if (trustedDevice) {
                 throw new TooSoonException(LoginThrottle.TOO_MANY);
             }
@@ -115,6 +157,11 @@ public class AuthService {
 
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
             throttle.failed(LoginEvent.Kind.LOGIN_FAILED, user.getUsername(), user, client);
+            PendingLogin help = devices.helpable(user)
+                    ? helpAfterFailures(user, client, app, deviceSecret, trustedDevice) : null;
+            if (help != null) {
+                return new LoginOutcome(null, help);
+            }
             throw new BadCredentialsException("Invalid username or password");
         }
         if (passwordEncoder.upgradeEncoding(user.getPasswordHash())) {
@@ -123,14 +170,35 @@ public class AuthService {
         }
         TrustedDevice device = devices.recognise(user, deviceSecret);
         if (device == null) {
-            Devices.Asked asked = devices.ask(user, client, app, deviceSecret);
-            return new LoginOutcome(null, new PendingLogin(true, asked.code(), asked.expiresAt(), asked.secret(),
-                    asked.approver()));
+            return new LoginOutcome(null, pending(devices.ask(user, client, app, deviceSecret)));
         }
         throttle.succeeded(LoginEvent.Kind.LOGIN_OK, user, client);
 
         JwtService.IssuedToken issued = jwtService.generate(user.getUsername(), device.getId());
         return new LoginOutcome(new LoginResponse(issued.token(), issued.expiresAt(), UserDto.from(user)), null);
+    }
+
+    /**
+     * Her password refused {@link #HELP_AFTER} times in a row: from one of her devices, Ilya is asked
+     * to let her in (null otherwise); from a device not hers, he is only told, once.
+     */
+    private PendingLogin helpAfterFailures(User user, ClientInfo client, String app, String deviceSecret,
+                                           boolean trustedDevice) {
+        long failures = throttle.failuresInARow(user.getUsername());
+        if (failures < HELP_AFTER) {
+            return null;
+        }
+        if (trustedDevice) {
+            return pending(devices.ask(user, client, app, deviceSecret, Devices.REFUSED + " " + failures + " fois"));
+        }
+        if (failures == HELP_AFTER) {
+            devices.tellFailed(user, client, app, failures);
+        }
+        return null;
+    }
+
+    private static PendingLogin pending(Devices.Asked asked) {
+        return new PendingLogin(true, asked.code(), asked.expiresAt(), asked.secret(), asked.approver(), asked.reason());
     }
 
     /** The new device asks whether it was let in: once it was, its connection (only once). */

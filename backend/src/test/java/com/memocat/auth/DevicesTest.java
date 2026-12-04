@@ -22,6 +22,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -54,7 +55,7 @@ class DevicesTest {
     private final SimpMessagingTemplate messaging = mock(SimpMessagingTemplate.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final Devices service = new Devices(devices, requests, users, journal, bans, tokens, sockets, messaging,
-            events, Clock.fixed(NOW, ZoneOffset.UTC));
+            events, mock(com.memocat.guard.GeoIp.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
     private User ilya;
     private User anya;
@@ -98,7 +99,7 @@ class DevicesTest {
         assertThat(r.getLabel()).isEqualTo("MemoChat · Android");
         assertThat(asked.expiresAt()).isEqualTo(NOW.plus(Devices.WAIT));
         verify(journal).record(NOW, Kind.DEVICE_PENDING, "anya", 2L, NEWCOMER, "MemoChat · Android");
-        assertThat(asked.approver()).as("Anya's new device: Ilya says yes").isEqualTo("Ilya");
+        assertThat(asked.approver()).as("Anya's new device: he says yes, never shown by his name").isEqualTo("Cybwu");
         // Only the guardian: refreshed, and notified.
         verify(messaging).convertAndSendToUser(eq("ilya"), eq(Devices.QUEUE), any());
         verify(messaging, never()).convertAndSendToUser(eq("anya"), any(), any());
@@ -123,6 +124,75 @@ class DevicesTest {
         // A key not shaped like one (too short, odd characters) is not used: one is made.
         assertThat(service.ask(ilya, NEWCOMER, null, "short").secret()).hasSize(43).isNotEqualTo("short");
         assertThat(service.ask(ilya, NEWCOMER, null, "k".repeat(42) + "/").secret()).doesNotContain("/");
+    }
+
+    @Test
+    void anyaStoppedOnHerOwnDeviceAsksIlyaWithoutANumber() {
+        String hers = "h".repeat(43);
+        when(devices.findBySecretHashAndUserId(Devices.hash(hers), 2L))
+                .thenReturn(Optional.of(new TrustedDevice(anya, Devices.hash(hers), "MemoChat · Android", NOW)));
+
+        Devices.Asked asked = service.ask(anya, NEWCOMER, "MemoChat", hers, "adresse bannie");
+
+        ArgumentCaptor<DeviceRequest> saved = ArgumentCaptor.forClass(DeviceRequest.class);
+        verify(requests).save(saved.capture());
+        assertThat(saved.getValue().needsCode()).as("already hers: only yes or no").isFalse();
+        assertThat(saved.getValue().getReason()).isEqualTo("adresse bannie");
+        assertThat(asked.code()).isNull();
+        assertThat(asked.reason()).isEqualTo("adresse bannie");
+        verify(journal).record(NOW, Kind.HELP_ASKED, "anya", 2L, NEWCOMER, "adresse bannie · MemoChat · Android");
+        ArgumentCaptor<Object> notice = ArgumentCaptor.forClass(Object.class);
+        verify(events).publishEvent(notice.capture());
+        assertThat(((LiveEvents.Notice) notice.getValue()).body())
+                .isEqualTo("🔐 Anya veut entrer : bloquée (adresse bannie), son mot de passe est bon. Touche pour décider.");
+    }
+
+    @Test
+    void askingAgainWhileItWaitsGetsTheSameRequestToldOnce() {
+        String hers = "h".repeat(43);
+        DeviceRequest waiting = new DeviceRequest(anya, Devices.hash(hers), "MemoChat · Android", NEWCOMER.ip(),
+                NEWCOMER.userAgent(), 0, "", NOW.minusSeconds(60), NOW.plus(Duration.ofMinutes(9)), "mot de passe refusé 2 fois");
+        when(requests.findBySecretHash(Devices.hash(hers))).thenReturn(Optional.of(waiting));
+
+        Devices.Asked asked = service.ask(anya, NEWCOMER, "MemoChat", hers, "mot de passe refusé 3 fois");
+
+        assertThat(asked.reason()).isEqualTo("mot de passe refusé 2 fois");
+        assertThat(asked.expiresAt()).isEqualTo(NOW.plus(Duration.ofMinutes(9)));
+        verify(requests, never()).save(any());
+        verify(events, never()).publishEvent(any());
+    }
+
+    @Test
+    void ilyasYesLetsHerInWithoutANumberAndLiftsTheBanOfHerAddress() {
+        DeviceRequest r = new DeviceRequest(anya, Devices.hash("s9"), "MemoChat · Android", NEWCOMER.ip(),
+                NEWCOMER.userAgent(), 0, "", NOW.minusSeconds(30), NOW.plus(Devices.WAIT), "adresse bannie");
+        ReflectionTestUtils.setField(r, "id", 9L);
+        when(requests.findById(9L)).thenReturn(Optional.of(r));
+        when(requests.decide(9, DeviceRequest.Status.APPROVED, NOW, 1L)).thenReturn(1);
+        when(devices.findBySecretHashAndUserId(Devices.hash("s9"), 2L))
+                .thenReturn(Optional.of(new TrustedDevice(anya, Devices.hash("s9"), "MemoChat · Android", NOW)));
+
+        assertThat(service.approve("ilya", 9, null)).isEqualTo(Devices.Decision.APPROVED);
+
+        verify(devices, never()).save(any()); // already hers
+        verify(bans).lift(NEWCOMER.ip());
+        verify(journal).record(NOW, Kind.DEVICE_APPROVED, "anya", 2L, NEWCOMER, "MemoChat · Android, entrée accordée par Ilya");
+    }
+
+    @Test
+    void aNewDeviceStillNeedsItsNumber() {
+        request(6, anya, 47);
+        when(requests.decide(6, DeviceRequest.Status.REFUSED, NOW, 1L)).thenReturn(1);
+
+        assertThat(service.approve("ilya", 6, null)).as("no number: refused").isEqualTo(Devices.Decision.WRONG_NUMBER);
+        verify(devices, never()).save(any());
+    }
+
+    @Test
+    void ilyaIsNeverAskedForHisOwnAccount() {
+        assertThat(service.helpable(anya)).isTrue();
+        assertThat(service.helpable(ilya)).isFalse();
+        assertThat(service.helpable(null)).isFalse();
     }
 
     @Test

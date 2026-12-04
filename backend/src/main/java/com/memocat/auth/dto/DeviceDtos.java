@@ -1,7 +1,6 @@
 package com.memocat.auth.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
@@ -15,9 +14,11 @@ public final class DeviceDtos {
     /**
      * The right password from a device this account does not trust yet: show {@code code} and wait.
      * {@code secret} is kept by the device (it becomes its own once approved). {@code approver}: who
-     * must touch the number (« Ilya »), or null when it is the guardian's own account.
+     * must touch the number (« Ilya »), or null when it is the guardian's own account. {@code reason}:
+     * Anya stopped for a reason, Ilya asked to let her in (then {@code code} is null: nothing to show).
      */
-    public record PendingLogin(boolean pending, int code, Instant expiresAt, String secret, String approver) {
+    public record PendingLogin(boolean pending, Integer code, Instant expiresAt, String secret, String approver,
+                               String reason) {
     }
 
     public record WaitRequest(@NotBlank @Size(max = 100) String secret) {
@@ -34,7 +35,8 @@ public final class DeviceDtos {
     public record AdoptResponse(String token, Instant expiresAt, String device) {
     }
 
-    public record ApproveRequest(@NotNull Integer code) {
+    /** {@code code}: the number touched, for a new device; none to let one of hers in. */
+    public record ApproveRequest(Integer code) {
     }
 
     /** {@code result}: approved, or wrong-number (the request is then refused). */

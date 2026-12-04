@@ -45,6 +45,8 @@ public class LoginThrottle {
     static final Duration IP_BAN = Duration.ofDays(1);
 
     static final Duration JOURNAL_KEPT = Duration.ofDays(90);
+    /** Tries in a row: the failures since the last success, in this window (see #failuresInARow). */
+    static final Duration IN_A_ROW = Duration.ofMinutes(15);
 
     public static final Set<Kind> FAILURES = EnumSet.of(Kind.LOGIN_FAILED, Kind.UNKNOWN_USER, Kind.PASSWORD_CHANGE_FAILED);
     static final Set<Kind> SUCCESSES = EnumSet.of(Kind.LOGIN_OK, Kind.PASSWORD_CHANGED);
@@ -117,6 +119,22 @@ public class LoginThrottle {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void succeeded(Kind kind, User user, ClientInfo client) {
         record(clock.instant(), kind, key(user.getUsername()), user.getId(), client);
+    }
+
+    /** This name's failures since its last success, within the last {@link #IN_A_ROW} (Anya stuck: see AuthService). */
+    public long failuresInARow(String username) {
+        String key = key(username);
+        Instant now = clock.instant();
+        Instant since = events.findFirstByUsernameKeyAndKindInOrderByAtDesc(key, SUCCESSES)
+                .map(LoginEvent::getAt)
+                .filter(at -> at.isAfter(now.minus(IN_A_ROW)))
+                .orElse(now.minus(IN_A_ROW));
+        return events.countByUsernameKeyAndKindInAndAtAfter(key, FAILURES, since);
+    }
+
+    /** Whether this name is locked now (nothing written). */
+    public boolean isLocked(String username) {
+        return lockedUntil(key(username), clock.instant()) != null;
     }
 
     /** Until when this name is locked, or null. */

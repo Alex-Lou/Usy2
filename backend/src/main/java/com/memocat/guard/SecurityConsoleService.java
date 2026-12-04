@@ -65,7 +65,7 @@ public class SecurityConsoleService {
             Kind.DEVICE_PENDING, Kind.DEVICE_APPROVED, Kind.DEVICE_REFUSED, Kind.DEVICE_REMOVED);
     /** The trusted devices' door (auth/Devices). */
     static final Set<Kind> DEVICE = EnumSet.of(Kind.DEVICE_PENDING, Kind.DEVICE_APPROVED, Kind.DEVICE_REFUSED,
-            Kind.DEVICE_REMOVED, Kind.DEVICE_ADOPTED);
+            Kind.DEVICE_REMOVED, Kind.DEVICE_ADOPTED, Kind.HELP_ASKED);
     /** One of our accounts coming in (or the right password from an unknown device): from an unusual country? */
     static final Set<Kind> WHERE_FROM_MATTERS = EnumSet.of(Kind.LOGIN_OK, Kind.DEVICE_PENDING);
     /** The countries an account came in from over that long are its usual ones (the journal keeps 90 days). */

@@ -107,6 +107,9 @@ export function LoginPage() {
               setUsername(e.target.value);
             }}
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             required
             className="mb-4"
           />

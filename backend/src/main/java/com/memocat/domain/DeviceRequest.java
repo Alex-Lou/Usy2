@@ -69,6 +69,10 @@ public class DeviceRequest {
     @Column(name = "decided_by")
     private Long decidedBy;
 
+    /** Why it asks, when not for a new device (« adresse bannie », « mot de passe refusé 2 fois »…). */
+    @Column(length = 80)
+    private String reason;
+
     protected DeviceRequest() {
     }
 
@@ -84,6 +88,21 @@ public class DeviceRequest {
         this.status = Status.PENDING;
         this.createdAt = now;
         this.expiresAt = expiresAt;
+    }
+
+    public DeviceRequest(User user, String secretHash, String label, String ip, String userAgent, int code,
+                         String choices, Instant now, Instant expiresAt, String reason) {
+        this(user, secretHash, label, ip, userAgent, code, choices, now, expiresAt);
+        this.reason = reason;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    /** The guardian must touch the right number (a new device), or only say yes (one of hers, stopped). */
+    public boolean needsCode() {
+        return choices != null && !choices.isBlank();
     }
 
     public Long getId() {
