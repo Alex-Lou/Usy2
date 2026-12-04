@@ -96,7 +96,7 @@ services:
   # Mot de passe de courte durée, fait par l'app avec le même secret (voir TurnCredentials).
   # Réseau de l'hôte (une plage de ports UDP) : le pare-feu doit ouvrir 3478 et 49160-49200/udp.
   turn:
-    image: coturn/coturn:4.18.0
+    image: coturn/coturn:4.18.0-alpine
     restart: unless-stopped
     network_mode: host
     command:

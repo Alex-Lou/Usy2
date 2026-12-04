@@ -20,6 +20,10 @@
     <properties>
         <java.version>21</java.version>
         <jjwt.version>0.12.6</jjwt.version>
+        <!-- Failles connues (constat Trivy) : plus récents que ceux de Spring Boot 3.5.16, même série. -->
+        <tomcat.version>10.1.62</tomcat.version>
+        <postgresql.version>42.7.12</postgresql.version>
+        <jackson-bom.version>2.21.7</jackson-bom.version>
         <!-- Compile sources as UTF-8 so accented/emoji string literals (French
              messages, reaction emojis) aren't mangled by the build's default charset. -->
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

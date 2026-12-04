@@ -72,11 +72,11 @@ jobs:
             image: memocat-app:scan
             build: true
           - name: postgres
-            image: postgres:17-alpine
+            image: postgres:18-alpine # comme POSTGRES_VERSION dans le .env du VPS
           - name: caddy
             image: caddy:2-alpine
           - name: coturn
-            image: coturn/coturn:4.18.0
+            image: coturn/coturn:4.18.0-alpine
     steps:
       - uses: actions/checkout@v4
         if: matrix.build
