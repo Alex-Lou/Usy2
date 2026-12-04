@@ -305,31 +305,6 @@ function ConversationScreen() {
 
       <NotifPrompt />
 
-      {newVersion && (
-        <div className="flex shrink-0 justify-center px-3 pt-2" role="status">
-          <button type="button" onClick={() => window.location.reload()} className="msg-cta flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold shadow-lg animate-pop press">
-            <Icon name="refresh" size={16} />
-            Nouvelle version · Actualiser
-          </button>
-        </div>
-      )}
-      {live.status === "ready" && (
-        <div className="flex shrink-0 justify-center px-3 pt-2" role="status">
-          <button type="button" onClick={() => void restartOnNewScreens()} className="msg-cta flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold shadow-lg animate-pop press">
-            <Icon name="refresh" size={16} />
-            Nouvelle version · Redémarrer
-          </button>
-        </div>
-      )}
-      {newApk && (
-        <div className="flex shrink-0 justify-center px-3 pt-2" role="status">
-          <button type="button" onClick={() => void installApk(newApk)} className="msg-cta flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold shadow-lg animate-pop press">
-            <Icon name="download" size={16} />
-            Nouvelle version de MemoChat · {newApk.downloaded ? "Mettre à jour" : "Installer"}
-          </button>
-        </div>
-      )}
-
       <div
         ref={scrollerRef}
         className="msg-scroll-fade min-h-0 flex-1 overflow-y-auto px-3"
@@ -377,6 +352,32 @@ function ConversationScreen() {
           ))}
         </div>
       </div>
+
+      {/* « Nouvelle version » : en bas, juste au-dessus de la zone d'écriture, comme dans MemoCat. */}
+      {newVersion && (
+        <div className="flex shrink-0 justify-center px-3 pb-2" role="status">
+          <button type="button" onClick={() => window.location.reload()} className="msg-cta flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold shadow-lg animate-pop press">
+            <Icon name="refresh" size={16} />
+            Nouvelle version · Actualiser
+          </button>
+        </div>
+      )}
+      {live.status === "ready" && (
+        <div className="flex shrink-0 justify-center px-3 pb-2" role="status">
+          <button type="button" onClick={() => void restartOnNewScreens()} className="msg-cta flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold shadow-lg animate-pop press">
+            <Icon name="refresh" size={16} />
+            Nouvelle version · Redémarrer
+          </button>
+        </div>
+      )}
+      {newApk && (
+        <div className="flex shrink-0 justify-center px-3 pb-2" role="status">
+          <button type="button" onClick={() => void installApk(newApk)} className="msg-cta flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold shadow-lg animate-pop press">
+            <Icon name="download" size={16} />
+            Nouvelle version de MemoChat · {newApk.downloaded ? "Mettre à jour" : "Installer"}
+          </button>
+        </div>
+      )}
 
       {notice && <p role="status" className="msg-sheet mx-auto mb-1 rounded-full px-4 py-1.5 text-xs">{notice}</p>}
 
