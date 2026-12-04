@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -39,6 +40,7 @@ class SecurityConsoleServiceTest {
     private final LoginThrottle throttle = mock(LoginThrottle.class);
     private final UserRepository users = mock(UserRepository.class);
     private final com.memocat.auth.ThornStats thorns = mock(com.memocat.auth.ThornStats.class);
+    private final GeoIp geo = mock(GeoIp.class);
     private final List<LoginEvent> journal = new ArrayList<>();
     private SecurityConsoleService console;
     private User ilya;
@@ -75,7 +77,7 @@ class SecurityConsoleServiceTest {
         Clock clock = Clock.fixed(now, ZoneOffset.UTC);
         console = new SecurityConsoleService(events, bans, mock(IpBans.class), throttle, users,
                 mock(com.memocat.auth.BadAddresses.class), mock(com.memocat.repository.TrustedDeviceRepository.class),
-                mock(com.memocat.repository.DeviceRequestRepository.class), thorns, clock);
+                mock(com.memocat.repository.DeviceRequestRepository.class), thorns, geo, clock);
     }
 
     @Test
@@ -98,6 +100,56 @@ class SecurityConsoleServiceTest {
         assertThat(console.stops(null).period()).isEqualTo("24h");
         assertThat(console.stops("7d").since()).isEqualTo(now.minus(java.time.Duration.ofDays(7)));
         assertThatThrownBy(() -> console.stops("1y")).isInstanceOf(com.memocat.web.ContentValidationException.class);
+    }
+
+    private LoginEvent from(long id, Kind kind, String name, String ip) {
+        LoginEvent e = new LoginEvent(now, kind, name, null, ip, "MemoChat/36 (Android)", null);
+        ReflectionTestUtils.setField(e, "id", id);
+        return e;
+    }
+
+    @Test
+    void whereTheyCameFromAndACountryNeverSeen() {
+        when(geo.locate("89.160.20.112")).thenReturn(new GeoIp.Place("DE", "Allemagne", "Berlin"));
+        when(geo.locate("81.2.69.160")).thenReturn(new GeoIp.Place("FR", "France", "Paris"));
+        when(geo.locate("81.2.69.161")).thenReturn(new GeoIp.Place("FR", "France", "Paris"));
+        // Ilya came in from France only, in the 90 days before (and once from a place unknown).
+        when(events.ipsBetween(eq("lou"), eq(Kind.LOGIN_OK), eq(now.minus(java.time.Duration.ofDays(90))), eq(now), any()))
+                .thenReturn(List.of("81.2.69.160", "81.2.69.161", "10.0.0.1"));
+
+        EventDto berlin = console.toDto(from(1, Kind.LOGIN_OK, "lou", "89.160.20.112"));
+        assertThat(berlin.location()).isEqualTo("Berlin, Allemagne");
+        assertThat(berlin.unusual()).isTrue();
+        assertThat(console.toDto(from(2, Kind.DEVICE_PENDING, "lou", "89.160.20.112")).unusual())
+                .as("the right password from an unknown device, from there").isTrue();
+
+        EventDto paris = console.toDto(from(3, Kind.LOGIN_OK, "lou", "81.2.69.160"));
+        assertThat(paris.location()).isEqualTo("Paris, France");
+        assertThat(paris.unusual()).isFalse();
+
+        assertThat(console.toDto(from(4, Kind.LOGIN_OK, "sam", "89.160.20.112")).unusual())
+                .as("no login known before: not unusual").isFalse();
+        EventDto robot = console.toDto(from(5, Kind.TRAP, null, "89.160.20.112"));
+        assertThat(robot.location()).as("robots are placed too").isEqualTo("Berlin, Allemagne");
+        assertThat(robot.unusual()).isFalse();
+        assertThat(console.toDto(from(6, Kind.LOGIN_FAILED, "lou", "89.160.20.112")).unusual())
+                .as("only the ways in").isFalse();
+        EventDto unknown = console.toDto(from(7, Kind.LOGIN_OK, "lou", "8.8.8.8"));
+        assertThat(unknown.location()).isNull();
+        assertThat(unknown.unusual()).as("place unknown: never unusual").isFalse();
+    }
+
+    @Test
+    void theReportsReadTheLatestLinesOldestFirst() {
+        LoginEvent a = event(1, now.minusSeconds(30), Kind.TRAP, null, "/.env");
+        LoginEvent b = event(2, now.minusSeconds(20), Kind.UNKNOWN_USER, "admin", null);
+        LoginEvent c = event(3, now.minusSeconds(10), Kind.LOGIN_OK, "lou", null);
+        when(events.findByAtAfterOrderByIdDesc(eq(now.minusSeconds(3600)), any())).thenReturn(List.of(c, b, a));
+        assertThat(console.since(now.minusSeconds(3600))).extracting(EventDto::id).containsExactly(1L, 2L, 3L);
+
+        when(events.countKindsSince(now.minusSeconds(3600))).thenReturn(List.of(new Object[] {Kind.LOGIN_OK, 2L},
+                new Object[] {Kind.UNKNOWN_USER, 4L}, new Object[] {Kind.TRAP, 1L}, new Object[] {Kind.IP_BANNED, 1L}));
+        assertThat(console.totals(now.minusSeconds(3600))).isEqualTo(new SecurityReport.Totals(2, 4, 2));
     }
 
     @Test

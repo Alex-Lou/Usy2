@@ -51,11 +51,15 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
   "door": "password | lock | sentinel | trap | token | device",
   "username": "sam | null", "account": "Anya | null",
   "ip": "203.0.113.7", "device": "Chrome sur Android", "userAgent": "Mozilla/5.0 …",
+  "location": "Paris, France | null", "unusual": false,
   "detail": "/wp-login.php | piège /wp-login.php · récidive n°2 | null"
 }
 ```
 
 - `username` : le nom tapé, en minuscules, même s'il n'existe pas. `account` : le prénom si c'est un de nos comptes.
+- `location` : où est l'`ip`, « Ville, Pays » (le pays en français, la ville telle que DB-IP la nomme), ou seulement « Pays », ou `null` si inconnu (adresse privée, pas dans le fichier, fichier absent). Pour tous les événements, robots compris. Calculé sur le serveur avec le fichier gratuit **DB-IP Lite** (mis à jour à chaque déploiement) : les adresses ne partent chez personne. **Crédit obligatoire** (licence CC BY 4.0) là où les lieux s'affichent : « IP Geolocation by DB-IP » avec un lien vers https://db-ip.com.
+- `unusual` : `true` quand un de nos comptes entre (`LOGIN_OK`), ou donne le bon mot de passe depuis un appareil inconnu (`DEVICE_PENDING`), depuis un **pays** jamais vu pour lui dans ses connexions réussies des 90 jours d'avant. Jamais pour sa toute première connexion connue, ni quand le lieu est inconnu. Toujours `false` pour les autres événements. C'est le « ⚠️ lieu inhabituel, c'était bien toi ? ». Le pays seulement, pas la ville : en 4G/5G, la ville d'une adresse est souvent fausse.
+- `location` et `unusual` sont venus après la v1 : un client plus ancien les ignore.
 - `critical` : un mot de passe changé, « tout déconnecter », un de nos comptes verrouillé, ou un appareil (demande avec le bon mot de passe, validé, refusé, retiré).
 - Appareils (`door: "device"`) : `DEVICE_PENDING` un appareil inconnu a donné le bon mot de passe (`detail` = son nom) ; `DEVICE_APPROVED` validé (`detail` = « nom, validé par Ilya ») ; `DEVICE_REFUSED` refusé (`detail` = « mauvais nombre touché par … » ou « « ce n'est pas moi » (…) », l'adresse est alors bannie 7 jours) ; `DEVICE_REMOVED` retiré de « Mes appareils » ; `DEVICE_ADOPTED` un appareil déjà connecté avant les appareils de confiance, devenu de confiance (info).
 - `HONEYTOKEN` (`door: "trap"`, `result: "blocked"`) : un **faux identifiant** a été utilisé. Les fausses portes `/.env`, `/config.php`, `/.aws/credentials` montrent aux robots de faux fichiers avec de faux mots de passe et de fausses clés AWS, que personne d'autre ne voit jamais : qui s'en sert les a lus dans un piège. `detail` = où : « connexion » ou « en-tête Authorization ». Il est suivi d'un `IP_BANNED` « faux identifiant (…) » : **banni 1 an** d'emblée.
@@ -76,7 +80,34 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
 
 Nos appareils passent toujours, même depuis une adresse bannie (une adresse de téléphone partagée avec un robot) : avec leur jeton de connexion, ou à la connexion avec leur clé d'appareil de confiance.
 
-## 4. Rapport par mail
+## 4. Rapports
+
+### Le lire (Memo Dash)
+
+`GET /api/security/report?period=24h|7d` (`24h` par défaut, `400` sinon) : le rapport, **avec les mêmes mots que le mail du matin**, sur 24 h ou sur 7 jours.
+
+```json
+{
+  "period": "7d", "since": "…Z",
+  "title": "🛡️ MemoCat · rapport des 7 derniers jours : vigilance",
+  "state": "calm | watch | alert", "summary": "11 essais repoussés en 24 h · 2 adresses bannies",
+  "figures": "7 j : 9 entrées · 40 refusés · 12 bloqués · 2 adresses bannies",
+  "sections": [
+    { "title": "🔑 Qui est entré", "lines": ["1 déc. 08:00 · Anya · MemoChat · Android · 81.2.69.160 · 📍 Paris, France"] },
+    { "title": "🌀 Repoussé", "lines": ["198.51.100.66 · 3 essais · Robot (curl) · noms : admin · dernier le 2 déc. 08:00"] }
+  ],
+  "footer": "Envoyé par ton serveur, sans intermédiaire. … Lieux : IP Geolocation by DB-IP (https://db-ip.com)."
+}
+```
+
+- `state` et `summary` : l'état d'**en ce moment** (comme `/overview`). `figures` : les comptes de la période.
+- `sections`, dans l'ordre : « 🔑 Qui est entré », « ⚠️ Changements sur vos comptes » (seulement s'il y en a), « 🌀 Repoussé » (une ligne par adresse), « 🚫 Adresses bannies en ce moment », « 🧱 Les portes ». Une section vide a une ligne : « Personne. », « Rien. » ou « Aucune. ».
+- Les heures sont celles du couple : « HH:mm » sur 24 h, « d MMM HH:mm » sur 7 jours.
+- « Qui est entré » : `· 📍 {location}` quand le lieu est connu, puis `· ⚠️ pays inhabituel` quand `unusual`.
+- Les lignes sont du texte : noms tapés et chemins viennent d'inconnus. **Les afficher comme du texte, jamais comme du HTML.**
+- Au plus les 500 derniers événements de la période sont lus (une tempête de robots peut en faire plus).
+
+### Par mail
 
 `POST /api/security/report` → `{"sent": true | false}` : envoie tout de suite le rapport des 24 dernières heures à l'adresse réglée sur le serveur (`MEMOCAT_REPORT_TO`). Une fois par minute au plus : sinon `false`. `409` si aucune adresse n'est réglée. Sans ça, le rapport part chaque matin à 8 h, et les alertes (mot de passe changé, « tout déconnecter », compte verrouillé, adresse bannie, appareil inconnu avec le bon mot de passe, appareil validé, refusé ou retiré, serveur redémarré) au plus une fois toutes les 10 minutes.
 
@@ -142,7 +173,7 @@ Le journal en mots simples, un modèle par `kind` (heure locale, `HH:mm`) :
 - `UNKNOWN_USER` : « 🕵️ Quelqu'un a tenté le nom « admin » → **refusé** au mot de passe »
 - `LOGIN_FAILED` : « 🔑 Mauvais mot de passe pour **{account}** → refusé »
 - `LOCKED` : « 🔒 Compte « {username} » **verrouillé** : trop d'essais »
-- `LOGIN_OK` : « 💚 **{account}** est entré · {device} »
+- `LOGIN_OK` : « 💚 **{account}** est entré · {device} », puis « · 📍 {location} » quand le lieu est connu, et « · ⚠️ lieu inhabituel » quand `unusual` est `true` (c'était bien toi ?)
 - `PASSWORD_CHANGED` / `LOGOUT_ALL` : « 🔁 Mot de passe de {account} changé » / « 🔁 {account} a déconnecté tous ses appareils » → c'était vous ?
 - `DEVICE_PENDING` : « 📱 Un appareil inconnu ({detail}) a donné le **bon mot de passe** de {account} → il attend un oui »
 - `DEVICE_APPROVED` : « ✅ Nouvel appareil de confiance pour {account} : {detail} »

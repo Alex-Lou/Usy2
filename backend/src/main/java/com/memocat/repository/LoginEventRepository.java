@@ -40,7 +40,13 @@ public interface LoginEventRepository extends JpaRepository<LoginEvent, Long> {
 
     Optional<LoginEvent> findFirstByOrderByIdDesc();
 
-    List<LoginEvent> findByAtAfterOrderByIdAsc(Instant after, Pageable page);
+    List<LoginEvent> findByAtAfterOrderByIdDesc(Instant after, Pageable page);
+
+    /** The addresses an account came in from, between two instants (« a country never seen » : guard/GeoIp). */
+    @Query("select distinct e.ip from LoginEvent e where e.usernameKey = :name and e.kind = :kind and e.at > :after"
+            + " and e.at < :before and e.ip is not null")
+    List<String> ipsBetween(@Param("name") String name, @Param("kind") LoginEvent.Kind kind,
+                            @Param("after") Instant after, @Param("before") Instant before, Pageable page);
 
     Optional<LoginEvent> findFirstByKindInAndAtAfterOrderByIdDesc(Collection<LoginEvent.Kind> kinds, Instant after);
 
