@@ -35,11 +35,11 @@ public final class DeviceDtos {
     public record AdoptResponse(String token, Instant expiresAt, String device) {
     }
 
-    /** {@code code}: the number touched, for a new device; none to let one of hers in. */
+    /** {@code code}: not looked at any more (no number: only yes or no), still accepted from the app screens of before. */
     public record ApproveRequest(Integer code) {
     }
 
-    /** {@code result}: approved, or wrong-number (the request is then refused). */
+    /** {@code result}: approved (the screens of before also knew wrong-number, which no longer happens). */
     public record ApproveResponse(String result) {
     }
 

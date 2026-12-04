@@ -8,16 +8,18 @@ type Outcome = { tone: "ok" | "bad"; text: string; changePassword?: boolean };
 
 /**
  * On the guardian's devices (he alone manages devices, for both accounts), full screen: « Anya veut
- * entrer » (or someone, on his own account). A new device: the right number among three lets it in,
- * a wrong one refuses it, « Ce n'est pas elle » refuses it and bans its address. Anya stopped on her
- * own device (an address banned by a robot, her account locked, her password refused twice): only
- * « Laisser entrer » or « Refuser ». Looked for at start, when the app comes back, and live (the
+ * entrer » (or someone, on his own account), from a new device or stopped on her own (an address
+ * banned by a robot, her account locked, her password refused twice). Always the same two buttons,
+ * no number: « Laisser entrer », whenever he wants, or « Refuser » (its address banned for 7 days).
+ * « Plus tard » puts the screen aside (to read the conversation first): a pill at the top brings it
+ * back, and a new request shows at once. Looked for at start, when the app comes back, and live (the
  * server says when one comes). Mounted in both apps; nothing shows for the other account.
  */
 export function DeviceRequests() {
   const [requests, setRequests] = useState<DeviceRequest[]>([]);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [later, setLater] = useState<number[]>([]); // the requests put aside with « Plus tard »
 
   const reload = useCallback(() => {
     fetchDevices()
@@ -39,8 +41,22 @@ export function DeviceRequests() {
   }, [reload]);
 
   // The newest first: the one just asked for (the server lists them oldest first).
-  const request = requests[requests.length - 1];
-  if (!request && !outcome) return null;
+  const shown = requests.filter((r) => !later.includes(r.id));
+  const request = shown[shown.length - 1];
+  if (!request && !outcome) {
+    const aside = requests[requests.length - 1];
+    if (!aside) return null;
+    return (
+      <button
+        type="button"
+        onClick={() => setLater([])}
+        style={{ top: "calc(env(safe-area-inset-top, 0px) + 10px)" }}
+        className="fixed left-1/2 z-[90] -translate-x-1/2 whitespace-nowrap rounded-full bg-primary btn-brand px-4 py-2.5 text-sm font-semibold shadow-glow animate-pop press"
+      >
+        🔐 {aside.mine ? "Quelqu'un" : aside.account} veut entrer · Décider
+      </button>
+    );
+  }
 
   async function decide(action: () => Promise<Outcome>) {
     if (busy) return;
@@ -55,15 +71,10 @@ export function DeviceRequests() {
     }
   }
 
-  const needsCode = request ? request.needsCode !== false : true;
-
-  const approve = (code: number | null) =>
+  const approve = () =>
     decide(async () => {
-      const { result } = await approveRequest(request.id, code);
-      if (result !== "approved") return { tone: "bad", text: "Mauvais nombre : la demande est refusée." };
-      return request.reason
-        ? { tone: "ok", text: `✅ ${request.mine ? "Tu entres" : `${request.account} entre`} maintenant.` }
-        : { tone: "ok", text: "✅ Appareil validé : il entre." };
+      await approveRequest(request.id);
+      return { tone: "ok", text: `✅ ${request.mine ? "Cet appareil entre" : `${request.account} entre`} maintenant.` };
     });
 
   const refuse = () =>
@@ -73,8 +84,8 @@ export function DeviceRequests() {
         return { tone: "bad", text: "Refusé. Son adresse est bloquée 7 jours." };
       }
       return request.mine
-        ? { tone: "bad", text: "Bloqué. Quelqu'un connaît ton mot de passe : change-le.", changePassword: true }
-        : { tone: "bad", text: `Bloqué. Quelqu'un connaît le mot de passe ${of(request.account)} : changez-le.` };
+        ? { tone: "bad", text: "Refusé, adresse bloquée 7 jours. Si ce n'était pas toi, change ton mot de passe.", changePassword: true }
+        : { tone: "bad", text: `Refusé, adresse bloquée 7 jours. Si ce n'était pas ${request.account}, changez le mot de passe ${of(request.account)}.` };
     });
 
   const who = request?.mine ? "Quelqu'un" : request?.account ?? "";
@@ -101,7 +112,7 @@ export function DeviceRequests() {
                 Changer mon mot de passe
               </Link>
             )}
-            <button type="button" onClick={() => setOutcome(null)} className="btn-brand h-12 rounded-token-sm font-semibold press">
+            <button type="button" onClick={() => setOutcome(null)} className="bg-primary btn-brand h-12 rounded-token-sm font-semibold press">
               OK
             </button>
           </div>
@@ -126,7 +137,7 @@ export function DeviceRequests() {
               <li className="flex items-center gap-3 border-t border-border py-2.5">
                 <span aria-hidden="true">{/memochat|memocat|wuos|android|ios/i.test(request.label) ? "📱" : "💻"}</span>
                 <span className="min-w-0 flex-1 truncate">{request.label}</span>
-                <span className="text-xs text-text-muted">{needsCode ? "nouveau" : "son appareil"}</span>
+                <span className="text-xs text-text-muted">{request.newDevice ? "nouveau" : "son appareil"}</span>
               </li>
               {(request.location || request.ip) && (
                 <li className="flex items-center gap-3 border-t border-border py-2.5">
@@ -142,52 +153,28 @@ export function DeviceRequests() {
               </li>
             </ul>
             <div className="min-h-6 flex-1" />
-            {needsCode ? (
-              <>
-                <p className="mb-3 text-center text-sm text-text-muted">
-                  Touche le nombre affiché sur {request.mine ? "le" : "son"} nouvel appareil :
-                </p>
-                <div className="grid grid-cols-3 gap-2.5">
-                  {request.choices.map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => approve(n)}
-                      className="h-16 rounded-token-sm border border-border bg-surface-2 text-3xl font-extrabold press hover:border-primary disabled:opacity-60"
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={refuse}
-                  className="mt-3 h-12 rounded-token-sm border border-danger/40 bg-danger/10 font-semibold text-danger press disabled:opacity-60"
-                >
-                  Ce n'est pas {request.mine ? "moi" : request.account} : bloquer
-                </button>
-                <p className="mt-2 text-center text-xs text-text-muted">Un mauvais nombre refuse la demande.</p>
-              </>
-            ) : (
-              <>
-                <button type="button" disabled={busy} onClick={() => approve(null)} className="btn-brand h-14 rounded-token-sm text-lg font-bold shadow-glow press disabled:opacity-60">
-                  Laisser entrer
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={refuse}
-                  className="mt-3 h-12 rounded-token-sm border border-danger/40 bg-danger/10 font-semibold text-danger press disabled:opacity-60"
-                >
-                  Refuser
-                </button>
-                <p className="mt-2 text-center text-xs text-text-muted">
-                  Laisser entrer lève aussi le blocage de son adresse. Refuser bloque cette adresse 7 jours.
-                </p>
-              </>
-            )}
+            <button type="button" disabled={busy} onClick={approve} className="bg-primary btn-brand h-14 rounded-token-sm text-lg font-bold shadow-glow press disabled:opacity-60">
+              Laisser entrer
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={refuse}
+              className="mt-3 h-12 rounded-token-sm border border-danger/40 bg-danger/10 font-semibold text-danger press disabled:opacity-60"
+            >
+              Refuser
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setLater((ids) => [...ids, request.id])}
+              className="mt-2 h-11 text-sm font-semibold text-text-muted press disabled:opacity-60"
+            >
+              Plus tard
+            </button>
+            <p className="mt-1 text-center text-xs text-text-muted">
+              {request.reason ? "Laisser entrer lève aussi le blocage de son adresse. " : ""}Refuser bloque cette adresse 7 jours.
+            </p>
             {requests.length > 1 && (
               <p className="mt-1 text-center text-xs text-text-muted">
                 Encore {requests.length - 1} autre{requests.length > 2 ? "s" : ""} en attente ensuite.

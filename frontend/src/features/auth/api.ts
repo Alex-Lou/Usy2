@@ -23,7 +23,7 @@ export interface LoginResponse {
  */
 export interface PendingLogin {
   pending: true;
-  /** The number to show; null when Ilya only has to say yes (her own device, stopped for `reason`). */
+  /** Always null now: no number any more, Ilya only says yes or no. */
   code: number | null;
   /** Why she is stopped (« adresse bannie », « mot de passe refusé 2 fois »…): Ilya is asked to let her in. */
   reason?: string | null;

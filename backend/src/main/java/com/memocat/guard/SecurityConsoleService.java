@@ -167,8 +167,8 @@ public class SecurityConsoleService {
                         locked.isEmpty() ? "on" : "warn",
                         locked.isEmpty() ? "aucun nom verrouillé" : locked.size() + " verrouillé" + plural(locked.size())),
                 new Gate("device", "Appareils de confiance", "Sur un appareil inconnu, même le bon mot de passe "
-                        + "n'ouvre rien : il faut toucher le bon nombre sur un appareil de confiance. « Ce n'est pas "
-                        + "moi » : banni 7 jours.", pendingRequests > 0 ? "warn" : "on",
+                        + "n'ouvre rien : il faut « Laisser entrer » sur un appareil de confiance. « Refuser » : "
+                        + "banni 7 jours.", pendingRequests > 0 ? "warn" : "on",
                         trustedDevices + " appareil" + plural(trustedDevices) + " de confiance"
                                 + (pendingRequests > 0 ? " · " + pendingRequests + " en attente" : "")),
                 new Gate("password", "Mots de passe poivrés", "HMAC-SHA256 avec une clé hors de la base, puis bcrypt "
@@ -350,7 +350,8 @@ public class SecurityConsoleService {
             case DEVICE_PENDING -> "Un appareil inconnu a donné le bon mot de passe de " + who + " " + ago
                     + " : c'était vous ?";
             case DEVICE_APPROVED -> "Nouvel appareil de confiance pour " + who + " " + ago + " : c'était vous ?";
-            case DEVICE_REFUSED -> "Appareil refusé pour " + who + " " + ago + " : son mot de passe est connu, changez-le";
+            case DEVICE_REFUSED -> "Entrée refusée pour " + who + " " + ago + " : si ce n'était pas " + who
+                    + ", changez le mot de passe";
             case DEVICE_REMOVED -> who + " a retiré un appareil " + ago + " : c'était vous ?";
             default -> "Le compte de " + who + " est verrouillé : quelqu'un insiste";
         };

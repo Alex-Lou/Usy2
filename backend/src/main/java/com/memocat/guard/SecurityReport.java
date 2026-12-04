@@ -229,7 +229,7 @@ final class SecurityReport {
                     "Rien à faire. Si c'est l'adresse de l'un de vous (un téléphone, une box), levez le bannissement dans Memo Dash."};
             case "DEVICE_PENDING" -> new String[] {
                     "Quelqu'un a donné le bon mot de passe de " + who + " depuis un appareil inconnu. Il ne peut pas entrer sans ton accord.",
-                    "Si c'est " + who + ", ouvre MemoChat ou Memo Dash et touche le nombre affiché sur son écran (10 minutes). Sinon, refuse : son mot de passe est connu, changez-le."};
+                    "Si c'est " + who + ", ouvre MemoChat ou Memo Dash et touche « Laisser entrer » (10 minutes). Sinon, refuse : son mot de passe est connu, changez-le."};
             case "DEVICE_APPROVED" -> new String[] {
                     "Un appareil peut entrer sur le compte de " + who + " : il est désormais de confiance.",
                     "Si ce n'était pas voulu, retire-le dans Memo Dash (Appareils)."};

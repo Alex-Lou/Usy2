@@ -93,14 +93,15 @@ class DevicesTest {
     }
 
     @Test
-    void theRightPasswordFromANewDeviceGivesANumberAndTellsTheTrustedOnes() {
+    void theRightPasswordFromANewDeviceAsksIlyaYesOrNoWithoutANumber() {
         Devices.Asked asked = service.ask(anya, NEWCOMER, "MemoChat", null);
 
         ArgumentCaptor<DeviceRequest> saved = ArgumentCaptor.forClass(DeviceRequest.class);
         verify(requests).save(saved.capture());
         DeviceRequest r = saved.getValue();
-        assertThat(asked.code()).isBetween(10, 99).isEqualTo(r.getCode());
-        assertThat(Devices.numbers(r.getChoices())).hasSize(3).doesNotHaveDuplicates().contains(asked.code());
+        assertThat(asked.code()).as("no number to show any more").isNull();
+        assertThat(r.getCode()).isZero();
+        assertThat(r.getChoices()).isEmpty();
         assertThat(r.getSecretHash()).isEqualTo(Devices.hash(asked.secret())).isNotEqualTo(asked.secret());
         assertThat(r.getLabel()).isEqualTo("MemoChat · Android");
         assertThat(asked.expiresAt()).isEqualTo(NOW.plus(Devices.WAIT));
@@ -117,7 +118,7 @@ class DevicesTest {
                 .anyMatch(e -> e instanceof Devices.EntryAsked a && a.requestId() == 99L && a.guardianId() == 1L
                         && a.title().equals("Anya veut entrer"));
         assertThat(n.recipientId()).isEqualTo(1L);
-        assertThat(n.body()).contains("le compte d'Anya");
+        assertThat(n.body()).isEqualTo("🔐 Un nouvel appareil veut entrer sur le compte d'Anya : laisse-le entrer, ou refuse.");
         assertThat(service.ask(ilya, NEWCOMER, null, null).approver()).as("his own: no one else").isNull();
     }
 
@@ -146,7 +147,7 @@ class DevicesTest {
 
         ArgumentCaptor<DeviceRequest> saved = ArgumentCaptor.forClass(DeviceRequest.class);
         verify(requests).save(saved.capture());
-        assertThat(saved.getValue().needsCode()).as("already hers: only yes or no").isFalse();
+        assertThat(saved.getValue().getChoices()).as("only yes or no").isEmpty();
         assertThat(saved.getValue().getReason()).isEqualTo("adresse bannie");
         assertThat(asked.code()).isNull();
         assertThat(asked.reason()).isEqualTo("adresse bannie");
@@ -184,7 +185,7 @@ class DevicesTest {
         when(devices.findBySecretHashAndUserId(Devices.hash("s9"), 2L))
                 .thenReturn(Optional.of(new TrustedDevice(anya, Devices.hash("s9"), "MemoChat · Android", NOW)));
 
-        assertThat(service.approve("ilya", 9, null)).isEqualTo(Devices.Decision.APPROVED);
+        service.approve("ilya", 9);
 
         verify(devices, never()).save(any()); // already hers
         verify(bans).lift(NEWCOMER.ip());
@@ -193,12 +194,14 @@ class DevicesTest {
     }
 
     @Test
-    void aNewDeviceStillNeedsItsNumber() {
+    void evenARequestOfBeforeWithANumberIsLetInWithoutIt() {
         request(6, anya, 47);
-        when(requests.decide(6, DeviceRequest.Status.REFUSED, NOW, 1L)).thenReturn(1);
+        when(requests.decide(6, DeviceRequest.Status.APPROVED, NOW, 1L)).thenReturn(1);
 
-        assertThat(service.approve("ilya", 6, null)).as("no number: refused").isEqualTo(Devices.Decision.WRONG_NUMBER);
-        verify(devices, never()).save(any());
+        service.approve("ilya", 6);
+
+        verify(requests, never()).decide(anyLong(), eq(DeviceRequest.Status.REFUSED), any(), any());
+        verify(devices).save(any());
     }
 
     @Test
@@ -217,11 +220,11 @@ class DevicesTest {
     }
 
     @Test
-    void theRightNumberTrustsTheNewDeviceWithItsOwnSecret() {
+    void letInTrustsTheNewDeviceWithItsOwnSecret() {
         DeviceRequest r = request(5, anya, 47);
         when(requests.decide(5, DeviceRequest.Status.APPROVED, NOW, 1L)).thenReturn(1);
 
-        assertThat(service.approve("ilya", 5, 47)).isEqualTo(Devices.Decision.APPROVED);
+        service.approve("ilya", 5);
 
         ArgumentCaptor<TrustedDevice> trusted = ArgumentCaptor.forClass(TrustedDevice.class);
         verify(devices).save(trusted.capture());
@@ -229,18 +232,6 @@ class DevicesTest {
         assertThat(trusted.getValue().getUser()).isSameAs(anya);
         verify(journal).record(eq(NOW), eq(Kind.DEVICE_APPROVED), eq("anya"), eq(2L), eq(NEWCOMER),
                 eq("MemoChat · Android, validé par Ilya"));
-    }
-
-    @Test
-    void aWrongNumberRefusesWithoutBanning() {
-        request(5, anya, 47);
-        when(requests.decide(5, DeviceRequest.Status.REFUSED, NOW, 1L)).thenReturn(1);
-
-        assertThat(service.approve("ilya", 5, 12)).isEqualTo(Devices.Decision.WRONG_NUMBER);
-
-        verify(devices, never()).save(any());
-        verify(journal).record(eq(NOW), eq(Kind.DEVICE_REFUSED), eq("anya"), eq(2L), eq(NEWCOMER), any());
-        verify(bans, never()).ban(any(), any(), any(), org.mockito.ArgumentMatchers.anyInt());
     }
 
     @Test
@@ -257,12 +248,13 @@ class DevicesTest {
     @Test
     void onlyTheGuardianDecidesEvenForHerOwnDevices() {
         request(5, anya, 47);
-        assertThatThrownBy(() -> service.approve("anya", 5, 47)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.approve("anya", 5)).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.refuse("anya", 5)).isInstanceOf(ForbiddenException.class);
         verify(requests, never()).decide(anyLong(), any(), any(), any());
 
         when(requests.decide(5, DeviceRequest.Status.APPROVED, NOW, 1L)).thenReturn(1);
-        assertThat(service.approve("ilya", 5, 47)).isEqualTo(Devices.Decision.APPROVED);
+        service.approve("ilya", 5);
+        verify(requests).decide(5, DeviceRequest.Status.APPROVED, NOW, 1L);
     }
 
     @Test
@@ -289,7 +281,9 @@ class DevicesTest {
         assertThat(forIlya.requests()).singleElement().satisfies(v -> {
             assertThat(v.account()).isEqualTo("Anya");
             assertThat(v.mine()).isFalse();
-            assertThat(v.choices()).containsExactly(12, 47, 83);
+            assertThat(v.choices()).as("no number any more, even for a request of before").isEmpty();
+            assertThat(v.needsCode()).as("the screens of before then show the two buttons").isFalse();
+            assertThat(v.newDevice()).isTrue();
         });
     }
 
@@ -299,11 +293,11 @@ class DevicesTest {
                 NOW.minusSeconds(300));
         ReflectionTestUtils.setField(old, "id", 8L);
         when(requests.findById(8L)).thenReturn(Optional.of(old));
-        assertThatThrownBy(() -> service.approve("ilya", 8, 47)).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> service.approve("ilya", 8)).isInstanceOf(ContentValidationException.class);
 
         request(9, anya, 47);
         when(requests.decide(9, DeviceRequest.Status.APPROVED, NOW, 1L)).thenReturn(0); // decided meanwhile
-        assertThatThrownBy(() -> service.approve("ilya", 9, 47)).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> service.approve("ilya", 9)).isInstanceOf(ContentValidationException.class);
         verify(devices, never()).save(any());
     }
 
@@ -383,18 +377,13 @@ class DevicesTest {
     }
 
     @Test
-    void namesAndNumbers() {
+    void namesAndKeys() {
         assertThat(Devices.label("MemoChat", "Mozilla/5.0 (Linux; Android 15; wv) Chrome/131")).isEqualTo("MemoChat · Android");
         assertThat(Devices.label(null, "Mozilla/5.0 (Windows NT 10.0) Chrome/131")).isEqualTo("Chrome sur Windows");
         assertThat(Devices.label("WuOS · Pixel 8", "okhttp/4.12")).as("the name it gives itself").isEqualTo("WuOS · Pixel 8");
         assertThat(Devices.label(" a\n\tb ", null)).isEqualTo("a b");
         assertThat(Devices.label("x".repeat(80), null)).hasSize(60).endsWith("…");
         assertThat(Devices.label(null, null)).isEqualTo("Inconnu");
-        for (int i = 0; i < 200; i++) {
-            int code = 10 + i % 90;
-            List<Integer> choices = Devices.numbers(Devices.choices(code));
-            assertThat(choices).hasSize(3).doesNotHaveDuplicates().contains(code).allMatch(n -> n >= 10 && n <= 99);
-        }
         assertThat(Devices.newSecret()).hasSize(43).isNotEqualTo(Devices.newSecret());
         assertThat(Devices.hash("k")).hasSize(64).isEqualTo(Devices.hash("k"));
         assertThat(Devices.of("Anya")).isEqualTo("d'Anya");
