@@ -165,6 +165,58 @@ class SecurityMailsTest {
     }
 
     @Test
+    void eachAlertIsToldInFullPlainWordsThenTechnicalDetails() {
+        EventDto help = new EventDto(41, now, "HELP_ASKED", "warning", "blocked", "device", "sam", "Anya", "81.40.3.9",
+                "MemoChat · Android", "Mozilla/5.0 <b>x</b>", "Séville, Espagne", false, "adresse bannie · MemoChat · Android");
+
+        SecurityReport.Alert a = SecurityReport.alertOf(help, CANARY);
+
+        assertThat(a.urgent()).as("someone waits to come in").isTrue();
+        assertThat(a.headline()).isEqualTo("08:00 · Anya veut entrer, bloquée (adresse bannie) : décide dans MemoChat");
+        assertThat(a.meaning()).contains("le bon mot de passe").contains("adresse bannie");
+        assertThat(a.todo()).contains("Laisser entrer").contains("10 minutes");
+        assertThat(a.details()).contains("Quand : vendredi 4 décembre 2026 à 08:00:00 (Atlantic/Canary)",
+                "Compte : Anya (nom tapé « sam »)", "Adresse IP : 81.40.3.9 · 📍 Séville, Espagne",
+                "Appareil : MemoChat · Android", "Événement n°41 · HELP_ASKED · porte « device » · warning");
+
+        SecurityReport.Mail mail = SecurityReport.alert(List.of(a), CANARY, now);
+        assertThat(mail.subject()).isEqualTo("🔐 MemoCat · entrée à décider · 08:00");
+        assertThat(mail.text()).contains("Ce que ça veut dire : ").contains("Que faire : ").contains("Détails techniques :")
+                .contains(SecurityReport.PLACES);
+        assertThat(mail.html()).contains("Mozilla/5.0 &lt;b&gt;x&lt;/b&gt;").doesNotContain("<b>x</b>");
+
+        assertThat(SecurityReport.alertOf(event("UNKNOWN_USER", "refused", "admin", null, "1.1.1.1", null, now), CANARY))
+                .as("a robot's try: no alert").isNull();
+        EventDto refused = new EventDto(42, now, "HELP_ASKED", "warning", "blocked", "device", "sam", "Anya", "81.40.3.9",
+                "MemoChat · Android", "ua", null, false, "mot de passe refusé 2 fois · MemoChat · Android");
+        assertThat(SecurityReport.alertOf(refused, CANARY).headline())
+                .isEqualTo("08:00 · Anya n'arrive pas à entrer (mot de passe refusé 2 fois) : décide dans MemoChat");
+    }
+
+    @Test
+    void someoneWaitingToComeInIsMailedAtOnceNotGathered() {
+        SecurityMail mail = mock(SecurityMail.class);
+        when(mail.enabled()).thenReturn(true);
+        SecurityConsoleService console = mock(SecurityConsoleService.class);
+        when(console.toDto(any(LoginEvent.class))).thenAnswer(i -> {
+            LoginEvent e = i.getArgument(0);
+            return new EventDto(1, e.getAt(), e.getKind().name(), "warning", "blocked", "device", "sam", "Anya",
+                    e.getIp(), "MemoChat · Android", "ua", null, false, e.getDetail());
+        });
+        SecurityAlerts alerts = new SecurityAlerts(mail, console, CANARY, Clock.fixed(now, ZoneOffset.UTC));
+        alerts.onRecorded(new SecurityJournal.Recorded(new LoginEvent(now, Kind.IP_BANNED, null, null, "198.51.100.1", "curl", "piège /.env")));
+        alerts.flush();
+        verify(mail, times(1)).send(anyString(), anyString(), anyString());
+
+        alerts.onRecorded(new SecurityJournal.Recorded(new LoginEvent(now, Kind.HELP_ASKED, "sam", 2L, "81.40.3.9", "ua",
+                "adresse bannie · MemoChat · Android")));
+        alerts.flush(); // the same minute: no gap waited for
+
+        verify(mail, times(2)).send(anyString(), anyString(), anyString());
+        verify(mail).send(org.mockito.ArgumentMatchers.startsWith("🔐 MemoCat"), anyString(), anyString());
+    }
+
+    @Test
     void alertsAreGatheredOneMailEveryTenMinutesAtMost() {
         Instant[] clock = {now};
         SecurityMail mail = mock(SecurityMail.class);

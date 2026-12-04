@@ -36,6 +36,14 @@ final class SecurityReport {
     record Report(String subject, String heading, String figures, List<ReportSection> sections, String footer) {
     }
 
+    /**
+     * One alert told in full: {@code headline}, what happened in one line; {@code meaning}, what it means
+     * in plain words; {@code todo}, what to do; {@code details}, the technical details. {@code urgent}:
+     * someone waits to come in (sent at once, not gathered).
+     */
+    record Alert(String headline, String meaning, String todo, List<String> details, boolean urgent) {
+    }
+
     static final String FOOTER = "Envoyé par ton serveur, sans intermédiaire. Le détail est dans la console de WuOS.";
     /** DB-IP's licence (CC BY 4.0) asks for it wherever its places are shown. */
     static final String PLACES = "Lieux : IP Geolocation by DB-IP (https://db-ip.com).";
@@ -43,6 +51,7 @@ final class SecurityReport {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.FRENCH);
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("d MMM HH:mm", Locale.FRENCH);
+    private static final DateTimeFormatter FULL = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy 'à' HH:mm:ss", Locale.FRENCH);
 
     private SecurityReport() {
     }
@@ -146,15 +155,39 @@ final class SecurityReport {
         return (e.location() == null ? "" : " · 📍 " + e.location()) + (e.unusual() ? " · ⚠️ pays inhabituel" : "");
     }
 
-    /** An alert: the lines gathered since the last one (at most one mail every few minutes). */
-    static Mail alert(List<String> lines, ZoneId zone, Instant now) {
-        String subject = "⚠️ MemoCat · alerte" + (lines.size() > 1 ? " (" + lines.size() + ")" : "") + " · "
-                + TIME.format(now.atZone(zone));
-        StringBuilder text = new StringBuilder();
+    /**
+     * An alert mail: the alerts gathered since the last one, each told in full (what happened, what it
+     * means, what to do, then the technical details). Someone waiting to come in: « 🔐 » in the subject.
+     */
+    static Mail alert(List<Alert> alerts, ZoneId zone, Instant now) {
+        boolean urgent = alerts.stream().anyMatch(Alert::urgent);
+        String subject = (urgent ? "🔐 MemoCat · " : "⚠️ MemoCat · ")
+                + (alerts.size() > 1 ? "alerte (" + alerts.size() + ")" : urgent ? "entrée à décider" : "alerte")
+                + " · " + TIME.format(now.atZone(zone));
+        StringBuilder text = new StringBuilder("⚠️ Il vient de se passer\n");
         StringBuilder html = new StringBuilder("<div style=\"font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;"
-                + "max-width:560px;margin:auto;color:#1b222a;line-height:1.45\">");
-        section(text, html, "⚠️ Il vient de se passer", lines);
-        String footer = "Le labyrinthe a déjà réagi. Le détail est dans la console de WuOS.";
+                + "max-width:560px;margin:auto;color:#1b222a;line-height:1.45\">"
+                + "<h2 style=\"margin:0 0 10px\">⚠️ Il vient de se passer</h2>");
+        int n = 0;
+        for (Alert a : alerts) {
+            n++;
+            text.append("\n").append(alerts.size() > 1 ? n + ". " : "").append(a.headline()).append("\n")
+                    .append("   Ce que ça veut dire : ").append(a.meaning()).append("\n")
+                    .append("   Que faire : ").append(a.todo()).append("\n")
+                    .append("   Détails techniques :\n");
+            a.details().forEach(d -> text.append("   - ").append(d).append("\n"));
+            html.append("<div style=\"margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid #dde3ea;background:")
+                    .append(a.urgent() ? "#fff6e5" : "#f7f9fb").append("\">")
+                    .append("<p style=\"margin:0 0 6px;font-weight:700\">").append(esc(a.headline())).append("</p>")
+                    .append("<p style=\"margin:0 0 4px\"><b>Ce que ça veut dire :</b> ").append(esc(a.meaning())).append("</p>")
+                    .append("<p style=\"margin:0 0 8px\"><b>Que faire :</b> ").append(esc(a.todo())).append("</p>")
+                    .append("<p style=\"margin:0 0 2px;font-size:12px;color:#5b6b7b\">Détails techniques</p>")
+                    .append("<ul style=\"margin:0;padding-left:18px;font-size:12px;color:#5b6b7b\">");
+            a.details().forEach(d -> html.append("<li>").append(esc(d)).append("</li>"));
+            html.append("</ul></div>");
+        }
+        boolean placed = alerts.stream().anyMatch(a -> a.details().stream().anyMatch(d -> d.contains("📍")));
+        String footer = "Le labyrinthe a déjà réagi. Le détail est dans la console de WuOS." + (placed ? " " + PLACES : "");
         text.append("\n").append(footer).append("\n");
         html.append("<p style=\"margin:18px 0 0;font-size:12px;color:#8a97a5\">").append(esc(footer)).append("</p></div>");
         return new Mail(subject, text.toString(), html.toString());
@@ -162,6 +195,94 @@ final class SecurityReport {
 
     static String startLine(Instant at, ZoneId zone) {
         return TIME.format(at.atZone(zone)) + " · le serveur MemoCat a démarré (mise à jour ou redémarrage)";
+    }
+
+    static Alert startAlert(Instant at, ZoneId zone) {
+        return new Alert(startLine(at, zone),
+                "Le serveur de MemoCat vient de (re)démarrer : c'est le cas après chaque mise à jour, ou après une panne.",
+                "Rien à faire si une mise à jour vient d'être déployée. Sinon, regarde l'état du serveur.",
+                List.of("Quand : " + FULL.format(at.atZone(zone)) + " (" + zone.getId() + ")"), false);
+    }
+
+    /** This event told in full, or null when it needs no alert. */
+    static Alert alertOf(EventDto e, ZoneId zone) {
+        String line = alertLine(e, zone);
+        if (line == null) {
+            return null;
+        }
+        String who = who(e);
+        String detail = e.detail() == null ? "" : e.detail();
+        boolean refused = detail.startsWith("mot de passe refusé");
+        String[] said = switch (e.kind()) {
+            case "PASSWORD_CHANGED" -> new String[] {
+                    "Le mot de passe du compte de " + who + " vient d'être changé. Si c'est l'un de vous, tout va bien.",
+                    "Si ce n'est pas vous : quelqu'un connaît le mot de passe. Ouvrez Memo Dash, retirez les appareils inconnus, puis changez le mot de passe."};
+            case "LOGOUT_ALL" -> new String[] {
+                    who + " a déconnecté tous ses appareils d'un coup (le bouton de la zone rouge).",
+                    "Si ce n'est pas vous, changez le mot de passe tout de suite."};
+            case "LOCKED" -> new String[] {
+                    "Trop de mauvais mots de passe ont été tapés pour le compte de " + who
+                            + " : il est verrouillé un moment, même le bon mot de passe ne passe plus depuis un appareil inconnu.",
+                    "Si c'est une erreur de frappe, réessayer depuis son propre téléphone suffit (pour Anya, tu recevras une demande pour la laisser entrer). Sinon, quelqu'un essaie de deviner le mot de passe : le verrou s'en charge."};
+            case "IP_BANNED" -> new String[] {
+                    "Une adresse internet a été bannie : un robot a ouvert un piège, utilisé un faux identifiant ou insisté. Toutes ses demandes s'enlisent maintenant.",
+                    "Rien à faire. Si c'est l'adresse de l'un de vous (un téléphone, une box), levez le bannissement dans Memo Dash."};
+            case "DEVICE_PENDING" -> new String[] {
+                    "Quelqu'un a donné le bon mot de passe de " + who + " depuis un appareil inconnu. Il ne peut pas entrer sans ton accord.",
+                    "Si c'est " + who + ", ouvre MemoChat ou Memo Dash et touche le nombre affiché sur son écran (10 minutes). Sinon, refuse : son mot de passe est connu, changez-le."};
+            case "DEVICE_APPROVED" -> new String[] {
+                    "Un appareil peut entrer sur le compte de " + who + " : il est désormais de confiance.",
+                    "Si ce n'était pas voulu, retire-le dans Memo Dash (Appareils)."};
+            case "DEVICE_REFUSED" -> new String[] {
+                    "Une demande d'entrée sur le compte de " + who + " a été refusée.",
+                    "Si quelqu'un d'autre connaissait le bon mot de passe, changez-le."};
+            case "DEVICE_REMOVED" -> new String[] {
+                    "Un appareil du compte de " + who + " a été retiré : il est déconnecté et devra être validé de nouveau.",
+                    "Si ce n'est pas vous, changez le mot de passe."};
+            case "HELP_ASKED" -> new String[] {
+                    refused
+                            ? who + " n'arrive pas à entrer : son mot de passe a été refusé plusieurs fois, depuis son propre téléphone."
+                            : who + " essaie d'entrer avec le bon mot de passe, mais une protection l'a bloquée par erreur (" + reasonOf(detail) + ").",
+                    "Ouvre MemoChat ou Memo Dash : « Laisser entrer » ou « Refuser ». La demande expire dans 10 minutes."};
+            case "LOGIN_HELD" -> new String[] {
+                    "Une connexion de " + who + " a été arrêtée à l'entrée, avant même le mot de passe (" + detail + ").",
+                    "Si c'est bien " + who + " et que le mot de passe est bon, une demande d'entrée suit (pour Anya). Sinon, rien à faire : c'est un robot qui partage son adresse."};
+            default -> new String[] {"Un événement de sécurité.", "Regarde la console de WuOS."};
+        };
+        boolean urgent = "HELP_ASKED".equals(e.kind()) || "DEVICE_PENDING".equals(e.kind());
+        return new Alert(line, said[0], said[1], technical(e, zone), urgent);
+    }
+
+    /** « adresse bannie » from « adresse bannie · MemoChat · Android ». */
+    private static String reasonOf(String detail) {
+        int dot = detail.indexOf(" · ");
+        return dot < 0 ? detail : detail.substring(0, dot);
+    }
+
+    /** The technical details of one event, for whoever wants them. */
+    private static List<String> technical(EventDto e, ZoneId zone) {
+        List<String> d = new ArrayList<>();
+        d.add("Quand : " + FULL.format(e.at().atZone(zone)) + " (" + zone.getId() + ")");
+        if (e.account() != null) {
+            d.add("Compte : " + e.account() + (e.username() != null ? " (nom tapé « " + e.username() + " »)" : ""));
+        } else if (e.username() != null) {
+            d.add("Nom tapé : « " + e.username() + " » (aucun de nos comptes)");
+        }
+        if (e.ip() != null) {
+            d.add("Adresse IP : " + e.ip() + (e.location() != null ? " · 📍 " + e.location() : "")
+                    + (e.unusual() ? " · ⚠️ pays inhabituel" : ""));
+        }
+        if (e.device() != null) {
+            d.add("Appareil : " + e.device());
+        }
+        if (e.userAgent() != null) {
+            d.add("User-agent : " + (e.userAgent().length() <= 160 ? e.userAgent() : e.userAgent().substring(0, 160) + "…"));
+        }
+        if (e.detail() != null) {
+            d.add("Détail : " + e.detail());
+        }
+        d.add("Événement n°" + e.id() + " · " + e.kind() + " · porte « " + e.door() + " » · " + e.severity());
+        return d;
     }
 
     /** One alert line, or null when this event needs none. */
@@ -182,6 +303,12 @@ final class SecurityReport {
             case "DEVICE_REFUSED" -> at + " · appareil refusé pour " + who(e) + " (" + e.detail() + ") · " + e.ip()
                     + " : son mot de passe est connu, changez-le";
             case "DEVICE_REMOVED" -> at + " · " + who(e) + " a retiré l'appareil « " + e.detail() + " » : c'était vous ?";
+            case "HELP_ASKED" -> e.detail() != null && e.detail().startsWith("mot de passe refusé")
+                    ? at + " · " + who(e) + " n'arrive pas à entrer (" + reasonOf(e.detail()) + ") : décide dans MemoChat"
+                    : at + " · " + who(e) + " veut entrer, bloquée (" + reasonOf(String.valueOf(e.detail()))
+                    + ") : décide dans MemoChat";
+            case "LOGIN_HELD" -> e.account() == null ? null
+                    : at + " · " + who(e) + " retenue à l'entrée (" + e.detail() + "), avant le mot de passe";
             default -> null;
         };
     }

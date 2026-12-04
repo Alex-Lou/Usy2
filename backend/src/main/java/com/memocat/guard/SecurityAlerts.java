@@ -44,7 +44,9 @@ public class SecurityAlerts {
     private final ZoneId zone;
     private final Clock clock;
 
-    private final Set<String> pending = new LinkedHashSet<>();
+    private final Set<SecurityReport.Alert> pending = new LinkedHashSet<>();
+    /** Someone waits to come in: the next flush does not wait for the gap. */
+    private boolean urgent;
     private Instant lastAlert;
     private Instant lastOnDemand;
     private LocalDate day;
@@ -68,7 +70,7 @@ public class SecurityAlerts {
     public void onStart() {
         if (mail.enabled()) {
             synchronized (this) {
-                pending.add(SecurityReport.startLine(clock.instant(), zone));
+                pending.add(SecurityReport.startAlert(clock.instant(), zone));
             }
         }
     }
@@ -78,20 +80,21 @@ public class SecurityAlerts {
         if (!mail.enabled()) {
             return;
         }
-        String line = SecurityReport.alertLine(console.toDto(recorded.event()), zone);
-        if (line != null) {
+        SecurityReport.Alert alert = SecurityReport.alertOf(console.toDto(recorded.event()), zone);
+        if (alert != null) {
             synchronized (this) {
                 if (pending.size() < 50) {
-                    pending.add(line);
+                    pending.add(alert);
                 }
+                urgent |= alert.urgent();
             }
         }
     }
 
-    /** Every minute: the alerts gathered, if the last mail is old enough. */
+    /** Every minute: the alerts gathered, if the last mail is old enough, or at once when someone waits to come in. */
     @Scheduled(initialDelay = 60_000, fixedDelay = 60_000)
     public void flush() {
-        List<String> lines;
+        List<SecurityReport.Alert> lines;
         Instant now = clock.instant();
         synchronized (this) {
             LocalDate today = LocalDate.ofInstant(now, zone);
@@ -99,11 +102,13 @@ public class SecurityAlerts {
                 day = today;
                 sentToday = 0;
             }
-            if (pending.isEmpty() || sentToday >= DAILY_CAP || (lastAlert != null && now.isBefore(lastAlert.plus(GAP)))) {
+            if (pending.isEmpty() || sentToday >= DAILY_CAP
+                    || (!urgent && lastAlert != null && now.isBefore(lastAlert.plus(GAP)))) {
                 return;
             }
             lines = new ArrayList<>(pending);
             pending.clear();
+            urgent = false;
             lastAlert = now;
             sentToday++;
         }
@@ -161,7 +166,7 @@ public class SecurityAlerts {
         return mail.enabled();
     }
 
-    synchronized List<String> pending() {
+    synchronized List<SecurityReport.Alert> pending() {
         return List.copyOf(pending);
     }
 }
