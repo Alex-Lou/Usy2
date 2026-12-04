@@ -5,6 +5,7 @@ import { NotifFace, sectionOf, type NotifSection } from "../../features/notifica
 import { needsHomeScreenInstall } from "../../features/notifications/push";
 import type { NotificationEntry } from "../../features/notifications/api";
 import { currentPermission, enableSystemNotifications, systemPermission } from "../../features/notifications/systemNotify";
+import { openNotification } from "../../features/messages/memoChatApp";
 import { isCapacitorApp } from "../../lib/native";
 import { Icon } from "../ui/Icon";
 
@@ -91,7 +92,7 @@ export function NotificationBell({ inline = false }: { inline?: boolean }) {
         type="button"
         onClick={() => {
           setOpen(false);
-          if (/^\/(?!\/)/.test(n.url)) navigate(n.url); // in-app pages only
+          if (/^\/(?!\/)/.test(n.url)) openNotification(n.url, () => navigate(n.url)); // in-app pages only (the messages: MemoChat first)
         }}
         className={"mc-notif press flex w-full items-start gap-3 px-3 py-2.5 text-left " + (isNew ? "mc-notif--new" : "mc-notif--old")}
       >

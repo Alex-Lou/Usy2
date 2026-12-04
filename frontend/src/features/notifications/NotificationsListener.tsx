@@ -17,6 +17,7 @@ import { createNotifClient, isLooking, markActive, reportPresence } from "./noti
 import { isCapacitorApp } from "../../lib/native";
 import { handToChat } from "../feed/sharedContent";
 import { listenForShares } from "../messages/shareInbox";
+import { openNotification } from "../messages/memoChatApp";
 import { ensureNativePush, onNativeNotificationTap, onNativeOpen } from "./nativePush";
 import { ensurePushSubscription } from "./push";
 import { showSystemNotification } from "./systemNotify";
@@ -61,7 +62,7 @@ export function NotificationsListener() {
       // A notification tapped, a call answered from its notification, something shared to MemoChat
       // (into the conversation's input box, nothing sent).
       const stops = [
-        onNativeNotificationTap(open),
+        onNativeNotificationTap((url) => openNotification(url, () => open(url))), // the messages: MemoChat first
         onNativeOpen(open),
         listenForShares((content) => {
           handToChat(content);
