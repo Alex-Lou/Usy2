@@ -51,9 +51,10 @@ export function DeviceRequests() {
         type="button"
         onClick={() => setLater([])}
         style={{ top: "calc(env(safe-area-inset-top, 0px) + 10px)" }}
-        className="fixed left-1/2 z-[90] -translate-x-1/2 whitespace-nowrap rounded-full bg-primary btn-brand px-4 py-2.5 text-sm font-semibold shadow-glow animate-pop press"
+        className="entry-btn entry-yes fixed left-1/2 z-[90] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap !rounded-full px-4 py-2.5 text-sm font-semibold animate-pop"
       >
-        🔐 {aside.mine ? "Quelqu'un" : aside.account} veut entrer · Décider
+        <span className="entry-dot" aria-hidden="true" />
+        {aside.mine ? "Quelqu'un" : aside.account} veut entrer · Décider
       </button>
     );
   }
@@ -100,7 +101,7 @@ export function DeviceRequests() {
       : "Depuis un nouvel appareil";
 
   return (
-    <div className="fixed inset-0 z-[90] flex justify-center bg-bg" role="dialog" aria-modal="true" aria-labelledby="device-request-title">
+    <div className="entry-screen fixed inset-0 z-[90] flex justify-center" role="dialog" aria-modal="true" aria-labelledby="device-request-title">
       <div className="flex h-full w-full max-w-md flex-col overflow-y-auto px-5 pb-6 pt-10 animate-fade-up">
         {outcome ? (
           <div className="my-auto flex flex-col gap-4 text-center">
@@ -112,7 +113,7 @@ export function DeviceRequests() {
                 Changer mon mot de passe
               </Link>
             )}
-            <button type="button" onClick={() => setOutcome(null)} className="bg-primary btn-brand h-12 rounded-token-sm font-semibold press">
+            <button type="button" onClick={() => setOutcome(null)} className={`entry-btn ${outcome.tone === "ok" ? "entry-yes" : "entry-soft"} h-12 font-semibold`}>
               OK
             </button>
           </div>
@@ -163,28 +164,18 @@ export function DeviceRequests() {
               </div>
             )}
             <div className="min-h-6 flex-1" />
-            {/* Green yes, red no: always, in both apps (their own colours never hide them). */}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={approve}
-              className="h-16 rounded-token-sm bg-[var(--color-success)] text-xl font-extrabold text-white shadow-lg press disabled:opacity-60"
-            >
-              ✅ Oui, laisser entrer
+            {/* Glass yes (green), glass no (coral): always, in both apps (entry.css). */}
+            <button type="button" disabled={busy} onClick={approve} className="entry-btn entry-yes h-16 text-xl font-extrabold disabled:opacity-60">
+              Oui, laisser entrer
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={refuse}
-              className="mt-3 h-14 rounded-token-sm bg-danger text-lg font-bold text-white press disabled:opacity-60"
-            >
-              ⛔ Non, refuser
+            <button type="button" disabled={busy} onClick={refuse} className="entry-btn entry-no mt-3 h-14 text-lg font-bold disabled:opacity-60">
+              Non, refuser
             </button>
             <button
               type="button"
               disabled={busy}
               onClick={() => setLater((ids) => [...ids, request.id])}
-              className="mt-2 h-11 text-sm font-semibold text-text-muted press disabled:opacity-60"
+              className="entry-btn entry-soft mx-auto mt-3 h-10 px-6 text-sm font-semibold disabled:opacity-60"
             >
               Plus tard
             </button>

@@ -16,6 +16,7 @@
 @import "./calls.css";
 @import "./app-colors.css";
 @import "./style.css";
+@import "./entry.css";
 
 @tailwind base;
 @tailwind components;
