@@ -15,7 +15,7 @@ fil de posts, albums photo, messagerie privée. Application de bureau native
 ## Structure
 
 ```
-backend/            Spring Boot 3 (Java 21) — API REST, JPA, Flyway, JWT
+backend/            Spring Boot 4 (Java 21) — API REST, JPA, Flyway, JWT
 frontend/           React 18 + TS + Vite + TailwindCSS
 frontend/src/styles Design tokens (variables CSS) — source de vérité du style
 frontend/src-tauri  Noyau Tauri 2 (Rust)

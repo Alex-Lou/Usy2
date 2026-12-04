@@ -1,9 +1,9 @@
 package com.memocat.push;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.call.CallChanged;
 import com.memocat.call.CallMissed;
 import com.memocat.call.CallRinging;
@@ -454,7 +454,7 @@ public class PushNotifier {
         byte[] bytes;
         try {
             bytes = json.writeValueAsBytes(payload);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Cannot serialize push payload", e);
         }
         List<PushSubscription> browsers = subscriptions.findByUserIdOrderByCreatedAtAsc(recipient.getId());

@@ -1,6 +1,6 @@
 package com.memocat.quiz;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.couple.CoupleActivity;
 import com.memocat.domain.QuizChallenge;
 import com.memocat.domain.User;

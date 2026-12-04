@@ -1,6 +1,6 @@
 package com.memocat.game;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.domain.Game;
 import com.memocat.domain.GameScore;
 import com.memocat.domain.User;

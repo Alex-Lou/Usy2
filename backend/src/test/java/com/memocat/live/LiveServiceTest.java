@@ -1,6 +1,6 @@
 package com.memocat.live;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.domain.LiveGame;
 import com.memocat.domain.User;
 import com.memocat.nous.NousBank;
@@ -95,7 +95,7 @@ class LiveServiceTest {
     @SuppressWarnings("unchecked")
     private List<LiveService.Item> readItems(LiveGame g) {
         try {
-            return new ObjectMapper().readValue(g.getItems(), new com.fasterxml.jackson.core.type.TypeReference<List<LiveService.Item>>() {
+            return new ObjectMapper().readValue(g.getItems(), new tools.jackson.core.type.TypeReference<List<LiveService.Item>>() {
             });
         } catch (Exception e) {
             throw new IllegalStateException(e);

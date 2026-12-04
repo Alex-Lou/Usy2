@@ -1,8 +1,8 @@
 package com.memocat.pet;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.domain.HouseLayout;
 import com.memocat.domain.Pet;
 import com.memocat.domain.PetItem;
@@ -196,7 +196,7 @@ public class HouseService {
     private String write(List<Placed> placed) {
         try {
             return json.writeValueAsString(placed);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }
@@ -204,7 +204,7 @@ public class HouseService {
     private List<Placed> read(String stored) {
         try {
             return json.readValue(stored, new TypeReference<List<Placed>>() { });
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }

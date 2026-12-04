@@ -1,7 +1,7 @@
 package com.memocat.push;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.call.CallMissed;
 import com.memocat.call.CallRinging;
 import com.memocat.chat.ChatMessageSent;

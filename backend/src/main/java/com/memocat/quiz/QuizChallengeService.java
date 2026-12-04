@@ -1,8 +1,8 @@
 package com.memocat.quiz;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.couple.CoupleActivity;
 import com.memocat.domain.QuizChallenge;
 import com.memocat.domain.User;
@@ -219,7 +219,7 @@ public class QuizChallengeService {
     private String write(List<QuizService.Item> items) {
         try {
             return json.writeValueAsString(items.stream().map(i -> new Stored(i.text(), i.options(), i.correct())).toList());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Quiz: duel not serialisable", e);
         }
     }
@@ -228,7 +228,7 @@ public class QuizChallengeService {
         try {
             return json.readValue(items, new TypeReference<List<Stored>>() {
             });
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Quiz: stored duel unreadable", e);
         }
     }

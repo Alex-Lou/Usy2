@@ -1,8 +1,8 @@
 package com.memocat.couple;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.couple.dto.SharedWidgetsDto;
 import com.memocat.domain.CoupleSettings;
 import com.memocat.domain.User;
@@ -98,7 +98,7 @@ public class SharedWidgetsService {
         try {
             return objectMapper.readValue(s.getWidgetsJson(), new TypeReference<>() {
             });
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to read stored shared widgets", e);
         }
     }
@@ -106,7 +106,7 @@ public class SharedWidgetsService {
     private String writeJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize shared widgets", e);
         }
     }

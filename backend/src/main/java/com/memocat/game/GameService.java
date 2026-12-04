@@ -1,7 +1,7 @@
 package com.memocat.game;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.domain.Game;
 import com.memocat.domain.GameScore;
 import com.memocat.domain.User;
@@ -222,7 +222,7 @@ public class GameService {
     private MorpionState parse(Game game) {
         try {
             return objectMapper.readValue(game.getState(), MorpionState.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to read game state", e);
         }
     }
@@ -230,7 +230,7 @@ public class GameService {
     private String write(MorpionState st) {
         try {
             return objectMapper.writeValueAsString(st);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize game state", e);
         }
     }

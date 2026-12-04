@@ -1,8 +1,8 @@
 package com.memocat.crossword;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.memocat.couple.CoupleActivity;
 import com.memocat.crossword.CrosswordDtos.CellDto;
 import com.memocat.crossword.CrosswordDtos.Change;
@@ -413,7 +413,7 @@ public class CrosswordService {
     private String toJson(List<ArrowGrid.Clue> clues) {
         try {
             return json.writeValueAsString(clues);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }
@@ -422,7 +422,7 @@ public class CrosswordService {
         try {
             return json.readValue(clues, new TypeReference<>() {
             });
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }

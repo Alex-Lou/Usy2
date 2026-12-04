@@ -1,7 +1,9 @@
 package com.memocat.news;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -42,7 +44,8 @@ public final class FeedParser {
     private static final Pattern FEED_LINK = Pattern.compile("<link[^>]+type=[\"']application/(?:rss|atom)\\+xml[\"'][^>]*>", Pattern.CASE_INSENSITIVE);
     private static final Pattern HREF = Pattern.compile("href=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE);
     private static final Pattern YOUTUBE_VIDEO = Pattern.compile("(?:[?&]v=|/shorts/)([A-Za-z0-9_-]{11})");
-    private static final ObjectMapper JSON = new ObjectMapper();
+    /** Pages hold their data followed by more script (« ytInitialData = {…};</script> »): read the first object, the rest ignored. */
+    private static final ObjectMapper JSON = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
 
     private FeedParser() {
     }
@@ -118,7 +121,7 @@ public final class FeedParser {
     }
 
     private static void collectChannels(JsonNode node, List<com.memocat.news.dto.YoutubeChannelDto> out, int max) {
-        if (out.size() >= max || node == null || !node.isContainerNode()) {
+        if (out.size() >= max || node == null || !node.isContainer()) {
             return;
         }
         JsonNode c = node.get("channelRenderer");
