@@ -70,6 +70,11 @@ public class Devices {
     /** Why Anya is stopped, when Ilya is asked to let her in (besides the door's reasons, auth/Thorns). */
     public static final String LOCKED = "compte verrouillé";
     public static final String REFUSED = "mot de passe refusé";
+    /**
+     * Who must say yes, as shown on the device asking to come in: never the guardian's own name (whoever
+     * asks may not be Anya).
+     */
+    static final String APPROVER = "Cybwu";
 
     /**
      * A request made: what the device shows and keeps; {@code approver}: who must say yes (null: the
@@ -213,8 +218,7 @@ public class Devices {
     }
 
     private Asked asked(DeviceRequest request, String secret, User user) {
-        String approver = guardian(user) ? null
-                : users.findFirstByOrderByIdAsc().map(User::getDisplayName).orElse(null);
+        String approver = guardian(user) ? null : APPROVER;
         return new Asked(secret, request.needsCode() ? request.getCode() : null, request.getExpiresAt(), approver,
                 request.getReason());
     }

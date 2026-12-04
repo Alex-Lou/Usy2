@@ -65,9 +65,9 @@ export function DeviceWait({ pending, onCancel }: { pending: PendingLogin; onCan
 
   const expired = left <= 0;
   if (pending.code === null) {
-    // Her own device, stopped for a reason: Ilya only has to say yes (nothing to show him).
+    // Her own device, stopped for a reason: he only has to say yes (nothing to show him). Never his own name.
     const refused = pending.reason?.startsWith("mot de passe refusé");
-    const who = pending.approver ?? "Ilya";
+    const who = pending.approver ?? "Cybwu";
     return (
       <div className="flex flex-col items-center gap-2 text-center">
         <span className="text-4xl" aria-hidden="true">🐾</span>

@@ -204,4 +204,4 @@ Les mêmes routes que les apps (pas de `/api/security/…` à part). **Ilya seul
 - `POST /api/devices/requests/{id}/refuse` → `204` : « Ce n'est pas moi », l'adresse est bannie 7 jours.
 - `DELETE /api/devices/{id}` → `204` : l'appareil (d'Ilya ou d'Anya) est déconnecté tout de suite, ses notifications s'arrêtent, il devra être validé à nouveau.
 - `400` « Cette demande n'attend plus. » : déjà décidée ou expirée. `403` : pas le compte n°1. `404` : demande ou appareil inconnu.
-- Au login, la réponse `202` porte `"approver": "Ilya"` quand c'est le compte d'Anya (« Ilya doit valider »), `null` pour celui d'Ilya.
+- Au login, la réponse `202` porte `"approver": "Cybwu"` quand c'est le compte d'Anya (« Cybwu doit valider » : jamais le vrai prénom, celui qui essaie n'est peut-être pas Anya), `null` pour celui d'Ilya.

@@ -99,7 +99,7 @@ class DevicesTest {
         assertThat(r.getLabel()).isEqualTo("MemoChat · Android");
         assertThat(asked.expiresAt()).isEqualTo(NOW.plus(Devices.WAIT));
         verify(journal).record(NOW, Kind.DEVICE_PENDING, "anya", 2L, NEWCOMER, "MemoChat · Android");
-        assertThat(asked.approver()).as("Anya's new device: Ilya says yes").isEqualTo("Ilya");
+        assertThat(asked.approver()).as("Anya's new device: he says yes, never shown by his name").isEqualTo("Cybwu");
         // Only the guardian: refreshed, and notified.
         verify(messaging).convertAndSendToUser(eq("ilya"), eq(Devices.QUEUE), any());
         verify(messaging, never()).convertAndSendToUser(eq("anya"), any(), any());
