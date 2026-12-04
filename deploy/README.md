@@ -253,6 +253,23 @@ Il demande un mot de passe (tape-le deux fois et note-le), puis ton nom, etc. : 
 1. Sur GitHub, va dans *Actions → Apps Android (MemoChat, MemoCat) → Run workflow* et choisis l'app. Ça prend environ 5 minutes.
 2. Sur le téléphone, ouvre la page *Releases* du dépôt et la dernière « messenger-vN » (MemoChat) ou « memocat-vN » (MemoCat). Télécharge le `.apk`, ouvre-le, puis autorise l'installation quand Android le demande. Les versions suivantes sont proposées dans l'app.
 
+## Les mises à jour des applis (apps.DOMAIN, optionnel)
+
+Le serveur sert aussi les APK de nos applis sur `https://apps.<domaine>` (bloc `apps.{$DOMAIN}` du `Caddyfile`) : de simples fichiers dans `/srv/apps`, un dossier par appli (`memocat/`, `memochat/`, `wuos/`…), chacun avec son `latest.json` (`build`, `apk`, `sha256`, `size`). Les applis le lisent avant GitHub, et vérifient la taille et l'empreinte avant d'installer.
+
+Mise en place (une fois) :
+1. Chez le registrar : un enregistrement `A` pour `apps` vers l'IP du serveur.
+2. Sur le serveur, un utilisateur qui ne peut que déposer des fichiers dans `/srv/apps` (`rrsync` vient avec le paquet `rsync`) :
+   ```bash
+   useradd --system --create-home --shell /bin/sh deploy-apps && usermod -p '*' deploy-apps
+   mkdir -p /srv/apps /home/deploy-apps/.ssh && chown deploy-apps:deploy-apps /srv/apps
+   ssh-keygen -t ed25519 -N "" -C deploy-apps -f /root/deploy-apps-key
+   printf 'command="/usr/bin/rrsync /srv/apps",restrict %s\n' "$(cat /root/deploy-apps-key.pub)" > /home/deploy-apps/.ssh/authorized_keys
+   ```
+3. Dans chaque dépôt qui publie une appli (*Settings → Secrets and variables → Actions → Secrets*) : `APPS_DEPLOY_KEY` = le contenu de `/root/deploy-apps-key` (lignes BEGIN et END comprises), `APPS_HOST_KEY` = la ligne de `ssh-keyscan -t ed25519 ton-domaine.fr`.
+
+Ensuite, chaque APK publiée par *Apps Android* y est déposée (`.github/scripts/apps-deposit.sh`, les 3 dernières gardées). Rien à sauvegarder : tout se reconstruit depuis les dépôts.
+
 ## Déploiement automatique (optionnel)
 
 Pour que le serveur se mette à jour seul après chaque merge sur `main` (une fois la CI verte), comme Render aujourd'hui :

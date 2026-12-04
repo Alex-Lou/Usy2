@@ -3,15 +3,17 @@
 # puis embarquée dans l'APK ; seule la page de départ change (voir frontend/capacitor.config.ts).
 #   - Sur une PR qui touche les apps : vérifie que les deux se construisent (APK non signées, non publiées).
 #   - À la main (Actions → Apps Android → Run workflow, choisir l'app) : APK signée, publiée dans une
-#     pré-release « messenger-vN » (MemoChat) ou « memocat-vN » (MemoCat). Les apps et le lien « Installer
-#     l'app » du site trouvent la plus récente par l'API de GitHub (frontend/src/lib/appUpdate.ts).
+#     pré-release « messenger-vN » (MemoChat) ou « memocat-vN » (MemoCat), et déposée sur apps.<domaine>
+#     (dossier memochat/ ou memocat/, avec latest.json : .github/scripts/apps-deposit.sh). Les apps y
+#     trouvent la plus récente, sinon par l'API de GitHub (frontend/src/lib/appUpdate.ts).
 #     N : le numéro de l'exécution, aussi le numéro de version de l'APK (il ne fait que monter : garder
 #     ce fichier, un nouveau fichier repartirait de 1).
 # Réglages (Settings → Secrets and variables → Actions ; voir deploy/README.md, « Les apps Android ») :
 #   Variable : MESSAGES_HOST = ton domaine (ex. memocat.fr)
 #   Secrets  : ANDROID_KEYSTORE_B64 (la clé, en base64), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
 #              ANDROID_KEY_PASSWORD, et GOOGLE_SERVICES_JSON : le fichier google-services.json de Firebase,
-#              où chaque app est déclarée (com.memocat.messenger, com.memocat.mobile).
+#              où chaque app est déclarée (com.memocat.messenger, com.memocat.mobile) ;
+#              APPS_DEPLOY_KEY et APPS_HOST_KEY : le dépôt sur apps.<domaine> (sans eux : GitHub seulement).
 name: Apps Android (MemoChat, MemoCat)
 
 on:
@@ -134,6 +136,7 @@ jobs:
     permissions:
       contents: write # publier la pré-release avec l'APK
     steps:
+      - uses: actions/checkout@v4 # .github/scripts/apps-deposit.sh
       - uses: actions/download-artifact@v4
         with:
           name: apk
@@ -147,3 +150,26 @@ jobs:
           gh release create "$tag" "$apk" --prerelease --latest=false --target "$GITHUB_SHA" \
             --title "$name $tag" \
             --notes "APK Android de $name (vraie app, sans Chrome). Sur le téléphone : télécharge le fichier .apk ci-dessous, ouvre-le, autorise l'installation."
+      - name: Dépôt sur apps.<domaine> (les mises à jour, lues avant GitHub)
+        env:
+          KEY: ${{ secrets.APPS_DEPLOY_KEY }}
+          HOST_KEY: ${{ secrets.APPS_HOST_KEY }}
+          HOST: ${{ vars.MESSAGES_HOST }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$HOST_KEY" ] || [ -z "$HOST" ]; then
+            echo "::warning::APPS_DEPLOY_KEY, APPS_HOST_KEY ou MESSAGES_HOST absent : APK publiée sur GitHub seulement"; exit 0
+          fi
+          apk=$(ls *.apk)
+          case "$apk" in
+            MemoCat-*) dir=memocat ;;
+            MemoChat-*) dir=memochat ;;
+            *) echo "::error::APK inconnue : $apk"; exit 1 ;;
+          esac
+          build=${apk##*-v}; build=${build%.apk}
+          install -m 700 -d ~/.ssh
+          trap 'rm -f ~/.ssh/apps' EXIT
+          printf '%s\n' "$KEY" > ~/.ssh/apps && chmod 600 ~/.ssh/apps
+          printf '%s\n' "$HOST_KEY" > ~/.ssh/apps_known_hosts
+          export APPS_REMOTE="deploy-apps@$HOST"
+          export APPS_SSH="ssh -i $HOME/.ssh/apps -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/apps_known_hosts"
+          bash .github/scripts/apps-deposit.sh "$apk" "$dir" "$build"
