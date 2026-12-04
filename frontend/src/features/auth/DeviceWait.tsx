@@ -6,9 +6,9 @@ import { useAuth } from "./useAuth";
 const ASK_EVERY_MS = 3000;
 
 /**
- * The new device, after the right password: the number to touch on a trusted device, a
- * countdown, and it opens by itself once approved (server: auth/Devices). Shared by MemoCat and
- * MemoChat's login screens.
+ * The device waiting for a yes, after the right password: who is told, a countdown, and it opens by
+ * itself once let in (server: auth/Devices; no number any more). Shared by MemoCat and MemoChat's
+ * login screens.
  */
 export function DeviceWait({ pending, onCancel }: { pending: PendingLogin; onCancel: () => void }) {
   const { completeLogin } = useAuth();
@@ -64,57 +64,40 @@ export function DeviceWait({ pending, onCancel }: { pending: PendingLogin; onCan
   }
 
   const expired = left <= 0;
-  if (pending.code === null) {
-    // Her own device, stopped for a reason: he only has to say yes (nothing to show him). Never his own name.
-    const refused = pending.reason?.startsWith("mot de passe refusé");
-    const who = pending.approver ?? "Cybwu";
-    return (
-      <div className="flex flex-col items-center gap-2 text-center">
-        <span className="text-4xl" aria-hidden="true">🐾</span>
-        <h2 className="mt-2 text-xl font-bold">{who} est prévenu</h2>
-        <p className="text-sm text-text-muted">
-          {refused
-            ? "Ton mot de passe n'a pas été accepté."
-            : "Ton mot de passe est bon, mais une protection t'a bloquée par erreur."}
-        </p>
-        <p className="text-sm text-text-muted">{who} peut te laisser entrer depuis son téléphone.</p>
-        <span
-          className="my-5 inline-block h-12 w-12 animate-spin rounded-full border-4 border-primary/25 border-t-primary"
-          aria-hidden="true"
-        />
-        <p className="flex items-center gap-2 text-sm text-text-muted" aria-live="polite">
-          <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-primary" aria-hidden="true" />
-          {expired ? "Expirée…" : `En attente… expire dans ${minutesSeconds(left)}`}
-        </p>
-        <button type="button" onClick={onCancel} className="mt-4 text-sm font-semibold text-text-muted press">
-          Annuler
-        </button>
-      </div>
-    );
-  }
+  // No number any more: he only has to say yes. Never his own name (whoever asks may not be Anya).
+  const refused = pending.reason?.startsWith("mot de passe refusé");
+  const who = pending.approver;
   return (
     <div className="flex flex-col items-center gap-2 text-center">
-      <h2 className="text-xl font-bold">Cet appareil est nouveau</h2>
+      <span className="text-4xl" aria-hidden="true">🐾</span>
+      <h2 className="mt-2 text-xl font-bold">{who ? `${who} est prévenu` : "En attente de ton accord"}</h2>
       <p className="text-sm text-text-muted">
-        {pending.approver
-          ? `Pour entrer, ${pending.approver} doit le valider.`
-          : "Pour entrer, valide-le depuis un de tes appareils de confiance."}
+        {!pending.reason
+          ? "Cet appareil est nouveau."
+          : refused
+            ? "Ton mot de passe n'a pas été accepté."
+            : "Ton mot de passe est bon, mais une protection t'a bloquée par erreur."}
       </p>
-      <p className="my-3 font-display text-6xl font-extrabold tracking-wider text-primary" aria-label={`Nombre ${pending.code}`}>
-        {pending.code}
+      <p className="text-sm text-text-muted">
+        {who
+          ? `${who} peut te laisser entrer depuis son téléphone.`
+          : "Sur ton téléphone, ouvre MemoCat ou MemoChat et touche « Laisser entrer »."}
       </p>
-      <p>
-        {pending.approver ? (
-          <>
-            Sur son téléphone, {pending.approver} touche <b>{pending.code}</b>.
-          </>
-        ) : (
-          <>
-            Sur ton téléphone, ouvre MemoCat ou MemoChat et touche <b>{pending.code}</b>.
-          </>
-        )}
-      </p>
-      <p className="mt-2 flex items-center gap-2 text-sm text-text-muted" aria-live="polite">
+      {pending.code !== null && (
+        <>
+          <p className="mt-3 font-display text-5xl font-extrabold tracking-wider text-primary" aria-label={`Nombre ${pending.code}`}>
+            {pending.code}
+          </p>
+          <p className="text-xs text-text-muted">
+            {who ? `Donne ce nombre à ${who} (par message ou au téléphone) : il voit que c'est bien toi.` : "Le même nombre s'affiche sur ton téléphone."}
+          </p>
+        </>
+      )}
+      <span
+        className="my-5 inline-block h-12 w-12 animate-spin rounded-full border-4 border-primary/25 border-t-primary"
+        aria-hidden="true"
+      />
+      <p className="flex items-center gap-2 text-sm text-text-muted" aria-live="polite">
         <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-primary" aria-hidden="true" />
         {expired ? "Expirée…" : `En attente… expire dans ${minutesSeconds(left)}`}
       </p>

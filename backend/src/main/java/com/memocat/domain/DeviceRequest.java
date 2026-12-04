@@ -16,7 +16,9 @@ import java.time.Instant;
 
 /**
  * A new device that gave the right password and waits for a yes from a trusted one (see
- * auth/Devices): the number it shows ({@link #getCode()}) must be touched among {@link #getChoices()}.
+ * auth/Devices). {@link #getCode()}: the number shown on both screens when she got it wrong many times
+ * (0 otherwise; never one to pick). {@link #getChoices()}: the three numbers of the requests of before
+ * (now empty: only yes or no).
  */
 @Entity
 @Table(name = "device_request")
@@ -98,11 +100,6 @@ public class DeviceRequest {
 
     public String getReason() {
         return reason;
-    }
-
-    /** The guardian must touch the right number (a new device), or only say yes (one of hers, stopped). */
-    public boolean needsCode() {
-        return choices != null && !choices.isBlank();
     }
 
     public Long getId() {
