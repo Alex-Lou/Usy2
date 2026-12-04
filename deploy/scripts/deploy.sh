@@ -11,6 +11,9 @@ compose build app dictee
 say "Redémarrage"
 compose up -d
 docker image prune -f >/dev/null
+# Le cache de construction grossit à chaque déploiement (12 Go en une journée) : ce qui n'a pas
+# servi depuis 3 jours part. Jamais bloquant : au pire, le déploiement suivant retélécharge.
+docker builder prune -f --filter until=72h >/dev/null || true
 for _ in $(seq 1 60); do
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "https://$DOMAIN/" || true)
   if [ "$code" = "200" ]; then ok "En ligne : https://$DOMAIN ($(git log -1 --format='%h %s'))"; exit 0; fi
