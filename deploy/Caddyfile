@@ -5,3 +5,24 @@
 	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy app:8080
 }
+
+# Les mises à jour de nos applis de téléphone (la famille de WuOS) : de simples fichiers, déposés par
+# leurs builds GitHub (l'utilisateur deploy-apps, par rrsync, voir deploy/README.md) dans /srv/apps
+# du VPS, lu ici en lecture seule. Pas de liste des fichiers ; un latest.json se relit à chaque fois,
+# un APK (un nom par build) ne change jamais.
+apps.{$DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	header X-Content-Type-Options "nosniff"
+	@json path *.json
+	header @json Cache-Control "no-cache"
+	@apk path *.apk
+	header @apk {
+		Content-Type "application/vnd.android.package-archive"
+		Cache-Control "public, max-age=31536000, immutable"
+		defer
+	}
+	root * /srv/apps
+	file_server {
+		hide .*
+	}
+}
