@@ -54,8 +54,9 @@ class DevicesTest {
     private final LiveSockets sockets = mock(LiveSockets.class);
     private final SimpMessagingTemplate messaging = mock(SimpMessagingTemplate.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+    private final LoginThrottle throttle = mock(LoginThrottle.class);
     private final Devices service = new Devices(devices, requests, users, journal, bans, tokens, sockets, messaging,
-            events, mock(com.memocat.guard.GeoIp.class), Clock.fixed(NOW, ZoneOffset.UTC));
+            events, mock(com.memocat.guard.GeoIp.class), throttle, Clock.fixed(NOW, ZoneOffset.UTC));
 
     private User ilya;
     private User anya;
@@ -120,6 +121,27 @@ class DevicesTest {
         assertThat(n.recipientId()).isEqualTo(1L);
         assertThat(n.body()).isEqualTo("🔐 Un nouvel appareil veut entrer sur le compte d'Anya : laisse-le entrer, ou refuse.");
         assertThat(service.ask(ilya, NEWCOMER, null, null).approver()).as("his own: no one else").isNull();
+    }
+
+    @Test
+    void wrongManyTimesANumberShowsOnBothScreensButNeverHasToBePicked() {
+        when(throttle.failuresInARow("anya")).thenReturn((long) LoginThrottle.FIRST_LOCK);
+
+        Devices.Asked asked = service.ask(anya, NEWCOMER, "MemoChat", null, Devices.LOCKED);
+
+        ArgumentCaptor<DeviceRequest> saved = ArgumentCaptor.forClass(DeviceRequest.class);
+        verify(requests).save(saved.capture());
+        DeviceRequest r = saved.getValue();
+        assertThat(asked.code()).as("on her screen").isBetween(10, 99).isEqualTo(r.getCode());
+        assertThat(r.getChoices()).as("nothing to pick").isEmpty();
+        when(requests.findByUserIdInAndStatusAndExpiresAtAfterOrderByCreatedAtAsc(any(), eq(DeviceRequest.Status.PENDING),
+                eq(NOW))).thenReturn(List.of(r));
+        assertThat(service.list("ilya", null).requests()).singleElement()
+                .satisfies(v -> assertThat(v.check()).as("on his").isEqualTo(asked.code()));
+
+        // Once fewer: no number.
+        when(throttle.failuresInARow("anya")).thenReturn((long) LoginThrottle.FIRST_LOCK - 1);
+        assertThat(service.ask(anya, NEWCOMER, "MemoChat", null).code()).isNull();
     }
 
     @Test
@@ -284,6 +306,7 @@ class DevicesTest {
             assertThat(v.choices()).as("no number any more, even for a request of before").isEmpty();
             assertThat(v.needsCode()).as("the screens of before then show the two buttons").isFalse();
             assertThat(v.newDevice()).isTrue();
+            assertThat(v.check()).as("a request of before: its number, to read only").isEqualTo(47);
         });
     }
 

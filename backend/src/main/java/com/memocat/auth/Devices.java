@@ -74,8 +74,8 @@ public class Devices {
 
     /**
      * A request made: what the device shows and keeps; {@code approver}: who must say yes (null: the
-     * guardian himself). {@code code}: always null now (no number any more: only yes or no), kept for
-     * the app screens of before that read it.
+     * guardian himself). {@code code}: the number to show, only when she got it wrong many times (he
+     * may ask her for it; his yes never depends on it), else null.
      */
     public record Asked(String secret, Integer code, Instant expiresAt, String approver, String reason) {
     }
@@ -96,12 +96,14 @@ public class Devices {
      * {@code reason}: null for a new device, else why she is stopped (« adresse bannie »…);
      * {@code newDevice}: the device asking is not one of the account's yet; {@code passwordOk}: the
      * password typed was the right one; {@code location}: where the address is (« Marbella, Espagne »),
-     * or null. {@code choices} (always empty) and {@code needsCode} (always false): no number any more,
-     * only yes or no; kept for the app screens of before, which then show the two buttons.
+     * or null; {@code check}: the number her screen shows, only when she got it wrong many times (to
+     * check it is her, if he wants), else null. {@code choices} (always empty) and {@code needsCode}
+     * (always false): no number to pick any more, only yes or no; kept for the app screens of before,
+     * which then show the two buttons.
      */
     public record RequestView(long id, String account, boolean mine, String label, String ip, Instant createdAt,
                               Instant expiresAt, List<Integer> choices, String reason, boolean needsCode,
-                              boolean passwordOk, String location, boolean newDevice) {
+                              boolean passwordOk, String location, boolean newDevice, Integer check) {
     }
 
     /** {@code manager}: the guardian, who alone sees and manages devices (empty lists for anyone else). */
@@ -129,18 +131,20 @@ public class Devices {
     private final SimpMessagingTemplate messaging;
     private final ApplicationEventPublisher events;
     private final GeoIp geo;
+    private final LoginThrottle throttle;
     private final Clock clock;
 
     @Autowired
     public Devices(TrustedDeviceRepository devices, DeviceRequestRepository requests, UserRepository users,
                    SecurityJournal journal, IpBans bans, TokenGate tokens, LiveSockets sockets,
-                   SimpMessagingTemplate messaging, ApplicationEventPublisher events, GeoIp geo) {
-        this(devices, requests, users, journal, bans, tokens, sockets, messaging, events, geo, Clock.systemUTC());
+                   SimpMessagingTemplate messaging, ApplicationEventPublisher events, GeoIp geo, LoginThrottle throttle) {
+        this(devices, requests, users, journal, bans, tokens, sockets, messaging, events, geo, throttle, Clock.systemUTC());
     }
 
     Devices(TrustedDeviceRepository devices, DeviceRequestRepository requests, UserRepository users,
             SecurityJournal journal, IpBans bans, TokenGate tokens, LiveSockets sockets,
-            SimpMessagingTemplate messaging, ApplicationEventPublisher events, GeoIp geo, Clock clock) {
+            SimpMessagingTemplate messaging, ApplicationEventPublisher events, GeoIp geo, LoginThrottle throttle,
+            Clock clock) {
         this.devices = devices;
         this.requests = requests;
         this.users = users;
@@ -151,6 +155,7 @@ public class Devices {
         this.messaging = messaging;
         this.events = events;
         this.geo = geo;
+        this.throttle = throttle;
         this.clock = clock;
     }
 
@@ -207,9 +212,11 @@ public class Devices {
         }
         String label = label(name, client.userAgent());
         String why = reason == null ? null : (reason.length() <= 80 ? reason : reason.substring(0, 80));
-        // No number (0, no choices): Ilya only says yes or no.
+        // Wrong many times (as many as it takes to lock, LoginThrottle): a number too, on both screens,
+        // for him to check it is her if he wants. Never one to pick: his yes never depends on it.
+        int code = throttle.failuresInARow(user.getUsername()) >= LoginThrottle.FIRST_LOCK ? 10 + RANDOM.nextInt(90) : 0;
         DeviceRequest request = requests.save(new DeviceRequest(user, secretHash, label, client.ip(),
-                client.userAgent(), 0, "", now, now.plus(WAIT), why));
+                client.userAgent(), code, "", now, now.plus(WAIT), why));
         journal.record(now, why == null ? Kind.DEVICE_PENDING : Kind.HELP_ASKED, LoginThrottle.key(user.getUsername()),
                 user.getId(), client, why == null ? label : cut(why + " · " + label));
         tell(user, request);
@@ -218,7 +225,12 @@ public class Devices {
 
     private Asked asked(DeviceRequest request, String secret, User user) {
         String approver = guardian(user) ? null : APPROVER;
-        return new Asked(secret, null, request.getExpiresAt(), approver, request.getReason());
+        return new Asked(secret, check(request), request.getExpiresAt(), approver, request.getReason());
+    }
+
+    /** The number shown on both screens, when she got it wrong many times; null otherwise. */
+    private static Integer check(DeviceRequest request) {
+        return request.getCode() > 0 ? request.getCode() : null;
     }
 
     /** Ilya may be asked to let this account in (Anya's: not his own, he decides). */
@@ -295,7 +307,8 @@ public class Devices {
                             List.of(), r.getReason(), false,
                             r.getReason() == null || !r.getReason().startsWith(REFUSED),
                             place == null ? null : place.label(),
-                            devices.findBySecretHashAndUserId(r.getSecretHash(), r.getUser().getId()).isEmpty());
+                            devices.findBySecretHashAndUserId(r.getSecretHash(), r.getUser().getId()).isEmpty(),
+                            check(r));
                 })
                 .toList();
         return new View(true, all, waiting);

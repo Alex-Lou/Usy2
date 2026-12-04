@@ -152,6 +152,16 @@ export function DeviceRequests() {
                 <Countdown until={request.expiresAt} />
               </li>
             </ul>
+            {request.check != null && (
+              <div className="card mt-3 flex items-center gap-4 px-4 py-3">
+                <span className="font-display text-4xl font-extrabold tracking-wider text-primary" aria-label={`Nombre ${request.check}`}>
+                  {request.check}
+                </span>
+                <span className="text-xs text-text-muted">
+                  Trompée plusieurs fois : son écran affiche ce nombre. Demande-le-lui si tu veux vérifier. Ton oui marche de toute façon.
+                </span>
+              </div>
+            )}
             <div className="min-h-6 flex-1" />
             {/* Green yes, red no: always, in both apps (their own colours never hide them). */}
             <button

@@ -16,8 +16,9 @@ import java.time.Instant;
 
 /**
  * A new device that gave the right password and waits for a yes from a trusted one (see
- * auth/Devices). {@link #getCode()} and {@link #getChoices()}: the number of the requests of before
- * (now 0 and empty: only yes or no).
+ * auth/Devices). {@link #getCode()}: the number shown on both screens when she got it wrong many times
+ * (0 otherwise; never one to pick). {@link #getChoices()}: the three numbers of the requests of before
+ * (now empty: only yes or no).
  */
 @Entity
 @Table(name = "device_request")

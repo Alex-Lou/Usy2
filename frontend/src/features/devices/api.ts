@@ -28,6 +28,8 @@ export interface DeviceRequest {
   location?: string | null;
   /** The device asking is not one of the account's yet. */
   newDevice?: boolean;
+  /** The number her screen shows, only when she got it wrong many times (to check it is her, if he wants). */
+  check?: number | null;
 }
 
 /** `manager`: this account manages devices (the guardian, account n°1); empty lists for anyone else. */

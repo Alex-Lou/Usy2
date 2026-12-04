@@ -83,6 +83,16 @@ export function DeviceWait({ pending, onCancel }: { pending: PendingLogin; onCan
           ? `${who} peut te laisser entrer depuis son téléphone.`
           : "Sur ton téléphone, ouvre MemoCat ou MemoChat et touche « Laisser entrer »."}
       </p>
+      {pending.code !== null && (
+        <>
+          <p className="mt-3 font-display text-5xl font-extrabold tracking-wider text-primary" aria-label={`Nombre ${pending.code}`}>
+            {pending.code}
+          </p>
+          <p className="text-xs text-text-muted">
+            {who ? `Donne ce nombre à ${who} (par message ou au téléphone) : il voit que c'est bien toi.` : "Le même nombre s'affiche sur ton téléphone."}
+          </p>
+        </>
+      )}
       <span
         className="my-5 inline-block h-12 w-12 animate-spin rounded-full border-4 border-primary/25 border-t-primary"
         aria-hidden="true"
