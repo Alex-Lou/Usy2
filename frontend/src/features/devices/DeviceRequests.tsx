@@ -153,16 +153,22 @@ export function DeviceRequests() {
               </li>
             </ul>
             <div className="min-h-6 flex-1" />
-            <button type="button" disabled={busy} onClick={approve} className="bg-primary btn-brand h-14 rounded-token-sm text-lg font-bold shadow-glow press disabled:opacity-60">
-              Laisser entrer
+            {/* Green yes, red no: always, in both apps (their own colours never hide them). */}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={approve}
+              className="h-16 rounded-token-sm bg-[var(--color-success)] text-xl font-extrabold text-white shadow-lg press disabled:opacity-60"
+            >
+              ✅ Oui, laisser entrer
             </button>
             <button
               type="button"
               disabled={busy}
               onClick={refuse}
-              className="mt-3 h-12 rounded-token-sm border border-danger/40 bg-danger/10 font-semibold text-danger press disabled:opacity-60"
+              className="mt-3 h-14 rounded-token-sm bg-danger text-lg font-bold text-white press disabled:opacity-60"
             >
-              Refuser
+              ⛔ Non, refuser
             </button>
             <button
               type="button"
