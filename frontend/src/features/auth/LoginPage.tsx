@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
 import { Input } from "../../components/ui/Input";
 import { ApiError } from "../../lib/api/client";
+import { credentialsFromWuos } from "../../lib/wuos";
 import type { PendingLogin } from "./api";
 import { ChallengeQuestions } from "./ChallengeQuestions";
 import { DeviceWait } from "./DeviceWait";
@@ -23,6 +24,23 @@ export function LoginPage() {
   const [pending, setPending] = useState<PendingLogin | null>(null);
   /** Too many tries from a device the account does not trust: the trap's questions. */
   const [challenge, setChallenge] = useState(false);
+  /** Filled in from WuOS's vault (a phone with WuOS, « Retenir mon mot de passe MemoCat » on). */
+  const [fromWuos, setFromWuos] = useState(false);
+  const typed = useRef(false);
+
+  // WuOS keeps the name and password: filled in (never over what is typed), never sent alone.
+  useEffect(() => {
+    let cancelled = false;
+    void credentialsFromWuos().then((kept) => {
+      if (cancelled || !kept || typed.current) return;
+      setUsername(kept.username);
+      setPassword(kept.password);
+      setFromWuos(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // In, whichever way: the password on a trusted device, or the yes from one (DeviceWait).
   useEffect(() => {
@@ -84,7 +102,10 @@ export function LoginPage() {
           <Input
             id="username"
             value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            onChange={(e) => {
+              typed.current = true;
+              setUsername(e.target.value);
+            }}
             autoComplete="username"
             required
             className="mb-4"
@@ -97,11 +118,15 @@ export function LoginPage() {
             id="password"
             type="password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              typed.current = true;
+              setPassword(e.target.value);
+            }}
             autoComplete="current-password"
             required
-            className="mb-5"
+            className={fromWuos ? "mb-2" : "mb-5"}
           />
+          {fromWuos && <p className="mb-4 text-xs text-text-muted">🔑 Rempli par WuOS</p>}
 
           {error && (
             <p role="alert" className="mb-4 rounded-token-sm border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">

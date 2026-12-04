@@ -17,6 +17,7 @@ import {
   type PendingLogin,
   type User,
 } from "./api";
+import { rememberInWuos } from "../../lib/wuos";
 import { appName, deviceSecret, rememberDevice } from "./device";
 
 interface AuthContextValue {
@@ -78,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (username: string, password: string) => {
     const response = await loginRequest(username, password, deviceSecret(), await appName());
+    void rememberInWuos(username, password); // the server took this password (in, or a device to approve)
     if (isPending(response)) return response;
     setToken(response.token);
     setUser(response.user);

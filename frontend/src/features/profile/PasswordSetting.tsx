@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { ApiError, apiRequest } from "../../lib/api/client";
+import { rememberInWuos } from "../../lib/wuos";
 import { useAuth } from "../auth/useAuth";
 
 /** As the server checks them (AuthService.changePassword): bcrypt reads no further than 72 bytes. */
@@ -42,6 +43,7 @@ export function PasswordSetting() {
     setError(null);
     try {
       await apiRequest("/api/auth/password", { method: "PUT", body: { currentPassword: current, newPassword: next } });
+      if (user) await rememberInWuos(user.username, next); // WuOS keeps the new one, if it kept the old
       logout();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Impossible pour l'instant. Réessaie.");
