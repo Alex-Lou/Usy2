@@ -12,6 +12,7 @@ const PATHS = {
   micOff: "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16",
   flip: "M4 8h3l2-3h6l2 3h3v11H4zM9.5 13a2.5 2.5 0 0 1 4.3-1.7M14.5 13a2.5 2.5 0 0 1-4.3 1.7",
   lock: "M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3",
+  speaker: "M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12",
 } as const;
 
 export function MsgIcon({ name, size = 20, ...rest }: { name: keyof typeof PATHS; size?: number } & SVGProps<SVGSVGElement>) {

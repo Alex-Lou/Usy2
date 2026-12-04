@@ -49,10 +49,16 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
-        <!-- « Refuser » on an incoming call, without opening the app. -->
+        <!-- « Refuser » on an incoming call, « Raccrocher » in the call's bar, without opening the app. -->
         <receiver
             android:name=".CallActionReceiver"
             android:exported="false" />
+        <!-- A call going on (CallService): the microphone and camera kept with another app on
+             screen, the call's bar with « Raccrocher », earpiece or loudspeaker. -->
+        <service
+            android:name=".CallService"
+            android:exported="false"
+            android:foregroundServiceType="phoneCall|microphone|camera" />
 
         <!-- Notifications shown by Firebase (see FcmSender on the server): white status bar
              icon, turquoise accent, and the channel the app creates (nativePush.ts). -->
@@ -95,6 +101,17 @@
     <!-- Incoming calls: over the lock screen, ringing and vibrating (CallNotifier). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- A call going on (CallService): told to Android as a call, so the microphone and camera
+         keep working with another app on screen; the processor and Wi-Fi stay awake, the screen
+         goes off against the ear. MANAGE_OWN_CALLS: what Android 14 asks of an app's own calls. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- « Appels » in the app: asks Android not to put MemoChat to sleep (calls then ring at once). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- A received file (FileSaverPlugin): « Ouvrir dans Kit-nNote » and « Voir dans Fold-Up »
          show only when these apps are there and can take it, which Android tells only if
@@ -104,5 +121,13 @@
         <package android:name="app.foldup" />
         <!-- WuOS, our launcher: updates through it (WuosPlugin; without this Android 11+ hides it). -->
         <package android:name="app.wuos" />
+        <!-- « Appels »: the brands' own pages for apps allowed to start in the background
+             (Xiaomi, Oppo / Realme / OnePlus, Samsung), opened from the app (CallBridgePlugin). -->
+        <package android:name="com.miui.securitycenter" />
+        <package android:name="com.coloros.safecenter" />
+        <package android:name="com.oppo.safe" />
+        <package android:name="com.oneplus.security" />
+        <package android:name="com.samsung.android.lool" />
+        <package android:name="com.samsung.android.sm" />
     </queries>
 </manifest>

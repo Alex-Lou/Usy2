@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -28,7 +29,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * phone to phone (WebRTC); the server only keeps the call's story, as a message of the
  * conversation (kind "call"), and passes on what the phones tell each other to connect:
  * <ul>
- *   <li>a call rings ({@link #start}): the other phone gets a notification;</li>
+ *   <li>a call rings ({@link #start}): the other phone gets a notification; the caller already
+ *   says how to connect (its offer, its network paths), kept here for the one called
+ *   ({@link #early}), so picking up connects at once;</li>
  *   <li>the other one picks up ({@link #answer}) or declines ({@link #decline});</li>
  *   <li>either one hangs up ({@link #end}); without an answer it ends as missed;</li>
  *   <li>a call nobody picks up, or whose phones are both gone, is closed by {@link #sweep}.</li>
@@ -46,6 +49,8 @@ public class CallService {
      */
     static final Duration SILENT = Duration.ofMinutes(2);
     private static final List<String> ACTIVE = List.of(Message.RINGING, Message.ONGOING);
+    /** What the caller says while it rings, kept for the one called: at most this many (an offer, network paths). */
+    static final int EARLY_AT_MOST = 100;
 
     private final MessageRepository messages;
     private final UserRepository users;
@@ -54,6 +59,7 @@ public class CallService {
     private final Clock clock;
     /** Last sign of life of each ongoing call (in memory: after a restart, the sweep starts counting again). */
     private final Map<Long, Instant> lastAlive = new ConcurrentHashMap<>();
+    private final Map<Long, List<CallSignal>> early = new ConcurrentHashMap<>();
 
     @Autowired
     public CallService(MessageRepository messages, UserRepository users, MessageService messageService,
@@ -134,10 +140,44 @@ public class CallService {
     @Transactional(readOnly = true)
     public CallSignal relay(String username, CallSignal signal) {
         User sender = user(username);
-        if (!callOf(signal.callId()).isActiveCall()) {
+        Message call = callOf(signal.callId());
+        if (!call.isActiveCall()) {
             throw new ConflictException("Cet appel est terminé");
         }
-        return signal.withSender(sender.getId());
+        CallSignal stamped = signal.withSender(sender.getId());
+        boolean fromCaller = call.getSender().getId().equals(sender.getId());
+        if (fromCaller && Message.RINGING.equals(call.getCallState()) && ("offer".equals(signal.type()) || "ice".equals(signal.type()))) {
+            early.compute(call.getId(), (id, kept) -> {
+                List<CallSignal> list = kept == null ? new ArrayList<>() : kept;
+                synchronized (list) { // read by early() meanwhile
+                    if (list.size() < EARLY_AT_MOST) {
+                        list.add(stamped);
+                    }
+                }
+                return list;
+            });
+        }
+        return stamped;
+    }
+
+    /**
+     * What the caller said while it rang (its offer, its network paths), for the one called, who
+     * picks up with the app just opened (it was not there to hear them). Empty once the call is over.
+     */
+    @Transactional(readOnly = true)
+    public List<CallSignal> early(String username, Long callId) {
+        Message call = callOf(callId);
+        requireCallee(user(username), call);
+        if (!call.isActiveCall()) {
+            return List.of();
+        }
+        List<CallSignal> kept = early.get(callId);
+        if (kept == null) {
+            return List.of();
+        }
+        synchronized (kept) {
+            return List.copyOf(kept);
+        }
     }
 
     /** Closes the calls nobody picked up in time, and those whose phones are both gone. */
@@ -164,6 +204,7 @@ public class CallService {
     private void close(Message call, String state, Instant at) {
         call.closeCall(state, at);
         lastAlive.remove(call.getId());
+        early.remove(call.getId());
         if (Message.MISSED.equals(state)) {
             User caller = call.getSender();
             events.publishEvent(new CallMissed(caller.getId(), caller.getDisplayName(), call.getId(), Boolean.TRUE.equals(call.getCallVideo())));

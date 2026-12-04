@@ -27,6 +27,7 @@ import { useMessageBackground } from "./messageBackground";
 import { setSharePartner } from "./shareInbox";
 import { MessagesLogin } from "./MessagesLogin";
 import { NotifPrompt } from "./NotifPrompt";
+import { CallSetupPrompt } from "../calls/CallSetupPrompt";
 import { OptionsView } from "./OptionsView";
 import { SearchView } from "./SearchView";
 import { Thread } from "./Thread";
@@ -135,7 +136,8 @@ function ConversationScreen() {
     return p;
   }, { replace: true }), [setParams]);
   const chat = useConversation(user?.id);
-  const call = useCall({ messages: chat.messages, myId: user?.id, onCallSignal: chat.onCallSignal, callSignal: chat.callSignal });
+  const [partner, setPartner] = useState<Profile | null>(null);
+  const call = useCall({ messages: chat.messages, myId: user?.id, partnerName: partner?.displayName ?? "", onCallSignal: chat.onCallSignal, callSignal: chat.callSignal });
   const newVersion = useNewVersion();
   const colors = useMessageColors(user?.id); // my own colours, chosen in Options
   const background = useMessageBackground(user?.id); // and my own background
@@ -147,7 +149,6 @@ function ConversationScreen() {
     }, { replace: true }));
   const newApk = useApkUpdate(); // MemoChat only: a new app to install
   const live = useLiveUpdate(); // MemoChat only: new screens downloaded
-  const [partner, setPartner] = useState<Profile | null>(null);
   const [viewing, setViewing] = useState<{ photos: Asset[]; index: number } | null>(null);
   useEffect(() => setViewing(null), [view]); // a photo opened from Infos closes with it (back)
   // The viewer is one more step over the conversation or Infos: the phone's back button closes
@@ -304,6 +305,7 @@ function ConversationScreen() {
       </header>
 
       <NotifPrompt />
+      <CallSetupPrompt />
 
       <div
         ref={scrollerRef}

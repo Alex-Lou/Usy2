@@ -179,6 +179,35 @@ class CallServiceTest {
         assertThatThrownBy(() -> calls.relay("anya", new CallSignal(50L, "ice", "{}", null))).isInstanceOf(ConflictException.class);
     }
 
+    @Test
+    void whatTheCallerSaysWhileItRingsIsKeptForTheOneCalled() {
+        Message call = call(lou, Message.RINGING);
+        calls.relay("lou", new CallSignal(50L, "offer", "{\"sdp\":\"o\"}", null));
+        calls.relay("lou", new CallSignal(50L, "ice", "{\"candidate\":\"c1\"}", null));
+        calls.relay("lou", new CallSignal(50L, "camera", "on", null)); // not a way to connect: not kept
+        calls.relay("anya", new CallSignal(50L, "ice", "{\"candidate\":\"mine\"}", null)); // the one called: not kept
+
+        assertThat(calls.early("anya", 50L)).extracting(CallSignal::type).containsExactly("offer", "ice");
+        assertThat(calls.early("anya", 50L).get(0).from()).isEqualTo(1L);
+        assertThatThrownBy(() -> calls.early("lou", 50L)).as("only the one called").isInstanceOf(ForbiddenException.class);
+
+        call.pickUp(clock.now);
+        calls.relay("lou", new CallSignal(50L, "ice", "{\"candidate\":\"late\"}", null)); // live now: not kept
+        assertThat(calls.early("anya", 50L)).hasSize(2);
+
+        calls.end("anya", 50L);
+        assertThat(calls.early("anya", 50L)).as("forgotten once over").isEmpty();
+    }
+
+    @Test
+    void whatIsKeptIsBounded() {
+        call(lou, Message.RINGING);
+        for (int i = 0; i < CallService.EARLY_AT_MOST + 20; i++) {
+            calls.relay("lou", new CallSignal(50L, "ice", "{\"candidate\":\"c" + i + "\"}", null));
+        }
+        assertThat(calls.early("anya", 50L)).hasSize(CallService.EARLY_AT_MOST);
+    }
+
     private Message call(User caller, String state) {
         Message call = Message.call(caller, false);
         ReflectionTestUtils.setField(call, "id", 50L);
