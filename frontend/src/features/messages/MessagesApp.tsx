@@ -8,6 +8,7 @@ import { DeviceRequests } from "../devices/DeviceRequests";
 import { NotificationsListener } from "../notifications/NotificationsListener";
 import { Avatar } from "../../components/ui/Avatar";
 import { Icon } from "../../components/ui/Icon";
+import { NeonScreen } from "../../components/ui/NeonCat";
 import type { Asset } from "../../lib/api/assets";
 import { flashElement } from "../../lib/flash";
 import { useAuth } from "../auth/useAuth";
@@ -56,7 +57,7 @@ export function MessagesApp() {
   useMessagesLook();
   useTilt(); // the glass follows the phone's tilt
   const { user, loading } = useAuth();
-  if (loading) return <div className="msg-app" />;
+  if (loading) return <NeonScreen app="MemoChat" />;
   if (!user) return <MessagesLogin />;
   return <Conversation />;
 }

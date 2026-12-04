@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { NotificationsProvider } from "./app/notifications";
+import { UpdatingScreen } from "./components/layout/UpdatingScreen";
 import { AuthProvider } from "./features/auth/AuthContext";
 import { startLiveUpdates } from "./lib/appUpdate";
 import { handleBackButtonNatively, openExternalLinksNatively } from "./lib/native";
@@ -15,6 +16,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <AuthProvider>
         <NotificationsProvider>
           <App />
+          <UpdatingScreen />
         </NotificationsProvider>
       </AuthProvider>
     </BrowserRouter>

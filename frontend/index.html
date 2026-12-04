@@ -20,9 +20,25 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Caveat:wght@600;700&display=swap"
       rel="stylesheet"
     />
+    <!-- Before the first paint: MemoChat's colours for the cat below (a file: the site runs no inline script). -->
+    <script src="/boot.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- The neon cat while the app loads (styles/neon.css; same paths as components/ui/NeonCat.tsx):
+         React replaces it with its own, which carries the drawing on. -->
+    <div id="root"><div id="neon-boot" class="neon-screen" role="status" aria-label="Chargement…">
+      <svg class="neon-cat" viewBox="0 0 120 120" width="150" height="150" fill="none" aria-hidden="true">
+        <path class="neon-draw" pathLength="1" d="M38 44 L40 20 L52 32 Q60 29 68 32 L80 20 L82 44 Q86 58 72 64 Q60 69 48 64 Q34 58 38 44 Z" />
+        <path class="neon-draw neon-d2" pathLength="1" d="M47 64 C36 74 33 92 40 104 L80 104 C87 92 84 74 73 64" />
+        <path class="neon-draw neon-d3" pathLength="1" d="M54 104 L54 92 M66 104 L66 92" />
+        <path class="neon-draw neon-d3" pathLength="1" d="M80 102 C98 102 104 86 96 76 C93 72 88 74 90 78" />
+        <path class="neon-draw neon-d4" pathLength="1" d="M58 52 L60 54 L62 52 M56 55 L44 53 M56 57 L45 59 M64 55 L76 53 M64 57 L75 59" />
+        <ellipse class="neon-eye" cx="51.5" cy="46" rx="2.6" ry="3.2" />
+        <ellipse class="neon-eye" cx="68.5" cy="46" rx="2.6" ry="3.2" />
+      </svg>
+      <p class="neon-name"><span class="neon-if-cat">MemoCat</span><span class="neon-if-chat">MemoChat</span></p>
+      <p class="neon-what" aria-hidden="true">Chargement<span class="neon-dots"><span></span><span></span><span></span></span></p>
+    </div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

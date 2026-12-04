@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppLayout } from "./components/layout/AppLayout";
+import { NeonScreen } from "./components/ui/NeonCat";
 import { LoginPage } from "./features/auth/LoginPage";
 import { FeedPage } from "./features/feed/FeedPage";
 import { MyProfileRedirect } from "./features/profile/MyProfileRedirect";
@@ -46,7 +47,7 @@ export function App() {
       <Route
         path="/messages"
         element={
-          <Suspense fallback={null}>
+          <Suspense fallback={<NeonScreen app="MemoChat" />}>
             <MessagesApp />
           </Suspense>
         }

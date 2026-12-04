@@ -1,0 +1,140 @@
+/* 🐱 The neon cat (components/ui/NeonCat): drawn line by line, then it blinks, over and over while
+   something loads. In the app's colour: MemoCat's accent (the one picked in « Mon apparence »
+   included), MemoChat's stone (its colour wheel included). The very first one is written in
+   index.html, before any script: the same classes, #neon-boot. */
+.neon-screen {
+  --neon: var(--color-primary);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background-image: radial-gradient(90% 60% at 50% 40%, color-mix(in srgb, var(--neon) 12%, transparent), transparent 70%);
+}
+/* Over everything (the update, see UpdatingScreen). */
+.neon-over {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background-color: var(--color-bg);
+}
+.neon-chat,
+:root.msg-mode .neon-screen,
+:root.msg-mode .neon-cat,
+[data-boot="chat"] #neon-boot {
+  --neon: var(--msg-stone-400);
+}
+.neon-chat,
+[data-boot="chat"] #neon-boot {
+  background-color: var(--msg-bg);
+}
+.neon-cat {
+  overflow: visible;
+}
+.neon-cat path,
+.neon-cat ellipse {
+  fill: none;
+  stroke: var(--neon, var(--color-primary));
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px var(--neon, var(--color-primary))) drop-shadow(0 0 10px var(--neon, var(--color-primary)));
+}
+/* --neon-at: where the drawing starts (NeonScreen carries on the page's clock, see there). */
+.neon-cat .neon-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: neon-draw 3.6s ease-in-out infinite;
+  animation-delay: var(--neon-at, 0ms);
+}
+.neon-cat .neon-d2 {
+  animation-delay: calc(var(--neon-at, 0ms) + 350ms);
+}
+.neon-cat .neon-d3 {
+  animation-delay: calc(var(--neon-at, 0ms) + 700ms);
+}
+.neon-cat .neon-d4 {
+  animation-delay: calc(var(--neon-at, 0ms) + 1000ms);
+}
+.neon-cat .neon-eye {
+  fill: var(--neon, var(--color-primary));
+  stroke: none;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: neon-eyes 3.6s ease-in-out infinite;
+  animation-delay: var(--neon-at, 0ms);
+}
+.neon-name {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--neon);
+  text-shadow: 0 0 8px var(--neon), 0 0 22px var(--neon);
+}
+.neon-what {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.neon-dots span {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 2px;
+  border-radius: 50%;
+  background: var(--neon);
+  box-shadow: 0 0 6px var(--neon);
+  animation: neon-dot 1.2s infinite;
+}
+.neon-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.neon-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+/* index.html: one name or the other, before any script knows which app this is (public/boot.js). */
+#neon-boot .neon-if-chat,
+[data-boot="chat"] #neon-boot .neon-if-cat {
+  display: none;
+}
+[data-boot="chat"] #neon-boot .neon-if-chat {
+  display: inline;
+}
+@keyframes neon-draw {
+  0% { stroke-dashoffset: 1; opacity: 1; }
+  45% { stroke-dashoffset: 0; }
+  85% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes neon-eyes {
+  0%, 40% { opacity: 0; }
+  48% { opacity: 1; }
+  60% { opacity: 1; transform: scaleY(1); }
+  63% { transform: scaleY(0.1); }
+  66% { transform: scaleY(1); }
+  85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes neon-dot {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+/* Less motion asked: the cat already drawn, eyes open. */
+@media (prefers-reduced-motion: reduce) {
+  .neon-cat .neon-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .neon-cat .neon-eye {
+    animation: none;
+    opacity: 1;
+  }
+  .neon-dots span {
+    animation: none;
+    opacity: 0.6;
+  }
+}
