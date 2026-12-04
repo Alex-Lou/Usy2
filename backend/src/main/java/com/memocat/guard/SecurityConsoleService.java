@@ -269,7 +269,8 @@ public class SecurityConsoleService {
             case LOCKED -> "lock";
             case TRAP -> "trap";
             case IP_BANNED -> e.getDetail() != null && e.getDetail().startsWith("piège") ? "trap" : "sentinel";
-            case LOGOUT_ALL -> "token";
+            // An action on one of our accounts (« c'était vous ? »), at the token's door (docs/console-securite.md § 7).
+            case LOGOUT_ALL, PASSWORD_CHANGED -> "token";
             default -> "password";
         };
     }
