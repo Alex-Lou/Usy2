@@ -1,3 +1,5 @@
+import { NeonCat } from "./NeonCat";
+
 // Empty state: a title and a hint.
 export function EmptyState({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
@@ -8,11 +10,11 @@ export function EmptyState({ title, subtitle }: { title: string; subtitle?: stri
   );
 }
 
-// Loading state: a quiet spinner.
+// Loading state: the little neon cat drawing itself.
 export function Loader({ label = "Chargement…" }: { label?: string }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 p-12 text-text-muted">
-      <span className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary" aria-hidden="true" />
+      <NeonCat size={72} />
       <p className="text-sm">{label}</p>
     </div>
   );
