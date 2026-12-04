@@ -19,6 +19,8 @@ import { updateThroughWuos } from "./wuos";
 
 /** Looked for at launch and each time the app comes back (at most once a minute). */
 const CHECK_EVERY_MS = 60_000;
+/** « Redémarrer » reloads the app at once: still running this long after, it did not happen. */
+const STILL_HERE_MS = 15_000;
 
 /** What the server offers (built and zipped by scripts/app-bundle.mjs at each deployment). */
 interface LatestBundle {
@@ -32,6 +34,7 @@ interface LatestBundle {
  * so an update is seen arriving rather than guessed:
  * - upToDate: the server has nothing newer; downloading: a newer version is on its way;
  * - ready: downloaded, used at « Redémarrer » or the next time the app is left;
+ * - restarting: « Redémarrer » touched, the app reloads on them;
  * - unreachable: the server could not be asked; failed: the download or the switch failed
  *   (`error` says why).
  */
@@ -39,7 +42,7 @@ export interface LiveUpdate {
   apk: string | null; // the installed app's number (APK)
   running: string | null; // the version of the screens running now
   latest: string | null; // the server's
-  status: "idle" | "upToDate" | "downloading" | "ready" | "unreachable" | "failed";
+  status: "idle" | "upToDate" | "downloading" | "ready" | "restarting" | "unreachable" | "failed";
   error: string | null;
 }
 
@@ -75,7 +78,7 @@ let lastCheck = 0;
 let readyBundle: { id: string; version: string } | null = null;
 
 async function fetchNewScreens(): Promise<void> {
-  if (document.visibilityState !== "visible" || Date.now() - lastCheck < CHECK_EVERY_MS || state.status === "downloading") return;
+  if (document.visibilityState !== "visible" || Date.now() - lastCheck < CHECK_EVERY_MS || state.status === "downloading" || state.status === "restarting") return;
   lastCheck = Date.now();
   const running = await runningVersion();
   let latest: LatestBundle;
@@ -113,12 +116,18 @@ export function checkForNewScreens(): void {
   void fetchNewScreens();
 }
 
-/** « Redémarrer »: switches to the downloaded screens now (the app reloads on them). */
+/**
+ * « Redémarrer »: switches to the downloaded screens now (the app reloads on them). Meanwhile
+ * « restarting »: the neon cat says « Mise à jour… » over everything (UpdatingScreen).
+ */
 export async function restartOnNewScreens(): Promise<void> {
   if (!readyBundle) return;
+  setState({ status: "restarting", error: null });
   try {
     const { CapacitorUpdater } = await import("@capgo/capacitor-updater");
     await CapacitorUpdater.set({ id: readyBundle.id });
+    // It reloads at once. Still here long after: never stuck under the cat, the button comes back.
+    window.setTimeout(() => setState({ status: "ready" }), STILL_HERE_MS);
   } catch (e) {
     setState({ status: "failed", error: reason(e) });
   }

@@ -92,6 +92,7 @@ const UPDATE_STATUS = {
   upToDate: "à jour",
   downloading: "téléchargement de la nouvelle version…",
   ready: "nouvelle version prête",
+  restarting: "mise à jour…",
   unreachable: "serveur injoignable",
   failed: "échec",
 } as const;
