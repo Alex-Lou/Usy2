@@ -36,9 +36,7 @@ class JwtServiceTest {
         JwtService service = newService(60);
         String token = service.generate("alice", 3L).token();
 
-        String tampered = token.substring(0, token.length() - 2) + "xx";
-
-        assertThat(service.validateAndGetUsername(tampered)).isEmpty();
+        assertThat(service.validateAndGetUsername(tamper(token))).isEmpty();
     }
 
     @Test
@@ -86,8 +84,18 @@ class JwtServiceTest {
         String forged = fromBefore("another-secret-another-secret-another-1", now.minus(java.time.Duration.ofDays(2)),
                 now.minus(java.time.Duration.ofDays(1)), null);
         assertThat(service.verify(forged)).as("signed with another key: never").isEmpty();
-        String tampered = yesterday.substring(0, yesterday.length() - 2) + (yesterday.endsWith("A") ? "BB" : "AA");
-        assertThat(service.verify(tampered)).as("altered signature: never").isEmpty();
+        assertThat(service.verify(tamper(yesterday))).as("altered signature: never").isEmpty();
+    }
+
+    /**
+     * The token with its signature's first character changed: it carries 6 whole bits, so the
+     * signature always decodes differently. (Not the last ones: the last character has 2 unused
+     * bits, so changing the end could decode to the same bytes, about one run in a thousand.)
+     */
+    private static String tamper(String token) {
+        int sig = token.lastIndexOf('.') + 1;
+        char first = token.charAt(sig) == 'A' ? 'B' : 'A';
+        return token.substring(0, sig) + first + token.substring(sig + 1);
     }
 
     @Test
