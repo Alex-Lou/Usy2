@@ -181,7 +181,9 @@ public class AuthService {
      */
     @Transactional
     public void changePassword(String username, String currentPassword, String newPassword, ClientInfo client) {
-        if (throttle.refuses(username, client)) {
+        // Signed in: one of the account's trusted devices (only they get a token). An address ban
+        // (a robot sharing the address) does not stop it; a locked account does.
+        if (throttle.refuses(username, client, true)) {
             throw new TooSoonException(LoginThrottle.TOO_MANY);
         }
         User user = userRepository.findByUsername(username)

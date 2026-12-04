@@ -18,7 +18,7 @@ export function MessagesLogin() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [apk, setApk] = useState<string | null>(null); // MemoChat's newest APK, once GitHub answered
+  const [apk, setApk] = useState<string | null>(null); // MemoChat's newest APK, once our server (apps.DOMAIN) answered
   /** A device the account does not trust yet: the number to show while waiting for a yes. */
   const [pending, setPending] = useState<PendingLogin | null>(null);
   /** Too many tries from a device the account does not trust: the trap's questions. */

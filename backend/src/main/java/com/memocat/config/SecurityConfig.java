@@ -38,7 +38,8 @@ public class SecurityConfig {
             // GIF search previews come straight from GIPHY (a GIF picked is then kept on our side).
             "img-src 'self' blob: data: https://*.giphy.com",
             "media-src 'self' blob:",
-            "connect-src 'self'",
+            // Our apps' updates (apps.DOMAIN, deploy/Caddyfile): the sign-in page links to MemoChat's newest APK.
+            "connect-src 'self' https://apps.memocat.fr",
             "worker-src 'self'",
             // Shorts in "Actus" play in YouTube's privacy-enhanced player, and only there.
             "frame-src https://www.youtube-nocookie.com",
