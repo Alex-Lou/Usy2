@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { AppCredit } from "../../components/layout/AppCredit";
 import { ApiError } from "../../lib/api/client";
 import { checkForNewScreens, restartOnNewScreens, useLiveUpdate } from "../../lib/appUpdate";
 import { isCapacitorApp } from "../../lib/native";
@@ -71,6 +72,7 @@ export function InfoView({ partner, onBack, onSearch, onOpenPhotos, onOpenMessag
         <MediaGallery partnerName={name} picked={picked} onPick={setPicked} onOpenPhotos={onOpenPhotos} onOpenMessage={onOpenMessage} />
         {!picked && <NotifTest />}
         {!picked && isCapacitorApp() && <AppVersion />}
+        {!picked && <AppCredit app="MemoChat" withVersion={!isCapacitorApp()} />}
       </div>
     </>
   );

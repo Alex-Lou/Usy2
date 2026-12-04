@@ -1,3 +1,4 @@
+import { AppCredit } from "../../components/layout/AppCredit";
 import { useEffect, useRef, useState } from "react";
 import { AssetImage } from "../../components/AssetImage";
 import { Icon } from "../../components/ui/Icon";
@@ -260,6 +261,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
             </button>
           </div>
           {state.text && <p role="status" className="-mt-1 text-center text-xs text-text-muted">{state.text}</p>}
+          <AppCredit app="MemoChat" />
         </div>
       </div>
     </>

@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { AppCredit } from "../../components/layout/AppCredit";
 import { Icon } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useAuth } from "../auth/useAuth";
@@ -84,6 +85,7 @@ export function SettingsPage() {
         <Icon name="logout" size={18} />
         Se déconnecter
       </button>
+      <AppCredit app="MemoCat" />
     </div>
   );
 }
