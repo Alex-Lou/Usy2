@@ -332,6 +332,44 @@ public class PushNotifier {
         }
     }
 
+    /** The longest an entry alarm may ring: as long as its request waits (auth/Devices.WAIT). */
+    static final Duration ENTRY_TTL = Duration.ofMinutes(10);
+
+    /**
+     * Someone waits to come in (auth/Devices): the guardian's MemoChat rings like an alarm, over
+     * everything, until he decides or the request runs out (see EntryNotifier in the app). An older
+     * MemoChat ignores it (the notice already went, see onLiveNotice).
+     */
+    @Async(PushConfig.EXECUTOR)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onEntryAsked(com.memocat.auth.Devices.EntryAsked e) {
+        Duration left = Duration.between(java.time.Instant.now(), e.expiresAt());
+        if (left.isNegative() || left.isZero()) {
+            return;
+        }
+        Map<String, String> data = Map.of("type", "entry", "requestId", String.valueOf(e.requestId()),
+                "title", e.title(), "body", e.body(), "path", "/",
+                "until", String.valueOf(e.expiresAt().toEpochMilli()));
+        toGuardianApps(e.guardianId(), data, left.compareTo(ENTRY_TTL) > 0 ? ENTRY_TTL : left);
+    }
+
+    /** The request was decided: its alarm stops wherever it rings. */
+    @Async(PushConfig.EXECUTOR)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onEntryClosed(com.memocat.auth.Devices.EntryClosed e) {
+        toGuardianApps(e.guardianId(), Map.of("type", "entry-stop", "requestId", String.valueOf(e.requestId())), ENTRY_TTL);
+    }
+
+    private void toGuardianApps(long guardianId, Map<String, String> data, Duration ttl) {
+        users.findById(guardianId).ifPresent(guardian -> {
+            for (AppDevice app : appsOf(guardian)) {
+                if (app.hasNativeCalls() && fcm.sendData(app.getFcmToken(), data, ttl) == WebPushSender.Outcome.GONE) {
+                    appDevices.delete(app);
+                }
+            }
+        });
+    }
+
     /** ⚡ A live game waits for someone (invitation, pause, nudge): pushed even if urgent enough to wake. */
     @Async(PushConfig.EXECUTOR)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

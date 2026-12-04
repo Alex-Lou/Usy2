@@ -25,6 +25,14 @@ public class CallMessagingService extends MessagingService {
             CallNotifier.stop(this);
             return;
         }
+        if ("entry".equals(type)) {
+            EntryNotifier.alarm(this, data); // someone waits to come in: an alarm, over everything
+            return;
+        }
+        if ("entry-stop".equals(type)) {
+            EntryNotifier.stop(this, data.get("requestId"));
+            return;
+        }
         super.onMessageReceived(message);
     }
 }
