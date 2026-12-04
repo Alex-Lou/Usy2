@@ -47,6 +47,7 @@ public class AuthService {
     private final LiveSockets liveSockets;
     private final PushSubscriptionService pushSubscriptions;
     private final IpBans ipBans;
+    private final Honeytokens honeytokens;
     private final Devices devices;
     /** Checked against for unknown users, so both failures take the same time. */
     private final String dummyHash;
@@ -63,7 +64,8 @@ public class AuthService {
                        LiveSockets liveSockets,
                        PushSubscriptionService pushSubscriptions,
                        IpBans ipBans,
-                       Devices devices) {
+                       Devices devices,
+                       Honeytokens honeytokens) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -73,6 +75,7 @@ public class AuthService {
         this.pushSubscriptions = pushSubscriptions;
         this.ipBans = ipBans;
         this.devices = devices;
+        this.honeytokens = honeytokens;
         this.dummyHash = passwordEncoder.encode("memocat-no-such-user");
     }
 
@@ -87,14 +90,19 @@ public class AuthService {
      * trusted device must approve (see {@link Devices}).
      */
     public LoginOutcome login(String username, String rawPassword, String deviceSecret, String app, ClientInfo client) {
-        if (throttle.refuses(username, client)) {
-            User known = userRepository.findByUsername(username).orElse(null);
-            if (devices.trusts(known, deviceSecret)) {
+        if (honeytokens.isBait(rawPassword) || honeytokens.isBait(username)) {
+            // A fake credential, only ever shown to robots in a fake file: banned a year, told as a failure.
+            ipBans.honeytoken(client, "connexion");
+            throw new BadCredentialsException("Invalid username or password");
+        }
+        User user = userRepository.findByUsername(username).orElse(null);
+        boolean trustedDevice = devices.trusts(user, deviceSecret);
+        if (throttle.refuses(username, client, trustedDevice)) {
+            if (trustedDevice) {
                 throw new TooSoonException(LoginThrottle.TOO_MANY);
             }
             throw new ChallengeException(LoginThrottle.TOO_MANY);
         }
-        User user = userRepository.findByUsername(username).orElse(null);
         if (user == null) {
             passwordEncoder.matches(rawPassword, dummyHash);
             throttle.failed(LoginEvent.Kind.UNKNOWN_USER, username, null, client);

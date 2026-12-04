@@ -62,6 +62,10 @@ services:
       MEMOCAT_MAIL_DOMAIN: ${DOMAIN}
       # Clé gratuite abuse.ch : la liste URLhaus des liens à virus en a besoin (vide = liste sautée).
       MEMOCAT_ABUSECH_KEY: ${MEMOCAT_ABUSECH_KEY:-}
+      # Clé gratuite AbuseIPDB : les robots bannis y sont signalés (vide = rien n'est signalé).
+      MEMOCAT_ABUSEIPDB_KEY: ${MEMOCAT_ABUSEIPDB_KEY:-}
+      # Les bans des robots, pour le pare-feu du serveur (deploy/scripts/firewall-sync.sh).
+      MEMOCAT_GUARD_FIREWALL_FILE: /guard/bans.txt
       # Vides après une migration : les comptes existent déjà (avec leurs mots de passe).
       MEMOCAT_USER1_USERNAME: ${MEMOCAT_USER1_USERNAME:-}
       MEMOCAT_USER1_PASSWORD: ${MEMOCAT_USER1_PASSWORD:-}
@@ -69,6 +73,8 @@ services:
       MEMOCAT_USER2_USERNAME: ${MEMOCAT_USER2_USERNAME:-}
       MEMOCAT_USER2_PASSWORD: ${MEMOCAT_USER2_PASSWORD:-}
       MEMOCAT_USER2_DISPLAY_NAME: ${MEMOCAT_USER2_DISPLAY_NAME:-}
+    volumes:
+      - ./guard:/guard
     # Le Dockerfile règle Java sur 40 % de cette limite (~400 Mo de mémoire Java).
     mem_limit: 1g
 

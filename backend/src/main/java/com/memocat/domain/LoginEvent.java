@@ -22,7 +22,9 @@ public class LoginEvent {
         /** Trusted devices (auth/Devices): the right password from an unknown device, then the yes or no. */
         DEVICE_PENDING, DEVICE_APPROVED, DEVICE_REFUSED, DEVICE_REMOVED,
         /** A device already logged in when trusted devices came: trusted from then on. */
-        DEVICE_ADOPTED
+        DEVICE_ADOPTED,
+        /** A fake credential (auth/Honeytokens, shown in a fake .env) used: a robot, banned a year. */
+        HONEYTOKEN
     }
 
     @Id

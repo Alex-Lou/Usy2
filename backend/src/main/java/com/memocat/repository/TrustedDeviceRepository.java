@@ -14,6 +14,9 @@ public interface TrustedDeviceRepository extends JpaRepository<TrustedDevice, Lo
 
     Optional<TrustedDevice> findBySecretHashAndUserId(String secretHash, Long userId);
 
+    /** One of our trusted devices, whoever's (Thorns: ours always pass, even from a banned address). */
+    boolean existsBySecretHash(String secretHash);
+
     List<TrustedDevice> findByUserIdOrderByLastSeenAtDesc(Long userId);
 
     /** Removes this device if it is one of this account's: 1, else 0. Its notifications go with it (on delete cascade). */

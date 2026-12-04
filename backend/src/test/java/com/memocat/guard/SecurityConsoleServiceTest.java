@@ -38,6 +38,7 @@ class SecurityConsoleServiceTest {
     private final IpBanRepository bans = mock(IpBanRepository.class);
     private final LoginThrottle throttle = mock(LoginThrottle.class);
     private final UserRepository users = mock(UserRepository.class);
+    private final com.memocat.auth.ThornStats thorns = mock(com.memocat.auth.ThornStats.class);
     private final List<LoginEvent> journal = new ArrayList<>();
     private SecurityConsoleService console;
     private User ilya;
@@ -74,15 +75,18 @@ class SecurityConsoleServiceTest {
         Clock clock = Clock.fixed(now, ZoneOffset.UTC);
         console = new SecurityConsoleService(events, bans, mock(IpBans.class), throttle, users,
                 mock(com.memocat.auth.BadAddresses.class), mock(com.memocat.repository.TrustedDeviceRepository.class),
-                mock(com.memocat.repository.DeviceRequestRepository.class), clock);
+                mock(com.memocat.repository.DeviceRequestRepository.class), thorns, clock);
     }
 
     @Test
     void whereTheyStoppedPerDoorOverAPeriod() {
         when(events.countKindsSince(now.minus(java.time.Duration.ofHours(1)))).thenReturn(List.of(
                 new Object[] {Kind.TRAP, 3L}, new Object[] {Kind.IP_BANNED, 1L}, new Object[] {Kind.LOCKED, 2L},
-                new Object[] {Kind.UNKNOWN_USER, 4L}, new Object[] {Kind.LOGIN_FAILED, 1L}, new Object[] {Kind.LOGIN_OK, 2L}));
+                new Object[] {Kind.UNKNOWN_USER, 4L}, new Object[] {Kind.LOGIN_FAILED, 1L}, new Object[] {Kind.LOGIN_OK, 2L},
+                new Object[] {Kind.HONEYTOKEN, 1L}));
         when(bans.attemptsSince(now.minus(java.time.Duration.ofHours(1)))).thenReturn(12L);
+        when(thorns.since(any())).thenReturn(new com.memocat.auth.ThornStats.Totals(0, 0));
+        when(thorns.since(now.minus(java.time.Duration.ofHours(1)))).thenReturn(new com.memocat.auth.ThornStats.Totals(40, 900));
 
         ConsoleDtos.Stops s = console.stops("1h");
 
@@ -90,6 +94,7 @@ class SecurityConsoleServiceTest {
         assertThat(s.since()).isEqualTo(now.minus(java.time.Duration.ofHours(1)));
         assertThat(List.of(s.trap(), s.sentinel(), s.quicksand(), s.lock(), s.password(), s.inside()))
                 .containsExactly(3L, 1L, 12L, 2L, 5L, 2L);
+        assertThat(List.of(s.maze(), s.drip(), s.honeytoken())).as("what the thorns cost them").containsExactly(40L, 900L, 1L);
         assertThat(console.stops(null).period()).isEqualTo("24h");
         assertThat(console.stops("7d").since()).isEqualTo(now.minus(java.time.Duration.ofDays(7)));
         assertThatThrownBy(() -> console.stops("1y")).isInstanceOf(com.memocat.web.ContentValidationException.class);
@@ -117,6 +122,9 @@ class SecurityConsoleServiceTest {
         assertThat(trap.detail()).isEqualTo("/wp-login.php");
         assertThat(console.toDto(event(3, now, Kind.IP_BANNED, null, "piège /wp-login.php")).door()).isEqualTo("trap");
         assertThat(console.toDto(event(4, now, Kind.IP_BANNED, null, "10 échecs en 1 h")).door()).isEqualTo("sentinel");
+        assertThat(console.toDto(event(4, now, Kind.IP_BANNED, null, "faux identifiant (connexion)")).door()).isEqualTo("trap");
+        assertThat(console.toDto(event(4, now, Kind.HONEYTOKEN, null, "connexion")).door()).isEqualTo("trap");
+        assertThat(console.toDto(event(4, now, Kind.HONEYTOKEN, null, "connexion")).result()).isEqualTo("blocked");
 
         assertThat(console.toDto(event(5, now, Kind.LOCKED, "sam", null)).severity()).as("one of ours").isEqualTo("critical");
         assertThat(console.toDto(event(6, now, Kind.LOCKED, "admin", null)).severity()).as("a robot's guess").isEqualTo("warning");

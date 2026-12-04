@@ -54,8 +54,8 @@ class SecurityMailsTest {
                 event("TRAP", "blocked", null, null, "198.51.100.66", "/wp-login.php", now.minusSeconds(400)),
                 event("IP_BANNED", "blocked", null, null, "198.51.100.66", "piège /wp-login.php", now.minusSeconds(400)));
         List<BanDto> bans = List.of(new BanDto("198.51.100.66", now.minusSeconds(400), now.plus(Duration.ofDays(7)),
-                "piège /wp-login.php", 1, 4, 1, true), new BanDto("192.0.2.1", now.minusSeconds(9_000_000),
-                now.minusSeconds(8_000_000), "10 échecs en 1 h", 10, 0, 1, false));
+                "piège /wp-login.php", 1, 4, 1, true, null), new BanDto("192.0.2.1", now.minusSeconds(9_000_000),
+                now.minusSeconds(8_000_000), "10 échecs en 1 h", 10, 0, 1, false, null));
 
         SecurityReport.Mail mail = SecurityReport.daily(overview("watch", "3 essais repoussés en 24 h · 1 adresse bannie"),
                 day, bans, CANARY, now);

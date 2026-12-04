@@ -45,7 +45,7 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
 ```json
 {
   "id": 1234, "at": "…Z",
-  "kind": "LOGIN_OK | LOGIN_FAILED | UNKNOWN_USER | LOCKED | PASSWORD_CHANGED | PASSWORD_CHANGE_FAILED | LOGOUT_ALL | IP_BANNED | TRAP | DEVICE_PENDING | DEVICE_APPROVED | DEVICE_REFUSED | DEVICE_REMOVED | DEVICE_ADOPTED",
+  "kind": "LOGIN_OK | LOGIN_FAILED | UNKNOWN_USER | LOCKED | PASSWORD_CHANGED | PASSWORD_CHANGE_FAILED | LOGOUT_ALL | IP_BANNED | TRAP | DEVICE_PENDING | DEVICE_APPROVED | DEVICE_REFUSED | DEVICE_REMOVED | DEVICE_ADOPTED | HONEYTOKEN",
   "severity": "info | warning | critical",
   "result": "success | refused | blocked",
   "door": "password | lock | sentinel | trap | token | device",
@@ -58,6 +58,7 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
 - `username` : le nom tapé, en minuscules, même s'il n'existe pas. `account` : le prénom si c'est un de nos comptes.
 - `critical` : un mot de passe changé, « tout déconnecter », un de nos comptes verrouillé, ou un appareil (demande avec le bon mot de passe, validé, refusé, retiré).
 - Appareils (`door: "device"`) : `DEVICE_PENDING` un appareil inconnu a donné le bon mot de passe (`detail` = son nom) ; `DEVICE_APPROVED` validé (`detail` = « nom, validé par Ilya ») ; `DEVICE_REFUSED` refusé (`detail` = « mauvais nombre touché par … » ou « « ce n'est pas moi » (…) », l'adresse est alors bannie 7 jours) ; `DEVICE_REMOVED` retiré de « Mes appareils » ; `DEVICE_ADOPTED` un appareil déjà connecté avant les appareils de confiance, devenu de confiance (info).
+- `HONEYTOKEN` (`door: "trap"`, `result: "blocked"`) : un **faux identifiant** a été utilisé. Les fausses portes `/.env`, `/config.php`, `/.aws/credentials` montrent aux robots de faux fichiers avec de faux mots de passe et de fausses clés AWS, que personne d'autre ne voit jamais : qui s'en sert les a lus dans un piège. `detail` = où : « connexion » ou « en-tête Authorization ». Il est suivi d'un `IP_BANNED` « faux identifiant (…) » : **banni 1 an** d'emblée.
 - `TRAP` porte aussi, dans `detail`, les réponses tapées dans les fausses questions : « « 42 » à « Combien de marches… » ». **Ce texte vient d'un inconnu : l'afficher comme du texte, jamais comme du HTML.**
 - La liste des `kind` pourra s'allonger : afficher un `kind` inconnu de façon neutre (`severity` et `result` suffisent).
 
@@ -68,10 +69,12 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
 
 ```json
 { "ip": "198.51.100.66", "bannedAt": "…Z", "until": "…Z", "reason": "piège /wp-login.php",
-  "failures": 1, "attempts": 3, "strikes": 1, "active": true }
+  "failures": 1, "attempts": 3, "strikes": 1, "active": true, "reportedAt": "…Z | null" }
 ```
 
-`attempts` : les essais refusés depuis le bannissement. `strikes` : combien de fois cette adresse a été bannie (1 jour, puis 7, puis 30 ; un piège, 7 jours au moins).
+`attempts` : les essais refusés depuis le bannissement (y compris les pages du labyrinthe parcourues). `strikes` : combien de fois cette adresse a été bannie (7 jours, puis 30, puis 1 an ; un faux identifiant, 1 an d'emblée). `reportedAt` : quand elle a été signalée à AbuseIPDB (pièges, faux identifiants, comptes-leurres, échecs en série ; une fois par jour au plus), `null` si jamais.
+
+Nos appareils passent toujours, même depuis une adresse bannie (une adresse de téléphone partagée avec un robot) : avec leur jeton de connexion, ou à la connexion avec leur clé d'appareil de confiance.
 
 ## 4. Rapport par mail
 
@@ -97,10 +100,13 @@ Seul le compte n°1 reçoit quelque chose. Après un message, relire `/overview`
 `GET /api/security/stops?period=1h|24h|7d` (`24h` par défaut ; `400` sinon) :
 
 ```json
-{ "period": "24h", "since": "…Z", "trap": 9, "sentinel": 2, "quicksand": 14, "lock": 2, "password": 6, "inside": 5 }
+{ "period": "24h", "since": "…Z", "trap": 9, "sentinel": 2, "quicksand": 14, "lock": 2, "password": 6, "inside": 5,
+  "maze": 120, "drip": 3400, "honeytoken": 1 }
 ```
 
 `trap` : pièges ouverts. `sentinel` : adresses bannies. `quicksand` : essais refusés aux adresses bannies pendant la période (comptés depuis chaque bannissement). `lock` : essais sur un nom verrouillé. `password` : mauvais mots de passe ou noms inexistants. `inside` : connexions réussies.
+
+Ce que les pièges leur ont coûté : `maze` : fausses pages (et faux fichiers) servies dans le **labyrinthe sans fin** (chaque fausse porte mène à une page dont tous les liens sont d'autres fausses portes) ; `drip` : secondes passées à attendre dans les **sables mouvants** (la réponse arrive goutte à goutte, jusqu'à 3 min, 48 robots à la fois au plus) ; ces deux-là sont comptés en mémoire, remis à zéro au redémarrage du serveur. `honeytoken` : faux identifiants utilisés.
 
 ## 7. Le labyrinthe (vue d'en haut)
 
@@ -113,6 +119,7 @@ Chaque événement est un point qui part d'Internet et s'arrête ici :
 | Événement | Où le point s'arrête | Marque |
 |---|---|---|
 | `TRAP` | dans un cul-de-sac des pièges (`detail` = le chemin ouvert) | ✖ |
+| `HONEYTOKEN` | dans un cul-de-sac des pièges (il a mordu à l'appât) | 🪤 |
 | `IP_BANNED` | à la sentinelle, puis il tombe dans les sables mouvants | ⌛ |
 | message temps réel `stuck` | dans les sables mouvants | ⌛ |
 | `LOCKED` | contre la porte du verrou | 🔒 |
@@ -128,9 +135,10 @@ Couleur du point : **vert** si `account` n'est pas `null` (un de nous deux) ; si
 
 Le journal en mots simples, un modèle par `kind` (heure locale, `HH:mm`) :
 
-- `TRAP` : « 🤖 Un robot a ouvert la fausse porte **/wp-login.php** → piégé, banni 7 jours »
+- `TRAP` : « 🤖 Un robot a ouvert la fausse porte **/wp-login.php** → piégé, banni 7 jours, perdu dans le labyrinthe »
+- `HONEYTOKEN` : « 🪤 Un robot a utilisé un **faux identifiant** ({detail}) → banni 1 an »
 - `IP_BANNED` : « 🛰️ Adresse 198.51.100.66 **bannie** : 10 échecs en 1 h → envoyée dans les sables mouvants » (la raison est dans `detail`)
-- `stuck` : « 🛰️ Adresse 198.51.100.66 déjà bannie → **coincée 20 s** dans les sables mouvants »
+- `stuck` : « 🛰️ Adresse 198.51.100.66 déjà bannie → **coincée** dans les sables mouvants (jusqu'à 3 min) »
 - `UNKNOWN_USER` : « 🕵️ Quelqu'un a tenté le nom « admin » → **refusé** au mot de passe »
 - `LOGIN_FAILED` : « 🔑 Mauvais mot de passe pour **{account}** → refusé »
 - `LOCKED` : « 🔒 Compte « {username} » **verrouillé** : trop d'essais »

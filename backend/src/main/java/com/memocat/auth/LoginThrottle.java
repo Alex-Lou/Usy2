@@ -25,7 +25,7 @@ import java.util.Set;
  * exist) locks after 5 failures since its last success: 15 minutes, after 10: an hour, after 15
  * and more: a day; tries while it is locked are refused without a password check;</li>
  * <li>an address with 10 failures within an hour, all accounts together, is banned (see IpBans:
- * a day, longer for a repeat offender): every try refused, only counted.</li>
+ * a week, then a month, then a year for a repeat offender): every try refused, only counted.</li>
  * </ul>
  * Each method writes in its own transaction: a failure is kept even though the request then fails.
  */
@@ -75,8 +75,18 @@ public class LoginThrottle {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean refuses(String username, ClientInfo client) {
+        return refuses(username, client, false);
+    }
+
+    /**
+     * As above; {@code trustedDevice}: the try comes from one of the account's trusted devices, so
+     * its address being banned (a robot sharing a phone network's address) does not stop it. A
+     * locked account still does.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean refuses(String username, ClientInfo client, boolean trustedDevice) {
         Instant now = clock.instant();
-        if (bans.isBanned(client.ip())) {
+        if (!trustedDevice && bans.isBanned(client.ip())) {
             bans.refusedOnce(client.ip());
             return true;
         }

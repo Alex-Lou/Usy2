@@ -21,6 +21,9 @@ public interface IpBanRepository extends JpaRepository<IpBan, String> {
 
     long countByUntilAfter(Instant now);
 
+    /** The bans in force at {@code now}. */
+    List<IpBan> findAllByUntilAfter(Instant now);
+
     /** Tries refused from the addresses banned at some point since then (counted since each ban). */
     @Query("select coalesce(sum(b.attempts), 0) from IpBan b where b.until > :since")
     long attemptsSince(@Param("since") Instant since);

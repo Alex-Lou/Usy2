@@ -109,7 +109,8 @@ public class SecurityConfig {
         // Patterns (not exact origins) so a wildcard stays valid alongside allowCredentials.
         config.setAllowedOriginPatterns(corsProperties.getAllowedOrigins());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        // X-Memocat-Device: a trusted device's key, sent when logging in (see auth/Thorns).
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Memocat-Device"));
         config.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

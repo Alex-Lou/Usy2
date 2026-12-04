@@ -212,6 +212,19 @@ cd /opt/memocat && sudo ./deploy/scripts/approve-device.sh 12
 
 La clé reste sur le serveur, l'app ne la voit jamais. Un GIF choisi est gardé chez vous comme une photo. Sans clé, seuls les GIFs du téléphone (galerie, clavier) fonctionnent.
 
+**Le pare-feu contre les robots** (optionnel, une fois) : les robots que l'app bannit pour de bon (pièges, faux identifiants, comptes-leurres, listes noires mondiales ; 30 jours au plus) sont aussi arrêtés par le pare-feu du serveur, avant même d'atteindre Caddy. L'app écrit leur liste dans `deploy/guard/bans.txt` ; ce script la recopie chaque minute (règle dans la chaîne `DOCKER-USER`, ports 80/443 seulement : SSH n'est jamais touché) :
+
+```bash
+cd /opt/memocat && sudo ./deploy/scripts/firewall-sync.sh installer
+```
+
+Pour tout enlever : `sudo ./deploy/scripts/firewall-sync.sh retirer`. Les mauvais mots de passe et les appareils refusés n'y vont jamais (ce pourrait être l'un de vous) : l'app seule s'en occupe, et nos appareils de confiance passent toujours.
+
+**Signaler les robots à AbuseIPDB** (optionnel) : les robots bannis pour un piège, un faux identifiant ou des essais en série y sont signalés (une fois par jour au plus), pour que les autres serveurs les connaissent. Seuls l'adresse du robot et le type d'attaque partent, jamais un nom ni notre domaine.
+1. Crée un compte gratuit sur [abuseipdb.com](https://www.abuseipdb.com), puis *Account → API → Create Key*.
+2. Sur le serveur, ajoute la clé dans `deploy/.env` : `MEMOCAT_ABUSEIPDB_KEY=la-clé` (`nano deploy/.env`).
+3. Relance l'app : `docker compose -f deploy/docker-compose.yml up -d app`.
+
 **Le système** se met à jour seul pour la sécurité. Si `status.sh` tourne depuis des mois, un redémarrage de temps en temps ne fait pas de mal : `reboot`. Tout repart tout seul.
 
 **Commandes utiles :**

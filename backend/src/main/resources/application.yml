@@ -72,6 +72,12 @@ memocat:
     # Free abuse.ch key (auth.abuse.ch): the URLhaus list of malware links (link/BadLinks) needs it
     # since October 2026; empty: that list is skipped. Never logged.
     abusech-key: ${MEMOCAT_ABUSECH_KEY:}
+    # Free AbuseIPDB key (abuseipdb.com): robots banned for a trap, a fake credential or brute force
+    # are reported there, once a day at most (guard/AbuseReports). Empty: nothing reported. Never logged.
+    abuseipdb-key: ${MEMOCAT_ABUSEIPDB_KEY:}
+    # Where the robots' bans are written for the server's firewall (guard/FirewallExport,
+    # deploy/scripts/firewall-sync.sh). Empty: no file.
+    firewall-file: ${MEMOCAT_GUARD_FIREWALL_FILE:}
   push:
     # VAPID "subject": how browser push services can contact the operator
     # (https URL or mailto:). Render's public URL by default.
