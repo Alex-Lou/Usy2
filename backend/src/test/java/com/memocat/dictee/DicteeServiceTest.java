@@ -121,6 +121,8 @@ class DicteeServiceTest {
 
     @Test
     void theServicesRefusalsAndSilenceKeepTheirMeaning() {
+        fake.answer = new Transcriber.Transcribed(400, null);
+        assertThat(statusOf(() -> service.dictate("ilya", "audio/ogg", "xx", sound()))).isEqualTo(HttpStatus.BAD_REQUEST);
         fake.answer = new Transcriber.Transcribed(413, null);
         assertThat(statusOf(() -> service.dictate("ilya", "audio/ogg", "fr", sound()))).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
         fake.answer = new Transcriber.Transcribed(415, null);

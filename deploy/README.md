@@ -285,12 +285,16 @@ Ensuite, chaque APK publiée par *Apps Android* y est déposée (`.github/script
 
 ## La dictée du clavier WuOS
 
-Le service `dictee` (dossier `deploy/dictee`) transcrit la voix en texte sur le serveur même : faster-whisper, modèle « small », sur le processeur. Rien ne part chez Google ni ailleurs.
+Le service `dictee` (dossier `deploy/dictee`) transcrit la voix en texte sur le serveur même : Whisper d'OpenAI, modèle « small », sur le processeur. Rien ne part chez Google ni ailleurs, et rien ne vient de Hugging Face.
+- **Provenance** : le modèle vient d'OpenAI et n'est gardé que si son empreinte SHA-256 est la bonne. Les bibliothèques sont figées avec leurs empreintes (`requirements.txt`, `whisper.txt`), déjà compilées, sans dépendance cachée. Pour les mettre à jour : la commande en tête de `requirements.txt`, puis une PR (l'analyse des failles relit la liste).
 - **Accès** : aucun port ouvert. Seule l'app le joint, par `POST /api/dictee`, avec le jeton du compte (doc : `docs/dictee.md`).
-- **Ressources** : un seul processeur sur deux, 1,2 Go au plus. Une dictée à la fois, trois au plus en file d'attente, sinon « occupé ».
-- **Mémoire** : le modèle (~820 Mo en marche) est chargé à la première dictée, puis libéré après 15 minutes sans dictée.
-- **Ce qui est écrit au journal** : seulement la taille du son et le temps de calcul, jamais le son ni le texte (`docker compose -f deploy/docker-compose.yml logs dictee`).
-- **Premier déploiement** : il télécharge le modèle (~480 Mo, une fois).
+- **Enfermé** :
+  - réseau privé `dictee`, sans Internet, sans la base ; seule l'app y est ;
+  - fichiers en lecture seule, aucun privilège Linux, pas root, 64 processus au plus.
+- **Ressources** : les deux processeurs, mais en priorité basse (l'app et les appels passent avant), 2 Go au plus. Une dictée à la fois, trois au plus en file d'attente, sinon « occupé ».
+- **Mémoire** : le travail (lecture du son et modèle, ~1,2 Go) se fait dans un processus à part, lancé à la première dictée. S'il tombe ou calcule plus de 90 s, il est arrêté et relancé à la dictée suivante ; après 15 minutes sans dictée, il s'arrête (~30 Mo au repos).
+- **Ce qui est écrit au journal** : seulement la durée du son et le temps de calcul, jamais le son ni le texte (`docker compose -f deploy/docker-compose.yml logs dictee`).
+- **Premier déploiement** : il télécharge les bibliothèques et le modèle (~2 Go en tout, une fois).
 
 Pour couper la dictée : `MEMOCAT_DICTEE_URL=` (vide) dans `docker-compose.yml`, puis `./deploy/scripts/deploy.sh`.
 

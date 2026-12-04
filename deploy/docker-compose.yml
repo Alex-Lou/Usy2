@@ -77,6 +77,8 @@ services:
       MEMOCAT_USER2_DISPLAY_NAME: ${MEMOCAT_USER2_DISPLAY_NAME:-}
     volumes:
       - ./guard:/guard
+    # Le réseau commun, plus celui de la dictée (privé : elle seule et l'app y sont).
+    networks: [default, dictee]
     # Le Dockerfile règle Java sur 40 % de cette limite (~400 Mo de mémoire Java).
     mem_limit: 1g
 
@@ -131,20 +133,32 @@ services:
       - --log-file=stdout
     mem_limit: 128m
 
-  # La dictée du clavier WuOS : le son devient texte ici (faster-whisper, modèle « small »), jamais
-  # chez Google. Aucun port ouvert : seule l'app le joint (http://dictee:8000), après avoir vérifié qui
-  # demande. Un seul processeur sur les deux, pour que MemoCat ne souffre pas ; le modèle (~820 Mo en
-  # marche) est chargé à la première dictée et libéré après 15 minutes sans dictée.
+  # La dictée du clavier WuOS : le son devient texte ici (Whisper d'OpenAI, modèle « small »), jamais
+  # chez Google, rien de Hugging Face. Seule l'app le joint (http://dictee:8000), après avoir vérifié
+  # qui demande. Enfermé : réseau privé sans Internet ni base, fichiers en lecture seule, aucun
+  # privilège, pas root. Les deux processeurs, mais après l'app et les appels (priorité basse) ;
+  # le modèle (~1,5 Go en marche) est chargé à la première dictée et libéré après 15 minutes sans
+  # dictée (~30 Mo au repos).
   dictee:
     build:
       context: ./dictee
     image: memocat-dictee:latest
     restart: unless-stopped
+    init: true
     environment:
-      DICTEE_THREADS: "1"
+      DICTEE_THREADS: "2"
       DICTEE_IDLE_SECONDS: "900"
-    cpus: 1.0
-    mem_limit: 1200m
+    networks: [dictee]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    cpus: 2.0
+    cpu_shares: 256
+    mem_limit: 2g
+    memswap_limit: 2g
 
   # Sauvegarde de la base chaque nuit dans deploy/backups/ (voir scripts/backup-loop.sh).
   backup:
@@ -170,3 +184,8 @@ volumes:
   db:
   caddy_data:
   caddy_config:
+
+networks:
+  # Celui de la dictée : sans sortie vers Internet (internal), et seule l'app y entre.
+  dictee:
+    internal: true

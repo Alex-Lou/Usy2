@@ -15,8 +15,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
- * The dictee service of this server (deploy/dictee: faster-whisper, reached on the compose network
- * only, at MEMOCAT_DICTEE_URL). It trusts what it gets: who may, the size and the pace are checked
+ * The dictee service of this server (deploy/dictee: OpenAI's Whisper, reached on its private compose
+ * network only, at MEMOCAT_DICTEE_URL). It trusts what it gets: who may, the size and the pace are checked
  * before (DicteeService).
  */
 @Component

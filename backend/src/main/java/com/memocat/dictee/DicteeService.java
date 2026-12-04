@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
 
 /**
  * The WuOS keyboard's dictation: the sound of a logged-in account, turned into text on this server
- * (deploy/dictee, faster-whisper « small »), never by an outside service. Checked here: what it is
+ * (deploy/dictee, OpenAI's Whisper « small »), never by an outside service. Checked here: what it is
  * (Ogg/Opus or MP4/AAC, {@value #MAX_BYTES} bytes at most; the minute is checked by the service), the
  * pace ({@value #PER_MINUTE} a minute per account), and one at a time: the server has two shared
  * processors and MemoCat must not suffer, so a few wait their turn and more are told « occupé ».
@@ -111,6 +111,7 @@ public class DicteeService {
                         log.info("Dictée : {} Ko en {} ms", bytes.length / 1024, ms);
                         yield done.texte();
                     }
+                    case 400 -> throw new Refused(HttpStatus.BAD_REQUEST, "Langue inconnue.");
                     case 413 -> throw new Refused(HttpStatus.PAYLOAD_TOO_LARGE, "Trop long : une minute au plus.");
                     case 415 -> throw new Refused(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Son illisible.");
                     default -> {
