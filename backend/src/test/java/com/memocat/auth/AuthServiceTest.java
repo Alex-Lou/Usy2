@@ -88,7 +88,7 @@ class AuthServiceTest {
 
     @Test
     void loginSucceedsWithValidCredentialsAndIsWrittenDown() {
-        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
         when(devices.recognise(user, DEVICE)).thenReturn(trusted);
         when(jwtService.generate("alice", 7L))
@@ -103,8 +103,119 @@ class AuthServiceTest {
     }
 
     @Test
+    void theNameIsFoundWhateverItsCapitalsAndSpaces() {
+        when(userRepository.findByUsernameIgnoreCase("Alice")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
+        when(devices.recognise(user, DEVICE)).thenReturn(trusted);
+        when(jwtService.generate("alice", 7L)).thenReturn(new JwtService.IssuedToken("t", Instant.now()));
+
+        assertThat(authService.login("  Alice ", RIGHT, DEVICE, null, CLIENT).login()).isNotNull();
+    }
+
+    private Devices.Asked asked(String reason) {
+        return new Devices.Asked(DEVICE, null, Instant.now().plusSeconds(600), "Ilya", reason);
+    }
+
+    @Test
+    void stoppedAtTheDoorWithHerRightPasswordIlyaIsAsked() {
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(devices.trusts(user, DEVICE)).thenReturn(true);
+        when(devices.helpable(user)).thenReturn(true);
+        when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
+        when(devices.ask(user, CLIENT, "MemoChat", DEVICE, "adresse bannie")).thenReturn(asked("adresse bannie"));
+
+        AuthService.LoginOutcome outcome = authService.login("alice", RIGHT, DEVICE, "MemoChat", CLIENT, "adresse bannie");
+
+        assertThat(outcome.pending().reason()).isEqualTo("adresse bannie");
+        assertThat(outcome.pending().code()).as("her own device: nothing to show").isNull();
+        verify(throttle, never()).refuses(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
+    void stoppedAtTheDoorWithAWrongPasswordIsRefusedAndCounted() {
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(devices.helpable(user)).thenReturn(true);
+        when(throttle.failuresInARow("alice")).thenReturn(1L);
+
+        assertThatThrownBy(() -> authService.login("alice", WRONG, null, null, CLIENT, "adresse bannie"))
+                .isInstanceOf(com.memocat.web.ForbiddenException.class);
+        verify(throttle).failed(Kind.LOGIN_FAILED, "alice", user, CLIENT);
+        verify(devices, never()).ask(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void stoppedAtTheDoorTheLockStillHoldsForADeviceNotHers() {
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(devices.helpable(user)).thenReturn(true);
+        when(throttle.isLocked("alice")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.login("alice", RIGHT, null, null, CLIENT, "adresse bannie"))
+                .isInstanceOf(com.memocat.web.ForbiddenException.class);
+        verify(passwordEncoder, never()).matches(any(), any());
+    }
+
+    @Test
+    void stoppedAtTheDoorIlyasOwnAccountIsOnlyRefused() {
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(devices.helpable(user)).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.login("alice", RIGHT, DEVICE, null, CLIENT, "adresse bannie"))
+                .isInstanceOf(com.memocat.web.ForbiddenException.class);
+        verify(passwordEncoder, never()).matches(any(), any());
+    }
+
+    @Test
+    void herAccountLockedTheRightPasswordOnHerDeviceAsksIlya() {
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(devices.trusts(user, DEVICE)).thenReturn(true);
+        when(devices.helpable(user)).thenReturn(true);
+        when(throttle.refuses("alice", CLIENT, true)).thenReturn(true);
+        when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
+        when(devices.ask(user, CLIENT, null, DEVICE, Devices.LOCKED)).thenReturn(asked(Devices.LOCKED));
+
+        assertThat(authService.login("alice", RIGHT, DEVICE, null, CLIENT).pending().reason()).isEqualTo("compte verrouillé");
+    }
+
+    @Test
+    void herPasswordRefusedTwiceOnHerDeviceAsksIlya() {
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(devices.trusts(user, DEVICE)).thenReturn(true);
+        when(devices.helpable(user)).thenReturn(true);
+        when(throttle.failuresInARow("alice")).thenReturn(2L);
+        when(devices.ask(user, CLIENT, null, DEVICE, "mot de passe refusé 2 fois")).thenReturn(asked("mot de passe refusé 2 fois"));
+
+        assertThat(authService.login("alice", WRONG, DEVICE, null, CLIENT).pending().reason())
+                .isEqualTo("mot de passe refusé 2 fois");
+        verify(throttle).failed(Kind.LOGIN_FAILED, "alice", user, CLIENT);
+    }
+
+    @Test
+    void herPasswordRefusedOnceIsOnlyAFailure() {
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(devices.helpable(user)).thenReturn(true);
+        when(throttle.failuresInARow("alice")).thenReturn(1L);
+
+        assertThatThrownBy(() -> authService.login("alice", WRONG, DEVICE, null, CLIENT))
+                .isInstanceOf(BadCredentialsException.class);
+        verify(devices, never()).ask(any(), any(), any(), any(), any());
+        verify(devices, never()).tellFailed(any(), any(), any(), org.mockito.ArgumentMatchers.anyLong());
+    }
+
+    @Test
+    void refusedTwiceFromADeviceNotHersIlyaIsOnlyTold() {
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(devices.helpable(user)).thenReturn(true);
+        when(throttle.failuresInARow("alice")).thenReturn(2L);
+
+        assertThatThrownBy(() -> authService.login("alice", WRONG, null, "MemoCat", CLIENT))
+                .isInstanceOf(BadCredentialsException.class);
+        verify(devices).tellFailed(user, CLIENT, "MemoCat", 2L);
+        verify(devices, never()).ask(any(), any(), any(), any(), any());
+    }
+
+    @Test
     void anOldHashIsStoredAgainPepperedOnceItHasOpened() {
-        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
         when(passwordEncoder.upgradeEncoding(STORED)).thenReturn(true);
         when(passwordEncoder.encode(RIGHT)).thenReturn("new-hash");
@@ -119,7 +230,7 @@ class AuthServiceTest {
 
     @Test
     void loginFailsForUnknownUserAndIsWrittenDown() {
-        when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
+        when(userRepository.findByUsernameIgnoreCase("ghost")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> authService.login("ghost", WRONG, DEVICE, null, CLIENT))
                 .isInstanceOf(BadCredentialsException.class);
@@ -139,7 +250,7 @@ class AuthServiceTest {
 
     @Test
     void loginFailsForWrongPasswordAndIsWrittenDown() {
-        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(WRONG, STORED)).thenReturn(false);
 
         assertThatThrownBy(() -> authService.login("alice", WRONG, DEVICE, null, CLIENT))
@@ -150,7 +261,7 @@ class AuthServiceTest {
 
     @Test
     void aDecoyNameBansTheAddressAWeekWithTheSameAnswer() {
-        when(userRepository.findByUsername(any())).thenReturn(Optional.empty());
+        when(userRepository.findByUsernameIgnoreCase(any())).thenReturn(Optional.empty());
 
         String decoy = catchMessage(() -> authService.login("Admin", WRONG, DEVICE, null, CLIENT));
         String other = catchMessage(() -> authService.login("ghost", WRONG, DEVICE, null, CLIENT));
@@ -163,8 +274,8 @@ class AuthServiceTest {
     @Test
     void loginErrorDoesNotRevealWhetherUserExists() {
         // Unknown user and wrong password must produce the same message.
-        when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
-        lenient().when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(userRepository.findByUsernameIgnoreCase("ghost")).thenReturn(Optional.empty());
+        lenient().when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
         lenient().when(passwordEncoder.matches(WRONG, STORED)).thenReturn(false);
 
         String unknownMsg = catchMessage(() -> authService.login("ghost", WRONG, DEVICE, null, CLIENT));
@@ -176,7 +287,7 @@ class AuthServiceTest {
     @Test
     void aRefusedTryNeverReachesThePassword() {
         when(throttle.refuses("alice", CLIENT, true)).thenReturn(true);
-        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
         when(devices.trusts(user, DEVICE)).thenReturn(true);
 
         assertThatThrownBy(() -> authService.login("alice", RIGHT, DEVICE, null, CLIENT))
@@ -189,7 +300,7 @@ class AuthServiceTest {
     @Test
     void onADeviceItDoesNotTrustTheRefusalComesWithTheTrapSameMessage() {
         when(throttle.refuses("alice", CLIENT, false)).thenReturn(true);
-        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
         when(devices.trusts(user, null)).thenReturn(false);
 
         assertThatThrownBy(() -> authService.login("alice", RIGHT, null, null, CLIENT))
@@ -200,11 +311,11 @@ class AuthServiceTest {
 
     @Test
     void theRightPasswordOnAnUnknownDeviceOnlyStartsARequest() {
-        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
         when(devices.recognise(user, null)).thenReturn(null);
         Instant until = Instant.now().plusSeconds(600);
-        when(devices.ask(user, CLIENT, "MemoChat", null)).thenReturn(new Devices.Asked("s".repeat(43), 47, until, "Ilya"));
+        when(devices.ask(user, CLIENT, "MemoChat", null)).thenReturn(new Devices.Asked("s".repeat(43), 47, until, "Ilya", null));
 
         AuthService.LoginOutcome outcome = authService.login("alice", RIGHT, null, "MemoChat", CLIENT);
 

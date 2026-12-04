@@ -21,6 +21,14 @@ export interface DeviceRequest {
   createdAt: string;
   expiresAt: string;
   choices: number[];
+  /** Why Anya is stopped (« adresse bannie », « mot de passe refusé 2 fois »…); null: a new device. */
+  reason?: string | null;
+  /** The right number must be touched (a device not hers yet); else only yes or no. */
+  needsCode?: boolean;
+  /** The password she typed was the right one. */
+  passwordOk?: boolean;
+  /** « Marbella, Espagne », or null. */
+  location?: string | null;
 }
 
 /** `manager`: this account manages devices (the guardian, account n°1); empty lists for anyone else. */
@@ -40,7 +48,7 @@ export function fetchDevices(): Promise<DevicesView> {
 }
 
 /** The number touched: approved, or wrong-number (then refused). */
-export function approveRequest(id: number, code: number): Promise<{ result: "approved" | "wrong-number" }> {
+export function approveRequest(id: number, code: number | null): Promise<{ result: "approved" | "wrong-number" }> {
   return apiRequest(`/api/devices/requests/${id}/approve`, { method: "POST", body: { code } });
 }
 

@@ -180,6 +180,35 @@ class ThornsTest {
     }
 
     @Test
+    void oneOfOursStoppedAtTheDoorGoesOnToItsPasswordWithItsBodyKept() throws Exception {
+        when(bans.isBanned("198.51.100.67")).thenReturn(true);
+        when(bans.held(any(ClientInfo.class), eq("anya"), eq("adresse bannie"))).thenReturn(true);
+        String body = "{\"username\":\"anya\",\"password\":\"x\"}";
+        MockHttpServletRequest request = login("198.51.100.67", body);
+        org.mockito.ArgumentCaptor<jakarta.servlet.ServletRequest> passed =
+                org.mockito.ArgumentCaptor.forClass(jakarta.servlet.ServletRequest.class);
+
+        thorns.doFilter(request, new MockHttpServletResponse(), chain);
+
+        verify(chain).doFilter(passed.capture(), any());
+        assertThat(passed.getValue().getAttribute(Thorns.HELD)).isEqualTo("adresse bannie");
+        assertThat(new String(passed.getValue().getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
+                .as("the body, kept for the login").isEqualTo(body);
+        verify(bans, never()).refusedOnce(anyString());
+    }
+
+    @Test
+    void aRobotTypingHerNameCannotMakeTheServerWorkForNothing() throws Exception {
+        when(bans.isBanned("198.51.100.68")).thenReturn(true);
+        when(bans.held(any(ClientInfo.class), eq("anya"), anyString())).thenReturn(true);
+        for (int i = 0; i < Thorns.LET_THROUGH_PER_MINUTE + 5; i++) {
+            thorns.doFilter(login("198.51.100.68", "{\"username\":\"anya\"}"), new MockHttpServletResponse(), chain);
+        }
+        verify(chain, org.mockito.Mockito.atMost(Thorns.LET_THROUGH_PER_MINUTE)).doFilter(any(), any());
+        verify(bans, org.mockito.Mockito.atLeast(5)).refusedOnce("198.51.100.68");
+    }
+
+    @Test
     void onlyALoginsNameIsRead() {
         assertThat(Thorns.typedName(login("203.0.113.4", "{ \"username\" : \"lou1\" }"))).isEqualTo("lou1");
         assertThat(Thorns.typedName(login("203.0.113.4", "{\"password\":\"x\"}"))).isNull();
@@ -294,7 +323,7 @@ class ThornsTest {
         MockHttpServletResponse refused = new MockHttpServletResponse();
         thorns.doFilter(login("203.0.113.50", "{\"username\":\"anya\",\"password\":\"x\"}"), refused, chain);
         assertThat(refused.getStatus()).isEqualTo(429);
-        verify(bans).held(any(ClientInfo.class), eq("anya"), eq("trop d'appels sans connexion (60 par minute)"));
+        verify(bans).held(any(ClientInfo.class), eq("anya"), eq("trop d'appels sans connexion"));
 
         MockHttpServletRequest withToken = request("/api/messages", "203.0.113.50");
         withToken.addHeader("Authorization", "Bearer x");

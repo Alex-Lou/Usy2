@@ -45,7 +45,7 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
 ```json
 {
   "id": 1234, "at": "…Z",
-  "kind": "LOGIN_OK | LOGIN_FAILED | UNKNOWN_USER | LOCKED | PASSWORD_CHANGED | PASSWORD_CHANGE_FAILED | LOGOUT_ALL | IP_BANNED | TRAP | DEVICE_PENDING | DEVICE_APPROVED | DEVICE_REFUSED | DEVICE_REMOVED | DEVICE_ADOPTED | HONEYTOKEN | LOGIN_HELD",
+  "kind": "LOGIN_OK | LOGIN_FAILED | UNKNOWN_USER | LOCKED | PASSWORD_CHANGED | PASSWORD_CHANGE_FAILED | LOGOUT_ALL | IP_BANNED | TRAP | DEVICE_PENDING | DEVICE_APPROVED | DEVICE_REFUSED | DEVICE_REMOVED | DEVICE_ADOPTED | HONEYTOKEN | LOGIN_HELD | HELP_ASKED",
   "severity": "info | warning | critical",
   "result": "success | refused | blocked",
   "door": "password | lock | sentinel | trap | token | device",
@@ -64,6 +64,7 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
 - Appareils (`door: "device"`) : `DEVICE_PENDING` un appareil inconnu a donné le bon mot de passe (`detail` = son nom) ; `DEVICE_APPROVED` validé (`detail` = « nom, validé par Ilya ») ; `DEVICE_REFUSED` refusé (`detail` = « mauvais nombre touché par … » ou « « ce n'est pas moi » (…) », l'adresse est alors bannie 7 jours) ; `DEVICE_REMOVED` retiré de « Mes appareils » ; `DEVICE_ADOPTED` un appareil déjà connecté avant les appareils de confiance, devenu de confiance (info).
 - `HONEYTOKEN` (`door: "trap"`, `result: "blocked"`) : un **faux identifiant** a été utilisé. Les fausses portes `/.env`, `/config.php`, `/.aws/credentials` montrent aux robots de faux fichiers avec de faux mots de passe et de fausses clés AWS, que personne d'autre ne voit jamais : qui s'en sert les a lus dans un piège. `detail` = où : « connexion » ou « en-tête Authorization ». Il est suivi d'un `IP_BANNED` « faux identifiant (…) » : **banni 1 an** d'emblée.
 - `LOGIN_HELD` (`door: "sentinel"`, `result: "blocked"`, `severity: "warning"`) : **un de nos comptes** a voulu se connecter, et la porte d'entrée l'a arrêté **avant le mot de passe**. `detail` dit pourquoi : « adresse bannie » (un robot a fait bannir l'adresse qu'il partage), « liste noire mondiale », ou « trop d'appels sans connexion (60 par minute) ». `username` : le nom tapé. Seulement pour un nom qui s'est déjà connecté (les robots ne sont que comptés, comme avant). Nos appareils de confiance passent toujours : c'est un appareil inconnu, ou une appli qui a perdu sa clé. Pour le débloquer : lever le bannissement (§3), ou changer de réseau.
+- `HELP_ASKED` (`door: "device"`) : **Anya est coincée et Ilya est sollicité** pour la laisser entrer (§8). `detail` = « {raison} · {appareil} » : « adresse bannie », « liste noire mondiale », « trop d'appels sans connexion » (son mot de passe est bon), « compte verrouillé » (le bon mot de passe depuis un de ses appareils), « mot de passe refusé 2 fois » (depuis un de ses appareils). Suivi de `DEVICE_APPROVED` (« entrée accordée par Ilya ») ou `DEVICE_REFUSED`.
 - `TRAP` porte aussi, dans `detail`, les réponses tapées dans les fausses questions : « « 42 » à « Combien de marches… » ». **Ce texte vient d'un inconnu : l'afficher comme du texte, jamais comme du HTML.**
 - La liste des `kind` pourra s'allonger : afficher un `kind` inconnu de façon neutre (`severity` et `result` suffisent).
 
@@ -197,8 +198,9 @@ Les mêmes routes que les apps (pas de `/api/security/…` à part). **Ilya seul
 
 - `GET /api/devices` → `{"manager": true, "devices":[Device…],"requests":[Request…]}`
   - Device : `{ "id": 4, "account": "Ilya", "mine": true, "label": "MemoChat · Android", "createdAt": "…Z", "lastSeenAt": "…Z", "current": true }` (les appareils des deux comptes, ceux d'Ilya d'abord ; `current` : celui qui appelle).
-  - Request : `{ "id": 12, "account": "Anya", "mine": false, "label": "Chrome sur Windows", "ip": "81.40.3.9", "createdAt": "…Z", "expiresAt": "…Z", "choices": [12, 47, 83] }` (les demandes en attente).
-- `POST /api/devices/requests/{id}/approve` `{"code": 47}` → `{"result":"approved"}`, ou `{"result":"wrong-number"}` (la demande est alors refusée). Montrer les trois `choices` comme trois gros boutons, jamais le bon tout seul.
+  - Request : `{ "id": 12, "account": "Anya", "mine": false, "label": "Chrome sur Windows", "ip": "81.40.3.9", "createdAt": "…Z", "expiresAt": "…Z", "choices": [12, 47, 83], "reason": null, "needsCode": true, "passwordOk": true, "location": "Séville, Espagne" }` (les demandes en attente).
+  - `reason` : `null` pour un nouvel appareil ; sinon **Anya est coincée** et demande à entrer : « adresse bannie », « liste noire mondiale », « trop d'appels sans connexion », « compte verrouillé », « mot de passe refusé 2 fois »… `needsCode` : `true` s'il faut toucher le bon nombre (un appareil pas encore à elle), `false` pour un de ses appareils : alors `choices` est vide et il suffit d'un oui. `passwordOk` : le mot de passe tapé était le bon (`false` seulement pour « mot de passe refusé… »). `location` : le lieu de l'adresse, ou `null`.
+- `POST /api/devices/requests/{id}/approve` `{"code": 47}` → `{"result":"approved"}`, ou `{"result":"wrong-number"}` (la demande est alors refusée). Montrer les trois `choices` comme trois gros boutons, jamais le bon tout seul. Quand `needsCode` est `false` : `{}` (sans `code`) laisse entrer, et lève le bannissement de son adresse s'il y en avait un.
 - `POST /api/devices/requests/{id}/refuse` → `204` : « Ce n'est pas moi », l'adresse est bannie 7 jours.
 - `DELETE /api/devices/{id}` → `204` : l'appareil (d'Ilya ou d'Anya) est déconnecté tout de suite, ses notifications s'arrêtent, il devra être validé à nouveau.
 - `400` « Cette demande n'attend plus. » : déjà décidée ou expirée. `403` : pas le compte n°1. `404` : demande ou appareil inconnu.

@@ -97,11 +97,13 @@ public class IpBans {
      * so the console shows one of us held there; a robot's guess is only counted, as before.
      */
     @Transactional
-    public void held(ClientInfo client, String username, String why) {
+    public boolean held(ClientInfo client, String username, String why) {
         String key = LoginThrottle.key(username);
-        if (!key.isEmpty() && events.existsByUsernameKeyAndKind(key, Kind.LOGIN_OK)) {
-            journal.record(clock.instant(), Kind.LOGIN_HELD, key, null, client, why);
+        if (key.isEmpty() || !events.existsByUsernameKeyAndKind(key, Kind.LOGIN_OK)) {
+            return false;
         }
+        journal.record(clock.instant(), Kind.LOGIN_HELD, key, null, client, why);
+        return true;
     }
 
     /** Someone opened a trap door: written down, and banned a week at least. */

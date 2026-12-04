@@ -64,6 +64,34 @@ export function DeviceWait({ pending, onCancel }: { pending: PendingLogin; onCan
   }
 
   const expired = left <= 0;
+  if (pending.code === null) {
+    // Her own device, stopped for a reason: Ilya only has to say yes (nothing to show him).
+    const refused = pending.reason?.startsWith("mot de passe refusé");
+    const who = pending.approver ?? "Ilya";
+    return (
+      <div className="flex flex-col items-center gap-2 text-center">
+        <span className="text-4xl" aria-hidden="true">🐾</span>
+        <h2 className="mt-2 text-xl font-bold">{who} est prévenu</h2>
+        <p className="text-sm text-text-muted">
+          {refused
+            ? "Ton mot de passe n'a pas été accepté."
+            : "Ton mot de passe est bon, mais une protection t'a bloquée par erreur."}
+        </p>
+        <p className="text-sm text-text-muted">{who} peut te laisser entrer depuis son téléphone.</p>
+        <span
+          className="my-5 inline-block h-12 w-12 animate-spin rounded-full border-4 border-primary/25 border-t-primary"
+          aria-hidden="true"
+        />
+        <p className="flex items-center gap-2 text-sm text-text-muted" aria-live="polite">
+          <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-primary" aria-hidden="true" />
+          {expired ? "Expirée…" : `En attente… expire dans ${minutesSeconds(left)}`}
+        </p>
+        <button type="button" onClick={onCancel} className="mt-4 text-sm font-semibold text-text-muted press">
+          Annuler
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col items-center gap-2 text-center">
       <h2 className="text-xl font-bold">Cet appareil est nouveau</h2>

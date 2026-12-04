@@ -71,6 +71,10 @@ public class Thorns extends OncePerRequestFilter {
     static final String DEVICE_HEADER = "X-Memocat-Device";
     static final String FORBIDDEN = "<!doctype html><html><body><h1>403 Forbidden</h1></body></html>\n";
     static final String LOGIN = "/api/auth/login";
+    /** Set on one of our logins stopped here and let through: why it was stopped (AuthService asks Ilya). */
+    public static final String HELD = "memocat.held";
+    /** Logins stopped here and let through for their password, at most, a minute (each costs a bcrypt). */
+    static final int LET_THROUGH_PER_MINUTE = 10;
     /** The name in a login's body (JSON): read only on a login refused here, never passed on. */
     private static final Pattern USERNAME = Pattern.compile("\"username\"\\s*:\\s*\"([^\"\\\\]{1,64})\"");
     private static final int MAX_BODY = 4096;
@@ -147,7 +151,11 @@ public class Thorns extends OncePerRequestFilter {
                 chain.doFilter(request, response); // one of our devices, from an address a robot shares
                 return;
             }
-            held(request, "adresse bannie");
+            HttpServletRequest login = held(request, "adresse bannie");
+            if (login != null) {
+                chain.doFilter(login, response); // one of ours: her password decides whether Ilya is asked
+                return;
+            }
             bans.refusedOnce(ip);
             drip(request, response, HttpServletResponse.SC_FORBIDDEN, FORBIDDEN, "text/html");
             return;
@@ -155,37 +163,132 @@ public class Thorns extends OncePerRequestFilter {
         // Never one of our devices, even one whose connection ran out: a list's mistake must never lock us out.
         if (bad.contains(ip) && !ours(request) && !trustedDevice(request)
                 && bans.ban(ClientInfo.from(request), "liste noire mondiale", Duration.ofDays(1), 1) != null) {
-            held(request, "liste noire mondiale");
+            HttpServletRequest login = held(request, "liste noire mondiale");
+            if (login != null) {
+                chain.doFilter(login, response);
+                return;
+            }
             drip(request, response, HttpServletResponse.SC_FORBIDDEN, FORBIDDEN, "text/html");
             return;
         }
         if (path.startsWith("/api/") && request.getHeader("Authorization") == null && tooManyAnonymous(ip)) {
-            held(request, "trop d'appels sans connexion (" + ANONYMOUS_PER_MINUTE + " par minute)");
+            HttpServletRequest login = held(request, "trop d'appels sans connexion");
+            if (login != null) {
+                chain.doFilter(login, response);
+                return;
+            }
             response.setStatus(429);
             return;
         }
         chain.doFilter(request, response);
     }
 
-    /** A login refused here, before its password: the console is told when it was one of ours. */
-    private void held(HttpServletRequest request, String why) {
-        String name = typedName(request);
-        if (name != null) {
-            bans.held(ClientInfo.from(request), name, why);
+    /**
+     * A login stopped here, before its password: the console is told when it was one of ours, and
+     * then (a few a minute at most) it goes on to its password, marked {@link #HELD} with why: the
+     * request to pass on (its body kept), or null when it ends here.
+     */
+    private HttpServletRequest held(HttpServletRequest request, String why) {
+        byte[] body = loginBody(request);
+        String name = body == null ? null : typedName(body);
+        if (name == null || !bans.held(ClientInfo.from(request), name, why) || !letThrough()) {
+            return null;
         }
+        request.setAttribute(HELD, why);
+        return new KeptBody(request, body);
     }
 
-    /** The name typed in a login (its body is read: the request ends here), or null. */
-    static String typedName(HttpServletRequest request) {
+    /** A login's body (it is read here: the request then ends here, or goes on with it kept), or null. */
+    static byte[] loginBody(HttpServletRequest request) {
         if (!"POST".equals(request.getMethod()) || !LOGIN.equals(request.getRequestURI())) {
             return null;
         }
         try {
-            byte[] body = request.getInputStream().readNBytes(MAX_BODY);
-            Matcher m = USERNAME.matcher(new String(body, StandardCharsets.UTF_8));
-            return m.find() ? m.group(1) : null;
+            byte[] body = request.getInputStream().readNBytes(MAX_BODY + 1);
+            return body.length > MAX_BODY ? null : body;
         } catch (IOException | RuntimeException e) {
             return null;
+        }
+    }
+
+    /** The name typed in a login's body, or null. */
+    static String typedName(byte[] body) {
+        Matcher m = USERNAME.matcher(new String(body, StandardCharsets.UTF_8));
+        return m.find() ? m.group(1) : null;
+    }
+
+    /** The name typed in a login (its body is read), or null. */
+    static String typedName(HttpServletRequest request) {
+        byte[] body = loginBody(request);
+        return body == null ? null : typedName(body);
+    }
+
+    private final AtomicInteger letThrough = new AtomicInteger();
+    private volatile long letThroughMinute;
+
+    /** At most {@link #LET_THROUGH_PER_MINUTE} a minute: a robot typing her name cannot make the server work for nothing. */
+    private boolean letThrough() {
+        long minute = System.currentTimeMillis() / 60_000;
+        if (minute != letThroughMinute) {
+            letThroughMinute = minute;
+            letThrough.set(0);
+        }
+        return letThrough.incrementAndGet() <= LET_THROUGH_PER_MINUTE;
+    }
+
+    /** A request whose body was read here, passed on with it. */
+    static final class KeptBody extends jakarta.servlet.http.HttpServletRequestWrapper {
+        private final byte[] body;
+
+        KeptBody(HttpServletRequest request, byte[] body) {
+            super(request);
+            this.body = body;
+        }
+
+        @Override
+        public jakarta.servlet.ServletInputStream getInputStream() {
+            java.io.ByteArrayInputStream in = new java.io.ByteArrayInputStream(body);
+            return new jakarta.servlet.ServletInputStream() {
+                @Override
+                public int read() {
+                    return in.read();
+                }
+
+                @Override
+                public int read(byte[] b, int off, int len) {
+                    return in.read(b, off, len);
+                }
+
+                @Override
+                public boolean isFinished() {
+                    return in.available() == 0;
+                }
+
+                @Override
+                public boolean isReady() {
+                    return true;
+                }
+
+                @Override
+                public void setReadListener(jakarta.servlet.ReadListener listener) {
+                    throw new UnsupportedOperationException();
+                }
+            };
+        }
+
+        @Override
+        public java.io.BufferedReader getReader() {
+            return new java.io.BufferedReader(new java.io.InputStreamReader(getInputStream(), StandardCharsets.UTF_8));
+        }
+
+        @Override
+        public int getContentLength() {
+            return body.length;
+        }
+
+        @Override
+        public long getContentLengthLong() {
+            return body.length;
         }
     }
 

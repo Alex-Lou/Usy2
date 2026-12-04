@@ -29,7 +29,9 @@ public class LoginEvent {
          * One of our accounts' logins stopped at the door, before its password (auth/Thorns: a banned
          * address, the world's lists, too many calls): the detail says why.
          */
-        LOGIN_HELD
+        LOGIN_HELD,
+        /** Anya stopped for a reason (auth/Devices#ask): Ilya is asked whether to let her in. */
+        HELP_ASKED
     }
 
     @Id
