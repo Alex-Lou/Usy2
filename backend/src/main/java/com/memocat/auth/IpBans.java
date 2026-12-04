@@ -91,6 +91,19 @@ public class IpBans {
         publisher.publishEvent(new Stuck(ip, clock.instant()));
     }
 
+    /**
+     * A login stopped at the door before its password ({@code why}: a banned address, the world's
+     * lists, too many calls). Written down when the name typed is one of ours (it has come in before),
+     * so the console shows one of us held there; a robot's guess is only counted, as before.
+     */
+    @Transactional
+    public void held(ClientInfo client, String username, String why) {
+        String key = LoginThrottle.key(username);
+        if (!key.isEmpty() && events.existsByUsernameKeyAndKind(key, Kind.LOGIN_OK)) {
+            journal.record(clock.instant(), Kind.LOGIN_HELD, key, null, client, why);
+        }
+    }
+
     /** Someone opened a trap door: written down, and banned a week at least. */
     @Transactional
     public void trap(ClientInfo client, String path) {

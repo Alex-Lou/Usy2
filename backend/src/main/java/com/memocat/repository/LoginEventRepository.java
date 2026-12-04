@@ -26,6 +26,8 @@ public interface LoginEventRepository extends JpaRepository<LoginEvent, Long> {
 
     boolean existsByIpAndKindAndAtAfter(String ip, LoginEvent.Kind kind, Instant after);
 
+    boolean existsByUsernameKeyAndKind(String usernameKey, LoginEvent.Kind kind);
+
     // The security console (guard/SecurityConsoleService).
 
     List<LoginEvent> findByIdLessThanOrderByIdDesc(long before, Pageable page);

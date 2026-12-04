@@ -45,7 +45,7 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
 ```json
 {
   "id": 1234, "at": "…Z",
-  "kind": "LOGIN_OK | LOGIN_FAILED | UNKNOWN_USER | LOCKED | PASSWORD_CHANGED | PASSWORD_CHANGE_FAILED | LOGOUT_ALL | IP_BANNED | TRAP | DEVICE_PENDING | DEVICE_APPROVED | DEVICE_REFUSED | DEVICE_REMOVED | DEVICE_ADOPTED | HONEYTOKEN",
+  "kind": "LOGIN_OK | LOGIN_FAILED | UNKNOWN_USER | LOCKED | PASSWORD_CHANGED | PASSWORD_CHANGE_FAILED | LOGOUT_ALL | IP_BANNED | TRAP | DEVICE_PENDING | DEVICE_APPROVED | DEVICE_REFUSED | DEVICE_REMOVED | DEVICE_ADOPTED | HONEYTOKEN | LOGIN_HELD",
   "severity": "info | warning | critical",
   "result": "success | refused | blocked",
   "door": "password | lock | sentinel | trap | token | device",
@@ -63,6 +63,7 @@ Réponse `{ "items": [Event…], "nextBefore": 1180 | null }`, du plus récent a
 - `critical` : un mot de passe changé, « tout déconnecter », un de nos comptes verrouillé, ou un appareil (demande avec le bon mot de passe, validé, refusé, retiré).
 - Appareils (`door: "device"`) : `DEVICE_PENDING` un appareil inconnu a donné le bon mot de passe (`detail` = son nom) ; `DEVICE_APPROVED` validé (`detail` = « nom, validé par Ilya ») ; `DEVICE_REFUSED` refusé (`detail` = « mauvais nombre touché par … » ou « « ce n'est pas moi » (…) », l'adresse est alors bannie 7 jours) ; `DEVICE_REMOVED` retiré de « Mes appareils » ; `DEVICE_ADOPTED` un appareil déjà connecté avant les appareils de confiance, devenu de confiance (info).
 - `HONEYTOKEN` (`door: "trap"`, `result: "blocked"`) : un **faux identifiant** a été utilisé. Les fausses portes `/.env`, `/config.php`, `/.aws/credentials` montrent aux robots de faux fichiers avec de faux mots de passe et de fausses clés AWS, que personne d'autre ne voit jamais : qui s'en sert les a lus dans un piège. `detail` = où : « connexion » ou « en-tête Authorization ». Il est suivi d'un `IP_BANNED` « faux identifiant (…) » : **banni 1 an** d'emblée.
+- `LOGIN_HELD` (`door: "sentinel"`, `result: "blocked"`, `severity: "warning"`) : **un de nos comptes** a voulu se connecter, et la porte d'entrée l'a arrêté **avant le mot de passe**. `detail` dit pourquoi : « adresse bannie » (un robot a fait bannir l'adresse qu'il partage), « liste noire mondiale », ou « trop d'appels sans connexion (60 par minute) ». `username` : le nom tapé. Seulement pour un nom qui s'est déjà connecté (les robots ne sont que comptés, comme avant). Nos appareils de confiance passent toujours : c'est un appareil inconnu, ou une appli qui a perdu sa clé. Pour le débloquer : lever le bannissement (§3), ou changer de réseau.
 - `TRAP` porte aussi, dans `detail`, les réponses tapées dans les fausses questions : « « 42 » à « Combien de marches… » ». **Ce texte vient d'un inconnu : l'afficher comme du texte, jamais comme du HTML.**
 - La liste des `kind` pourra s'allonger : afficher un `kind` inconnu de façon neutre (`severity` et `result` suffisent).
 
@@ -160,6 +161,7 @@ Chaque événement est un point qui part d'Internet et s'arrête ici :
 | `IP_BANNED` | à la sentinelle, puis il tombe dans les sables mouvants | ⌛ |
 | message temps réel `stuck` | dans les sables mouvants | ⌛ |
 | `LOCKED` | contre la porte du verrou | 🔒 |
+| `LOGIN_HELD` | à la sentinelle, avant le mot de passe (un de nous, retenu à l'entrée) | 🚧 |
 | `LOGIN_FAILED`, `UNKNOWN_USER`, `PASSWORD_CHANGE_FAILED` | il rebondit sur la porte du mot de passe | ✖ |
 | `LOGIN_OK` | il atteint le cœur | 💗 |
 | `PASSWORD_CHANGED`, `LOGOUT_ALL` | à la porte du jeton (une action sur un de nos comptes : « c'était vous ? ») | 🔁 |
@@ -179,6 +181,7 @@ Le journal en mots simples, un modèle par `kind` (heure locale, `HH:mm`) :
 - `UNKNOWN_USER` : « 🕵️ Quelqu'un a tenté le nom « admin » → **refusé** au mot de passe »
 - `LOGIN_FAILED` : « 🔑 Mauvais mot de passe pour **{account}** → refusé »
 - `LOCKED` : « 🔒 Compte « {username} » **verrouillé** : trop d'essais »
+- `LOGIN_HELD` : « 🚧 **{account}** retenu à l'entrée ({detail}), avant le mot de passe → si c'est vous, levez le bannissement ou changez de réseau »
 - `LOGIN_OK` : « 💚 **{account}** est entré · {device} », puis « · 📍 {location} » quand le lieu est connu, et « · ⚠️ lieu inhabituel » quand `unusual` est `true` (c'était bien toi ?)
 - `PASSWORD_CHANGED` / `LOGOUT_ALL` : « 🔁 Mot de passe de {account} changé » / « 🔁 {account} a déconnecté tous ses appareils » → c'était vous ?
 - `DEVICE_PENDING` : « 📱 Un appareil inconnu ({detail}) a donné le **bon mot de passe** de {account} → il attend un oui »

@@ -39,6 +39,15 @@ class ThornsTest {
         return r;
     }
 
+    private static MockHttpServletRequest login(String ip, String body) {
+        MockHttpServletRequest r = new MockHttpServletRequest("POST", Thorns.LOGIN);
+        r.setRemoteAddr(ip);
+        r.setAsyncSupported(true);
+        r.setContentType("application/json");
+        r.setContent(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return r;
+    }
+
     /** The value of {@code name=} in the fake .env. */
     private String fromEnv(String name) {
         return honey.fileFor("/.env").lines().filter(l -> l.startsWith(name + "=")).findFirst().orElseThrow()
@@ -159,6 +168,29 @@ class ThornsTest {
     }
 
     @Test
+    void aLoginHeldAtABannedAddressIsToldWithTheNameTyped() throws Exception {
+        when(bans.isBanned("198.51.100.66")).thenReturn(true);
+
+        thorns.doFilter(login("198.51.100.66", "{\"username\":\"Anya\",\"password\":\"x\",\"app\":\"MemoCat\"}"),
+                new MockHttpServletResponse(), chain);
+
+        verify(bans).held(any(ClientInfo.class), eq("Anya"), eq("adresse bannie"));
+        verify(bans).refusedOnce("198.51.100.66");
+        verify(chain, never()).doFilter(any(), any());
+    }
+
+    @Test
+    void onlyALoginsNameIsRead() {
+        assertThat(Thorns.typedName(login("203.0.113.4", "{ \"username\" : \"lou1\" }"))).isEqualTo("lou1");
+        assertThat(Thorns.typedName(login("203.0.113.4", "{\"password\":\"x\"}"))).isNull();
+        assertThat(Thorns.typedName(login("203.0.113.4", "not json"))).isNull();
+        assertThat(Thorns.typedName(request(Thorns.LOGIN, "203.0.113.4"))).as("a GET").isNull();
+        MockHttpServletRequest other = new MockHttpServletRequest("POST", "/api/messages");
+        other.setContent("{\"username\":\"lou1\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(Thorns.typedName(other)).isNull();
+    }
+
+    @Test
     void ourAppsLoggedInAlwaysPassEvenFromABannedAddress() throws Exception {
         when(bans.isBanned("198.51.100.66")).thenReturn(true);
         when(tokens.authenticate("good")).thenReturn(Optional.of("sam"));
@@ -210,6 +242,35 @@ class ThornsTest {
     }
 
     @Test
+    void ourTrustedDeviceIsNeverBannedByAListEvenLoggedOut() throws Exception {
+        when(bad.contains("198.51.100.96")).thenReturn(true);
+        String secret = "a-trusted-device-secret-0123456789abcdef";
+        when(trusted.existsBySecretHash(Devices.hash(secret))).thenReturn(true);
+        MockHttpServletRequest request = login("198.51.100.96", "{\"username\":\"anya\",\"password\":\"x\"}");
+        request.addHeader(Thorns.DEVICE_HEADER, secret);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        thorns.doFilter(request, response, chain);
+
+        verify(chain).doFilter(request, response);
+        verify(bans, never()).ban(any(), anyString(), any(), org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
+    void aLoginTurnedAwayByAListIsToldToo() throws Exception {
+        when(bad.contains("198.51.100.95")).thenReturn(true);
+        when(bans.ban(any(ClientInfo.class), eq("liste noire mondiale"), eq(Duration.ofDays(1)), eq(1)))
+                .thenReturn(new com.memocat.domain.IpBan("198.51.100.95", Instant.now(),
+                        Instant.now().plus(Duration.ofDays(1)), 1, "liste noire mondiale"));
+
+        thorns.doFilter(login("198.51.100.95", "{\"username\":\"anya\",\"password\":\"x\"}"),
+                new MockHttpServletResponse(), chain);
+
+        verify(bans).held(any(ClientInfo.class), eq("anya"), eq("liste noire mondiale"));
+        verify(chain, never()).doFilter(any(), any());
+    }
+
+    @Test
     void ourAppsWithAValidTokenAreNeverTurnedAwayByAList() throws Exception {
         when(bad.contains("198.51.100.97")).thenReturn(true);
         when(tokens.authenticate("good")).thenReturn(Optional.of("sam"));
@@ -231,8 +292,9 @@ class ThornsTest {
             assertThat(ok.getStatus()).isEqualTo(200);
         }
         MockHttpServletResponse refused = new MockHttpServletResponse();
-        thorns.doFilter(request("/api/auth/login", "203.0.113.50"), refused, chain);
+        thorns.doFilter(login("203.0.113.50", "{\"username\":\"anya\",\"password\":\"x\"}"), refused, chain);
         assertThat(refused.getStatus()).isEqualTo(429);
+        verify(bans).held(any(ClientInfo.class), eq("anya"), eq("trop d'appels sans connexion (60 par minute)"));
 
         MockHttpServletRequest withToken = request("/api/messages", "203.0.113.50");
         withToken.addHeader("Authorization", "Bearer x");

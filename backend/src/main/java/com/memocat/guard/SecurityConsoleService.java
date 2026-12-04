@@ -59,7 +59,7 @@ public class SecurityConsoleService {
             Kind.DEVICE_APPROVED, Kind.DEVICE_REMOVED, Kind.DEVICE_ADOPTED);
     static final Set<Kind> REFUSED = EnumSet.of(Kind.LOGIN_FAILED, Kind.UNKNOWN_USER, Kind.PASSWORD_CHANGE_FAILED);
     static final Set<Kind> BLOCKED = EnumSet.of(Kind.LOCKED, Kind.IP_BANNED, Kind.TRAP, Kind.DEVICE_REFUSED,
-            Kind.HONEYTOKEN);
+            Kind.HONEYTOKEN, Kind.LOGIN_HELD);
     /** Done to one of our accounts: was it us? (A new device with the right password, its yes or no, one removed.) */
     static final Set<Kind> ACCOUNT_CHANGES = EnumSet.of(Kind.PASSWORD_CHANGED, Kind.LOGOUT_ALL,
             Kind.DEVICE_PENDING, Kind.DEVICE_APPROVED, Kind.DEVICE_REFUSED, Kind.DEVICE_REMOVED);
@@ -315,6 +315,7 @@ public class SecurityConsoleService {
         return switch (e.getKind()) {
             case LOCKED -> "lock";
             case TRAP, HONEYTOKEN -> "trap";
+            case LOGIN_HELD -> "sentinel"; // one of ours, held at the door before the password
             case IP_BANNED -> e.getDetail() != null
                     && (e.getDetail().startsWith("piège") || e.getDetail().startsWith("faux identifiant")) ? "trap" : "sentinel";
             // An action on one of our accounts (« c'était vous ? »), at the token's door (docs/console-securite.md § 7).

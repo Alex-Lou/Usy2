@@ -24,7 +24,12 @@ public class LoginEvent {
         /** A device already logged in when trusted devices came: trusted from then on. */
         DEVICE_ADOPTED,
         /** A fake credential (auth/Honeytokens, shown in a fake .env) used: a robot, banned a year. */
-        HONEYTOKEN
+        HONEYTOKEN,
+        /**
+         * One of our accounts' logins stopped at the door, before its password (auth/Thorns: a banned
+         * address, the world's lists, too many calls): the detail says why.
+         */
+        LOGIN_HELD
     }
 
     @Id
