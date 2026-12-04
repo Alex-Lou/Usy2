@@ -76,7 +76,7 @@ jobs:
           - name: caddy
             image: caddy:2-alpine
           - name: coturn
-            image: coturn/coturn:4.18.0
+            image: coturn/coturn:4.18.0-alpine
     steps:
       - uses: actions/checkout@v4
         if: matrix.build
