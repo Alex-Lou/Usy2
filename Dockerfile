@@ -31,6 +31,16 @@ RUN mvn -q -B -DskipTests package
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=backend /app/backend/target/*.jar app.jar
+# Where the addresses are, for the security console (guard/GeoIp): DB-IP's free « IP to City Lite »
+# (CC BY 4.0, https://db-ip.com), this month's or, early in the month, last month's; fetched again at
+# each build. Unreachable: the build goes on and the console shows no places.
+RUN mkdir -p /app/geo && cd /app/geo && \
+    for m in "$(date -u +%Y-%m)" "$(date -u -d "$(date -u +%Y-%m-01) -1 day" +%Y-%m)"; do \
+      if curl -fsSL --retry 2 --max-time 300 -o city.mmdb.gz "https://download.db-ip.com/free/dbip-city-lite-$m.mmdb.gz" \
+         && gunzip -f city.mmdb.gz; then mv city.mmdb dbip-city-lite.mmdb; echo "DB-IP $m"; break; fi; \
+      rm -f city.mmdb.gz city.mmdb; \
+    done; \
+    [ -f dbip-city-lite.mmdb ] || echo "DB-IP unreachable: no places in the console"
 ENV MEMOCAT_STORAGE_PATH=/tmp/memocat-uploads
 EXPOSE 8080
 # Fits a 512 MB instance with room to spare (measured: ~300 MB at rest, ~330 MB

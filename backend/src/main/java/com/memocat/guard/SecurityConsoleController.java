@@ -3,6 +3,7 @@ package com.memocat.guard;
 import com.memocat.guard.ConsoleDtos.BanDto;
 import com.memocat.guard.ConsoleDtos.EventPage;
 import com.memocat.guard.ConsoleDtos.Overview;
+import com.memocat.guard.ConsoleDtos.ReportDto;
 import com.memocat.guard.ConsoleDtos.Stops;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ResourceNotFoundException;
@@ -59,6 +60,13 @@ public class SecurityConsoleController {
     public List<BanDto> bans(Principal principal) {
         console.requireGuardian(principal.getName());
         return console.bans();
+    }
+
+    /** The report to read (Memo Dash): ?period=24h (default) | 7d, the words of the morning mail. */
+    @GetMapping("/report")
+    public ReportDto readReport(Principal principal, @RequestParam(required = false) String period) {
+        console.requireGuardian(principal.getName());
+        return alerts.read(period);
     }
 
     /** The daily report, now (once a minute at most): to check the mail arrives. */

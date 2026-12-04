@@ -19,6 +19,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -36,7 +37,7 @@ class SecurityMailsTest {
     private static EventDto event(String kind, String result, String username, String account, String ip, String detail,
                                   Instant at) {
         return new EventDto(1, at, kind, "LOGIN_OK".equals(kind) ? "info" : "warning", result, "password", username,
-                account, ip, "LOCKED".equals(kind) ? "Chrome sur Android" : "Robot (curl)", "ua", detail);
+                account, ip, "LOCKED".equals(kind) ? "Chrome sur Android" : "Robot (curl)", "ua", null, false, detail);
     }
 
     private Overview overview(String state, String summary) {
@@ -72,6 +73,69 @@ class SecurityMailsTest {
         assertThat(mail.html())
                 .contains("&lt;script&gt;alert(1)&lt;/script&gt;")
                 .doesNotContain("<script>");
+    }
+
+    private static EventDto placed(String kind, String username, String account, String ip, String location,
+                                   boolean unusual, Instant at) {
+        return new EventDto(2, at, kind, "info", "success", "password", username, account, ip, "MemoChat · Android",
+                "ua", location, unusual, null);
+    }
+
+    @Test
+    void whereWeCameInFromWithDbIpsCredit() {
+        SecurityReport.Mail mail = SecurityReport.daily(overview("calm", "Rien à signaler en 24 h"), List.of(
+                placed("LOGIN_OK", "lou", "Ilya", "81.2.69.160", "Paris, France", false, now.minusSeconds(7200)),
+                placed("LOGIN_OK", "lou", "Ilya", "89.160.20.112", "Berlin, Allemagne", true, now.minusSeconds(3600))),
+                List.of(), CANARY, now);
+        assertThat(mail.text())
+                .contains("06:00 · Ilya · MemoChat · Android · 81.2.69.160 · 📍 Paris, France\n")
+                .contains("07:00 · Ilya · MemoChat · Android · 89.160.20.112 · 📍 Berlin, Allemagne · ⚠️ pays inhabituel")
+                .contains(SecurityReport.PLACES);
+        assertThat(SecurityReport.daily(overview("calm", "Rien à signaler en 24 h"), List.of(), List.of(), CANARY, now).text())
+                .as("no place shown, no credit").doesNotContain("DB-IP");
+    }
+
+    @Test
+    void theReportOfTheWeekToRead() {
+        SecurityConsoleService console = mock(SecurityConsoleService.class);
+        Instant weekAgo = now.minus(Duration.ofDays(7));
+        when(console.overview()).thenReturn(overview("watch", "3 essais repoussés en 24 h · 1 adresse bannie"));
+        when(console.totals(weekAgo)).thenReturn(new SecurityReport.Totals(9, 40, 12));
+        when(console.since(weekAgo)).thenReturn(List.of(
+                placed("LOGIN_OK", "sam", "Anya", "81.2.69.160", "Paris, France", false, now.minus(Duration.ofDays(3))),
+                event("UNKNOWN_USER", "refused", "admin", null, "198.51.100.66", null, now.minus(Duration.ofDays(2)))));
+        when(console.bans()).thenReturn(List.of());
+        SecurityAlerts alerts = new SecurityAlerts(mock(SecurityMail.class), console, CANARY, Clock.fixed(now, ZoneOffset.UTC));
+
+        ConsoleDtos.ReportDto week = alerts.read("7d");
+
+        assertThat(week.period()).isEqualTo("7d");
+        assertThat(week.since()).isEqualTo(weekAgo);
+        assertThat(week.title()).isEqualTo("🛡️ MemoCat · rapport des 7 derniers jours : vigilance");
+        assertThat(week.state()).isEqualTo("watch");
+        assertThat(week.figures()).isEqualTo("7 j : 9 entrées · 40 refusés · 12 bloqués · 0 adresse bannie");
+        assertThat(week.sections()).extracting(ConsoleDtos.ReportSection::title)
+                .containsExactly("🔑 Qui est entré", "🌀 Repoussé", "🚫 Adresses bannies en ce moment", "🧱 Les portes");
+        assertThat(week.sections().get(0).lines()).containsExactly("1 déc. 08:00 · Anya · MemoChat · Android · 81.2.69.160 · 📍 Paris, France");
+        assertThat(week.sections().get(1).lines()).containsExactly(
+                "198.51.100.66 · 1 essai · Robot (curl) · noms : admin · dernier le 2 déc. 08:00");
+        assertThat(week.footer()).endsWith(SecurityReport.PLACES);
+    }
+
+    @Test
+    void theReportOfTheDayToReadByDefault() {
+        SecurityConsoleService console = mock(SecurityConsoleService.class);
+        when(console.overview()).thenReturn(overview("calm", "Rien à signaler en 24 h"));
+        when(console.totals(any())).thenReturn(new SecurityReport.Totals(1, 0, 0));
+        SecurityAlerts alerts = new SecurityAlerts(mock(SecurityMail.class), console, CANARY, Clock.fixed(now, ZoneOffset.UTC));
+
+        ConsoleDtos.ReportDto day = alerts.read(null);
+
+        assertThat(day.period()).isEqualTo("24h");
+        assertThat(day.since()).isEqualTo(now.minus(Duration.ofDays(1)));
+        assertThat(day.title()).isEqualTo("🛡️ MemoCat · rapport du vendredi 4 décembre : calme");
+        assertThat(day.figures()).startsWith("24 h : 1 entrée · 0 refusé");
+        assertThatThrownBy(() -> alerts.read("1y")).isInstanceOf(com.memocat.web.ContentValidationException.class);
     }
 
     @Test

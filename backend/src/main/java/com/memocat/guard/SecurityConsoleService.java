@@ -33,11 +33,13 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -64,6 +66,12 @@ public class SecurityConsoleService {
     /** The trusted devices' door (auth/Devices). */
     static final Set<Kind> DEVICE = EnumSet.of(Kind.DEVICE_PENDING, Kind.DEVICE_APPROVED, Kind.DEVICE_REFUSED,
             Kind.DEVICE_REMOVED, Kind.DEVICE_ADOPTED);
+    /** One of our accounts coming in (or the right password from an unknown device): from an unusual country? */
+    static final Set<Kind> WHERE_FROM_MATTERS = EnumSet.of(Kind.LOGIN_OK, Kind.DEVICE_PENDING);
+    /** The countries an account came in from over that long are its usual ones (the journal keeps 90 days). */
+    static final Duration USUAL = Duration.ofDays(90);
+    /** The addresses read to know them, at most. */
+    static final int USUAL_ADDRESSES = 200;
 
     private final LoginEventRepository events;
     private final IpBanRepository bans;
@@ -74,19 +82,20 @@ public class SecurityConsoleService {
     private final TrustedDeviceRepository trusted;
     private final DeviceRequestRepository requests;
     private final ThornStats thorns;
+    private final GeoIp geo;
     private final Clock clock;
 
     @Autowired
     public SecurityConsoleService(LoginEventRepository events, IpBanRepository bans, IpBans ipBans,
                                   LoginThrottle throttle, UserRepository users, BadAddresses bad,
                                   TrustedDeviceRepository trusted, DeviceRequestRepository requests,
-                                  ThornStats thorns) {
-        this(events, bans, ipBans, throttle, users, bad, trusted, requests, thorns, Clock.systemUTC());
+                                  ThornStats thorns, GeoIp geo) {
+        this(events, bans, ipBans, throttle, users, bad, trusted, requests, thorns, geo, Clock.systemUTC());
     }
 
     SecurityConsoleService(LoginEventRepository events, IpBanRepository bans, IpBans ipBans, LoginThrottle throttle,
                            UserRepository users, BadAddresses bad, TrustedDeviceRepository trusted,
-                           DeviceRequestRepository requests, ThornStats thorns, Clock clock) {
+                           DeviceRequestRepository requests, ThornStats thorns, GeoIp geo, Clock clock) {
         this.events = events;
         this.bans = bans;
         this.ipBans = ipBans;
@@ -96,6 +105,7 @@ public class SecurityConsoleService {
         this.trusted = trusted;
         this.requests = requests;
         this.thorns = thorns;
+        this.geo = geo;
         this.clock = clock;
     }
 
@@ -217,12 +227,21 @@ public class SecurityConsoleService {
                 c.getOrDefault(Kind.LOGIN_OK, 0L), cost.pages(), cost.heldSeconds(), c.getOrDefault(Kind.HONEYTOKEN, 0L));
     }
 
-    /** The journal since then, oldest first (the daily report): 500 lines at most. */
+    /** The journal since then, oldest first (the reports): its latest 500 lines at most. */
     @Transactional(readOnly = true)
     public List<EventDto> since(Instant after) {
         Map<String, User> accounts = accounts();
-        return events.findByAtAfterOrderByIdAsc(after, PageRequest.of(0, 500)).stream()
-                .map(e -> toDto(e, accounts)).toList();
+        List<EventDto> latest = new ArrayList<>(events.findByAtAfterOrderByIdDesc(after, PageRequest.of(0, 500)).stream()
+                .map(e -> toDto(e, accounts)).toList());
+        Collections.reverse(latest);
+        return latest;
+    }
+
+    /** How many ways in went through, were refused, were blocked since then (the reports). */
+    @Transactional(readOnly = true)
+    public SecurityReport.Totals totals(Instant after) {
+        Map<Kind, Long> c = counts(after);
+        return new SecurityReport.Totals(sum(c, SUCCESS), sum(c, REFUSED), sum(c, BLOCKED));
     }
 
     @Transactional(readOnly = true)
@@ -245,9 +264,29 @@ public class SecurityConsoleService {
 
     EventDto toDto(LoginEvent e, Map<String, User> accounts) {
         User account = e.getUsernameKey() == null ? null : accounts.get(e.getUsernameKey());
+        GeoIp.Place place = geo.locate(e.getIp());
         return new EventDto(e.getId(), e.getAt(), e.getKind().name(), severity(e.getKind(), account != null),
                 result(e.getKind()), door(e), e.getUsernameKey(), account == null ? null : account.getDisplayName(),
-                e.getIp(), DeviceLabel.of(e.getUserAgent()), e.getUserAgent(), e.getDetail());
+                e.getIp(), DeviceLabel.of(e.getUserAgent()), e.getUserAgent(), place == null ? null : place.label(),
+                account != null && unusual(e, place), e.getDetail());
+    }
+
+    /**
+     * One of our accounts coming in from a country never seen for it in the 90 days before (its
+     * successful logins): « c'était bien toi ? ». Never for its first known login, nor when the
+     * place is unknown.
+     */
+    private boolean unusual(LoginEvent e, GeoIp.Place place) {
+        if (place == null || !WHERE_FROM_MATTERS.contains(e.getKind())) {
+            return false;
+        }
+        Set<String> usual = events.ipsBetween(e.getUsernameKey(), Kind.LOGIN_OK, e.getAt().minus(USUAL), e.getAt(),
+                        PageRequest.of(0, USUAL_ADDRESSES)).stream()
+                .map(geo::locate)
+                .filter(Objects::nonNull)
+                .map(GeoIp.Place::country)
+                .collect(Collectors.toSet());
+        return !usual.isEmpty() && !usual.contains(place.country());
     }
 
     private static BanDto toDto(IpBan b, Instant now) {

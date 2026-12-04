@@ -1,7 +1,11 @@
 package com.memocat.guard;
 
 import com.memocat.auth.SecurityJournal;
+import com.memocat.guard.ConsoleDtos.Overview;
+import com.memocat.guard.ConsoleDtos.ReportDto;
 import com.memocat.guard.SecurityReport.Mail;
+import com.memocat.guard.SecurityReport.Report;
+import com.memocat.web.ContentValidationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -120,6 +124,21 @@ public class SecurityAlerts {
         Mail report = SecurityReport.daily(console.overview(), console.since(now.minus(Duration.ofDays(1))),
                 console.bans(), zone, now);
         return mail.send(report.subject(), report.text(), report.html());
+    }
+
+    /** The report to read in the console (Memo Dash): the morning mail's words, over 24h (default) or 7d. */
+    public ReportDto read(String period) {
+        String p = period == null || period.isBlank() ? "24h" : period;
+        Duration length = switch (p) {
+            case "24h" -> Duration.ofDays(1);
+            case "7d" -> Duration.ofDays(7);
+            default -> throw new ContentValidationException("period must be one of 24h, 7d");
+        };
+        Instant now = clock.instant();
+        Instant since = now.minus(length);
+        Overview o = console.overview();
+        Report r = SecurityReport.report(p, o, console.totals(since), console.since(since), console.bans(), zone, now);
+        return new ReportDto(p, since, r.subject(), o.state(), o.summary(), r.figures(), r.sections(), r.footer());
     }
 
     /** The report asked by hand (the console): once a minute at most. */

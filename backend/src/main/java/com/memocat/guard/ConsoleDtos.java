@@ -9,9 +9,13 @@ public final class ConsoleDtos {
     private ConsoleDtos() {
     }
 
+    /**
+     * {@code location}: « Paris, France », where {@code ip} is (guard/GeoIp), null if unknown.
+     * {@code unusual}: one of our accounts came in from a country never seen for it in the 90 days before.
+     */
     public record EventDto(long id, Instant at, String kind, String severity, String result, String door,
                            String username, String account, String ip, String device, String userAgent,
-                           String detail) {
+                           String location, boolean unusual, String detail) {
     }
 
     public record EventPage(List<EventDto> items, Long nextBefore) {
@@ -42,6 +46,14 @@ public final class ConsoleDtos {
      */
     public record Stops(String period, Instant since, long trap, long sentinel, long quicksand, long lock, long password,
                         long inside, long maze, long drip, long honeytoken) {
+    }
+
+    /** The report to read in the console (the words of the morning mail): over 24h or 7d. */
+    public record ReportDto(String period, Instant since, String title, String state, String summary, String figures,
+                            List<ReportSection> sections, String footer) {
+    }
+
+    public record ReportSection(String title, List<String> lines) {
     }
 
     /** One live message: type event | ban | unban | stuck. */
