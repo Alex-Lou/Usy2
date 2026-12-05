@@ -140,6 +140,7 @@ public class CoupleService {
     @Transactional // the notification goes out after commit
     public void thinkOfYou(String username) {
         User me = requireUser(username);
+        messages.requireOpen(); // 🕊️ paused: refused before it counts as the minute's one
         Instant now = clock.now().toInstant();
         boolean[] tooSoon = {false};
         lastThinking.compute(me.getId(), (id, last) -> {

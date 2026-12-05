@@ -42,6 +42,7 @@ class CallServiceTest {
     @Mock private MessageRepository messages;
     @Mock private UserRepository users;
     @Mock private MessageService messageService;
+    @Mock private com.memocat.chat.CalmService calm; // 🕊️ off unless a test turns it on
     @Mock private ApplicationEventPublisher events;
 
     private final MutableClock clock = new MutableClock(Instant.parse("2026-12-01T20:00:00Z"));
@@ -51,7 +52,7 @@ class CallServiceTest {
 
     @BeforeEach
     void setUp() {
-        calls = new CallService(messages, users, messageService, events, clock);
+        calls = new CallService(messages, users, messageService, events, calm, clock);
         lou = user(1, "lou");
         anya = user(2, "anya");
         when(users.findByUsername("lou")).thenReturn(Optional.of(lou));

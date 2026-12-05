@@ -44,16 +44,20 @@ public class MessageService {
     private final MessageReactionRepository reactionRepository;
     private final MessageExtraAttachmentRepository extraRepository;
     private final ApplicationEventPublisher events;
+    /** 🕊️ « Calmer le jeu »: while on, nobody writes in the conversation. */
+    private final CalmService calm;
 
     public MessageService(MessageRepository messageRepository, UserRepository userRepository,
                           AssetRepository assetRepository, MessageReactionRepository reactionRepository,
-                          MessageExtraAttachmentRepository extraRepository, ApplicationEventPublisher events) {
+                          MessageExtraAttachmentRepository extraRepository, ApplicationEventPublisher events,
+                          CalmService calm) {
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
         this.assetRepository = assetRepository;
         this.reactionRepository = reactionRepository;
         this.extraRepository = extraRepository;
         this.events = events;
+        this.calm = calm;
     }
 
     @Transactional
@@ -85,6 +89,7 @@ public class MessageService {
     @Transactional
     public MessageDto sendWithFiles(String username, String content, List<Long> assetIds, Long replyToId,
                                     String style, String effect) {
+        calm.requireOpen();
         String bubble = MessageLooks.style(style);
         String screen = MessageLooks.effect(effect);
         User sender = userRepository.findByUsername(username)
@@ -107,6 +112,11 @@ public class MessageService {
         return MessageDto.from(message, List.of(), extras);
     }
 
+    /** 🕊️ « Calmer le jeu » on: nothing may be said in the conversation (refused, see CalmService). */
+    public void requireOpen() {
+        calm.requireOpen();
+    }
+
     /**
      * « Je pense à toi », kept in the conversation: shown live to both (once
      * committed), unread for the other one until seen. Its notification is the
@@ -115,6 +125,7 @@ public class MessageService {
      */
     @Transactional
     public Long sendThought(User sender) {
+        calm.requireOpen();
         Message message = messageRepository.save(Message.thought(sender));
         events.publishEvent(new ThoughtSent(MessageDto.from(message)));
         return message.getId();
@@ -127,6 +138,7 @@ public class MessageService {
      */
     @Transactional
     public MessageDto answerThought(String username, Long messageId) {
+        calm.requireOpen();
         User me = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         Message message = messageRepository.findById(messageId)
@@ -156,6 +168,9 @@ public class MessageService {
         }
         User reader = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (calm.isOn() && userRepository.findFirstByOrderByIdAsc().map(g -> g.getId().equals(reader.getId())).orElse(false)) {
+            return null; // 🕊️ he seems away: nothing of hers counts as seen meanwhile
+        }
         Instant now = Instant.now();
         if (messageRepository.markReadUpTo(reader.getId(), upToId, now) == 0) {
             return null;
@@ -170,6 +185,7 @@ public class MessageService {
      */
     @Transactional
     public MessageDto edit(String username, Long messageId, String content) {
+        calm.requireOpen();
         User me = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         Message message = messageRepository.findById(messageId)
