@@ -59,15 +59,15 @@ public class MessageBackgroundService {
         }
         MessageBackground mine = backgrounds.findById(me).orElseGet(() -> new MessageBackground(me));
         if (kind == null) {
-            mine.set(null, null, null, null, null, null, pattern);
+            mine.set(null, null, null, null, null, null, null, pattern);
         } else {
             switch (kind) {
-                case MessageBackground.PHOTO -> mine.set(MessageBackground.PHOTO, picture(request.assetId()), null, null, null, null, pattern);
+                case MessageBackground.PHOTO -> mine.set(MessageBackground.PHOTO, picture(request.assetId()), null, null, null, null, null, pattern);
                 case MessageBackground.GRADIENT -> mine.set(MessageBackground.GRADIENT, null,
                         hue(request.hue1(), "hue1"), strength(request.sat1(), "sat1"),
-                        hue(request.hue2(), "hue2"), strength(request.sat2(), "sat2"), pattern);
+                        hue(request.hue2(), "hue2"), strength(request.sat2(), "sat2"), lum(request.lum()), pattern);
                 case MessageBackground.PLAIN -> mine.set(MessageBackground.PLAIN, null,
-                        hue(request.hue1(), "hue1"), strength(request.sat1(), "sat1"), null, null, pattern);
+                        hue(request.hue1(), "hue1"), strength(request.sat1(), "sat1"), null, null, lum(request.lum()), pattern);
                 default -> throw new ContentValidationException(ProfileError.BACKGROUND_KIND_UNKNOWN);
             }
         }
@@ -94,6 +94,11 @@ public class MessageBackgroundService {
         return within(value, 0, 100, name);
     }
 
+    /** A colour's own clarity, if given (none: as MemoChat's clarity draws it). */
+    private static Integer lum(Integer value) {
+        return value == null ? null : within(value, 0, 100, "lum");
+    }
+
     private static int within(Integer value, int min, int max, String name) {
         if (value == null || value < min || value > max) {
             throw new ContentValidationException(ProfileError.VALUE_RANGE, name, min, max);
@@ -105,10 +110,10 @@ public class MessageBackgroundService {
     private static MessageBackgroundDto toDto(MessageBackground b) {
         if (MessageBackground.PHOTO.equals(b.getKind()) && b.getAssetId() == null) {
             return b.getPattern() == null ? MessageBackgroundDto.NONE
-                    : new MessageBackgroundDto(null, null, null, null, null, null, b.getPattern());
+                    : new MessageBackgroundDto(null, null, null, null, null, null, b.getPattern(), null);
         }
         return new MessageBackgroundDto(b.getKind(), b.getAssetId(), b.getHue1(), b.getSat1(), b.getHue2(), b.getSat2(),
-                b.getPattern());
+                b.getPattern(), b.getLum());
     }
 
     private User requireUser(String username) {

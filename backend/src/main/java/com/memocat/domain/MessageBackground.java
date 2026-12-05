@@ -37,6 +37,9 @@ public class MessageBackground {
     private Short hue2;
     private Short sat2;
 
+    /** How dark or light a gradient or plain colour is (0 to 100; null: as MemoChat's clarity draws it). */
+    private Short lum;
+
     @Column(length = 10)
     private String pattern;
 
@@ -58,13 +61,14 @@ public class MessageBackground {
     }
 
     /** The values, already checked; what the kind does not use is null (kind null: no base). */
-    public void set(String kind, Long assetId, Integer hue1, Integer sat1, Integer hue2, Integer sat2, String pattern) {
+    public void set(String kind, Long assetId, Integer hue1, Integer sat1, Integer hue2, Integer sat2, Integer lum, String pattern) {
         this.kind = kind;
         this.assetId = assetId;
         this.hue1 = hue1 == null ? null : hue1.shortValue();
         this.sat1 = sat1 == null ? null : sat1.shortValue();
         this.hue2 = hue2 == null ? null : hue2.shortValue();
         this.sat2 = sat2 == null ? null : sat2.shortValue();
+        this.lum = lum == null ? null : lum.shortValue();
         this.pattern = pattern;
     }
 
@@ -94,6 +98,10 @@ public class MessageBackground {
 
     public Integer getSat2() {
         return sat2 == null ? null : sat2.intValue();
+    }
+
+    public Integer getLum() {
+        return lum == null ? null : lum.intValue();
     }
 
     public String getPattern() {

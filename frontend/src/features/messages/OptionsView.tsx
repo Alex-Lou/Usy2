@@ -5,6 +5,7 @@ import { Icon } from "../../components/ui/Icon";
 import { SaveButton, useSaving } from "../../components/ui/SaveButton";
 import { uploadImage } from "../../lib/api/assets";
 import { StonePawButton } from "../calls/CallButtons";
+import { backdropTints } from "./ChatBackdrop";
 import { ColorWheel } from "./ColorWheel";
 import { MsgIcon } from "./icons";
 import { backgroundOf, PATTERNS, sameBackground, START, tryMessageBackground, type BackgroundBase, type MessageBackground, type PatternId } from "./messageBackground";
@@ -283,11 +284,17 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
             {base?.kind === "gradient" && (
               <div className="msg-field flex flex-col items-center gap-2 rounded-[18px] px-3 py-4">
                 <ColorWheel tints={[base.from, base.to]} labels={["Haut", "Bas"]} onChange={(i, t) => changeBase(i === 0 ? { ...base, from: t } : { ...base, to: t })} />
+                <div className="w-full pt-2">
+                  <LumSlider tone="bg" value={base.lum ?? 50} sample={backdropTints(base)} onChange={(lum) => changeBase({ ...base, lum })} />
+                </div>
               </div>
             )}
             {base?.kind === "plain" && (
               <div className="msg-field flex flex-col items-center gap-2 rounded-[18px] px-3 py-4">
                 <ColorWheel tints={[base.color]} labels={["Fond"]} onChange={(_, t) => changeBase({ ...base, color: t })} />
+                <div className="w-full pt-2">
+                  <LumSlider tone="bg" value={base.lum ?? 50} sample={backdropTints(base)} onChange={(lum) => changeBase({ ...base, lum })} />
+                </div>
               </div>
             )}
 
