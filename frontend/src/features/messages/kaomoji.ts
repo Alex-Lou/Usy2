@@ -212,14 +212,41 @@ export function kaomojiPattern(): RegExp {
   return pattern;
 }
 
+/** Each message read once (the thread draws itself again often), until the pattern changes (ours). */
+const alone = new Map<string, string | null>();
+let aloneFor: RegExp | null = null;
+
 /** A message that is a kaomoji alone: it comes out of the screen. */
 export function kaomojiAlone(text: string): string | null {
-  const t = text.trim();
-  if (!t || t.length > 64) return null;
   const re = kaomojiPattern();
-  re.lastIndex = 0;
-  const m = re.exec(t);
-  return m && m.index === 0 && m[0].length === t.length ? t : null;
+  if (aloneFor !== re) {
+    alone.clear();
+    aloneFor = re;
+  }
+  const known = alone.get(text);
+  if (known !== undefined) return known;
+  const t = text.trim();
+  let found: string | null = null;
+  if (t && t.length <= 64) {
+    re.lastIndex = 0;
+    const m = re.exec(t);
+    found = m && m.index === 0 && m[0].length === t.length ? t : null;
+  }
+  if (alone.size >= 500) alone.clear();
+  alone.set(text, found);
+  return found;
+}
+
+/* ── « ✎ Créer » in Options: back in the conversation, the drawer opens on the workshop ── */
+
+let workshopAt = 0;
+export function askWorkshop(): void {
+  workshopAt = Date.now();
+}
+/** Asked a moment ago (Options closing, the conversation opening). */
+export const workshopAsked = (): boolean => Date.now() - workshopAt < 5000;
+export function forgetWorkshop(): void {
+  workshopAt = 0;
 }
 
 /* ── Its parts, each alive in its own way (messages.css: .kao-eye, .kao-heart…) ── */

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { linkify } from "../../components/rich/links";
 import { ApiError } from "../../lib/api/client";
@@ -8,13 +8,56 @@ import {
 } from "./kaomoji";
 import { addOurs, refreshOurs, removeOurs, useOurs } from "./kaomojiOurs";
 
-/** A kaomoji in its colour, alive its way; still plain text (selected and copied as written). */
-export function Kao({ k, look = lookOf(k), className = "" }: { k: string; look?: Look; className?: string }) {
+/**
+ * Alive only while seen: a kaomoji out of sight (up in the history, down in the drawer) stays still
+ * (messages.css: .kao[data-live]), so hundreds of them cost the phone nothing. One watcher for all.
+ */
+let sight: IntersectionObserver | null = null;
+function watchAlive(el: Element): () => void {
+  if (typeof IntersectionObserver === "undefined") {
+    el.setAttribute("data-live", "");
+    return () => {};
+  }
+  if (!sight) sight = new IntersectionObserver((seen) => seen.forEach((e) => e.target.toggleAttribute("data-live", e.isIntersecting)), { rootMargin: "40px" });
+  const watcher = sight;
+  watcher.observe(el);
+  return () => watcher.unobserve(el);
+}
+
+/** A kaomoji in its colour, alive its way while on the screen; still plain text (selected and copied as written). */
+export function Kao({ k, look, className = "" }: { k: string; look?: Look; className?: string }) {
+  const l = look ?? lookOf(k);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => (ref.current ? watchAlive(ref.current) : undefined), []);
+  const parts = useMemo(() => kaomojiParts(k, l.body), [k, l.body]);
   return (
-    <span className={`kao ${look.body ? `kao-${look.body}` : ""} ${className}`} style={{ "--h": look.hue } as CSSProperties} data-kao={k}>
-      {kaomojiParts(k, look.body).map((p, i) => (p.life ? <i key={i} className={`kao-${p.life}`}>{p.sign}</i> : p.sign))}
+    <span ref={ref} className={`kao ${l.body ? `kao-${l.body}` : ""} ${className}`} style={{ "--h": l.hue } as CSSProperties} data-kao={k}>
+      {parts.map((p, i) => (p.life ? <i key={i} className={`kao-${p.life}`}>{p.sign}</i> : p.sign))}
     </span>
   );
+}
+
+/** A tall drawer's row of tiles (px, with its gap), to hold the place of tiles not drawn yet. */
+const ROW = 51;
+
+/** A mood's tiles in the tall drawer, drawn once they come near (the drawer holds hundreds). */
+function Later({ root, rows, children }: { root: RefObject<HTMLDivElement>; rows: number; children: () => ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (near || !el) return;
+    if (typeof IntersectionObserver === "undefined") return setNear(true);
+    const io = new IntersectionObserver((seen) => {
+      if (seen.some((e) => e.isIntersecting)) {
+        setNear(true);
+        io.disconnect();
+      }
+    }, { root: root.current, rootMargin: "320px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near, root]);
+  return <div ref={ref} style={near ? undefined : { minHeight: rows * ROW }}>{near && children()}</div>;
 }
 
 const ATELIER = "atelier";
@@ -26,15 +69,16 @@ const FAVS = "favs";
  * (◕ᴗ◕) The drawer. Half the screen at first; pulled up by its handle (or touched), nearly all of it,
  * with a search and every mood one after the other. Each kaomoji in its colour. « ★ Les nôtres »:
  * the ones made in the workshop, by either of the two; « ✎ Atelier »: make one, piece by piece or by
- * hand, its colour and its way of living, and keep it for both.
+ * hand, its colour and its way of living, and keep it for both. It is the first tab, so it is seen;
+ * {@code startTab} "atelier": opened on it, tall (« ✎ Créer » in Options).
  */
-export function KaomojiDrawer({ onPick, onClose, partnerName }: { onPick: (k: string) => void; onClose: () => void; partnerName: string }) {
+export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPick: (k: string) => void; onClose: () => void; partnerName: string; startTab?: "atelier" }) {
   const ours = useOurs();
   useEffect(() => void refreshOurs(), []);
   const recent = useMemo(readRecent, []);
   const favs = useMemo(readFavourites, []);
-  const [tall, setTall] = useState(false);
-  const [tab, setTab] = useState<string>(() => (ours.length ? NOUS : recent.length ? RECENT : MOODS[0].id));
+  const [tall, setTall] = useState(startTab === "atelier");
+  const [tab, setTab] = useState<string>(() => (startTab === "atelier" ? ATELIER : ours.length ? NOUS : recent.length ? RECENT : MOODS[0].id));
   const [query, setQuery] = useState("");
   const body = useRef<HTMLDivElement>(null);
   const tabsRow = useRef<HTMLDivElement>(null);
@@ -82,7 +126,10 @@ export function KaomojiDrawer({ onPick, onClose, partnerName }: { onPick: (k: st
     if (tall && !(id === ATELIER || id === NOUS || id === RECENT || id === FAVS)) {
       requestAnimationFrame(() => {
         const sec = body.current?.querySelector<HTMLElement>(`[data-mood="${id}"]`);
-        if (sec && body.current) body.current.scrollTo({ top: sec.offsetTop - body.current.offsetTop, behavior: "smooth" });
+        if (!sec || !body.current) return;
+        const top = sec.offsetTop - body.current.offsetTop;
+        // Near: it glides there; far: it jumps (gliding past every mood would draw them all).
+        body.current.scrollTo({ top, behavior: Math.abs(top - body.current.scrollTop) > 1200 ? "auto" : "smooth" });
       });
     }
   };
@@ -100,11 +147,11 @@ export function KaomojiDrawer({ onPick, onClose, partnerName }: { onPick: (k: st
   }, [tab]);
 
   const tabs: { id: string; label: string; hue: number }[] = [
+    { id: ATELIER, label: "✎ Créer", hue: 155 },
     ...(ours.length ? [{ id: NOUS, label: "★ Les nôtres", hue: 48 }] : []),
     ...(recent.length ? [{ id: RECENT, label: "Récents", hue: 155 }] : []),
     ...(favs.length ? [{ id: FAVS, label: "☆ Favoris", hue: 48 }] : []),
     ...MOODS.map((m) => ({ id: m.id, label: `${m.icon} ${m.name}`, hue: m.hue })),
-    { id: ATELIER, label: "✎ Atelier", hue: 155 },
   ];
   const tile = (k: string, look?: Look, under?: ReactNode) => (
     <button key={k} type="button" onClick={() => onPick(k)} className="kao-tile msg-field flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[14px] px-1 py-2.5 press" style={{ "--h": (look ?? lookOf(k)).hue } as CSSProperties}>
@@ -122,12 +169,13 @@ export function KaomojiDrawer({ onPick, onClose, partnerName }: { onPick: (k: st
   else if (!tall) content = grid(MOODS.find((m) => m.id === tab)?.list.map((k) => tile(k)));
   else if (!shownMoods.length) content = <p className="py-8 text-center text-sm text-text-muted">Aucune humeur pour « {query} ».</p>;
   else {
-    content = shownMoods.map((m) => (
+    // The first moods at once, the others as the finger brings them near.
+    content = shownMoods.map((m, i) => (
       <section key={m.id} data-mood={m.id} className="mb-3" style={{ "--h": m.hue } as CSSProperties}>
         <h3 className="kao-head mb-1.5 ml-0.5 flex items-center gap-1.5 text-[12.5px] font-bold">
           {m.icon} {m.name} <span className="font-semibold text-text-muted">{m.list.length}</span>
         </h3>
-        {grid(m.list.map((k) => tile(k)))}
+        {i < 2 ? grid(m.list.map((k) => tile(k))) : <Later root={body} rows={Math.ceil(m.list.length / 3)}>{() => grid(m.list.map((k) => tile(k)))}</Later>}
       </section>
     ));
   }
@@ -192,7 +240,7 @@ function OursList({ onPick }: { onPick: (k: string) => void }) {
     const t = window.setTimeout(() => setSure(null), 3000);
     return () => window.clearTimeout(t);
   }, [sure]);
-  if (!ours.length) return <p className="py-8 text-center text-sm text-text-muted">Rien encore : crée le premier dans ✎ Atelier.</p>;
+  if (!ours.length) return <p className="py-8 text-center text-sm text-text-muted">Rien encore : crée le premier dans ✎ Créer.</p>;
   return (
     <div className="flex flex-col gap-2">
       {ours.map((o) => (
@@ -341,9 +389,15 @@ function Workshop({ onPick, partnerName, onKept }: { onPick: (k: string) => void
  * come out of the screen (KaomojiBurst).
  */
 export function kaomojiText(text: string): ReactNode[] {
+  const re = kaomojiPattern();
+  if (textsFor !== re) {
+    texts.clear();
+    textsFor = re;
+  }
+  const known = texts.get(text);
+  if (known) return known;
   const out: ReactNode[] = [];
   let last = 0;
-  const re = kaomojiPattern();
   re.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
@@ -356,5 +410,14 @@ export function kaomojiText(text: string): ReactNode[] {
     last = m.index + m[0].length;
   }
   if (last < text.length) out.push(...linkify(text.slice(last)));
+  if (texts.size >= 500) texts.clear();
+  texts.set(text, out);
   return out;
 }
+
+/**
+ * Each text read once: the thread draws itself again often (someone writing, a reaction…), and the
+ * same pieces given back let React leave them as they are. Until the pattern changes (ours).
+ */
+const texts = new Map<string, ReactNode[]>();
+let textsFor: RegExp | null = null;

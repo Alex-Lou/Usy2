@@ -70,7 +70,7 @@ async function burst(st: HTMLDivElement, capsule: HTMLElement, k: string, look: 
   const parts = kaomojiParts(k, look.body);
   const big = document.createElement("div");
   big.className = "kao-big";
-  big.innerHTML = `<span class="kao ${look.body ? `kao-${look.body}` : ""}" style="--h:${look.hue}">${parts
+  big.innerHTML = `<span class="kao ${look.body ? `kao-${look.body}` : ""}" data-live style="--h:${look.hue}">${parts
     .map((p, i) => `<span class="kao-draw" style="animation-delay:${i * 85}ms">${p.life ? `<i class="kao-${p.life}">${esc(p.sign)}</i>` : esc(p.sign)}</span>`)
     .join("")}</span><span class="kao-trace"></span>`;
   const room = Math.min(st.clientWidth, 520) - 48;

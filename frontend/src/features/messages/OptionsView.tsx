@@ -36,7 +36,7 @@ const KINDS = [
  * {@code owner}: the guardian's own tools (« Rien que pour moi »), on his account alone; null elsewhere.
  * {@code calm}: « Calmer le jeu », for both (his among his own tools, hers on its own).
  */
-export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, savedFx, onSaveFx, onBack, partnerName, myName, calm, owner = null }: {
+export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, savedFx, onSaveFx, onBack, partnerName, myName, calm, owner = null, onOpenWorkshop }: {
   saved: MessageColors;
   onSave: (colors: MessageColors) => Promise<void>;
   savedBackground: MessageBackground | null;
@@ -51,6 +51,8 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   myName: string;
   calm: CalmControls;
   owner?: { muted: boolean; onOpenSandbox: () => void } | null;
+  /** (◕ᴗ◕) « ✎ Créer »: back to the conversation, the kaomoji drawer open on its workshop. */
+  onOpenWorkshop: () => void;
 }) {
   const [draft, setDraft] = useState(saved);
   const [state, setState] = useState<{ busy: boolean; text: string | null; ok?: boolean }>({ busy: false, text: null });
@@ -165,6 +167,17 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-10 pt-4">
+          <section aria-labelledby="msg-kao" className="msg-field flex items-center gap-3 rounded-[18px] px-3.5 py-3">
+            <span className="shrink-0 text-[18px] font-bold text-primary" aria-hidden="true">(◕ᴗ◕)</span>
+            <div className="min-w-0 flex-1">
+              <h2 id="msg-kao" className="text-[15px] font-bold">Kaomoji</h2>
+              <p className="text-xs text-text-muted">Crée les tiens, pièce par pièce : ils vont dans ★ Les nôtres, chez toi et chez {partnerName}.</p>
+            </div>
+            <button type="button" onClick={onOpenWorkshop} className="msg-cta shrink-0 rounded-full px-3.5 py-2 text-[13px] font-bold press">
+              ✎ Créer
+            </button>
+          </section>
+
           <div>
             <h2 className="text-[17px] font-bold">Couleurs</h2>
             <p className="mt-0.5 text-xs text-text-muted">Rien que chez toi : {partnerName} garde les siennes.</p>

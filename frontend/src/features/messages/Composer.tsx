@@ -10,7 +10,7 @@ import { QuoteText } from "../chat/Quote";
 import type { Message } from "../chat/types";
 import { canRecordVoice, formatDuration, MAX_VOICE_SECONDS, useVoiceRecorder } from "../chat/useVoiceRecorder";
 import { MsgIcon } from "./icons";
-import { applySuggestion, rememberUsed, suggestFor } from "./kaomoji";
+import { applySuggestion, forgetWorkshop, rememberUsed, suggestFor, workshopAsked } from "./kaomoji";
 import { Kao, KaomojiDrawer } from "./KaomojiDrawer";
 
 const MAX_TEXT = 2000;
@@ -49,7 +49,9 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
     return () => document.removeEventListener("keydown", close);
   }, [menu]);
   const [gifs, setGifs] = useState(false);
-  const [kaomoji, setKaomoji] = useState(false); // (◕ᴗ◕) the drawer
+  // (◕ᴗ◕) The drawer; opened on the workshop when « ✎ Créer » was touched in Options just before.
+  const [kaomoji, setKaomoji] = useState<false | "open" | "atelier">(() => (workshopAsked() ? "atelier" : false));
+  useEffect(() => forgetWorkshop(), []);
   const [hushSuggest, setHushSuggest] = useState(false); // the little bubble put away (Échap) until the next key
   const [pending, setPending] = useState<Pending[]>([]);
   const pendingKey = useRef(0);
@@ -342,7 +344,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
           <button
             type="button"
             onPointerDown={(e) => e.preventDefault()}
-            onClick={() => setKaomoji(true)}
+            onClick={() => setKaomoji("open")}
             aria-label="Kaomoji"
             className="my-[7px] mr-1.5 h-[30px] shrink-0 self-end rounded-full px-2 text-[11.5px] font-bold text-primary press"
           >
@@ -365,7 +367,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
       <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <input ref={fileInput} type="file" accept={DOCUMENT_ACCEPT} multiple hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       {gifs && <GifPicker onPick={(asset) => onSend("", [asset])} onClose={() => setGifs(false)} />}
-      {kaomoji && <KaomojiDrawer onPick={(k) => putKaomoji(k, null)} onClose={() => setKaomoji(false)} partnerName={partnerName} />}
+      {kaomoji && <KaomojiDrawer onPick={(k) => putKaomoji(k, null)} onClose={() => setKaomoji(false)} partnerName={partnerName} startTab={kaomoji === "atelier" ? "atelier" : undefined} />}
     </form>
   );
 }
