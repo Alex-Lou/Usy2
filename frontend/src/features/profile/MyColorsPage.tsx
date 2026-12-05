@@ -44,16 +44,6 @@ export function MyColorsPage() {
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-10">
       <PageHeader title="Mes couleurs" subtitle="Rien que chez toi, sur tous tes appareils. Elles passent avant la couleur commune." />
 
-      {/* The page itself shows them; this card, what they colour. */}
-      <section className="card flex flex-col gap-3 p-4" aria-hidden="true">
-        <span className="font-display text-2xl font-bold text-grad">MemoCat</span>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="btn-brand rounded-token px-4 py-2 text-sm font-semibold">Publier</span>
-          <span className="chip border-primary text-sm font-semibold text-primary">Nous deux</span>
-          <span className="text-sm text-primary underline">un lien</span>
-        </div>
-      </section>
-
       <AppColorsPicker value={draft} onChange={change} />
 
       <div className="flex gap-2.5">
