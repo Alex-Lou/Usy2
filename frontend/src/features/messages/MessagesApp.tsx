@@ -33,6 +33,9 @@ import { MessagesLogin } from "./MessagesLogin";
 import { NotifPrompt } from "./NotifPrompt";
 import { CallSetupPrompt } from "../calls/CallSetupPrompt";
 import { OptionsView } from "./OptionsView";
+import { calmQuiet, useCalm } from "./calm";
+import { CalmPanel } from "./CalmPanel";
+import { feel } from "../../lib/feel";
 import { SandboxMark } from "./OwnerTools";
 import { asMessage, readEcho, useSandbox } from "./sandbox";
 import { useQuiet } from "./quiet";
@@ -149,6 +152,12 @@ function ConversationScreen() {
   // Nothing of theirs counts as seen from the sandbox's address, even before his account is known.
   const chat = useConversation(user?.id, !wantsSandbox);
   const sandbox = useSandbox(inSandbox);
+  const accepted = useRef<() => void>(() => {});
+  const calm = useCalm(user?.id, () => accepted.current()); // 🕊️ « Calmer le jeu »: the conversation paused both ways
+  const [calmBusy, setCalmBusy] = useState(false); // her answer on its way: the card stays for its paws
+  const lastCalm = useRef(calm.view);
+  if (calm.on) lastCalm.current = calm.view;
+  const calmShown = (calm.on || calmBusy) && !inSandbox;
   const [partner, setPartner] = useState<Profile | null>(null);
   const call = useCall({ messages: chat.messages, myId: user?.id, partnerName: partner?.displayName ?? "", onCallSignal: chat.onCallSignal, callSignal: chat.callSignal });
   const newVersion = useNewVersion();
@@ -260,6 +269,14 @@ function ConversationScreen() {
   }, [notice]);
 
   const partnerName = partner?.displayName ?? "…";
+  accepted.current = () => {
+    setNotice(`💚 ${partnerName} veut bien parler calmement : la conversation est rouverte.`);
+    feel.notify();
+  };
+  // 🕊️ Paused: no call either way, said instead.
+  const calmCall = () => setNotice(calm.view.mine ? "La conversation est en pause : rouvre-la dans ⋮ › Options."
+    : calm.view.phase === "QUIET" ? calmQuiet(partnerName) : `Pour appeler ${partnerName}, choisis d'abord de parler calmement 💚`);
+  const startCall = (video: boolean) => (calm.on ? calmCall() : void call.start(video));
   const callLayer = <CallScreen call={call} partner={partner} />; // over every view
   // Behind every view: my background, then my living scene over it (nothing when it is off).
   const backdrop = (
@@ -294,7 +311,12 @@ function ConversationScreen() {
           saved={colors.colors} onSave={colors.save} savedBackground={background.background} onSaveBackground={background.save}
           savedScene={scene.scene} onSaveScene={scene.save} savedFx={fx.fx} onSaveFx={fx.save} onBack={closeView} partnerName={partnerName}
           // ✎ His own tools, on his account alone; the sandbox opens in place of Options (or back to it).
-          owner={muted === null ? null : { muted, onOpenSandbox: () => (wantsSandbox ? closeView() : setParams({ c: "sable" }, { replace: true })) }}
+          owner={muted === null ? null : {
+            muted,
+            myName: user?.displayName ?? "",
+            onOpenSandbox: () => (wantsSandbox ? closeView() : setParams({ c: "sable" }, { replace: true })),
+            calm: { view: calm.view, start: calm.start, reopen: calm.reopen },
+          }}
         />
         {callLayer}
       </div>
@@ -357,8 +379,8 @@ function ConversationScreen() {
           </button>
         )}
         {!inSandbox && <span className="msg-calls">
-          <StonePawButton label="Appel vocal" onClick={() => void call.start(false)}><MsgIcon name="phone" size={14} /></StonePawButton>
-          <StonePawButton label="Appel vidéo" onClick={() => void call.start(true)}><MsgIcon name="video" size={14} /></StonePawButton>
+          <StonePawButton label="Appel vocal" onClick={() => startCall(false)}><MsgIcon name="phone" size={14} /></StonePawButton>
+          <StonePawButton label="Appel vidéo" onClick={() => startCall(true)}><MsgIcon name="video" size={14} /></StonePawButton>
         </span>}
         {!inSandbox && (
           <button type="button" onClick={() => setParams({ v: "search" })} aria-label="Rechercher" className="grid h-10 w-10 place-items-center rounded-full press">
@@ -420,8 +442,9 @@ function ConversationScreen() {
             partnerName={partnerName}
             onOpenImage={openPhotos}
             onReact={chat.react}
-            onCall={(video) => void call.start(video)}
+            onCall={startCall}
             onMeToo={chat.meToo}
+            actions={!calm.on} // 🕊️ paused: no reaction, reply or « moi aussi »
             onReply={(m) => {
               setEditing(null);
               setReplyTo(m);
@@ -477,9 +500,14 @@ function ConversationScreen() {
         </div>
       )}
 
-      {notice && <p role="status" className="msg-sheet mx-auto mb-1 rounded-full px-4 py-1.5 text-xs">{notice}</p>}
+      {notice && <p role="status" className="msg-sheet relative z-20 mx-auto mb-1 rounded-full px-4 py-1.5 text-xs">{notice}</p>}
 
+      {/* 🕊️ Her screen darkened (not dead: she can still scroll and read), the question over it. */}
+      {calmShown && !lastCalm.current.mine && <div className="msg-calm-veil pointer-events-none fixed inset-0 z-10" aria-hidden="true" />}
       <div className="mx-auto w-full max-w-3xl shrink-0" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+        {calmShown ? (
+          <CalmPanel view={lastCalm.current} mine={lastCalm.current.mine} partnerName={partnerName} onAnswer={calm.answer} onBusy={setCalmBusy} />
+        ) : (
         <Composer
           key={inSandbox ? "sandbox" : "conversation"}
           sandbox={inSandbox}
@@ -506,6 +534,7 @@ function ConversationScreen() {
           }}
           onTyping={inSandbox ? () => {} : chat.notifyTyping}
         />
+        )}
       </div>
 
       {viewer}

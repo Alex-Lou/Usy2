@@ -34,6 +34,7 @@ class MessageServiceTest {
     @Mock private com.memocat.repository.MessageReactionRepository reactionRepository;
     @Mock private com.memocat.repository.MessageExtraAttachmentRepository extraRepository;
     @Mock private ApplicationEventPublisher events;
+    @Mock private CalmService calm; // 🕊️ off unless a test turns it on
 
     @InjectMocks private MessageService messageService;
 
@@ -49,6 +50,30 @@ class MessageServiceTest {
         assertThat(dto.sender().username()).isEqualTo("lou");
         verify(messageRepository).save(any(Message.class));
         verify(events).publishEvent(new ChatMessageSent(null, "Lou", null));
+    }
+
+    @Test
+    void calmingThingsDownPausesWritingForBoth() {
+        org.mockito.Mockito.doThrow(new com.memocat.web.ForbiddenException("Pas pour l'instant")).when(calm).requireOpen();
+
+        assertThatThrownBy(() -> messageService.send("lou", "Coucou", null)).isInstanceOf(com.memocat.web.ForbiddenException.class);
+        assertThatThrownBy(() -> messageService.edit("sam", 4L, "Pardon")).isInstanceOf(com.memocat.web.ForbiddenException.class);
+        assertThatThrownBy(() -> messageService.answerThought("sam", 4L)).isInstanceOf(com.memocat.web.ForbiddenException.class);
+        assertThatThrownBy(() -> messageService.sendThought(new User("sam", "h", "Sam"))).isInstanceOf(com.memocat.web.ForbiddenException.class);
+        verify(messageRepository, never()).save(any());
+        verify(events, never()).publishEvent(any());
+    }
+
+    @Test
+    void calmingThingsDownHeSeemsAwayNothingOfHersIsSeen() {
+        User lou = new User("lou", "h", "Lou");
+        org.springframework.test.util.ReflectionTestUtils.setField(lou, "id", 1L);
+        when(calm.isOn()).thenReturn(true);
+        when(userRepository.findByUsername("lou")).thenReturn(Optional.of(lou));
+        when(userRepository.findFirstByOrderByIdAsc()).thenReturn(Optional.of(lou));
+
+        assertThat(messageService.markRead("lou", 40L)).isNull();
+        verify(messageRepository, never()).markReadUpTo(any(), any(), any());
     }
 
     @Test

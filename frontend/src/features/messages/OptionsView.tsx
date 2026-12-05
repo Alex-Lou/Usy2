@@ -45,7 +45,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   onSaveFx: (on: boolean) => Promise<void>;
   onBack: () => void;
   partnerName: string;
-  owner?: { muted: boolean; onOpenSandbox: () => void } | null;
+  owner?: { muted: boolean; myName: string; onOpenSandbox: () => void; calm: Parameters<typeof OwnerTools>[0]["calm"] } | null;
 }) {
   const [draft, setDraft] = useState(saved);
   const [state, setState] = useState<{ busy: boolean; text: string | null; ok?: boolean }>({ busy: false, text: null });
@@ -333,7 +333,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
               {state.text}
             </p>
           )}
-          {owner && <OwnerTools muted={owner.muted} partnerName={partnerName} onOpenSandbox={owner.onOpenSandbox} />}
+          {owner && <OwnerTools muted={owner.muted} partnerName={partnerName} myName={owner.myName} onOpenSandbox={owner.onOpenSandbox} calm={owner.calm} />}
           <AppCredit app="MemoChat" />
         </div>
       </div>

@@ -18,11 +18,13 @@ public class ChatController {
     private final MessageService messageService;
     private final TypingThrottle typing;
     private final UserRepository users;
+    private final CalmService calm;
 
-    public ChatController(MessageService messageService, TypingThrottle typing, UserRepository users) {
+    public ChatController(MessageService messageService, TypingThrottle typing, UserRepository users, CalmService calm) {
         this.messageService = messageService;
         this.typing = typing;
         this.users = users;
+        this.calm = calm;
     }
 
     /**
@@ -48,8 +50,8 @@ public class ChatController {
     @MessageMapping("/chat.typing")
     @SendTo("/topic/chat-typing")
     public TypingDto typing(Principal principal) {
-        if (!typing.allow(principal.getName())) {
-            return null;
+        if (calm.isOn() || !typing.allow(principal.getName())) {
+            return null; // 🕊️ « Calmer le jeu »: nobody writes, and he seems away
         }
         return users.findByUsername(principal.getName())
                 .map(u -> new TypingDto(u.getId(), u.getDisplayName()))

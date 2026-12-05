@@ -174,6 +174,14 @@ public class PushNotifier {
         }
     }
 
+    /** 🕊️ She said « Oui, d'accord » to « Calmer le jeu »: he hears it (the conversation is open again). */
+    @Async(PushConfig.EXECUTOR)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onCalmAccepted(com.memocat.chat.CalmService.CalmAccepted event) {
+        users.findById(event.guardianId()).ifPresent(g -> notify(g,
+                alert("💚 " + event.name() + " veut bien parler calmement", "/messages", "calm").inChat(), true));
+    }
+
     /** « Moi aussi » on my « je pense à toi »: I hear it, and the link opens that cloud. */
     @Async(PushConfig.EXECUTOR)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

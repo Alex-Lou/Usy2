@@ -17,7 +17,7 @@ class ExportServiceTest {
     void theGuardiansOwnToolsNeverLeaveInTheDownload() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.queryForList(anyString(), eq(String.class)))
-                .thenReturn(List.of("app_user", "asset", "chat_quiet", "message", "push_subscription", "sandbox_message", "vapid_key"));
+                .thenReturn(List.of("app_user", "asset", "calm", "chat_quiet", "message", "push_subscription", "sandbox_message", "vapid_key"));
 
         assertThat(new ExportService(jdbc).tables()).containsExactly("app_user", "asset", "message");
     }
