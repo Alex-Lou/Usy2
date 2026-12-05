@@ -151,7 +151,7 @@ export function PawButton({ tone, label, children, size = "md", onClick }: {
  * The call buttons of the conversation's bar: the same paw, in dark emerald glass lit from
  * inside (black at the edge, emerald at heart). Polished: the glass has a thickness (darker
  * along the top, light leaving through the bottom of the pad and of each toe), clean
- * crescents of gloss, a glint crossing it now and then; pressed, it sinks and lights up.
+ * crescents of gloss, now and then a soft light gliding across it; pressed, it sinks and lights up.
  */
 export function StonePawButton({ label, children, onClick }: { label: string; children: ReactNode; onClick: () => void }) {
   const id = useId().replace(/:/g, "");
@@ -201,7 +201,9 @@ export function StonePawButton({ label, children, onClick }: { label: string; ch
           </linearGradient>
           <linearGradient id={`${id}w`} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0" style={shine(0)} />
-            <stop offset=".5" style={shine(0.28)} />
+            <stop offset=".3" style={shine(0.05)} />
+            <stop offset=".5" style={shine(0.14)} />
+            <stop offset=".7" style={shine(0.05)} />
             <stop offset="1" style={shine(0)} />
           </linearGradient>
           <clipPath id={`${id}k`}><Shape /></clipPath>
@@ -232,7 +234,7 @@ export function StonePawButton({ label, children, onClick }: { label: string; ch
               style={{ fill: "var(--call-paw-shine)" }} opacity=".42" />
           ))}
           <circle cx="47.5" cy="36.4" r=".75" className="call-paw-glint call-stone-glint" />
-          <g transform="skewX(-22)"><rect width="12" height="80" fill={`url(#${id}w)`} className="call-stone-sweep" /></g>
+          <g transform="skewX(-22)"><rect width="40" height="80" fill={`url(#${id}w)`} className="call-stone-sweep" /></g>
         </g>
         <g fill="none" stroke={`url(#${id}r)`} strokeWidth=".85"><Shape /></g>
       </svg>
