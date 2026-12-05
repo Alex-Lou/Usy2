@@ -466,7 +466,7 @@
 /* « … écrit »: two neon paws tapping in turn, each tap leaving a ripple. */
 .msg-fx-typing {
   display: flex;
-  margin-top: 8px;
+  margin-top: 10px; /* the gap of a new run in the thread (Thread: mt-2.5) */
   animation: pop 0.3s ease both;
 }
 .msg-fx-pill {
