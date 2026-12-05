@@ -143,7 +143,7 @@ class NotificationServiceTest {
         service.markRead("sam", 9L);
 
         assertThat(mine.isRead()).isTrue();
-        verify(events).publishEvent(new NotificationService.BellRead("sam", false));
+        verify(events).publishEvent(new NotificationService.BellRead("sam", false, false));
     }
 
     @Test
@@ -165,7 +165,7 @@ class NotificationServiceTest {
         verify(events, never()).publishEvent(any(Object.class));
 
         service.markAllRead("sam");
-        verify(events).publishEvent(new NotificationService.BellRead("sam", false));
+        verify(events).publishEvent(new NotificationService.BellRead("sam", false, false));
     }
 
     @Test
@@ -174,7 +174,7 @@ class NotificationServiceTest {
 
         service.clear("sam");
 
-        verify(events).publishEvent(new NotificationService.BellRead("sam", false));
+        verify(events).publishEvent(new NotificationService.BellRead("sam", false, false));
     }
 
     @Test
@@ -183,14 +183,34 @@ class NotificationServiceTest {
 
         service.onConversationRead(new com.memocat.chat.ConversationRead(2L));
 
-        verify(events).publishEvent(new NotificationService.BellRead("sam", true));
+        verify(events).publishEvent(new NotificationService.BellRead("sam", true, false));
     }
 
     @Test
     void whatWasReadGoesLiveToItsReaderOnly() {
-        service.tellMyApps(new NotificationService.BellRead("sam", true));
+        service.tellMyApps(new NotificationService.BellRead("sam", true, false));
 
-        verify(messaging).convertAndSendToUser("sam", "/queue/notifications-read", Map.of("conversation", true));
+        verify(messaging).convertAndSendToUser("sam", "/queue/notifications-read", Map.of("conversation", true, "call", false));
+    }
+
+    @Test
+    void aCallPickedUpLeavesTheBellAndItsBannersEverywhere() {
+        when(repo.deleteEntry(2L, "call", "/messages?call=7")).thenReturn(1);
+
+        service.withdraw(sam, "call", "/messages?call=7", true);
+
+        verify(events).publishEvent(new NotificationService.BellRead("sam", false, true));
+    }
+
+    @Test
+    void aCallMissedLeavesTheBellButKeepsItsBanner() {
+        when(repo.deleteEntry(2L, "call", "/messages?call=7")).thenReturn(1, 0);
+
+        service.withdraw(sam, "call", "/messages?call=7", false);
+        verify(events).publishEvent(new NotificationService.BellRead("sam", false, false)); // « Appel manqué » is the banner now
+
+        service.withdraw(sam, "call", "/messages?call=7", false);
+        verify(events).publishEvent(any(Object.class)); // nothing left to tell: still just the one
     }
 
     @Test

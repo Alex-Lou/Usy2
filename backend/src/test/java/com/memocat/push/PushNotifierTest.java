@@ -191,11 +191,26 @@ class PushNotifierTest {
         notifier.onCallChanged(new com.memocat.call.CallChanged(call(7L, "ringing"), true));
         notifier.onCallChanged(new com.memocat.call.CallChanged(call(7L, "ringing"), false));
         verify(fcm, never()).sendData(any(), any(), any()); // still ringing: nothing to stop
+        verify(notifications, never()).withdraw(any(), any(), any(), anyBoolean()); // « … t'appelle » still true
 
         notifier.onCallChanged(new com.memocat.call.CallChanged(call(7L, "ongoing"), false));
         verify(fcm).sendData("token-native", java.util.Map.of("type", "call-stop", "callId", "7"), PushNotifier.CALL_TTL);
         verify(fcm, never()).sendData(eq("token-chat"), any(), any()); // an older one has nothing ringing by itself
         verify(appDevices, never()).findByUserIdOrderByCreatedAtAsc(1L); // the caller's phones are not ringing
+        verify(notifications).withdraw(sam, "call", "/messages?call=7", true); // picked up: out of the bell and the shades
+    }
+
+    @Test
+    void aCallOverLeavesTheBellItsBannersOnlyWhenNotMissed() {
+        samHas(memoChat);
+
+        notifier.onCallChanged(new com.memocat.call.CallChanged(call(7L, "declined"), false));
+        notifier.onCallChanged(new com.memocat.call.CallChanged(call(8L, "missed"), false));
+        notifier.onCallChanged(new com.memocat.call.CallChanged(call(9L, "ended"), false));
+
+        verify(notifications).withdraw(sam, "call", "/messages?call=7", true);
+        verify(notifications).withdraw(sam, "call", "/messages?call=8", false); // « Appel manqué » keeps the banner
+        verify(notifications).withdraw(sam, "call", "/messages?call=9", false); // after a pick-up: its banner already went
     }
 
     /** A call message from Lou in that state. */
