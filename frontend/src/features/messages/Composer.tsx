@@ -11,7 +11,7 @@ import type { Message } from "../chat/types";
 import { canRecordVoice, formatDuration, MAX_VOICE_SECONDS, useVoiceRecorder } from "../chat/useVoiceRecorder";
 import { MsgIcon } from "./icons";
 import { applySuggestion, rememberUsed, suggestFor } from "./kaomoji";
-import { KaomojiDrawer } from "./KaomojiDrawer";
+import { Kao, KaomojiDrawer } from "./KaomojiDrawer";
 
 const MAX_TEXT = 2000;
 /** Photos or files sent together in one message (the server allows as many). */
@@ -278,7 +278,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
                 onClick={() => putKaomoji(k)}
                 className={"msg-field shrink-0 rounded-xl px-2.5 py-1.5 text-[13.5px] press " + (i === 0 ? "msg-count--on" : "")}
               >
-                {k}
+                <Kao k={k} />
               </button>
             ))}
           </div>
@@ -365,7 +365,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
       <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <input ref={fileInput} type="file" accept={DOCUMENT_ACCEPT} multiple hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       {gifs && <GifPicker onPick={(asset) => onSend("", [asset])} onClose={() => setGifs(false)} />}
-      {kaomoji && <KaomojiDrawer onPick={(k) => putKaomoji(k, null)} onClose={() => setKaomoji(false)} />}
+      {kaomoji && <KaomojiDrawer onPick={(k) => putKaomoji(k, null)} onClose={() => setKaomoji(false)} partnerName={partnerName} />}
     </form>
   );
 }

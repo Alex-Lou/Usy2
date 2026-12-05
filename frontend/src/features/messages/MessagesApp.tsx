@@ -43,6 +43,8 @@ import { SearchView } from "./SearchView";
 import { Thread } from "./Thread";
 import { useTilt } from "./tilt";
 import { useConversation } from "./useConversation";
+import { KaomojiBurst } from "./KaomojiBurst";
+import { useOurs } from "./kaomojiOurs";
 
 const SEEK_PAGES = 10; // how far back a search result or a link may send us (10 × 30 messages)
 
@@ -151,6 +153,7 @@ function ConversationScreen() {
   const inSandbox = guardian && wantsSandbox; // ✎ his sandbox instead of the conversation
   // Nothing of theirs counts as seen from the sandbox's address, even before his account is known.
   const chat = useConversation(user?.id, !wantsSandbox);
+  useOurs(user?.id); // (◕ᴗ◕) « ★ Les nôtres »: known to the bubbles, in their colours
   const sandbox = useSandbox(inSandbox);
   const accepted = useRef<() => void>(() => {});
   const calm = useCalm(user?.id, () => accepted.current()); // 🕊️ « Calmer le jeu »: the conversation paused both ways
@@ -318,6 +321,8 @@ function ConversationScreen() {
       <ChatBackdrop background={background.shown} />
       <SceneLayer scene={call.call ? null : scene.shown} /> {/* never during a call: all the phone for it */}
       <BubbleFxLayer on={fx.shown} />
+      {/* (◕ᴗ◕) A kaomoji alone, as it arrives, or a capsule touched: out of the screen, then back. */}
+      <KaomojiBurst contentOf={(id) => chat.messages.find((m) => m.id === id)?.content ?? null} />
     </>
   );
   const viewer = viewing && (
