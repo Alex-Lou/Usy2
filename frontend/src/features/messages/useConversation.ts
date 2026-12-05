@@ -56,7 +56,7 @@ export function useConversation(myId: number | undefined) {
   const typingTimer = useRef<number | null>(null);
   const myTypingTimer = useRef<number | null>(null);
   const everConnected = useRef(false);
-  const { reload } = useNotifications();
+  const { reload, items: bell, markSeen } = useNotifications();
   const reloadBell = useRef(reload);
   reloadBell.current = reload;
 
@@ -245,6 +245,32 @@ export function useConversation(myId: number | undefined) {
       for (const type of ACTIVITY) window.removeEventListener(type, back);
     };
   }, [messages, connected, myId]);
+
+  // Looked at, the conversation shows its « pense à toi » clouds (and their « … aussi »): their
+  // entries are seen too, so MemoCat's bell and the phones' shades let them go (NotificationsListener).
+  useEffect(() => {
+    const sent = new Set<number>(); // until the bell shows them read (several events in one touch)
+    const seen = () => {
+      if (!isLooking()) return;
+      const ids = bell.filter((n) => n.tag === "thinking" && !n.read && !sent.has(n.id)).map((n) => n.id);
+      if (!ids.length) return;
+      ids.forEach((id) => sent.add(id));
+      markSeen(ids);
+    };
+    const back = () => {
+      if (document.visibilityState !== "visible") return;
+      markActive();
+      seen();
+    };
+    const ACTIVITY = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+    seen();
+    document.addEventListener("visibilitychange", back);
+    for (const type of ACTIVITY) window.addEventListener(type, back, { passive: true });
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      for (const type of ACTIVITY) window.removeEventListener(type, back);
+    };
+  }, [bell, markSeen]);
 
   const loadOlder = useCallback(async () => {
     const next = page + 1;

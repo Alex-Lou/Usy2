@@ -10,11 +10,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,13 +32,14 @@ class NotificationServiceTest {
     @Mock private NotificationRepository repo;
     @Mock private UserRepository users;
     @Mock private SimpMessagingTemplate messaging;
+    @Mock private ApplicationEventPublisher events;
 
     private NotificationService service;
     private final User sam = new User("sam", "h", "Sam");
 
     @BeforeEach
     void setUp() {
-        service = new NotificationService(repo, users, messaging);
+        service = new NotificationService(repo, users, messaging, events);
         ReflectionTestUtils.setField(sam, "id", 2L);
         lenient().when(users.findByUsername("sam")).thenReturn(Optional.of(sam));
         lenient().when(repo.save(any(Notification.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -129,6 +132,65 @@ class NotificationServiceTest {
         service.markRead("sam", 9L);
 
         assertThat(lous.isRead()).isFalse();
+        verify(events, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void anEntryReadIsToldToMyOtherApps() {
+        Notification mine = new Notification(2L, "Lou pense à toi 💭", null, "/messages?m=4", "thinking");
+        when(repo.findById(9L)).thenReturn(Optional.of(mine));
+
+        service.markRead("sam", 9L);
+
+        assertThat(mine.isRead()).isTrue();
+        verify(events).publishEvent(new NotificationService.BellRead("sam", false));
+    }
+
+    @Test
+    void anEntryAlreadyReadTellsNothing() {
+        Notification mine = new Notification(2L, "x", null, "/", "t");
+        mine.markRead();
+        when(repo.findById(9L)).thenReturn(Optional.of(mine));
+
+        service.markRead("sam", 9L);
+
+        verify(events, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void theBellOpenedIsToldOnlyWhenSomethingWasUnread() {
+        when(repo.markAllRead(2L)).thenReturn(0, 2);
+
+        service.markAllRead("sam");
+        verify(events, never()).publishEvent(any(Object.class));
+
+        service.markAllRead("sam");
+        verify(events).publishEvent(new NotificationService.BellRead("sam", false));
+    }
+
+    @Test
+    void theBellClearedIsTold() {
+        when(repo.deleteAllFor(2L)).thenReturn(3);
+
+        service.clear("sam");
+
+        verify(events).publishEvent(new NotificationService.BellRead("sam", false));
+    }
+
+    @Test
+    void theConversationReadIsToldAsSuch() {
+        when(users.findById(2L)).thenReturn(Optional.of(sam));
+
+        service.onConversationRead(new com.memocat.chat.ConversationRead(2L));
+
+        verify(events).publishEvent(new NotificationService.BellRead("sam", true));
+    }
+
+    @Test
+    void whatWasReadGoesLiveToItsReaderOnly() {
+        service.tellMyApps(new NotificationService.BellRead("sam", true));
+
+        verify(messaging).convertAndSendToUser("sam", "/queue/notifications-read", Map.of("conversation", true));
     }
 
     @Test
