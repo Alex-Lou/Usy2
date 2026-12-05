@@ -317,11 +317,11 @@
   --msg-sample-glow: hsl(var(--msg-hue-glow) calc(60% * var(--msg-sat-glow)) 45%);
   --msg-sample-bar: linear-gradient(90deg, hsl(var(--msg-hue-stone) calc(70% * var(--msg-sat-stone)) 24%),
     hsl(var(--msg-hue-glass) calc(70% * var(--msg-sat-glass)) 30%), hsl(var(--msg-hue-glow) calc(70% * var(--msg-sat-glow)) 24%));
-  /* Options → beside the wheel, how clear: from the light (top) to the night (bottom), the text
+  /* Options → under the palettes, how clear: from the night (left) to the light (right), the text
      turning half-way. */
-  --msg-lum-track: linear-gradient(to bottom, hsl(var(--msg-hue-glass) calc(35% * var(--msg-sat-glass)) 96%),
-    hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) 72%) 49.5%, hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) 30%) 50.5%,
-    hsl(var(--msg-hue-glass) calc(35% * var(--msg-sat-glass)) 4%));
+  --msg-lum-track: linear-gradient(to right, hsl(var(--msg-hue-glass) calc(35% * var(--msg-sat-glass)) 4%),
+    hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) 30%) 49.5%, hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) 72%) 50.5%,
+    hsl(var(--msg-hue-glass) calc(35% * var(--msg-sat-glass)) 96%));
   /* The effects on the bubbles (scene/BubbleFx): the light that runs on a bubble's glass. */
   --msg-fx-glint: var(--msg-scene-hi);
   --msg-fx-sheen: hsl(var(--msg-hue-glow) calc(60% * var(--msg-sat-glow)) 88% / 0.18);
@@ -413,9 +413,16 @@
   --app-sat-tint: 0.4;
   --app-hue-glint: 187;
   --app-sat-glint: 1;
-  --app-accent: hsl(var(--app-hue-accent) calc(78% * var(--app-sat-accent)) 66%);
-  --app-accent-ink: hsl(var(--app-hue-accent) calc(60% * var(--app-sat-accent)) 10%);
-  --app-glint: hsl(var(--app-hue-glint) calc(70% * var(--app-sat-glint)) 66%);
+  /* A little darker or lighter (the bar under the palettes): 0 to 100, 50 as always (66%). Only
+     the accent and the glint move; on a dark accent, the text on it turns light. */
+  --app-lum: 50;
+  --app-l: calc(66% + (var(--app-lum) - 50) * 0.44%);
+  --app-accent: hsl(var(--app-hue-accent) calc(78% * var(--app-sat-accent)) var(--app-l));
+  --app-accent-ink: hsl(var(--app-hue-accent) calc(60% * var(--app-sat-accent)) clamp(10%, (52% - var(--app-l)) * 1000, 96%));
+  --app-glint: hsl(var(--app-hue-glint) calc(70% * var(--app-sat-glint)) var(--app-l));
+  /* The bar itself: the accent from its darkest to its lightest. */
+  --app-lum-track: linear-gradient(to right, hsl(var(--app-hue-accent) calc(78% * var(--app-sat-accent)) 44%),
+    hsl(var(--app-hue-accent) calc(78% * var(--app-sat-accent)) 66%), hsl(var(--app-hue-accent) calc(78% * var(--app-sat-accent)) 88%));
   --app-tint-bg: hsl(var(--app-hue-tint) calc(28% * var(--app-sat-tint)) 6.5%);
   --app-tint-bg-2: hsl(var(--app-hue-tint) calc(26% * var(--app-sat-tint)) 8%);
   --app-tint-surface: hsl(var(--app-hue-tint) calc(24% * var(--app-sat-tint)) 11%);
@@ -457,9 +464,11 @@
   --style-sat-tint: 0.4;
   --style-hue-glint: 187;
   --style-sat-glint: 1;
-  --style-accent: hsl(var(--style-hue-accent) calc(78% * var(--style-sat-accent)) 66%);
-  --style-accent-ink: hsl(var(--style-hue-accent) calc(60% * var(--style-sat-accent)) 10%);
-  --style-glint: hsl(var(--style-hue-glint) calc(70% * var(--style-sat-glint)) 66%);
+  --style-lum: 50; /* as --app-lum */
+  --style-l: calc(66% + (var(--style-lum) - 50) * 0.44%);
+  --style-accent: hsl(var(--style-hue-accent) calc(78% * var(--style-sat-accent)) var(--style-l));
+  --style-accent-ink: hsl(var(--style-hue-accent) calc(60% * var(--style-sat-accent)) clamp(10%, (52% - var(--style-l)) * 1000, 96%));
+  --style-glint: hsl(var(--style-hue-glint) calc(70% * var(--style-sat-glint)) var(--style-l));
   --style-tint-bg: hsl(var(--style-hue-tint) calc(28% * var(--style-sat-tint)) 6.5%);
   --style-tint-bg-2: hsl(var(--style-hue-tint) calc(26% * var(--style-sat-tint)) 8%);
   --style-tint-surface: hsl(var(--style-hue-tint) calc(24% * var(--style-sat-tint)) 11%);

@@ -30,6 +30,8 @@ public class CoupleStyle {
     @Column(name = "tint_sat") private Short tintSat;
     @Column(name = "glint_hue") private Short glintHue;
     @Column(name = "glint_sat") private Short glintSat;
+    /** Its colours a little darker or lighter, 0 to 100 (null: 50, as they always were). */
+    @Column private Short lum;
 
     @Column(name = "bg_kind", length = 10) private String bgKind;
     @Column(name = "bg_asset_id") private Long bgAssetId;
@@ -86,6 +88,11 @@ public class CoupleStyle {
         this.pattern = pattern;
     }
 
+    /** How light its colours, already checked (null: as they always were). */
+    public void setLum(Integer lum) {
+        this.lum = small(lum);
+    }
+
     /** The material, already checked (null: glass). */
     public void setMaterial(String material) {
         this.material = material;
@@ -106,6 +113,7 @@ public class CoupleStyle {
     public Integer getTintSat() { return big(tintSat); }
     public Integer getGlintHue() { return big(glintHue); }
     public Integer getGlintSat() { return big(glintSat); }
+    public Integer getLum() { return big(lum); }
     public String getBgKind() { return bgKind; }
     public Long getBgAssetId() { return bgAssetId; }
     public Integer getBgHue1() { return big(bgHue1); }

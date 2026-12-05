@@ -19,6 +19,18 @@ export interface AppColors {
   accent: Tint;
   tint: Tint;
   glint: Tint;
+  /** The colours a little darker or lighter: 0 to 100; absent, 50, as they always were (the background stays dark). */
+  lum?: number;
+}
+
+/** As they always were: neither darker nor lighter. */
+export const LUM_AS_ALWAYS = 50;
+export const lumOf = (c: AppColors | null) => c?.lum ?? LUM_AS_ALWAYS;
+
+/** These colours at this lightness (50: the key left out, so the same colours compare the same). */
+export function withLum(c: AppColors, lum: number): AppColors {
+  const { lum: _old, ...rest } = c;
+  return lum === LUM_AS_ALWAYS ? rest : { ...rest, lum };
 }
 
 /** Where the wheel starts when none are chosen: the app's turquoise on its slate. */
@@ -47,11 +59,17 @@ export function inUse(c: AppColors): Tint[] {
   return [c.accent, c.tint, c.glint].slice(0, c.count);
 }
 
-export function sameColors(a: AppColors | null, b: AppColors | null): boolean {
+/** The same hues (a palette), whatever their lightness. */
+export function sameHues(a: AppColors | null, b: AppColors | null): boolean {
   if (!a || !b) return a === b;
   const x = inUse(a);
   const y = inUse(b);
   return a.count === b.count && x.every((t, i) => t.hue === y[i].hue && t.sat === y[i].sat);
+}
+
+/** The same colours: the same hues, as light. */
+export function sameColors(a: AppColors | null, b: AppColors | null): boolean {
+  return sameHues(a, b) && lumOf(a) === lumOf(b);
 }
 
 /** The CSS variables tokens.css reads (on the page, or on an .app-colors sample). */
@@ -61,6 +79,7 @@ function colorVars(c: AppColors): Record<string, string> {
     vars[`--app-hue-${part}`] = String(c[part].hue);
     vars[`--app-sat-${part}`] = String(c[part].sat / 100);
   }
+  vars["--app-lum"] = String(lumOf(c));
   return vars;
 }
 
@@ -89,16 +108,18 @@ interface ColorsDto {
   tintSat: number | null;
   glintHue: number | null;
   glintSat: number | null;
+  lum?: number | null; // (not from a server older than the lightness)
 }
 
 function fromDto(d: ColorsDto): AppColors | null {
   if (d.colors !== 1 && d.colors !== 2 && d.colors !== 3) return null;
-  return {
+  const c: AppColors = {
     count: d.colors,
     accent: { hue: d.accentHue ?? 0, sat: d.accentSat ?? 100 },
     tint: { hue: d.tintHue ?? 0, sat: d.tintSat ?? 100 },
     glint: { hue: d.glintHue ?? 0, sat: d.glintSat ?? 100 },
   };
+  return typeof d.lum === "number" ? withLum(c, d.lum) : c;
 }
 
 function toDto(c: AppColors | null): Partial<ColorsDto> {
@@ -111,6 +132,7 @@ function toDto(c: AppColors | null): Partial<ColorsDto> {
     tintSat: c.tint.sat,
     glintHue: c.glint.hue,
     glintSat: c.glint.sat,
+    lum: c.lum ?? null,
   };
 }
 

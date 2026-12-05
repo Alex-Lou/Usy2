@@ -43,7 +43,8 @@ public class AppColorsService {
         mine.set(within(request.colors(), 1, 3, "colors"),
                 within(request.accentHue(), 0, 359, "accentHue"), within(request.accentSat(), 0, 100, "accentSat"),
                 within(request.tintHue(), 0, 359, "tintHue"), within(request.tintSat(), 0, 100, "tintSat"),
-                within(request.glintHue(), 0, 359, "glintHue"), within(request.glintSat(), 0, 100, "glintSat"));
+                within(request.glintHue(), 0, 359, "glintHue"), within(request.glintSat(), 0, 100, "glintSat"),
+                request.lum() == null ? null : within(request.lum(), 0, 100, "lum"));
         return toDto(colors.save(mine));
     }
 
@@ -56,7 +57,7 @@ public class AppColorsService {
 
     private static AppColorsDto toDto(AppColors c) {
         return new AppColorsDto(c.getColors(), c.getAccentHue(), c.getAccentSat(), c.getTintHue(), c.getTintSat(),
-                c.getGlintHue(), c.getGlintSat());
+                c.getGlintHue(), c.getGlintSat(), c.getLum());
     }
 
     private User requireUser(String username) {
