@@ -149,70 +149,92 @@ export function PawButton({ tone, label, children, size = "md", onClick }: {
 
 /**
  * The call buttons of the conversation's bar: the same paw, in dark emerald glass lit from
- * inside (black at the edge, emerald at heart), fine highlights fading at both ends.
+ * inside (black at the edge, emerald at heart). Polished: the glass has a thickness (darker
+ * along the top, light leaving through the bottom of the pad and of each toe), clean
+ * crescents of gloss, a glint crossing it now and then; pressed, it sinks and lights up.
  */
 export function StonePawButton({ label, children, onClick }: { label: string; children: ReactNode; onClick: () => void }) {
   const id = useId().replace(/:/g, "");
   const stone = (part: string, opacity: number) => ({ stopColor: `var(--call-stone-${part})`, stopOpacity: opacity });
   const shine = (opacity: number) => ({ stopColor: "var(--call-paw-shine)", stopOpacity: opacity });
+  const onToes = (draw: (x: number, y: number) => ReactNode) =>
+    TOES.map(([x, y, turn]) => <g key={x} transform={`rotate(${turn} ${x} ${y})`}>{draw(x, y)}</g>);
   return (
-    <button type="button" onClick={onClick} aria-label={label} className="call-stone press">
+    <button type="button" onClick={onClick} aria-label={label} className="call-stone">
       <svg viewBox="0 0 80 80" aria-hidden="true">
         <defs>
-          <radialGradient id={`${id}b`} cx=".5" cy=".58" r=".62">
-            <stop offset="0" style={stone("heart", 0.9)} />
-            <stop offset=".55" style={stone("deep", 0.94)} />
-            <stop offset="1" style={stone("edge", 0.97)} />
+          {/* The glass: emerald at heart, black at the edge. */}
+          <radialGradient id={`${id}b`} cx=".5" cy=".6" r=".64">
+            <stop offset="0" style={stone("heart", 0.94)} />
+            <stop offset=".5" style={stone("deep", 0.96)} />
+            <stop offset="1" style={stone("edge", 0.99)} />
           </radialGradient>
-          <radialGradient id={`${id}g`} cx=".6" cy=".95" r=".48">
-            <stop offset="0" style={stone("light", 0.7)} />
-            <stop offset=".6" style={stone("light", 0.12)} />
-            <stop offset="1" style={stone("light", 0)} />
-          </radialGradient>
-          <radialGradient id={`${id}c`} cx=".32" cy=".4" r=".32">
-            <stop offset="0" style={stone("heart", 0.35)} />
+          <radialGradient id={`${id}c`} cx=".3" cy=".36" r=".34">
+            <stop offset="0" style={stone("heart", 0.4)} />
             <stop offset="1" style={stone("heart", 0)} />
           </radialGradient>
-          <linearGradient id={`${id}r`} gradientUnits="userSpaceOnUse" x1="14" y1="14" x2="66" y2="74">
-            <stop offset="0" style={shine(0.75)} />
-            <stop offset=".3" style={stone("rim", 0.12)} />
-            <stop offset=".72" style={stone("rim", 0.1)} />
-            <stop offset="1" style={stone("rim", 0.75)} />
+          {/* Pressed: the light at heart rises. */}
+          <radialGradient id={`${id}p`} cx="40" cy="55" r="24" gradientUnits="userSpaceOnUse">
+            <stop offset="0" style={stone("rim", 0.5)} />
+            <stop offset="1" style={stone("light", 0)} />
+          </radialGradient>
+          {/* The rim: bright where the light falls and where it leaves, faint between. */}
+          <linearGradient id={`${id}r`} gradientUnits="userSpaceOnUse" x1="16" y1="12" x2="62" y2="76">
+            <stop offset="0" style={shine(0.85)} />
+            <stop offset=".28" style={stone("rim", 0.16)} />
+            <stop offset=".7" style={stone("rim", 0.08)} />
+            <stop offset="1" style={stone("rim", 0.85)} />
+          </linearGradient>
+          {/* The thickness of the glass: darker along the top, lit along the bottom. */}
+          <linearGradient id={`${id}d`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style={stone("edge", 0.75)} />
+            <stop offset=".4" style={stone("edge", 0)} />
           </linearGradient>
           <linearGradient id={`${id}e`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset=".5" style={stone("light", 0)} />
-            <stop offset="1" style={stone("light", 0.55)} />
+            <stop offset=".55" style={stone("rim", 0)} />
+            <stop offset="1" style={stone("rim", 0.6)} />
           </linearGradient>
-          <linearGradient id={`${id}h`} gradientUnits="userSpaceOnUse" x1="19" y1="48" x2="39" y2="34">
-            <stop offset="0" style={shine(0)} />
-            <stop offset=".55" style={shine(0.8)} />
+          {/* The gloss over the pad, and the glint that crosses the glass. */}
+          <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style={shine(0.44)} />
             <stop offset="1" style={shine(0)} />
           </linearGradient>
-          <linearGradient id={`${id}t`} x1="0" y1="1" x2="1" y2="0">
+          <linearGradient id={`${id}w`} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0" style={shine(0)} />
-            <stop offset=".6" style={shine(0.7)} />
+            <stop offset=".5" style={shine(0.28)} />
             <stop offset="1" style={shine(0)} />
           </linearGradient>
           <clipPath id={`${id}k`}><Shape /></clipPath>
-          <filter id={`${id}f`} x="-40%" y="-40%" width="180%" height="190%">
-            <feDropShadow dx="0" dy="6" stdDeviation="5" style={{ floodColor: "var(--call-stone-shadow)" }} />
-            <feDropShadow dx="0" dy="3" stdDeviation="5" style={{ floodColor: "var(--call-stone-heart)", floodOpacity: 0.16 }} />
+          <filter id={`${id}f`} x="-50%" y="-50%" width="200%" height="210%">
+            <feDropShadow dx="0" dy="5" stdDeviation="4" style={{ floodColor: "var(--call-stone-shadow)" }} />
           </filter>
-          <filter id={`${id}s`}><feGaussianBlur stdDeviation="1.1" /></filter>
+          <filter id={`${id}a`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4.5" /></filter>
+          <filter id={`${id}u`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4" /></filter>
+          <filter id={`${id}v`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6" /></filter>
+          <filter id={`${id}n`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".9" /></filter>
         </defs>
+        {/* The light it casts on the bar, then the glass. */}
+        <g filter={`url(#${id}a)`} style={{ fill: "var(--call-stone-light)" }} opacity=".2" transform="translate(0 3)"><Shape /></g>
         <g filter={`url(#${id}f)`} fill={`url(#${id}b)`}><Shape /></g>
         <g clipPath={`url(#${id}k)`}>
           <rect width="80" height="80" fill={`url(#${id}c)`} />
-          <rect width="80" height="80" fill={`url(#${id}g)`} />
-          <g filter={`url(#${id}s)`} fill="none" stroke={`url(#${id}e)`} strokeWidth="3.2"><Shape /></g>
-          <path d="M19.5 47.5C22.5 40 30 34.6 38 34" fill="none" stroke={`url(#${id}h)`} strokeWidth="1.2" strokeLinecap="round" />
-          <circle cx="41.5" cy="34.4" r=".7" className="call-paw-glint call-stone-glint" />
-          {TOES.map(([x, y, turn]) => (
-            <path key={x} d={`M${x - 3.6} ${y + 1}C${x - 3.4} ${y - 3} ${x - 1.4} ${y - 5.4} ${x + 0.6} ${y - 5.6}`} transform={`rotate(${turn} ${x} ${y})`}
-              fill="none" stroke={`url(#${id}t)`} strokeWidth=".9" strokeLinecap="round" />
+          <circle cx="40" cy="55" r="24" fill={`url(#${id}p)`} className="call-stone-press" />
+          <g filter={`url(#${id}u)`} fill="none" stroke={`url(#${id}d)`} strokeWidth="5"><Shape /></g>
+          <g filter={`url(#${id}u)`} fill="none" stroke={`url(#${id}e)`} strokeWidth="3.4"><Shape /></g>
+          {/* Caustics gathered at the bottom of the pad and of each toe. */}
+          <ellipse cx="40" cy="67" rx="13" ry="3.6" style={{ fill: "var(--call-stone-rim)" }} opacity=".42" filter={`url(#${id}v)`} />
+          <path d="M23 66.5C29 69.6 35 70.2 40 69.8C45 70.2 51 69.6 57 66.5" fill="none" style={{ stroke: "var(--call-stone-rim)" }} strokeWidth=".9" strokeLinecap="round" opacity=".7" filter={`url(#${id}n)`} />
+          {onToes((x, y) => <ellipse cx={x} cy={y + 4.6} rx="3" ry="1.4" style={{ fill: "var(--call-stone-rim)" }} opacity=".38" filter={`url(#${id}n)`} />)}
+          {/* The gloss: a clean crescent over the pad, one on each toe, one glint. */}
+          <path d="M19 50C22 39.5 31 34.2 40 34.2C49 34.2 57.2 38.6 60.2 46.2C53.6 41.6 47 39.8 40 39.8C32.2 39.8 24.6 43.2 19 50Z" fill={`url(#${id}s)`} />
+          {onToes((x, y) => (
+            <path d={`M${x - 3.5} ${y - 0.2}C${x - 3.3} ${y - 4} ${x - 1.2} ${y - 6} ${x + 0.9} ${y - 6.1}C${x - 0.7} ${y - 4.7} ${x - 1.9} ${y - 2.9} ${x - 3.5} ${y - 0.2}Z`}
+              style={{ fill: "var(--call-paw-shine)" }} opacity=".42" />
           ))}
+          <circle cx="47.5" cy="36.4" r=".75" className="call-paw-glint call-stone-glint" />
+          <g transform="skewX(-22)"><rect width="12" height="80" fill={`url(#${id}w)`} className="call-stone-sweep" /></g>
         </g>
-        <g fill="none" stroke={`url(#${id}r)`} strokeWidth=".9"><Shape /></g>
+        <g fill="none" stroke={`url(#${id}r)`} strokeWidth=".85"><Shape /></g>
       </svg>
       <span className="call-stone-icon">{children}</span>
     </button>
