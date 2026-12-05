@@ -53,6 +53,11 @@
         <receiver
             android:name=".CallActionReceiver"
             android:exported="false" />
+        <!-- WuOS's « shown » for one of its bands (docs/bandes-wuos.md): only the PendingIntent
+             MemoChat gave it reaches this, so it is not exported. -->
+        <receiver
+            android:name=".BandAckReceiver"
+            android:exported="false" />
         <!-- A call going on (CallService): the microphone and camera kept with another app on
              screen, the call's bar with « Raccrocher », earpiece or loudspeaker. -->
         <service
