@@ -136,7 +136,8 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                 <div className={"msg-thought flex items-center gap-1.5 py-2 pl-4 text-[14px] " + (canAnswer ? "pr-1.5" : "pr-4")}>
                   <span className="flex items-center">
                     <Icon name="thought" glass size={17} className="mr-1.5 shrink-0 text-primary" />
-                    {mine ? <>Tu as pensé à <b>{partnerName}</b></> : <><b>{partnerName}</b> pense à toi</>}
+                    {/* One span: in the flex row, the name and the words would be two items and lose the space between. */}
+                    <span>{mine ? <>Tu as pensé à <b>{partnerName}</b></> : <><b>{partnerName}</b> pense à toi</>}</span>
                   </span>
                   {canAnswer && (
                     <button
@@ -156,7 +157,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                   <div className={"mt-2 flex flex-col " + (mine ? "-translate-x-8 items-start" : "translate-x-8 items-end")}>
                     <div className={"msg-thought flex items-center px-3.5 py-1.5 text-[13.5px] " + (mine ? "" : "msg-thought--right")}>
                       <Icon name="hearts" glass size={15} className="mr-1 shrink-0 text-primary" />
-                      {mine ? <><b>{partnerName}</b> aussi</> : "Moi aussi"}
+                      <span>{mine ? <><b>{partnerName}</b> aussi</> : "Moi aussi"}</span>
                     </div>
                     <span className="msg-meta mt-4 px-1 text-[11px]">{time(m.answeredAt!)}</span>
                   </div>
