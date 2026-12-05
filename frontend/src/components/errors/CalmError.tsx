@@ -3,6 +3,25 @@ import { Button } from "../ui/Button";
 import { NeonCat } from "../ui/NeonCat";
 import { cameBackAfterRefresh, crashSignature, rememberRefresh, technicalReport } from "./report";
 
+/** The title, one of these at random: a cat's way of saying something went wrong. */
+const FIRST_TIME = [
+  "Y a une moustache dans le pâté",
+  "Le chat a marché sur le clavier",
+  "Une pelote s'est emmêlée par ici",
+  "Quelqu'un a renversé la gamelle",
+  "Le chat s'est couché sur cette page",
+];
+/** The same crash right after « Rafraîchir ». */
+const CAME_BACK = [
+  "Toujours une moustache dans le pâté",
+  "La pelote est encore emmêlée",
+  "Le chat est retourné sur le clavier",
+];
+
+function pick(list: string[]): string {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
 /**
  * 🐾 Instead of a white screen or a raw error: calm words, « Rafraîchir » first (it is nearly always
  * enough), and the technical report folded underneath. The same crash again right after a
@@ -13,6 +32,7 @@ export function CalmError({ error, componentStack, full }: { error: Error; compo
   const signature = useMemo(() => crashSignature(error), [error]);
   const again = useMemo(() => cameBackAfterRefresh(signature), [signature]);
   const report = useMemo(() => technicalReport(error, componentStack), [error, componentStack]);
+  const title = useMemo(() => pick(again ? CAME_BACK : FIRST_TIME), [again]);
   const [copied, setCopied] = useState(false);
 
   const refresh = () => {
@@ -36,7 +56,7 @@ export function CalmError({ error, componentStack, full }: { error: Error; compo
   const card = (
     <div role="alert" className="card mx-auto flex w-full max-w-md flex-col items-center gap-3 p-6 text-center animate-fade-up">
       <NeonCat size={84} />
-      <h2 className="font-display text-xl font-bold">{again ? "Ce pépin revient" : "Petit pépin par ici"}</h2>
+      <h2 className="font-display text-xl font-bold">{title}</h2>
       <p className="text-text-muted">
         {again
           ? "Même après un rafraîchissement : c'est sûrement un vrai bug. Le rapport ci-dessous aidera à le corriger."
