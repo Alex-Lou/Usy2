@@ -112,6 +112,10 @@ async function burst(st: HTMLDivElement, capsule: HTMLElement, k: string, look: 
   st.querySelectorAll(".kao-bit").forEach((b) => b.remove());
   veil.remove();
   capsule.style.visibility = "";
+  // Back in its capsule, it plays its few turns again (like a GIF touched).
+  capsule.removeAttribute("data-live");
+  void capsule.offsetWidth;
+  capsule.setAttribute("data-live", "");
   capsule.classList.add("kao-flash");
   await wait(700);
   capsule.classList.remove("kao-flash");
