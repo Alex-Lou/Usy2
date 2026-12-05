@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../../components/ui/Icon";
 import { SCENE_LIST, type SceneId } from "./messageScene";
-import { emitScene } from "./sceneBus";
 import { readScenePalette } from "./palette";
 import type { SceneDef, ScenePalette } from "./sceneTypes";
 
 /**
  * Options → « Scène vivante »: none (MemoChat as before) or one of the seven. The one picked shows
- * at once behind the whole screen, like the colours and the background; « Démo » plays its moments
- * (someone types, a message, a reaction, read, a reply) without sending anything.
+ * at once behind the whole screen, like the colours and the background: a calm backdrop that does
+ * not react to the conversation (the bubbles have their own effects).
  */
 export function ScenePicker({ value, onChange }: { value: SceneId | null; onChange: (id: SceneId | null) => void }) {
   const [defs, setDefs] = useState<Record<SceneId, SceneDef> | null>(null);
@@ -28,7 +27,7 @@ export function ScenePicker({ value, onChange }: { value: SceneId | null; onChan
       <div>
         <h2 id="msg-scene" className="text-[17px] font-bold">Scène vivante</h2>
         <p className="mt-0.5 text-xs text-text-muted">
-          Des particules par-dessus ton fond, qui vivent avec vos messages. Rien que sur ce téléphone ; « Aucune » laisse MemoChat comme avant.
+          Un décor qui vit doucement par-dessus ton fond, sans réagir à vos messages (les bulles ont leurs propres effets). Rien que sur ce téléphone ; « Aucune » laisse MemoChat comme avant.
         </p>
       </div>
       <div className="grid grid-cols-4 gap-x-1.5 gap-y-2.5" role="radiogroup" aria-labelledby="msg-scene">
@@ -47,12 +46,6 @@ export function ScenePicker({ value, onChange }: { value: SceneId | null; onChan
           </button>
         ))}
       </div>
-      {value && (
-        <button type="button" onClick={() => emitScene({ type: "demo" })} className="msg-field flex items-center justify-center gap-2 self-center rounded-full px-4 py-2 text-[13px] font-semibold press">
-          <Icon name="play" size={14} />
-          Démo : voir comment elle réagit
-        </button>
-      )}
     </section>
   );
 }

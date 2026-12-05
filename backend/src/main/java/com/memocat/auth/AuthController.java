@@ -7,12 +7,14 @@ import com.memocat.auth.dto.DeviceDtos.TrapAnswer;
 import com.memocat.auth.dto.DeviceDtos.WaitRequest;
 import com.memocat.auth.dto.DeviceDtos.WaitResponse;
 import com.memocat.auth.dto.LoginRequest;
+import com.memocat.auth.dto.LoginResponse;
 import com.memocat.auth.dto.UserDto;
 import com.memocat.web.ContentValidationException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -62,6 +64,19 @@ public class AuthController {
     public void challenge(@Valid @RequestBody TrapAnswer request, HttpServletRequest http) {
         authService.trapAnswer(request.username(), request.question(), request.answer(), ClientInfo.from(http));
         throw new ContentValidationException("Réponse incorrecte.");
+    }
+
+    /**
+     * A trusted device renews its connection by itself: its token (even run out, see
+     * AuthService#renew) in Authorization, its secret in X-Memocat-Device. 401: the password then.
+     */
+    @PostMapping("/renew")
+    public LoginResponse renew(HttpServletRequest http) {
+        String authorization = http.getHeader("Authorization");
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            throw new BadCredentialsException("Connexion expirée");
+        }
+        return authService.renew(authorization.substring(7), http.getHeader(Thorns.DEVICE_HEADER));
     }
 
     @PostMapping("/logout-all")

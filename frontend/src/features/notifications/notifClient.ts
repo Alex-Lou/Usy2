@@ -1,6 +1,4 @@
-import { Client, type IMessage } from "@stomp/stompjs";
-import { getToken } from "../../lib/api/client";
-import { wsUrl } from "../../lib/api/ws";
+import { listen, liveConnected, onLiveStatus, publishLive } from "../../lib/api/live";
 import type { CoupleActivity } from "../couple/types";
 import type { CommentReactionsChange, FeedActivity } from "../feed/activity";
 import type { LiveView } from "../live/api";
@@ -11,6 +9,11 @@ import type { NotificationEntry } from "./api";
 
 interface Handlers {
   onNotification: (n: NotificationEntry) => void;
+  /**
+   * Something of mine was read or cleared, here or elsewhere; `conversation`: the conversation itself;
+   * `call`: a call stopped ringing, picked up or declined (missing before this server version).
+   */
+  onRead: (r: { conversation: boolean; call?: boolean }) => void;
   onFeed: (a: FeedActivity) => void;
   onCouple: (a: CoupleActivity) => void;
   onCommentReactions: (c: CommentReactionsChange) => void;
@@ -23,34 +26,28 @@ interface Handlers {
 }
 
 /**
- * One app-wide STOMP connection: my new bell entries (/user/queue/notifications,
- * written by the server, sent to me only) and the shared activity the open pages follow live
+ * On the app's live connection (lib/api/live, joined by the caller): my new bell entries
+ * (/user/queue/notifications, written by the server, sent to me only), what of mine got read
+ * (/user/queue/notifications-read, mine only too) and the shared activity the open pages follow live
  * (/topic/feed, /topic/couple, /topic/comment-reactions, /topic/live,
- * /topic/naval, /topic/crossword, /topic/petit-bac). Auto-reconnects like the other clients.
+ * /topic/naval, /topic/crossword, /topic/petit-bac). Whether I look at the app is said at every connection.
+ * @return stop listening
  */
-export function createNotifClient(h: Handlers): Client {
-  const token = getToken();
-  const client = new Client({
-    brokerURL: wsUrl(),
-    connectHeaders: token ? { Authorization: `Bearer ${token}` } : {},
-    reconnectDelay: 4000,
-    onConnect: () => {
-      const on = <T,>(topic: string, handle: (body: T) => void) =>
-        client.subscribe(topic, (f: IMessage) => handle(JSON.parse(f.body) as T));
-      on("/user/queue/notifications", h.onNotification);
-      on("/topic/feed", h.onFeed);
-      on("/topic/couple", h.onCouple);
-      on("/topic/comment-reactions", h.onCommentReactions);
-      on("/topic/live", h.onLive);
-      on("/topic/naval", h.onNaval);
-      on("/topic/crossword", h.onCrossword);
-      on("/topic/petit-bac", h.onPetitBac);
-      on("/user/queue/devices", h.onDevices);
-      reportPresence(client);
-    },
-  });
-  client.activate();
-  return client;
+export function listenToNotifications(h: Handlers): () => void {
+  const stops = [
+    listen("/user/queue/notifications", h.onNotification),
+    listen("/user/queue/notifications-read", h.onRead),
+    listen("/topic/feed", h.onFeed),
+    listen("/topic/couple", h.onCouple),
+    listen("/topic/comment-reactions", h.onCommentReactions),
+    listen("/topic/live", h.onLive),
+    listen("/topic/naval", h.onNaval),
+    listen("/topic/crossword", h.onCrossword),
+    listen("/topic/petit-bac", h.onPetitBac),
+    listen("/user/queue/devices", h.onDevices),
+    onLiveStatus((connected) => connected && reportPresence()),
+  ];
+  return () => stops.forEach((stop) => stop());
 }
 
 /** Untouched for this long, a page left open (a computer at home) no longer counts as being looked at. */
@@ -73,10 +70,9 @@ export function isLooking(): boolean {
  * notifications to someone who isn't (so the phone still rings while a
  * computer sits open and unused). `onlyIfChanged`: skip when nothing changed.
  */
-export function reportPresence(client: Client, onlyIfChanged = false): void {
-  if (!client.connected) return;
+export function reportPresence(onlyIfChanged = false): void {
+  if (!liveConnected()) return;
   const visible = isLooking();
   if (onlyIfChanged && visible === lastReported) return;
-  lastReported = visible;
-  client.publish({ destination: "/app/presence", body: JSON.stringify({ visible }) });
+  if (publishLive("/app/presence", { visible })) lastReported = visible;
 }

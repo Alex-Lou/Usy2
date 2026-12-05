@@ -1,5 +1,5 @@
 import { emitCrossword } from "../crossword/api";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useNotifications } from "../../app/notifications";
 import { useAuth } from "../auth/useAuth";
@@ -13,14 +13,15 @@ import type { NotificationEntry } from "./api";
 import { emitToast } from "./liveToast";
 import { refreshUnread } from "../chat/unread";
 import { DEVICES_CHANGED } from "../devices/api";
-import { createNotifClient, isLooking, markActive, reportPresence } from "./notifClient";
+import { isLooking, listenToNotifications, markActive, reportPresence } from "./notifClient";
 import { isCapacitorApp } from "../../lib/native";
+import { joinLive } from "../../lib/api/live";
 import { handToChat } from "../feed/sharedContent";
 import { listenForShares } from "../messages/shareInbox";
 import { openNotification } from "../messages/memoChatApp";
 import { ensureNativePush, onNativeNotificationTap, onNativeOpen } from "./nativePush";
 import { ensurePushSubscription } from "./push";
-import { showSystemNotification } from "./systemNotify";
+import { clearCallNotifications, clearConversationNotifications, clearTaggedNotifications, showSystemNotification } from "./systemNotify";
 
 /**
  * Already seen: the page it points to is the one on screen (a message while
@@ -43,9 +44,21 @@ function alreadyThere(n: NotificationEntry): boolean {
  */
 export function NotificationsListener() {
   const { user } = useAuth();
-  const { reload, markRead } = useNotifications();
+  const { items, reload, markRead } = useNotifications();
   const navigate = useNavigate();
   const myId = user?.id ?? -1;
+
+  // Read here, in the other app, on another device, or before this app started: its banners still
+  // in this device's shade go. Not while the same news is unread again; calls keep their own rule.
+  const wasRead = useRef(new Map<number, boolean>());
+  useEffect(() => {
+    const pending = new Set(items.filter((n) => !n.read).map((n) => n.tag));
+    const done = new Set(
+      items.filter((n) => n.read && wasRead.current.get(n.id) !== true && n.tag && n.tag !== "call" && !pending.has(n.tag)).map((n) => n.tag),
+    );
+    wasRead.current = new Map(items.map((n) => [n.id, n.read]));
+    if (done.size) void clearTaggedNotifications([...done]);
+  }, [items]);
 
   // Re-sync this device with the server (Web Push, or Firebase in the MemoChat app),
   // and open the right page when a notification is tapped (see sw.js, nativePush.ts).
@@ -98,8 +111,21 @@ export function NotificationsListener() {
       void showSystemNotification(n.excerpt ? `${n.text}\n${n.excerpt}` : n.text, n.url);
     };
 
-    const client = createNotifClient({
+    // The app's one live connection (lib/api/live): shared with the conversation and the games. It
+    // closes when the app stays out of sight (the push takes over) and reopens on its return (the
+    // bell and the red bubble reload on their own then).
+    const leave = joinLive();
+    const stopListening = listenToNotifications({
       onNotification,
+      // Read elsewhere (MemoChat, MemoCat, another device): this app catches up at once.
+      onRead: (r) => {
+        void reload(); // the bell; what became read leaves the shade (above)
+        if (r.conversation) {
+          refreshUnread(); // the red bubble on the Messages tab
+          void clearConversationNotifications();
+        }
+        if (r.call) void clearCallNotifications(); // picked up or declined somewhere: « … t'appelle » goes
+      },
       onFeed: (a) => a.actorId !== myId && emitFeedActivity(a), // lets the feed show "new post" live
       onCouple: emitCoupleActivity, // open views re-fetch (also my other devices)
       onCommentReactions: emitCommentReactions, // open comment lists update live
@@ -111,23 +137,24 @@ export function NotificationsListener() {
     });
     const onVisibility = () => {
       if (document.visibilityState === "visible") markActive();
-      reportPresence(client);
+      reportPresence();
     };
     const onActivity = () => {
       markActive();
-      reportPresence(client, true); // back from idle
+      reportPresence(true); // back from idle
     };
     const ACTIVITY = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
     document.addEventListener("visibilitychange", onVisibility);
     for (const type of ACTIVITY) window.addEventListener(type, onActivity, { passive: true });
     // Every 20 s: still looked at → said again (the server forgets a "visible" after 45 s,
     // in case the phone froze this page before it could say it was hidden); gone idle → said once.
-    const idleCheck = window.setInterval(() => reportPresence(client, !isLooking()), 20_000);
+    const idleCheck = window.setInterval(() => reportPresence(!isLooking()), 20_000);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       for (const type of ACTIVITY) window.removeEventListener(type, onActivity);
       window.clearInterval(idleCheck);
-      void client.deactivate();
+      stopListening();
+      leave();
     };
   }, [myId, reload, markRead]);
 

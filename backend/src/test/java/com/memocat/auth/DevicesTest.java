@@ -434,4 +434,18 @@ class DevicesTest {
         assertThat(Devices.of("Ilya")).isEqualTo("d'Ilya");
         assertThat(Devices.of("Lou")).isEqualTo("de Lou");
     }
+
+    @Test
+    void aDeviceRenewingItsConnectionMustHoldTheSecretOfTheDeviceItNames() {
+        TrustedDevice d = new TrustedDevice(anya, Devices.hash("k"), "MemoChat · Android", NOW.minusSeconds(3600));
+        org.springframework.test.util.ReflectionTestUtils.setField(d, "id", 5L);
+        when(devices.findBySecretHashAndUserId(Devices.hash("k"), 2L)).thenReturn(Optional.of(d));
+
+        assertThat(service.holds(anya, 5L, "k")).isTrue();
+        assertThat(d.getLastSeenAt()).as("seen now").isEqualTo(NOW);
+        assertThat(service.holds(anya, 6L, "k")).as("the secret of another of her devices").isFalse();
+        assertThat(service.holds(anya, 5L, "other")).isFalse();
+        assertThat(service.holds(anya, 5L, null)).isFalse();
+        assertThat(service.holds(anya, 5L, " ")).isFalse();
+    }
 }

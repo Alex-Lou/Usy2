@@ -190,7 +190,7 @@ public class PushNotifier {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onCallRinging(CallRinging event) {
         String text = (event.video() ? "🎥 " : "📞 ") + event.callerName() + " t'appelle" + (event.video() ? " (vidéo)" : "");
-        String path = "/messages?call=" + event.callId();
+        String path = ringingUrl(event.callId());
         Alert alert = alert(text, path, CALL_TAG).inChat().withAppData(Map.of("type", "call", "callId", String.valueOf(event.callId()),
                 "caller", event.callerName(), "video", String.valueOf(event.video()), "path", path));
         for (User recipient : othersThan(event.callerId())) {
@@ -209,9 +209,15 @@ public class PushNotifier {
         }
     }
 
+    /** The page a ringing call opens, which also names its « … t'appelle » in the bell. */
+    static String ringingUrl(Long callId) {
+        return "/messages?call=" + callId;
+    }
+
     /**
      * The call stopped ringing (picked up, declined, given up, missed): the phones ringing for it
-     * by themselves stop at once (a missed call then gets its own notification, see onCallMissed).
+     * by themselves stop at once (a missed call then gets its own notification, see onCallMissed),
+     * and its « … t'appelle » leaves the bell on every device, with its banners when picked up or declined.
      */
     @Async(PushConfig.EXECUTOR)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -220,8 +226,10 @@ public class PushNotifier {
         if (changed.created() || Message.RINGING.equals(call.callState()) || call.sender() == null) {
             return;
         }
+        boolean pickedUpOrDeclined = Message.ONGOING.equals(call.callState()) || Message.DECLINED.equals(call.callState());
         Map<String, String> stop = Map.of("type", "call-stop", "callId", String.valueOf(call.id()));
         for (User recipient : othersThan(call.sender().id())) {
+            notifications.withdraw(recipient, CALL_TAG, ringingUrl(call.id()), pickedUpOrDeclined);
             for (AppDevice app : appsOf(recipient)) {
                 if (app.hasNativeCalls() && fcm.sendData(app.getFcmToken(), stop, CALL_TTL) == WebPushSender.Outcome.GONE) {
                     appDevices.delete(app);

@@ -277,6 +277,24 @@ public class Devices {
         events.publishEvent(new LiveEvents.Notice(guardian.getId(), body, "/", "entry-failed"));
     }
 
+    /**
+     * The device asking to renew its connection is the one the connection names: its secret is that
+     * trusted device's, and it belongs to this account. Seen now when it is.
+     */
+    @Transactional
+    public boolean holds(User user, long deviceId, String secret) {
+        if (secret == null || secret.isBlank()) {
+            return false;
+        }
+        return devices.findBySecretHashAndUserId(hash(secret), user.getId())
+                .filter(device -> Long.valueOf(deviceId).equals(device.getId()))
+                .map(device -> {
+                    device.seen(clock.instant());
+                    return true;
+                })
+                .orElse(false);
+    }
+
     /** The new device asks again with its secret: still waiting, let in (once), refused, or run out. */
     @Transactional
     public Waited waitFor(String secret) {

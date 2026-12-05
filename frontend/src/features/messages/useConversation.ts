@@ -1,18 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Client } from "@stomp/stompjs";
 import type { Asset } from "../../lib/api/assets";
 import { useNotifications } from "../../app/notifications";
 import { feel } from "../../lib/feel";
 import { answerThought, editMessage, getHistory, reactToMessage } from "../chat/api";
-import { createChatClient, sendCallSignal, sendMessage, sendRead, sendTyping } from "../chat/chatClient";
+import { listenToChat, sendCallSignal, sendMessage, sendRead, sendTyping } from "../chat/chatClient";
 import type { CallSignal, Message, MessageReaction } from "../chat/types";
 import { refreshUnread } from "../chat/unread";
 import { isLooking, markActive } from "../notifications/notifClient";
+import { joinLive, onLiveStatus } from "../../lib/api/live";
 import { clearConversationNotifications } from "../notifications/systemNotify";
 import { emitScene } from "./scene/sceneBus";
 
 const PAGE = 30;
-const STALE_AFTER_MS = 20_000; // back after longer than this: the old socket may be dead without knowing it
 const SLOW_AFTER_MS = 2500; // « Connexion… » only shows when it takes longer than this
 const MY_TYPING_MS = 3000; // for the living scene: I stopped typing after this long without a key
 
@@ -49,14 +48,13 @@ export function useConversation(myId: number | undefined) {
   const [slow, setSlow] = useState(false);
   const [outbox, setOutbox] = useState<Outgoing[]>([]);
   const outboxKey = useRef(0);
-  const clientRef = useRef<Client | null>(null);
   const callListeners = useRef(new Set<(s: CallSignal) => void>());
   const myIdRef = useRef(myId);
   myIdRef.current = myId;
   const typingTimer = useRef<number | null>(null);
   const myTypingTimer = useRef<number | null>(null);
   const everConnected = useRef(false);
-  const { reload } = useNotifications();
+  const { reload, items: bell, markSeen } = useNotifications();
   const reloadBell = useRef(reload);
   reloadBell.current = reload;
 
@@ -96,8 +94,9 @@ export function useConversation(myId: number | undefined) {
       typingTimer.current = null;
       setTyping(false);
     };
-    const client = createChatClient(
-      (m) => {
+    const leave = joinLive(); // the app's one live connection (lib/api/live): shared with the notifications
+    const stopListening = listenToChat({
+      onMessage: (m) => {
         const mine = m.sender.id === myIdRef.current;
         if (!mine) {
           stopTyping();
@@ -106,15 +105,14 @@ export function useConversation(myId: number | undefined) {
         if (!messagesRef.current.some((x) => x.id === m.id)) emitScene({ type: "msg", side: mine ? "me" : "her", id: m.id, replyToId: m.replyTo?.id ?? null });
         setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
       },
-      setConnected,
-      (r) => {
+      onReactions: (r) => {
         // Theirs only: mine was told when I chose it (react, below).
         const before = messagesRef.current.find((m) => m.id === r.messageId)?.reactions ?? [];
         const added = r.reactions.some((n) => n.userId !== myIdRef.current && !before.some((b) => b.userId === n.userId && b.emoji === n.emoji));
         if (added) emitScene({ type: "react", side: "her", id: r.messageId });
         setReactions(r.messageId, r.reactions);
       },
-      (r) => {
+      onRead: (r) => {
         if (r.readerId === myIdRef.current) {
           refreshUnread();
           void reloadBell.current(); // the server marked the conversation's notifications read
@@ -127,54 +125,28 @@ export function useConversation(myId: number | undefined) {
           prev.map((m) => (m.sender.id !== r.readerId && m.id <= r.upToId && !m.readAt ? { ...m, readAt: r.readAt, deliveredAt: m.deliveredAt ?? r.readAt } : m)),
         );
       },
-      (t) => {
+      onTyping: (t) => {
         if (t.userId === myIdRef.current) return;
         setTyping(true);
         if (typingTimer.current !== null) window.clearTimeout(typingTimer.current);
         else emitScene({ type: "typing", side: "her", on: true });
         typingTimer.current = window.setTimeout(stopTyping, 5000);
       },
-      (d) => {
+      onDelivered: (d) => {
         if (d.receiverId === myIdRef.current) return;
         setMessages((prev) => prev.map((m) => (m.sender.id !== d.receiverId && m.id <= d.upToId && !m.deliveredAt ? { ...m, deliveredAt: d.deliveredAt } : m)));
       },
-      replace,
-      (signal) => callListeners.current.forEach((listener) => listener(signal)),
-    );
-    clientRef.current = client;
+      onEdited: replace,
+      onCallSignal: (signal) => callListeners.current.forEach((listener) => listener(signal)),
+    });
+    const stopStatus = onLiveStatus(setConnected);
     return () => {
       stopTyping();
-      void client.deactivate();
+      stopStatus();
+      stopListening();
+      leave();
     };
   }, [replace, setReactions]);
-
-  // Back on the app, or the network back: connect again now, not at the next try.
-  // After a long while away, the socket may look open but be dead: a fresh one.
-  useEffect(() => {
-    let hiddenAt: number | null = null;
-    const reconnect = () => {
-      const client = clientRef.current;
-      if (client) void client.deactivate().then(() => client.activate());
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        hiddenAt = Date.now();
-        return;
-      }
-      const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
-      hiddenAt = null;
-      if (!clientRef.current?.connected || away > STALE_AFTER_MS) reconnect();
-    };
-    const onOnline = () => {
-      if (!clientRef.current?.connected) reconnect();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("online", onOnline);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("online", onOnline);
-    };
-  }, []);
 
   // « Connexion… » only when it really takes a while (no flash on every opening).
   useEffect(() => {
@@ -188,14 +160,13 @@ export function useConversation(myId: number | undefined) {
 
   // Connected: what was written meanwhile leaves, in order.
   useEffect(() => {
-    const client = clientRef.current;
-    if (!connected || !client || outbox.length === 0) return;
-    try {
-      outbox.forEach((o) => sendMessage(client, o.text, o.attachments.map((a) => a.id), o.replyToId));
-      setOutbox([]);
-    } catch {
-      /* the socket fell again: they stay and leave at the next connection */
+    if (!connected || outbox.length === 0) return;
+    const sent = new Set<number>();
+    for (const o of outbox) {
+      if (!sendMessage(o.text, o.attachments.map((a) => a.id), o.replyToId)) break; // the socket fell again: the rest leave at the next connection
+      sent.add(o.key);
     }
+    if (sent.size > 0) setOutbox((list) => list.filter((o) => !sent.has(o.key)));
   }, [connected, outbox]);
 
   // Back online after a while (the phone slept): catch up on what was missed.
@@ -222,13 +193,12 @@ export function useConversation(myId: number | undefined) {
   const lastReadSent = useRef(0);
   useEffect(() => {
     const tell = () => {
-      const client = clientRef.current;
-      if (!client || !connected || !isLooking()) return;
+      if (!connected || !isLooking()) return;
       const theirs = messages.filter((m) => m.sender.id !== myId);
       const newest = theirs[theirs.length - 1];
       if (newest && newest.id > lastReadSent.current && !newest.readAt) {
         lastReadSent.current = newest.id;
-        sendRead(client, newest.id);
+        sendRead(newest.id);
       }
     };
     const back = () => {
@@ -245,6 +215,33 @@ export function useConversation(myId: number | undefined) {
       for (const type of ACTIVITY) window.removeEventListener(type, back);
     };
   }, [messages, connected, myId]);
+
+  // Looked at, the conversation shows its « pense à toi » clouds (and their « … aussi ») and its calls
+  // (a missed one included): their entries are seen too, so MemoCat's bell and the phones' shades let
+  // them go (NotificationsListener).
+  useEffect(() => {
+    const sent = new Set<number>(); // until the bell shows them read (several events in one touch)
+    const seen = () => {
+      if (!isLooking()) return;
+      const ids = bell.filter((n) => (n.tag === "thinking" || n.tag === "call") && !n.read && !sent.has(n.id)).map((n) => n.id);
+      if (!ids.length) return;
+      ids.forEach((id) => sent.add(id));
+      markSeen(ids);
+    };
+    const back = () => {
+      if (document.visibilityState !== "visible") return;
+      markActive();
+      seen();
+    };
+    const ACTIVITY = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+    seen();
+    document.addEventListener("visibilitychange", back);
+    for (const type of ACTIVITY) window.addEventListener(type, back, { passive: true });
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      for (const type of ACTIVITY) window.removeEventListener(type, back);
+    };
+  }, [bell, markSeen]);
 
   const loadOlder = useCallback(async () => {
     const next = page + 1;
@@ -264,17 +261,10 @@ export function useConversation(myId: number | undefined) {
   useEffect(() => stopMyTyping, [stopMyTyping]);
 
   const send = useCallback((text: string, attachments: Asset[], replyToId: number | null) => {
-    const client = clientRef.current;
     feel.tap();
     stopMyTyping();
-    if (client?.connected) {
-      try {
-        sendMessage(client, text, attachments.map((a) => a.id), replyToId);
-        return;
-      } catch {
-        /* closed in between: it waits below */
-      }
-    }
+    if (sendMessage(text, attachments.map((a) => a.id), replyToId)) return;
+    // Not connected (or closed in between): it waits, and leaves at the next connection.
     setOutbox((list) => [...list, { key: ++outboxKey.current, text, attachments, replyToId }]);
   }, [stopMyTyping]);
 
@@ -309,10 +299,9 @@ export function useConversation(myId: number | undefined) {
     if (myTypingTimer.current === null) emitScene({ type: "typing", side: "me", on: true });
     else window.clearTimeout(myTypingTimer.current);
     myTypingTimer.current = window.setTimeout(stopMyTyping, MY_TYPING_MS);
-    const client = clientRef.current;
-    if (!client || Date.now() - lastTypingSent.current < 2500) return;
+    if (Date.now() - lastTypingSent.current < 2500) return;
     lastTypingSent.current = Date.now();
-    sendTyping(client);
+    sendTyping();
   }, [stopMyTyping]);
 
   // « Moi aussi » on their cloud: shown at once, taken back if the server refuses.
@@ -331,7 +320,7 @@ export function useConversation(myId: number | undefined) {
     callListeners.current.add(listener);
     return () => void callListeners.current.delete(listener);
   }, []);
-  const callSignal = useCallback((signal: CallSignal) => !!clientRef.current && sendCallSignal(clientRef.current, signal), []);
+  const callSignal = useCallback((signal: CallSignal) => sendCallSignal(signal), []);
 
   return { messages, loaded, failed, connected, slow, outbox, hasOlder, typing, loadLatest, loadOlder, send, react, edit, meToo, notifyTyping, onCallSignal, callSignal };
 }

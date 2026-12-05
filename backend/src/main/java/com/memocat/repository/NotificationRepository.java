@@ -42,6 +42,11 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query("delete from Notification n where n.recipientId = :recipientId")
     int deleteAllFor(Long recipientId);
 
+    /** One piece of news no longer true (e.g. a call that stopped ringing), read or not. */
+    @Modifying
+    @Query("delete from Notification n where n.recipientId = :recipientId and n.tag = :tag and n.url = :url")
+    int deleteEntry(Long recipientId, String tag, String url);
+
     @Modifying
     @Query("delete from Notification n where n.recipientId = :recipientId and n.id < :id")
     int deleteOlderThan(Long recipientId, Long id);

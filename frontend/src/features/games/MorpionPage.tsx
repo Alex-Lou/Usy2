@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ProfileLink } from "../../components/ui/ProfileLink";
-import type { Client } from "@stomp/stompjs";
 import { useCompanion } from "../../app/companion";
 import { SPECIES, type Species } from "../../app/companion";
 import { Animal } from "../../components/ui/animals";
@@ -9,7 +8,7 @@ import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
 import { useAuth } from "../auth/useAuth";
 import { getGame, startGame } from "./api";
-import { createGameClient, sendMove } from "./gameClient";
+import { joinGames, sendMove } from "./gameClient";
 import { Confetti } from "./Confetti";
 import { ShareScore } from "./ShareScore";
 import type { GamesState, ScoreDto } from "./types";
@@ -26,7 +25,6 @@ export function MorpionPage() {
   const [state, setState] = useState<GamesState | null>(null);
   const [connected, setConnected] = useState(false);
   const [starting, setStarting] = useState(false);
-  const clientRef = useRef<Client | null>(null);
 
   useEffect(() => {
     getGame(TYPE).then(setState).catch(() => {});
@@ -37,13 +35,7 @@ export function MorpionPage() {
     if (connected) getGame(TYPE).then(setState).catch(() => {});
   }, [connected]);
 
-  useEffect(() => {
-    const client = createGameClient(setState, setConnected);
-    clientRef.current = client;
-    return () => {
-      void client.deactivate();
-    };
-  }, []);
+  useEffect(() => joinGames(setState, setConnected), []);
 
   const game = state?.game ?? null;
   const scores = state?.scores ?? [];
@@ -71,10 +63,9 @@ export function MorpionPage() {
   }
 
   function play(cell: number) {
-    const client = clientRef.current;
-    if (!client || !connected || !myTurn || !game) return;
+    if (!connected || !myTurn || !game) return;
     if (game.board[cell] != null) return;
-    sendMove(client, TYPE, cell, companion);
+    sendMove(TYPE, cell, companion);
   }
 
   return (

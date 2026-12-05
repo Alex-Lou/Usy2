@@ -105,6 +105,30 @@ public class JwtService {
     }
 
     /**
+     * A token its device may renew by itself (auth/AuthService#renew): genuine (its signature is
+     * checked first), naming a trusted device, and still running or run out less than {@code within}
+     * ago. Whether it was revoked since, or its device removed, is TokenGate's check.
+     */
+    public Optional<Verified> verifyRenewable(String token, Duration within) {
+        try {
+            return renewable(Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload(), within);
+        } catch (ExpiredJwtException e) {
+            return renewable(e.getClaims(), within); // thrown only once the signature is checked
+        } catch (JwtException | IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    private static Optional<Verified> renewable(Claims claims, Duration within) {
+        if (claims == null || claims.getSubject() == null || claims.getIssuedAt() == null || claims.getExpiration() == null
+                || !(claims.get(DEVICE) instanceof Number device)
+                || claims.getExpiration().toInstant().isBefore(Instant.now().minus(within))) {
+            return Optional.empty();
+        }
+        return Optional.of(new Verified(claims.getSubject(), claims.getIssuedAt().toInstant(), device.longValue()));
+    }
+
+    /**
      * @param deviceId the trusted device, or null for a token issued before trusted devices
      *                 (such a device is trusted when it asks, see auth/Devices#adopt)
      */

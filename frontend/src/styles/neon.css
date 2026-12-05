@@ -12,12 +12,18 @@
   gap: 18px;
   background-image: radial-gradient(90% 60% at 50% 40%, color-mix(in srgb, var(--neon) 12%, transparent), transparent 70%);
 }
-/* Over everything (the update, see UpdatingScreen). */
+/* Over everything (the update, see UpdatingScreen; the start, see BootSplash). */
 .neon-over {
   position: fixed;
   inset: 0;
   z-index: 9999;
   background-color: var(--color-bg);
+}
+/* The start-up screen fading away to the app (BootSplash: FADE_MS). */
+.neon-leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
 }
 .neon-chat,
 :root.msg-mode .neon-screen,
