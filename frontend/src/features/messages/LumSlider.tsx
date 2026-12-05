@@ -22,10 +22,20 @@ function appWords(v: number): string {
   return "bien plus claires";
 }
 
+/** The background's own clarity in words (50: as MemoChat's clarity draws it). */
+function bgWords(v: number): string {
+  if (v < 20) return "bien plus foncé";
+  if (v < 45) return "plus foncé";
+  if (v <= 55) return "comme d'origine";
+  if (v <= 80) return "plus clair";
+  return "bien plus clair";
+}
+
 /**
  * How dark or light, under the palettes: « Plus foncé » on the left, « Plus clair » on the right.
  * `tone` "chat": all of MemoChat, from the deepest night to the brightest light (the text turns
- * dark half-way); "app": MemoCat's colours (`sample`: their variables, for the bar's own shades).
+ * dark half-way); "app": MemoCat's colours (`sample`: their variables, for the bar's own shades);
+ * "bg": the gradient or plain colour of Options › Fond (`sample`: its tints, ChatBackdrop's).
  * A finger on it brings the handle there and slides it; focused, ← → move it a little, Page ↑ ↓
  * more, Début / Fin to the ends.
  */
@@ -37,7 +47,7 @@ export function LumSlider({
 }: {
   value: number;
   onChange: (lum: number) => void;
-  tone?: "chat" | "app";
+  tone?: "chat" | "app" | "bg";
   sample?: CSSProperties;
 }) {
   const bar = useRef<HTMLDivElement>(null);
@@ -65,7 +75,7 @@ export function LumSlider({
     e.preventDefault();
     onChange(Math.max(0, Math.min(100, to)));
   };
-  const chat = tone === "chat";
+  const chat = tone !== "app"; // the background's slider is MemoChat's too
 
   return (
     <div className="flex items-center gap-2.5">
@@ -74,15 +84,15 @@ export function LumSlider({
       </span>
       <div
         ref={bar}
-        className={chat ? "msg-lum" : "app-colors app-lum"}
+        className={tone === "bg" ? "msg-lum msg-lum--bg" : chat ? "msg-lum" : "app-colors app-lum"}
         role="slider"
         tabIndex={0}
-        aria-label={chat ? "Clarté" : "Couleurs plus foncées ou plus claires"}
+        aria-label={tone === "bg" ? "Fond plus foncé ou plus clair" : chat ? "Clarté" : "Couleurs plus foncées ou plus claires"}
         aria-orientation="horizontal"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={value}
-        aria-valuetext={chat ? chatWords(value) : appWords(value)}
+        aria-valuetext={tone === "bg" ? bgWords(value) : chat ? chatWords(value) : appWords(value)}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

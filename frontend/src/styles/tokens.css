@@ -525,9 +525,13 @@
   --msg-bg-sat-1: 1;
   --msg-bg-hue-2: 188;
   --msg-bg-sat-2: 1;
-  --msg-backdrop-1: hsl(var(--msg-bg-hue-1) calc(42% * var(--msg-bg-sat-1)) calc(15% * var(--msg-k, 1)));
-  --msg-backdrop-2: hsl(var(--msg-bg-hue-2) calc(45% * var(--msg-bg-sat-2)) calc(9% * var(--msg-k, 1)));
-  --msg-backdrop-plain: hsl(var(--msg-bg-hue-1) calc(32% * var(--msg-bg-sat-1)) calc(10% * var(--msg-k, 1)));
+  /* Its own clarity (Options › Fond, under the wheel): lighter in the dark, deeper in the light;
+     never so far that the text over it stops being read. */
+  --msg-bg-f: 1;
+  --msg-bg-g: 1;
+  --msg-backdrop-1: hsl(var(--msg-bg-hue-1) calc(42% * var(--msg-bg-sat-1)) min(40%, 15% * var(--msg-k, 1) * var(--msg-bg-f)));
+  --msg-backdrop-2: hsl(var(--msg-bg-hue-2) calc(45% * var(--msg-bg-sat-2)) min(36%, 9% * var(--msg-k, 1) * var(--msg-bg-f)));
+  --msg-backdrop-plain: hsl(var(--msg-bg-hue-1) calc(32% * var(--msg-bg-sat-1)) min(38%, 10% * var(--msg-k, 1) * var(--msg-bg-f)));
   --msg-pattern-ink: var(--pal-white);
 }
 /* The call screen stays dark whatever the clarity (its glass buttons and paws are made for it). */
@@ -540,8 +544,14 @@
 }
 /* In light: the same colours, pale (how pale: --msg-k, as above); the patterns in a dark ink. */
 :root.msg-light .msg-backdrop {
-  --msg-backdrop-1: hsl(var(--msg-bg-hue-1) calc(45% * var(--msg-bg-sat-1)) calc(100% - 9% * var(--msg-k, 1)));
-  --msg-backdrop-2: hsl(var(--msg-bg-hue-2) calc(45% * var(--msg-bg-sat-2)) calc(100% - 15% * var(--msg-k, 1)));
-  --msg-backdrop-plain: hsl(var(--msg-bg-hue-1) calc(35% * var(--msg-bg-sat-1)) calc(100% - 8% * var(--msg-k, 1)));
+  --msg-backdrop-1: hsl(var(--msg-bg-hue-1) calc(45% * var(--msg-bg-sat-1)) calc(100% - min(42%, 9% * var(--msg-k, 1) * var(--msg-bg-g))));
+  --msg-backdrop-2: hsl(var(--msg-bg-hue-2) calc(45% * var(--msg-bg-sat-2)) calc(100% - min(45%, 15% * var(--msg-k, 1) * var(--msg-bg-g))));
+  --msg-backdrop-plain: hsl(var(--msg-bg-hue-1) calc(35% * var(--msg-bg-sat-1)) calc(100% - min(40%, 8% * var(--msg-k, 1) * var(--msg-bg-g))));
   --msg-pattern-ink: var(--pal-slate-950);
+}
+/* Options › Fond, under the wheel (LumSlider "bg"): the background's own colours, deep to light
+   (its tints set on the slider itself, so they are read there). */
+.msg-lum--bg {
+  --msg-lum-track: linear-gradient(to right, hsl(var(--msg-bg-hue-1) calc(42% * var(--msg-bg-sat-1)) 4%),
+    hsl(var(--msg-bg-hue-1) calc(42% * var(--msg-bg-sat-1)) 24%) 50%, hsl(var(--msg-bg-hue-2) calc(45% * var(--msg-bg-sat-2)) 72%));
 }

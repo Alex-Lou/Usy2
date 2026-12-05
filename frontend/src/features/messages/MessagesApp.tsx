@@ -44,6 +44,7 @@ import { Thread } from "./Thread";
 import { useTilt } from "./tilt";
 import { useConversation } from "./useConversation";
 import { KaomojiBurst } from "./KaomojiBurst";
+import { askWorkshop } from "./kaomoji";
 import { useOurs } from "./kaomojiOurs";
 
 const SEEK_PAGES = 10; // how far back a search result or a link may send us (10 × 30 messages)
@@ -351,6 +352,10 @@ function ConversationScreen() {
           savedScene={scene.scene} onSaveScene={scene.save} savedFx={fx.fx} onSaveFx={fx.save} onBack={closeView} partnerName={partnerName}
           myName={user?.displayName ?? ""}
           calm={{ view: calm.view, start: calm.start, reopen: calm.reopen }} // 🕊️ either of the two calms things down
+          onOpenWorkshop={() => {
+            askWorkshop(); // (◕ᴗ◕) the drawer opens on « ✎ Créer », back in the conversation
+            closeView();
+          }}
           // ✎ His own tools, on his account alone; the sandbox opens in place of Options (or back to it).
           owner={muted === null ? null : {
             muted,

@@ -12,10 +12,11 @@ import type { Tint } from "./messageColors";
 // The patterns, the same in both apps (see lib/patterns.ts).
 export { PATTERNS, type PatternId } from "../../lib/patterns";
 
+/** {@code lum} (gradient, plain colour): its own clarity, 0 the darkest to 100 the lightest; none (or 50): as MemoChat's clarity draws it. */
 export type BackgroundBase =
   | { kind: "photo"; assetId: number }
-  | { kind: "gradient"; from: Tint; to: Tint }
-  | { kind: "plain"; color: Tint };
+  | { kind: "gradient"; from: Tint; to: Tint; lum?: number }
+  | { kind: "plain"; color: Tint; lum?: number };
 
 export interface MessageBackground {
   base: BackgroundBase | null;
@@ -44,17 +45,19 @@ interface BackgroundDto {
   hue2: number | null;
   sat2: number | null;
   pattern: string | null;
+  lum?: number | null; // (not from a server older than the background's own clarity)
 }
 
 function baseFromDto(d: BackgroundDto): BackgroundBase | null {
   const tint = (hue: number | null, sat: number | null): Tint => ({ hue: hue ?? 0, sat: sat ?? 100 });
+  const lum = typeof d.lum === "number" && d.lum >= 0 && d.lum <= 100 ? { lum: d.lum } : {};
   switch (d.kind) {
     case "photo":
       return d.assetId ? { kind: "photo", assetId: d.assetId } : null;
     case "gradient":
-      return { kind: "gradient", from: tint(d.hue1, d.sat1), to: tint(d.hue2, d.sat2) };
+      return { kind: "gradient", from: tint(d.hue1, d.sat1), to: tint(d.hue2, d.sat2), ...lum };
     case "plain":
-      return { kind: "plain", color: tint(d.hue1, d.sat1) };
+      return { kind: "plain", color: tint(d.hue1, d.sat1), ...lum };
     default:
       return null;
   }
@@ -68,8 +71,8 @@ function fromDto(d: BackgroundDto): MessageBackground | null {
 function baseToDto(b: BackgroundBase | null): Partial<BackgroundDto> {
   if (!b) return {};
   if (b.kind === "photo") return { kind: "photo", assetId: b.assetId };
-  if (b.kind === "gradient") return { kind: "gradient", hue1: b.from.hue, sat1: b.from.sat, hue2: b.to.hue, sat2: b.to.sat };
-  return { kind: "plain", hue1: b.color.hue, sat1: b.color.sat };
+  if (b.kind === "gradient") return { kind: "gradient", hue1: b.from.hue, sat1: b.from.sat, hue2: b.to.hue, sat2: b.to.sat, lum: b.lum ?? null };
+  return { kind: "plain", hue1: b.color.hue, sat1: b.color.sat, lum: b.lum ?? null };
 }
 
 function toDto(b: MessageBackground | null): Partial<BackgroundDto> {
