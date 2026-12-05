@@ -58,9 +58,9 @@ export function BackgroundPicker({
   }
 
   return (
-    <section aria-labelledby={title ? id : undefined} aria-label={title ? undefined : "Fond"} className="flex flex-col gap-2.5">
+    <section aria-labelledby={title ? id : undefined} aria-label={title ? undefined : "Fond"} className="flex flex-col gap-3">
       {title}
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : "Fond"}>
+      <div className="flex flex-wrap gap-x-2 gap-y-2.5" role="radiogroup" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : "Fond"}>
         {BASES.map((k) => {
           const on = (base?.kind ?? null) === k.kind;
           return (
@@ -106,9 +106,9 @@ export function BackgroundPicker({
 /** The faint patterns over the background (the 14 of MemoChat, or none). */
 export function PatternPicker({ id, title, pattern, onPattern }: { id: string; title?: ReactNode; pattern: StylePattern | null; onPattern: (next: StylePattern | null) => void }) {
   return (
-    <section aria-labelledby={title ? id : undefined} aria-label={title ? undefined : "Motifs"} className="flex flex-col gap-2">
+    <section aria-labelledby={title ? id : undefined} aria-label={title ? undefined : "Motifs"} className="flex flex-col gap-2.5">
       {title}
-      <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : "Motifs"}>
+      <div className="grid grid-cols-4 gap-x-2 gap-y-3" role="radiogroup" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : "Motifs"}>
         {[{ id: null, label: "Aucun", mask: undefined, fresh: false }, ...STYLE_PATTERNS].map((p) => {
           const on = pattern === p.id;
           return (
@@ -134,9 +134,9 @@ export function PatternPicker({ id, title, pattern, onPattern }: { id: string; t
 /** How thick and warm the cards are: Verre, Coussin, Galet, Cousu. */
 export function MaterialPicker({ id, title, material, onMaterial }: { id: string; title?: ReactNode; material: StyleMaterial | null; onMaterial: (next: StyleMaterial | null) => void }) {
   return (
-    <section aria-labelledby={title ? id : undefined} aria-label={title ? undefined : "Matière"} className="flex flex-col gap-2">
+    <section aria-labelledby={title ? id : undefined} aria-label={title ? undefined : "Matière"} className="flex flex-col gap-2.5">
       {title}
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : "Matière"}>
+      <div className="grid grid-cols-2 gap-x-2 gap-y-3" role="radiogroup" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : "Matière"}>
         {MATERIALS.map((m) => {
           const on = material === m.id;
           return (

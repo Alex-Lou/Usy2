@@ -49,7 +49,7 @@ export function StylePage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-10">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-5 pb-10">
       <PageHeader title="Style de MemoCat" subtitle="Pour nous deux : on voit le même MemoCat. Ce que tu essaies s'affiche tout de suite." />
 
       <h2 className="-mb-1 mt-1 text-lg font-bold">Couleurs</h2>
