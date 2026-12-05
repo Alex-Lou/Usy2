@@ -87,7 +87,7 @@ export function ResetPanel({ themes, partnerName, pending, onDone }: {
           </ul>
         ) : (
           <p>
-            Si {partnerName} dit oui, vos réponses, devinettes et verdicts de <b>{scope}</b> seront effacés <b>pour vous deux</b>.
+            Si {partnerName} dit oui, nos réponses, devinettes et verdicts de <b>{scope}</b> seront effacés <b>pour nous deux</b>.
             Tant que {partnerName} n'a pas répondu, rien ne bouge.
           </p>
         )}
@@ -132,7 +132,7 @@ export function ResetBanner({ reset, themes, partnerName, onDone }: {
       ) : (
         <>
           <p className="text-sm">
-            🔄 <b>{reset.byName}</b> propose de repartir de zéro : <b>{scope}</b>. Vos réponses, devinettes et verdicts de cette partie seraient effacés pour vous deux.
+            🔄 <b>{reset.byName}</b> propose de repartir de zéro : <b>{scope}</b>. Nos réponses, devinettes et verdicts de cette partie seraient effacés pour nous deux.
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => setAsking(true)} className="btn-brand press rounded-token px-3 py-1.5 text-sm font-semibold">Oui, on repart de zéro</button>
@@ -151,7 +151,7 @@ export function ResetBanner({ reset, themes, partnerName, onDone }: {
         onConfirm={() => void act(acceptReset)}
         onCancel={() => { setAsking(false); setError(null); }}
       >
-        <p>Vos réponses, devinettes et verdicts de <b>{scope}</b> seront effacés pour vous deux. Impossible de revenir en arrière.</p>
+        <p>Nos réponses, devinettes et verdicts de <b>{scope}</b> seront effacés pour nous deux. Impossible de revenir en arrière.</p>
       </ConfirmSheet>
     </motion.section>
   );

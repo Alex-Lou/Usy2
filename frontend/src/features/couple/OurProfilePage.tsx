@@ -97,7 +97,7 @@ export function OurProfilePage() {
   return (
     <div className="flex flex-col gap-4">
       <SpaceSwitcher />
-      <PageHeader title="Notre profil" subtitle="À vous deux : ce que vous partagez, son allure, et celle de l'app." />
+      <PageHeader title="Notre profil" subtitle="À nous deux : ce qu'on partage, son allure, et celle de l'app." />
       <div role="tablist" aria-label="Rubriques" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 no-scrollbar">
         {TABS.map((t) => (
           <button
@@ -128,7 +128,7 @@ export function OurProfilePage() {
             </div>
           </div>
           <div className="flex min-w-0 flex-col gap-3 lg:order-1">
-            <p className="text-xs text-text-muted">L'allure de cet espace seulement, choisie à deux. Vos profils et l'app gardent la leur.</p>
+            <p className="text-xs text-text-muted">L'allure de cet espace seulement, choisie à deux. Nos profils et l'app gardent la leur.</p>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Morceau à régler">
               {TARGETS.map((t) => (
                 <button
@@ -181,7 +181,7 @@ export function OurProfilePage() {
 
       {draft && (
         <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-20 flex flex-wrap items-center gap-2 rounded-token border border-primary/40 bg-surface/95 p-2 shadow-card backdrop-blur lg:bottom-4">
-          <span className="px-1 text-sm text-text-muted">Allure modifiée (pour vous deux)</span>
+          <span className="px-1 text-sm text-text-muted">Allure modifiée (pour nous deux)</span>
           <span className="ml-auto flex gap-2">
             <Button variant="ghost" onClick={() => setDraft(null)} className="!px-3 !py-1.5 text-sm">Annuler</Button>
             <Button onClick={save} disabled={saving} className="!px-3 !py-1.5 text-sm">{saving ? "…" : "Enregistrer"}</Button>

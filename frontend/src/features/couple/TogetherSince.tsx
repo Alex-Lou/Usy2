@@ -65,7 +65,7 @@ export function TogetherSince({
   if (!value) {
     return editable ? (
       <button type="button" onClick={() => setEditing(true)} className="chip press self-start hover:border-primary/50">
-        Depuis quand êtes-vous ensemble ?
+        Depuis quand on est ensemble ?
       </button>
     ) : null;
   }

@@ -121,7 +121,7 @@ export function MediaGallery({ partnerName, picked, onPick, onOpenPhotos, onOpen
     if (!mine.length) return;
     const theirs = picked!.length - mine.length;
     const what = mine.length === 1 ? "ce fichier" : `ces ${mine.length} fichiers`;
-    const question = `Supprimer ${what} (${formatSize(bytesOf(mine))}) ?\nIls disparaissent de la conversation, pour vous deux.`
+    const question = `Supprimer ${what} (${formatSize(bytesOf(mine))}) ?\nIls disparaissent de la conversation, pour nous deux.`
       + (theirs ? `\n\n${theirs} ${theirs > 1 ? "sont" : "est"} à ${partnerName} : seuls les tiens se suppriment.` : "");
     if (!window.confirm(question)) return;
     setBusy(true);

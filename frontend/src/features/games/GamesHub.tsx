@@ -32,21 +32,21 @@ const GAMES: GameCard[] = [
   {
     to: "/jeux/bataille",
     title: "Bataille navale",
-    tagline: "Placez vos flottes, un tir chacun… Le gagnant choisit le thème de la revanche.",
+    tagline: "On place nos flottes, un tir chacun… Le gagnant choisit le thème de la revanche.",
     mode: "À deux · tour par tour",
     emoji: "🚢",
   },
   {
     to: "/jeux/morpion",
     title: "Morpion",
-    tagline: "Alignez vos compagnons, à deux, en temps réel.",
+    tagline: "On aligne nos compagnons, à deux, en temps réel.",
     mode: "À deux · en ligne",
     emoji: "⭕",
   },
   {
     to: "/jeux/snake",
     title: "Snake",
-    tagline: "Grignotez un max de fruits sans vous mordre la queue.",
+    tagline: "Grignote un max de fruits sans te mordre la queue.",
     mode: "Solo · arcade",
     emoji: "🐍",
   },
@@ -60,7 +60,7 @@ const GAMES: GameCard[] = [
   {
     to: "/jeux/petit-bac",
     title: "Petit Bac",
-    tagline: "Une lettre, vos catégories : le premier qui crie « Stop ! »… et chacun valide les réponses de l'autre.",
+    tagline: "Une lettre, nos catégories : le premier qui crie « Stop ! »… et chacun valide les réponses de l'autre.",
     mode: "À deux · direct ou à son rythme",
     emoji: "🎲",
   },

@@ -27,7 +27,7 @@ export function ScenePicker({ value, onChange }: { value: SceneId | null; onChan
       <div>
         <h2 id="msg-scene" className="text-[17px] font-bold">Scène vivante</h2>
         <p className="mt-0.5 text-xs text-text-muted">
-          Un décor qui vit doucement par-dessus ton fond, sans réagir à vos messages (les bulles ont leurs propres effets). Rien que sur ce téléphone ; « Aucune » laisse MemoChat comme avant.
+          Un décor qui vit doucement par-dessus ton fond, sans réagir à nos messages (les bulles ont leurs propres effets). Rien que sur ce téléphone ; « Aucune » laisse MemoChat comme avant.
         </p>
       </div>
       <div className="grid grid-cols-4 gap-x-1.5 gap-y-2.5" role="radiogroup" aria-labelledby="msg-scene">

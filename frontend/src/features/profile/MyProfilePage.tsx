@@ -481,7 +481,7 @@ function BlockPanel({ widget, inherited, onPatch, onUpload, onRemove, onClose }:
 
         <label className="flex cursor-pointer items-center gap-2 text-sm">
           <input type="checkbox" checked={!!widget.sidebar} onChange={(e) => onPatch({ sidebar: e.target.checked || undefined })} className="h-4 w-4 accent-[var(--color-primary)]" />
-          Aussi dans la barre latérale <span className="text-xs text-text-muted">(visible par vous deux)</span>
+          Aussi dans la barre latérale <span className="text-xs text-text-muted">(visible par nous deux)</span>
         </label>
 
         <details className="group">

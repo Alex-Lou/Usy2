@@ -96,7 +96,7 @@ export function DatesPage() {
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
       <PageHeader
         title="Calendrier"
-        subtitle="Vos dates à deux, avec un rappel la veille à 19h."
+        subtitle="Nos dates à deux, avec un rappel la veille à 19h."
         action={
           <Button onClick={() => open(null)} className="!px-3 !py-2 text-sm">
             <Icon name="plus" size={16} /> Ajouter
@@ -216,7 +216,7 @@ export function DatesPage() {
           ) : next.length ? (
             <DateList entries={next} onEdit={edit} />
           ) : (
-            <p className="text-sm text-text-muted">Aucune date à venir. Ajoutez un resto, un voyage, un anniversaire…</p>
+            <p className="text-sm text-text-muted">Aucune date à venir. Ajoute un resto, un voyage, un anniversaire…</p>
           )}
         </section>
       </div>

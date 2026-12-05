@@ -328,7 +328,7 @@ function Ready({
       {direct ? (
         <>
           <p className="font-semibold">
-            La lettre tombe quand vous êtes prêts tous les deux.
+            La lettre tombe quand on est prêts tous les deux.
           </p>
           <ul className="flex justify-center gap-3 text-sm">
             <li className={round.meReady ? "text-text" : "text-text-muted"}>

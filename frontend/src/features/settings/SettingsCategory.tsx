@@ -16,7 +16,7 @@ export function SettingsCategory({
 }: {
   glyph: IconName;
   title: string;
-  /** « pour moi » / « pour vous deux »: whose setting it is. */
+  /** « pour moi » / « pour nous deux »: whose setting it is. */
   who?: string;
   summary: string;
   open: boolean;

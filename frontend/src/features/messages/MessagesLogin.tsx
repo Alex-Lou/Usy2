@@ -76,7 +76,7 @@ export function MessagesLogin() {
           <Icon name="chat" size={30} />
         </span>
         <h1 className="mt-1.5 text-[26px] font-bold tracking-tight">Messages</h1>
-        <p className="text-text-muted">Votre conversation, à part. Ton compte MemoCat suffit.</p>
+        <p className="text-text-muted">Notre conversation, à part. Ton compte MemoCat suffit.</p>
         <input
           value={username}
           onChange={(e) => setUsername(e.target.value)}
