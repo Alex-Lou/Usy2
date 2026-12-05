@@ -10,6 +10,7 @@ import { AttachmentView } from "../chat/AttachmentView";
 import { isImage } from "../chat/attachments";
 import { CallBubble } from "../calls/CallBubble";
 import { MsgIcon } from "./icons";
+import { kaomojiText } from "./KaomojiDrawer";
 import { MediaGrid } from "./MediaGrid";
 import { LongPress, ReactionBar, ReactionPills } from "../chat/MessageReactions";
 import { QuoteText } from "../chat/Quote";
@@ -268,7 +269,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                         {others.map((f) => <AttachmentView key={f.id} asset={f} mine={mine} onOpenImage={(a) => onOpenImage([a], 0)} />)}
                       </div>
                     )}
-                    {text && <RichBody text={m.content} className="text-[14.5px]" />}
+                    {text && <RichBody text={m.content} className="text-[14.5px]" renderText={kaomojiText} />}
                     {!bare && (
                       <span className="msg-meta float-right ml-4 mt-1 inline-flex items-center gap-1 leading-none">
                         {m.editedAt && <span className="italic">modifié</span>}

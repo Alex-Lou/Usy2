@@ -10,6 +10,8 @@ import { QuoteText } from "../chat/Quote";
 import type { Message } from "../chat/types";
 import { canRecordVoice, formatDuration, MAX_VOICE_SECONDS, useVoiceRecorder } from "../chat/useVoiceRecorder";
 import { MsgIcon } from "./icons";
+import { applySuggestion, rememberUsed, suggestFor } from "./kaomoji";
+import { KaomojiDrawer } from "./KaomojiDrawer";
 
 const MAX_TEXT = 2000;
 /** Photos or files sent together in one message (the server allows as many). */
@@ -47,6 +49,8 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
     return () => document.removeEventListener("keydown", close);
   }, [menu]);
   const [gifs, setGifs] = useState(false);
+  const [kaomoji, setKaomoji] = useState(false); // (◕ᴗ◕) the drawer
+  const [hushSuggest, setHushSuggest] = useState(false); // the little bubble put away (Échap) until the next key
   const [pending, setPending] = useState<Pending[]>([]);
   const pendingKey = useRef(0);
   const pendingNow = useRef(pending); // (read by a share arriving while the box is open)
@@ -167,6 +171,15 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
     }, "Envoi impossible, réessaie.");
   }
 
+  // (◕ᴗ◕) A kaomoji begun, or a word that calls for one: the little bubble offers some.
+  const suggestion = hushSuggest || voice.recording ? null : suggestFor(text);
+  const putKaomoji = (k: string, replacing = suggestion) => {
+    rememberUsed(k);
+    setText((t) => (replacing ? applySuggestion(t, replacing, k) : `${t}${t && !/\s$/.test(t) ? " " : ""}${k} `));
+    setKaomoji(false);
+    requestAnimationFrame(() => ref.current?.focus());
+  };
+
   const empty = text.trim().length === 0 && pending.length === 0;
   const showMic = canRecordVoice && empty && !editing && !sandbox;
 
@@ -250,6 +263,28 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
 
       {error && <p role="alert" className="mx-2 mb-1 text-xs text-danger">{error}</p>}
 
+      {suggestion && (
+        // (◕ᴗ◕) Over the field: a touch puts it in the message (in place of the word that called it).
+        <div className="msg-sheet absolute bottom-full left-3 right-14 z-30 mb-1 rounded-2xl p-1.5 shadow-lg animate-pop" role="listbox" aria-label="Kaomoji proposés">
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+            <span className="shrink-0 px-1 text-[11px] text-text-muted">{suggestion.word ? `« ${suggestion.word} »` : "un kaomoji ?"}</span>
+            {suggestion.list.map((k, i) => (
+              <button
+                key={k}
+                type="button"
+                role="option"
+                aria-selected={i === 0}
+                onPointerDown={(e) => e.preventDefault()} // the keyboard stays open
+                onClick={() => putKaomoji(k)}
+                className={"msg-field shrink-0 rounded-xl px-2.5 py-1.5 text-[13.5px] press " + (i === 0 ? "msg-count--on" : "")}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {menu && (
         // A touch anywhere else closes the menu (the invisible layer catches it).
         <div className="fixed inset-0 z-20" aria-hidden="true" onPointerDown={() => setMenu(false)} />
@@ -289,16 +324,30 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
                 return;
               }
               setText(e.target.value);
+              setHushSuggest(false);
               if (!editing) onTyping();
             }}
             onKeyDown={(e) => {
+              if (e.key === "Escape" && suggestion) {
+                setHushSuggest(true);
+                return;
+              }
               if (isSendKey(e)) {
                 e.preventDefault();
                 submit();
               }
             }}
-            className={"min-w-0 flex-1 resize-none bg-transparent py-[11px] pr-3 text-[15px] leading-snug outline-none placeholder:text-text-muted " + (editing ? "pl-3" : "")}
+            className={"min-w-0 flex-1 resize-none bg-transparent py-[11px] pr-1 text-[15px] leading-snug outline-none placeholder:text-text-muted " + (editing ? "pl-3" : "")}
           />
+          <button
+            type="button"
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => setKaomoji(true)}
+            aria-label="Kaomoji"
+            className="my-[7px] mr-1.5 h-[30px] shrink-0 self-end rounded-full px-2 text-[11.5px] font-bold text-primary press"
+          >
+            (◕ᴗ◕)
+          </button>
         </div>
         {showMic ? (
           <button type="button" onClick={() => void voice.start()} disabled={sending} aria-label="Enregistrer un vocal" className="msg-cta grid h-11 w-11 shrink-0 place-items-center rounded-full press disabled:opacity-50">
@@ -316,6 +365,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
       <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <input ref={fileInput} type="file" accept={DOCUMENT_ACCEPT} multiple hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       {gifs && <GifPicker onPick={(asset) => onSend("", [asset])} onClose={() => setGifs(false)} />}
+      {kaomoji && <KaomojiDrawer onPick={(k) => putKaomoji(k, null)} onClose={() => setKaomoji(false)} />}
     </form>
   );
 }

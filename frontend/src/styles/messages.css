@@ -596,3 +596,35 @@
     stroke-dashoffset: var(--ring);
   }
 }
+/* (◕ᴗ◕) A kaomoji in a bubble: a little capsule of the glass, its eyes blinking now and then. */
+.msg-kao {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 1px;
+  padding: 0 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--msg-glass);
+  border: 1px solid var(--msg-glass-line);
+  box-shadow: var(--msg-glass-edge), var(--msg-gem-edge);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.msg-kao-eye {
+  display: inline-block;
+  transform-origin: 50% 60%;
+  animation: msg-kao-blink 3.6s infinite;
+}
+@keyframes msg-kao-blink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg-kao-eye {
+    animation: none;
+  }
+}
