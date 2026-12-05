@@ -9,6 +9,7 @@ import { ColorWheel } from "./ColorWheel";
 import { MsgIcon } from "./icons";
 import { backgroundOf, PATTERNS, sameBackground, START, tryMessageBackground, type BackgroundBase, type MessageBackground, type PatternId } from "./messageBackground";
 import { LumSlider } from "./LumSlider";
+import { OwnerTools } from "./OwnerTools";
 import { applyColors, EMERALD, inUse, PALETTES, sameColors, sameLook, sampleStyle, type MessageColors, type Tint } from "./messageColors";
 import { tryMessageFx, tryMessageScene, type SceneId } from "./scene/messageScene";
 import { emitScene } from "./scene/sceneBus";
@@ -31,8 +32,9 @@ const KINDS = [
  * ⋮ → Options: my MemoChat colours (theirs stay theirs). Whatever is tried shows at once on the
  * whole screen, a preview on top; « Enregistrer » keeps it on my account, leaving without it
  * goes back to the saved ones. The living scene is tried the same way, and kept on this phone.
+ * {@code owner}: the guardian's own tools (« Rien que pour moi »), on his account alone; null elsewhere.
  */
-export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, savedFx, onSaveFx, onBack, partnerName }: {
+export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, savedFx, onSaveFx, onBack, partnerName, owner = null }: {
   saved: MessageColors;
   onSave: (colors: MessageColors) => Promise<void>;
   savedBackground: MessageBackground | null;
@@ -43,6 +45,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   onSaveFx: (on: boolean) => Promise<void>;
   onBack: () => void;
   partnerName: string;
+  owner?: { muted: boolean; onOpenSandbox: () => void } | null;
 }) {
   const [draft, setDraft] = useState(saved);
   const [state, setState] = useState<{ busy: boolean; text: string | null; ok?: boolean }>({ busy: false, text: null });
@@ -330,6 +333,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
               {state.text}
             </p>
           )}
+          {owner && <OwnerTools muted={owner.muted} partnerName={partnerName} onOpenSandbox={owner.onOpenSandbox} />}
           <AppCredit app="MemoChat" />
         </div>
       </div>
