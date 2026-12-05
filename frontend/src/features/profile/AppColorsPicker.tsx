@@ -36,7 +36,7 @@ export function AppColorsPicker({ value, onChange }: { value: AppColors | null; 
     <>
       <section aria-labelledby="mc-count">
         <h2 id="mc-count" className="text-sm font-bold">Combien de couleurs ?</h2>
-        <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="mc-count">
+        <div className="mt-2.5 grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="mc-count">
           {COUNTS.map((c) => {
             const on = value !== null && value.count === c.count;
             return (
@@ -61,7 +61,7 @@ export function AppColorsPicker({ value, onChange }: { value: AppColors | null; 
 
       <section aria-labelledby="mc-palettes">
         <h2 id="mc-palettes" className="text-sm font-bold">Palettes</h2>
-        <div className="mt-2 grid grid-cols-4 gap-x-1.5 gap-y-3">
+        <div className="mt-2.5 grid grid-cols-4 gap-x-1.5 gap-y-4">
           {PALETTES.map((p) => (
             <button key={p.name} type="button" onClick={() => pick(p.colors)} aria-pressed={palette === p} className="flex flex-col items-center gap-1.5 text-[11.5px] press">
               <span className={"app-colors app-swatch " + (p.colors && p.colors.count >= 2 ? "" : "app-swatch--one ") + (palette === p ? "app-swatch--on" : "")} style={sampleStyle(withLum(p.colors ?? APP_LOOK, lum))}>

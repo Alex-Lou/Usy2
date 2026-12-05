@@ -39,7 +39,7 @@ export function MyColorsPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-10">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-5 pb-10">
       <PageHeader title="Mes couleurs" subtitle="Rien que chez toi, sur tous tes appareils. Elles passent avant la couleur commune." />
 
       <AppColorsPicker value={draft} onChange={change} />

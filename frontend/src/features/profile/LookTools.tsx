@@ -53,10 +53,10 @@ export function LookTools({ value, onChange, forTwo = false }: { value: CoupleSt
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <section aria-labelledby="look-take" className="flex flex-col gap-2">
+    <div className="flex flex-col gap-4">
+      <section aria-labelledby="look-take" className="flex flex-col gap-2.5">
         <h3 id="look-take" className="text-xs font-semibold text-text-muted">Reprendre un look</h3>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
           <button type="button" onClick={takeMemoCat} className={"card press flex items-center gap-2 px-3 py-2.5 text-left " + (taken?.from === "memocat" ? "border-primary" : "")}>
             <Icon name="palette" glass size={18} className="shrink-0 text-primary" />
             <span className="min-w-0 text-sm font-semibold leading-tight">
@@ -95,7 +95,7 @@ export function LookTools({ value, onChange, forTwo = false }: { value: CoupleSt
         ))}
       </div>
 
-      <div role="tabpanel" aria-label={TABS.find((t) => t.id === tab)!.label} className="flex flex-col gap-4">
+      <div role="tabpanel" aria-label={TABS.find((t) => t.id === tab)!.label} className="flex flex-col gap-5">
         {tab === "couleurs" && <AppColorsPicker value={value.colors} onChange={(colors) => change({ ...value, colors })} />}
         {tab === "fond" && (
           <BackgroundPicker id="look-bg" base={base} onBase={(b) => change({ ...value, background: b || pattern ? { base: b, pattern } : null })} onError={setError} />
