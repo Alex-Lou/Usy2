@@ -89,7 +89,7 @@ export function EventForm({
         className="w-full resize-y rounded-token border border-border bg-bg-2/60 px-3.5 py-2.5 text-text outline-none transition placeholder:text-text-muted focus:border-primary/70 focus:ring-2 focus:ring-primary/25"
       />
 
-      <p className="text-xs text-text-muted">Vous recevrez tous les deux un rappel la veille à 19h.</p>
+      <p className="text-xs text-text-muted">On recevra tous les deux un rappel la veille à 19h.</p>
 
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={!valid || busy}>{busy ? "…" : "Enregistrer"}</Button>

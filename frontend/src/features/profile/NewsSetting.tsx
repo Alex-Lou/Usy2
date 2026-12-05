@@ -39,7 +39,7 @@ export function NewsSetting() {
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 font-semibold"><Icon name="news" glass size={18} className="text-primary" /> Pour toi : onglet Actus dans ton fil</h2>
           <p className="text-xs text-text-muted">
-            Articles de sites geek et posts publics (Bluesky, Mastodon, Reddit, X), dans un second onglet de <strong>ton</strong> fil seulement. Votre fil à deux ne change pas.
+            Articles de sites geek et posts publics (Bluesky, Mastodon, Reddit, X), dans un second onglet de <strong>ton</strong> fil seulement. Notre fil à deux ne change pas.
           </p>
         </div>
         <button

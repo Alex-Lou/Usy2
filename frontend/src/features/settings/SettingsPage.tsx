@@ -54,8 +54,8 @@ export function SettingsPage() {
         <GlassSetting />
       </SettingsCategory>
 
-      <SettingsCategory glyph="hearts" title="Style de MemoCat" who="pour vous deux" summary="Couleurs, fond, motifs et matière" open={open === "style"} onToggle={toggle("style")}>
-        <PageLink to="/profile/style" label="Couleurs, fond, motifs et matière" hint="Vous voyez le même MemoCat" />
+      <SettingsCategory glyph="hearts" title="Style de MemoCat" who="pour nous deux" summary="Couleurs, fond, motifs et matière" open={open === "style"} onToggle={toggle("style")}>
+        <PageLink to="/profile/style" label="Couleurs, fond, motifs et matière" hint="On voit le même MemoCat" />
       </SettingsCategory>
 
       <SettingsCategory glyph="bell" title="Notifications et sons" summary={`${PERMISSION_SUMMARY[permission]} · Sons et vibrations`} open={open === "alerts"} onToggle={toggle("alerts")}>

@@ -85,7 +85,7 @@ export function AlbumsPage() {
           {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="aspect-square" />)}
         </div>
       ) : items.length === 0 ? (
-        <EmptyState title="Aucun album" subtitle="Créez le premier et remplissez-le de souvenirs." />
+        <EmptyState title="Aucun album" subtitle="Crée le premier et remplis-le de souvenirs." />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

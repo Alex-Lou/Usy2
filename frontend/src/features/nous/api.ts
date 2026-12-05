@@ -249,10 +249,10 @@ export const KINDS: Record<Kind, { emoji: string; label: string; answer: string;
 };
 
 const LEVELS: { from: number; words: string[] }[] = [
-  { from: 90, words: ["Âmes sœurs télépathes 🔮", "Un seul cerveau pour deux 🧠💞", "Vous vous lisez comme un livre ouvert 📖"] },
+  { from: 90, words: ["Âmes sœurs télépathes 🔮", "Un seul cerveau pour deux 🧠💞", "On se lit comme un livre ouvert 📖"] },
   { from: 75, words: ["Connexion Wi-Fi du cœur 📶", "Le radar à amour tourne à plein 📡", "Presque dans sa tête, c'est beau 💫"] },
   { from: 55, words: ["Sur la même longueur d'onde 📻", "Ça se devine de mieux en mieux 🌈", "Une jolie complicité en marche 🚲"] },
-  { from: 35, words: ["Ça se précise, partie après partie 🧩", "Chaque réponse vous rapproche 🤝", "La carte au trésor se dessine 🗺️"] },
+  { from: 35, words: ["Ça se précise, partie après partie 🧩", "Chaque réponse nous rapproche 🤝", "La carte au trésor se dessine 🗺️"] },
   { from: 0, words: ["Plein de jolies choses à découvrir 🌱", "Le mystère a du charme ✨", "L'aventure ne fait que commencer 🚀"] },
 ];
 

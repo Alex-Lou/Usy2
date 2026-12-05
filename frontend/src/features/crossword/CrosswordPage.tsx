@@ -155,7 +155,7 @@ function Lobby() {
             À deux 💞
           </button>
         </div>
-        {shared && <p className="text-center text-xs text-text-muted">La même grille pour vous deux : les lettres de l'autre apparaissent en direct, en couleur.</p>}
+        {shared && <p className="text-center text-xs text-text-muted">La même grille pour nous deux : les lettres de l'autre apparaissent en direct, en couleur.</p>}
         <button type="button" onClick={start} disabled={busy} className="rounded-full btn-brand px-5 py-2.5 font-semibold press disabled:opacity-60">
           {busy ? "Création de la grille…" : "Nouvelle grille"}
         </button>
@@ -195,7 +195,7 @@ function DailyCard({ daily, busy, onOpen }: { daily: Daily; busy: boolean; onOpe
       <div className="min-w-0 flex-1">
         <p className="font-display text-lg font-bold leading-tight">Grille du jour</p>
         <p className="text-xs text-text-muted">
-          {levelLabel(daily.level)} · {daily.finished ? "terminée, à demain !" : "la même pour vous deux"}
+          {levelLabel(daily.level)} · {daily.finished ? "terminée, à demain !" : "la même pour nous deux"}
           {daily.streak > 0 && (
             <span className="font-semibold text-text">
               {" "}

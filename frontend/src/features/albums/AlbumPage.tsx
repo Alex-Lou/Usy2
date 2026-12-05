@@ -157,7 +157,7 @@ export function AlbumPage() {
       {photos.length === 0 ? (
         <div className="card flex flex-col items-center gap-2 p-10 text-center">
           <Icon name="images" size={40} className="text-primary" />
-          <p className="text-text-muted">Aucune photo. Ajoutez-en depuis votre téléphone.</p>
+          <p className="text-text-muted">Aucune photo. Ajoutes-en depuis ton téléphone.</p>
         </div>
       ) : !editing ? (
         // A photo grid, like a profile on Instagram: captions, order and delete live in edit mode.

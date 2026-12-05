@@ -152,7 +152,7 @@ function Home({ game, other, failed, onRetry, onSolo, onDuo }: {
   const solo = Object.values(loadMemory().wins).reduce((s, w) => ({ me: s.me + w.me, ai: s.ai + w.ai }), { me: 0, ai: 0 });
   const who = other || "l'autre";
   const duo = !game
-    ? { title: "👥 À deux", text: "Défie l'autre : chacun place sa flotte, puis un tir chacun. La partie vous attend." }
+    ? { title: "👥 À deux", text: "Défie l'autre : chacun place sa flotte, puis un tir chacun. La partie nous attend." }
     : game.status === "done"
       ? { title: `👥 Nouvelle bataille avec ${who}`, text: `Thème : ${themeOf(game.nextTheme).emoji} ${themeOf(game.nextTheme).label} · Victoires : toi ${game.myWins} · ${who} ${game.theirWins}` }
       : {
@@ -303,7 +303,7 @@ function Final({ g, other, run }: { g: NavalView; other: string; run: Run }) {
         {!abandoned && <p className="text-sm text-text-muted">{won ? `Toute la flotte de ${other} est au fond.` : "Ta flotte a coulé… revanche ?"}</p>}
         {won ? (
           <div className="mt-2 flex w-full flex-col gap-2 text-left">
-            <p className="text-sm font-semibold">Choisis le thème de la prochaine bataille (pour vous deux) :</p>
+            <p className="text-sm font-semibold">Choisis le thème de la prochaine bataille (pour nous deux) :</p>
             <ThemePicker value={pick} onPick={setPick} />
             <button type="button" disabled={pick === g.nextTheme} onClick={() => void run(() => chooseTheme(g.id, pick))} className="chip press self-start text-sm disabled:opacity-40">
               {pick === g.nextTheme ? `✓ ${next.emoji} ${next.label} choisi` : "Choisir ce thème"}

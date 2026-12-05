@@ -29,7 +29,7 @@ export const THEMES: ThemeInfo[] = [
     id: "cartoon",
     label: "Cartoon compagnons",
     emoji: "🐾",
-    blurb: "Bateaux tout ronds, vos compagnons à la barre.",
+    blurb: "Bateaux tout ronds, nos compagnons à la barre.",
     ships: ["Grand navire", "Bateau-bus", "Chalutier", "Sous-marin jaune", "Petit canot"],
     fire: "Vise une case, et plouf !",
     hit: "Boing ! En plein dedans 💥",

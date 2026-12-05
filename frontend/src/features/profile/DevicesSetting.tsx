@@ -51,7 +51,7 @@ export function DevicesSetting() {
       <div>
         <h2 className="flex items-center gap-2 font-semibold"><Icon name="lock" glass size={18} className="text-primary" /> Appareils de confiance</h2>
         <p className="text-xs text-text-muted">
-          Sur ces appareils, le mot de passe suffit. Ailleurs, c'est toi qui valides en touchant le bon nombre, pour vos
+          Sur ces appareils, le mot de passe suffit. Ailleurs, c'est toi qui valides en touchant le bon nombre, pour nos
           deux comptes.
         </p>
       </div>

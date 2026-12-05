@@ -29,7 +29,7 @@ function FontChoice({ label, value, defaultLabel, onChange }: { label: string; v
 }
 
 /**
- * "Pour vous deux": the shared look of the app (fonts, default font of the
+ * "Pour nous deux": the shared look of the app (fonts, default font of the
  * messages; its colours and background are on the « Style de MemoCat » page),
  * editable by both. Each person's own choices still win on their screens.
  */
@@ -59,7 +59,7 @@ export function SharedAppearancePanel() {
       setAppearance(saved);
       setDraft(saved);
       setDirty(false);
-      setMessage({ ok: true, text: "Enregistré pour vous deux." });
+      setMessage({ ok: true, text: "Enregistré pour nous deux." });
     } catch (e) {
       setMessage({ ok: false, text: e instanceof ApiError ? e.message : "Enregistrement impossible." });
     } finally {
@@ -68,11 +68,11 @@ export function SharedAppearancePanel() {
   }
 
   return (
-    <section className="card flex flex-col gap-4 border-primary/40 p-4" aria-label="Pour vous deux">
+    <section className="card flex flex-col gap-4 border-primary/40 p-4" aria-label="Pour nous deux">
       <div>
-        <h2 className="flex items-center gap-2 font-semibold"><Icon name="heart" size={18} /> Pour vous deux</h2>
+        <h2 className="flex items-center gap-2 font-semibold"><Icon name="heart" size={18} /> Pour nous deux</h2>
         <p className="text-xs text-text-muted">
-          L'apparence commune de l'app, modifiable par vous deux. Si l'un de vous choisit ses propres polices (« Toute l'app (pour moi) » dans Personnaliser › Fond de page › Texte sur son profil, ou « Aa » dans Messages), les siennes passent avant, rien que pour soi.
+          L'apparence commune de l'app, que chacun de nous peut changer. Si l'un de nous choisit ses propres polices (« Toute l'app (pour moi) » dans Personnaliser › Fond de page › Texte sur son profil, ou « Aa » dans Messages), les siennes passent avant, rien que pour soi.
         </p>
       </div>
 
@@ -85,7 +85,7 @@ export function SharedAppearancePanel() {
         <Icon name="hearts" glass size={20} className="shrink-0 text-primary" />
         <span className="flex-1">
           <span className="block font-semibold">Style de MemoCat</span>
-          <span className="block text-xs text-text-muted">Les couleurs, le fond et ses motifs, pour vous deux.</span>
+          <span className="block text-xs text-text-muted">Les couleurs, le fond et ses motifs, pour nous deux.</span>
         </span>
         <span className="text-text-muted" aria-hidden="true">→</span>
       </Link>

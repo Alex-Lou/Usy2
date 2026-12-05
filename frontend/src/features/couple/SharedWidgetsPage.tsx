@@ -122,7 +122,7 @@ export function SharedWidgetsPage() {
       setError("Enregistre ou annule d'abord tes modifications des widgets communs.");
       return;
     }
-    if (!window.confirm(`Supprimer les ${saved.widgets.length} widgets communs ? Pour vous deux, sans retour.`)) return;
+    if (!window.confirm(`Supprimer les ${saved.widgets.length} widgets communs ? Pour nous deux, sans retour.`)) return;
     void saveCommon([]);
   }
 
@@ -156,7 +156,7 @@ export function SharedWidgetsPage() {
     }
   }
 
-  const source = (it: SidebarItem) => (it.source === "common" ? "Commun · vous deux" : it.source === "mine" ? "De mon profil" : `De ${it.ownerName}`);
+  const source = (it: SidebarItem) => (it.source === "common" ? "Commun · nous deux" : it.source === "mine" ? "De mon profil" : `De ${it.ownerName}`);
   const small = "chip press text-xs disabled:opacity-40";
   const off = !!prefs?.off;
 
@@ -194,7 +194,7 @@ export function SharedWidgetsPage() {
           </button>
         </section>
 
-        <Section title={`Dans ma barre (${shown.length})`} hint="Monte, descends ou masque chaque widget. Supprimer un widget commun le retire pour vous deux.">
+        <Section title={`Dans ma barre (${shown.length})`} hint="Monte, descends ou masque chaque widget. Supprimer un widget commun le retire pour nous deux.">
           {!saved ? (
             <div className="h-20 animate-pulse rounded-token bg-border/50" />
           ) : shown.length === 0 ? (
@@ -240,7 +240,7 @@ export function SharedWidgetsPage() {
           </Section>
         )}
 
-        <Section title="Widgets communs" hint="Les mêmes pour vous deux, et chacun peut les modifier. Pour ceux de ton profil : case « Aussi dans la barre latérale » sur la page Contenu.">
+        <Section title="Widgets communs" hint="Les mêmes pour nous deux, et chacun peut les modifier. Pour ceux de ton profil : case « Aussi dans la barre latérale » sur la page Contenu.">
           {widgets ? (
             <WidgetListEditor
               widgets={widgets}

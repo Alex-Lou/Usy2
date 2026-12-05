@@ -76,7 +76,7 @@ export function StylePage() {
     try {
       await save(draft);
       touched.current = false; // follow the saved copy again
-      setState({ busy: false, text: "Enregistré pour vous deux.", ok: true });
+      setState({ busy: false, text: "Enregistré pour nous deux.", ok: true });
     } catch {
       setState({ busy: false, text: "Pas enregistré : réessaie." });
     }
@@ -84,7 +84,7 @@ export function StylePage() {
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-10">
-      <PageHeader title="Style de MemoCat" subtitle="Pour vous deux : vous voyez le même MemoCat. Ce que tu essaies s'affiche tout de suite." />
+      <PageHeader title="Style de MemoCat" subtitle="Pour nous deux : on voit le même MemoCat. Ce que tu essaies s'affiche tout de suite." />
 
       <h2 className="-mb-1 mt-1 text-lg font-bold">Couleurs</h2>
       {mine && (
