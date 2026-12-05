@@ -549,6 +549,13 @@
   --msg-backdrop-plain: hsl(var(--msg-bg-hue-1) calc(35% * var(--msg-bg-sat-1)) calc(100% - min(40%, 8% * var(--msg-k, 1) * var(--msg-bg-g))));
   --msg-pattern-ink: var(--pal-slate-950);
 }
+/* (◕ᴗ◕) Kaomoji's little touches (messages.css): a tear, a kiss leaving, anger, a blush. */
+:root {
+  --kao-tear: hsl(200 95% 78%);
+  --kao-kiss: hsl(340 95% 75%);
+  --kao-anger: hsl(0 95% 72%);
+  --kao-blush: hsl(345 100% 76%);
+}
 /* Options › Fond, under the wheel (LumSlider "bg"): the background's own colours, deep to light
    (its tints set on the slider itself, so they are read there). */
 .msg-lum--bg {
