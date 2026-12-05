@@ -420,13 +420,23 @@
 
 /* ✨ The effects on the bubbles (Options → Effets sur les bulles, scene/BubbleFx): each only at its
    moment and gone after; at rest the bubbles are exactly as without. Colours: my side, theirs. */
-.msg-fx-canvas {
+.msg-fx-layer {
   position: fixed;
   inset: 0;
   z-index: 30;
-  width: 100%;
-  height: 100%;
   pointer-events: none;
+}
+/* A reply's thread: a canvas just its size, shown only while it draws (scene/BubbleFx). */
+.msg-fx-canvas {
+  position: absolute;
+  display: none;
+}
+/* A reaction: one ring spreading round it (it only grows and fades). */
+.msg-fx-ripple {
+  position: absolute;
+  border: 1px solid var(--msg-fx-ripple);
+  border-radius: 999px;
+  opacity: 0;
 }
 /* On a bubble while its effect plays: a layer under its text, over its glass (gone after). */
 .msg-fx-lit {
@@ -450,21 +460,15 @@
   background: linear-gradient(90deg, transparent, var(--msg-fx-sheen) 50%, transparent);
   opacity: 0;
 }
-/* ...and its rim lights up from the sender's corner: one soft front running along both edges
-   (a 1px ring: the padding the mask keeps). */
-@property --fx-r {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 0%;
-}
+/* ...and its rim glows from the sender's corner, fading along both edges (a 1px ring: the padding
+   the mask keeps); it only fades in and out. */
 .msg-fx-rim {
   --fx-at: 0% 100%;
   position: absolute;
   inset: 0;
   padding: 1px;
   border-radius: inherit;
-  background: radial-gradient(farthest-corner at var(--fx-at), transparent calc(var(--fx-r) - 45%), var(--msg-fx-glint) var(--fx-r),
-    transparent calc(var(--fx-r) + 8%));
+  background: radial-gradient(farthest-corner at var(--fx-at), var(--msg-fx-glint), transparent 80%);
   -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;

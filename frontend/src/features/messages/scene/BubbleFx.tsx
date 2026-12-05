@@ -4,7 +4,9 @@ import { onScene, type SceneEvent, type Side } from "./sceneBus";
 
 /**
  * The effects on the bubbles (Options → Effets sur les bulles), each only at its moment and gone
- * after: light on glass rather than things flying about. A new bubble settles, a light crosses its
+ * after: light on glass rather than things flying about. Smooth whatever the page is doing: they
+ * only move and fade (the phone's GPU plays them on its own), the one drawing (a reply's thread)
+ * on a canvas just its size, shown only while it draws. A new bubble settles, a light crosses its
  * glass and its rim lights up from the sender's corner; read, a glint runs along my bubble to the
  * ticks, which light up; a reaction lands with one ripple; a reply, a fine thread draws from the
  * message it answers. At rest the bubbles are exactly as without. A burst of messages stays
@@ -50,32 +52,37 @@ const SOFT = 0.62;
 const easeOut = (u: number) => 1 - Math.pow(1 - u, 3);
 
 function FxCanvas() {
-  const ref = useRef<HTMLCanvasElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const canvas = ref.current;
+    const root = ref.current; // over the screen: the thread's canvas, the reaction's ring
+    const canvas = root?.querySelector("canvas");
     const g = canvas?.getContext("2d");
-    if (!canvas || !g) return;
+    if (!root || !canvas || !g) return;
     let palette = readScenePalette(); // read once, then only when my colours change
     const stopColors = watchMyColors((p) => (palette = p));
     let items: Draw[] = [];
     let raf = 0;
     const timers = new Set<number>();
 
-    const fit = () => {
+    // The canvas covers only what is drawn (x, y, w, h in CSS px), and is hidden at rest.
+    let box = { x: 0, y: 0, w: 0, h: 0 };
+    const place = (x: number, y: number, w: number, h: number) => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2); // fine lines: the phone's own sharpness
-      canvas.width = Math.round(innerWidth * dpr);
-      canvas.height = Math.round(innerHeight * dpr);
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      box = { x, y, w, h };
+      Object.assign(canvas.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, display: "block" });
+      canvas.width = Math.max(1, Math.round(w * dpr));
+      canvas.height = Math.max(1, Math.round(h * dpr));
+      g.setTransform(dpr, 0, 0, dpr, -x * dpr, -y * dpr); // drawn in the page's coordinates
     };
-    fit();
     // Runs only while something is drawn: no loop at rest. Light adds up on the dark; on the light, ink.
     const loop = (now: number) => {
-      g.clearRect(0, 0, innerWidth, innerHeight);
+      g.clearRect(box.x, box.y, box.w, box.h);
       g.globalCompositeOperation = palette.light ? "source-over" : "lighter";
       items = items.filter((draw) => draw(g, now));
       g.globalCompositeOperation = "source-over";
       g.globalAlpha = 1;
       raf = items.length ? requestAnimationFrame(loop) : 0;
+      if (!raf) canvas.style.display = "none";
     };
     const add = (draw: Draw) => {
       items.push(draw);
@@ -103,7 +110,7 @@ function FxCanvas() {
       return layer;
     };
 
-    // ── A new bubble: it settles, a light crosses its glass, its rim lights up from the sender's corner. ──
+    // ── A new bubble: it settles, a light crosses its glass, its rim glows from the sender's corner. ──
     const arrive = (bubble: HTMLElement, side: Side, k: number) => {
       if (k < 0.4) return; // a burst: the next ones arrive quietly
       const mine = side === "me";
@@ -114,8 +121,8 @@ function FxCanvas() {
         [{ transform: `translateX(${from}%) skewX(-12deg)`, opacity: 0 }, { opacity: SOFT * k, offset: 0.3 }, { transform: `translateX(${-from}%) skewX(-12deg)`, opacity: 0 }],
         { duration: 1150, easing: "cubic-bezier(.35,.1,.25,1)", fill: "both" },
       );
-      rim.animate([{ "--fx-r": "0%", opacity: 0 }, { opacity: 0.9 * SOFT * k, offset: 0.25 }, { "--fx-r": "170%", opacity: 0 }], {
-        duration: 1300,
+      rim.animate([{ opacity: 0 }, { opacity: 0.9 * SOFT * k, offset: 0.3 }, { opacity: 0 }], {
+        duration: 1100,
         easing: "cubic-bezier(.3,.5,.2,1)",
         fill: "both",
       });
@@ -135,44 +142,38 @@ function FxCanvas() {
         [{ transform: "translateX(-100%)", opacity: 0 }, { opacity: SOFT, offset: 0.3 }, { transform: "translateX(260%)", opacity: 0 }],
         { duration: 760, easing: "cubic-bezier(.4,0,.2,1)", fill: "both" },
       );
-      if (!ticks) return;
-      const c = getComputedStyle(ticks).color;
-      ticks.animate(
-        [
-          { transform: "scale(1)", filter: `drop-shadow(0 0 0 ${c})` },
-          { transform: "scale(1.1)", filter: `drop-shadow(0 0 1.6px ${c})`, offset: 0.35 },
-          { transform: "scale(1)", filter: `drop-shadow(0 0 0 ${c})` },
-        ],
-        { duration: 700, delay: 480, easing: "ease-out" },
-      );
+      ticks?.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)", offset: 0.35 }, { transform: "scale(1)" }], { duration: 600, delay: 480, easing: "ease-out" });
     };
 
     // ── A reaction: it lands, and one ripple spreads round it, as a drop on glass. ──
-    const react = (pill: Element, side: Side, pop = true) => {
-      const r = pill.getBoundingClientRect(), t0 = performance.now();
+    const react = (pill: Element, pop = true) => {
+      const r = pill.getBoundingClientRect();
       if (pop) pill.animate([{ transform: "scale(.75)", opacity: 0 }, { transform: "scale(1.03)", opacity: 1, offset: 0.6 }, { transform: "scale(1)", opacity: 1 }], {
         duration: 420,
         easing: "cubic-bezier(.2,.8,.3,1)",
       });
-      add((_, now) => {
-        const k = (now - t0 - 120) / 700;
-        if (k < 0) return true;
-        if (k >= 1) return false;
-        const grow = 1 + easeOut(k) * 10;
-        const c = palette.light ? palette.b : side === "me" ? palette.a : palette.hi;
-        g.globalAlpha = (1 - k) * (1 - k) * (palette.light ? 0.55 : 0.7) * SOFT;
-        g.strokeStyle = palette.css(c, 1);
-        g.lineWidth = 1;
-        g.beginPath();
-        g.roundRect(r.left - grow, r.top - grow, r.width + 2 * grow, r.height + 2 * grow, r.height / 2 + grow);
-        g.stroke();
-        return true;
-      });
+      const ring = document.createElement("span");
+      ring.className = "msg-fx-ripple";
+      Object.assign(ring.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+      root.appendChild(ring);
+      const grow = 20, w = Math.max(1, r.width), h = Math.max(1, r.height); // px, all round
+      ring
+        .animate([{ transform: "scale(1)", opacity: 0.75 * SOFT }, { transform: `scale(${(w + grow) / w}, ${(h + grow) / h})`, opacity: 0 }], {
+          duration: 700,
+          delay: 120,
+          easing: "cubic-bezier(.2,.7,.3,1)",
+          fill: "both",
+        })
+        .finished.catch(() => {})
+        .finally(() => ring.remove());
     };
 
     // ── A reply: a fine thread draws from the message it answers, its tip a little brighter, then fades. ──
     const thread = (from: DOMRect, to: DOMRect) => {
       const x1 = from.left + Math.min(from.width * 0.5, 120), y1 = from.bottom, x2 = to.left + to.width * 0.3, y2 = to.top + 2, t0 = performance.now();
+      const pad = 4;
+      place(Math.min(x1, x2) - pad, Math.min(y1, y2) - pad, Math.abs(x2 - x1) + 2 * pad, Math.abs(y2 - y1) + 2 * pad);
+      items = []; // one thread at a time
       const pt = (u: number) => {
         const a = 1 - u, c1y = y1 + (y2 - y1) * 0.55, c2y = y2 - (y2 - y1) * 0.55;
         return [a * a * a * x1 + 3 * a * a * u * x1 + 3 * a * u * u * x2 + u * u * u * x2, a * a * a * y1 + 3 * a * a * u * c1y + 3 * a * u * u * c2y + u * u * u * y2];
@@ -244,7 +245,7 @@ function FxCanvas() {
           after(120, () => later(() => {
             const row = document.getElementById(`msg-${e.id}`);
             const pill = row?.querySelector('button[aria-label^="Réactions"]');
-            if (pill && onScreen(pill.getBoundingClientRect())) react(pill, e.side);
+            if (pill && onScreen(pill.getBoundingClientRect())) react(pill);
           }));
           break;
         case "seen":
@@ -261,7 +262,7 @@ function FxCanvas() {
           recent = [];
           arrive(theirs, "her", 1);
           after(1300, () => arrive(mine, "me", 1));
-          after(2600, () => react(theirs, "me", false));
+          after(2600, () => react(theirs, false));
           after(3600, () => seen(mine, null));
           after(4600, () => thread(theirs.getBoundingClientRect(), mine.getBoundingClientRect()));
           break;
@@ -269,14 +270,16 @@ function FxCanvas() {
       }
     };
     const off = onScene(handle);
-    window.addEventListener("resize", fit);
     return () => {
       off();
       stopColors();
-      window.removeEventListener("resize", fit);
       timers.forEach((t) => window.clearTimeout(t));
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);
-  return <canvas ref={ref} className="msg-fx-canvas" aria-hidden="true" />;
+  return (
+    <div ref={ref} className="msg-fx-layer" aria-hidden="true">
+      <canvas className="msg-fx-canvas" />
+    </div>
+  );
 }
