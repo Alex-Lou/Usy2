@@ -8,6 +8,7 @@ import com.memocat.domain.User;
 import com.memocat.repository.AlbumRepository;
 import com.memocat.repository.PhotoRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.PageResponse;
 import com.memocat.web.ResourceNotFoundException;
@@ -77,7 +78,7 @@ public class AlbumService {
         if (photoId != null) {
             cover = photoRepository.findById(photoId)
                     .filter(p -> p.getAlbum().getId().equals(albumId))
-                    .orElseThrow(() -> new ContentValidationException("Cette photo n'est pas dans l'album"));
+                    .orElseThrow(() -> new ContentValidationException(AlbumError.PHOTO_NOT_IN_ALBUM));
         }
         album.setCoverPhoto(cover);
         album.setCoverFraming(cover == null ? null : Framing.validate(framing));
@@ -91,29 +92,29 @@ public class AlbumService {
 
     private String validateTitle(String title) {
         if (title == null || title.isBlank()) {
-            throw new ContentValidationException("Album title is required");
+            throw new ContentValidationException(AlbumError.TITLE_REQUIRED);
         }
         if (title.length() > MAX_TITLE) {
-            throw new ContentValidationException("Title too long (max " + MAX_TITLE + ")");
+            throw new ContentValidationException(AlbumError.TITLE_TOO_LONG, MAX_TITLE);
         }
         return title;
     }
 
     private String validateDescription(String description) {
         if (description != null && description.length() > MAX_DESCRIPTION) {
-            throw new ContentValidationException("Description too long (max " + MAX_DESCRIPTION + ")");
+            throw new ContentValidationException(AlbumError.DESCRIPTION_TOO_LONG, MAX_DESCRIPTION);
         }
         return description;
     }
 
     private User requireUser(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 
     private Album requireAlbum(Long albumId) {
         return albumRepository.findById(albumId)
-                .orElseThrow(() -> new ResourceNotFoundException("Album not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(AlbumError.NOT_FOUND));
     }
 
     private int clampSize(int size) {

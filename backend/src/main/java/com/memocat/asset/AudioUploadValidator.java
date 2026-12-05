@@ -31,10 +31,10 @@ public class AudioUploadValidator {
      */
     public AudioType validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new ContentValidationException("Aucun fichier reçu");
+            throw new ContentValidationException(AssetError.NO_FILE);
         }
         if (file.getSize() > MAX_FILE_BYTES) {
-            throw new ContentValidationException("Fichier audio trop lourd (max 10 Mo)");
+            throw new ContentValidationException(AssetError.AUDIO_TOO_LARGE);
         }
         byte[] h = head(file);
         AudioType recorded = recorded(h);
@@ -53,7 +53,7 @@ public class AudioUploadValidator {
         if (isAdts(h)) {
             return new AudioType("aac", "audio/aac");
         }
-        throw new ContentValidationException("Format audio non reconnu (MP3, M4A, WAV, OGG, FLAC, AAC)");
+        throw new ContentValidationException(AssetError.AUDIO_FORMAT_UNKNOWN);
     }
 
     /** An MPEG audio frame header: 11 sync bits, then a layer that is not "reserved". */
@@ -68,14 +68,14 @@ public class AudioUploadValidator {
 
     public AudioType validate(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new ContentValidationException("Aucun enregistrement reçu");
+            throw new ContentValidationException(AssetError.NO_RECORDING);
         }
         if (file.getSize() > MAX_SIZE_BYTES) {
-            throw new ContentValidationException("Message vocal trop long");
+            throw new ContentValidationException(AssetError.VOICE_TOO_LONG);
         }
         AudioType type = recorded(head(file));
         if (type == null) {
-            throw new ContentValidationException("Format audio non reconnu");
+            throw new ContentValidationException(AssetError.VOICE_FORMAT_UNKNOWN);
         }
         return type;
     }
@@ -98,7 +98,7 @@ public class AudioUploadValidator {
         try (InputStream in = file.getInputStream()) {
             return in.readNBytes(12);
         } catch (IOException e) {
-            throw new ContentValidationException("Lecture de l'enregistrement impossible");
+            throw new ContentValidationException(AssetError.RECORDING_UNREADABLE);
         }
     }
 

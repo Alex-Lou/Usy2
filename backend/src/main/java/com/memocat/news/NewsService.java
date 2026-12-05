@@ -141,11 +141,11 @@ public class NewsService {
         List<NewsPrefsDto.Follow> follows = prefs == null || prefs.follows() == null ? List.of() : prefs.follows();
         for (String id : sources) {
             if (id == null || NewsCatalog.find(id).isEmpty()) {
-                throw new ContentValidationException("Source inconnue");
+                throw new ContentValidationException(NewsError.SOURCE_UNKNOWN);
             }
         }
         if (follows.size() > MAX_FOLLOWS) {
-            throw new ContentValidationException("Trop de comptes suivis (max " + MAX_FOLLOWS + ")");
+            throw new ContentValidationException(NewsError.FOLLOWS_TOO_MANY, MAX_FOLLOWS);
         }
         List<NewsPrefsDto.Follow> clean = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -317,7 +317,7 @@ public class NewsService {
     public List<YoutubeChannelDto> searchYoutube(String query) {
         String q = query == null ? "" : query.strip().replaceAll("\\s+", " ");
         if (q.length() < 2 || q.length() > 60) {
-            throw new ContentValidationException("Tape entre 2 et 60 caractères");
+            throw new ContentValidationException(NewsError.SEARCH_LENGTH);
         }
         String key = q.toLowerCase(Locale.ROOT);
         List<YoutubeChannelDto> kept = searches.get(key);
@@ -328,7 +328,7 @@ public class NewsService {
                 + "&sp=EgIQAg%253D%253D"); // filter: channels
         List<YoutubeChannelDto> found = fetcher.fetch(uri, 3_000_000, "text/html", BROWSER_AGENT, YOUTUBE_COOKIE)
                 .map(page -> FeedParser.parseYoutubeChannels(page.body(), MAX_SEARCH_HITS))
-                .orElseThrow(() -> new ContentValidationException("YouTube ne répond pas, réessaie un peu plus tard"));
+                .orElseThrow(() -> new ContentValidationException(NewsError.YOUTUBE_DOWN));
         searches.put(key, found);
         return found;
     }
@@ -386,7 +386,7 @@ public class NewsService {
         Matcher feed = whole.matches() ? REDDIT_FEED.matcher(whole.group(1)) : null;
         Matcher user = whole.matches() ? REDDIT_USER.matcher(whole.group(1)) : null;
         if (feed == null || !feed.find() || !user.find()) {
-            throw new ContentValidationException("Lien invalide : colle le lien RSS de ton fil d'accueil Reddit (…reddit.com/.rss?feed=…&user=…)");
+            throw new ContentValidationException(NewsError.REDDIT_LINK_INVALID);
         }
         User me = users.findByUsername(username).orElseThrow();
         me.setNewsRedditFeed(box.seal("https://www.reddit.com/.rss?feed=" + feed.group(1) + "&user=" + user.group(1)));
@@ -414,12 +414,12 @@ public class NewsService {
 
     private static NewsPrefsDto.Follow normalize(NewsPrefsDto.Follow f) {
         if (f == null || f.kind() == null || !HANDLES.containsKey(f.kind()) || f.handle() == null) {
-            throw new ContentValidationException("Compte invalide");
+            throw new ContentValidationException(NewsError.ACCOUNT_INVALID);
         }
         String handle = f.handle().strip();
         Matcher m = HANDLES.get(f.kind()).matcher(handle);
         if (handle.length() > 300 || !m.matches()) {
-            throw new ContentValidationException("Compte " + KIND_LABEL.get(f.kind()) + " invalide : " + handle);
+            throw new ContentValidationException(NewsError.HANDLE_INVALID, KIND_LABEL.get(f.kind()), handle);
         }
         String clean = switch (f.kind()) {
             case "bluesky", "reddit" -> m.group(1);

@@ -11,10 +11,10 @@ final class Texts {
     static String required(String value, int max, String what) {
         String text = value == null ? "" : value.strip();
         if (text.isEmpty()) {
-            throw new ContentValidationException(what + " est vide");
+            throw new ContentValidationException(CoupleError.TEXT_EMPTY, what);
         }
         if (text.length() > max) {
-            throw new ContentValidationException(what + " est trop long (max " + max + ")");
+            throw new ContentValidationException(CoupleError.TEXT_TOO_LONG, what, max);
         }
         return text;
     }

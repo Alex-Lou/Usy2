@@ -6,11 +6,10 @@ import tools.jackson.databind.ObjectMapper;
 import com.memocat.asset.AssetService;
 import com.memocat.asset.dto.AssetDto;
 import com.memocat.web.ContentValidationException;
+import com.memocat.web.UnavailableException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
@@ -124,28 +123,28 @@ public class GifService {
     /** The GIF {@code id}, fetched from GIPHY and stored as one of {@code username}'s images. */
     public AssetDto save(String username, String id) {
         requireKey();
-        if (id == null || !ID.matcher(id).matches()) throw new ContentValidationException("GIF inconnu");
+        if (id == null || !ID.matcher(id).matches()) throw new ContentValidationException(GifError.UNKNOWN);
         JsonNode images = call(UriComponentsBuilder.fromUriString(API + "/{id}").queryParam("api_key", key)
                 .buildAndExpand(id).encode().toUri()).path("data").path("images");
         // The lightest version that still looks good in a conversation (GIPHY keeps it under 2 Mo).
         String file = images.path("downsized").path("url").asText(images.path("fixed_width").path("url").asText(""));
-        if (file.isEmpty()) throw new ContentValidationException("GIF inconnu");
+        if (file.isEmpty()) throw new ContentValidationException(GifError.UNKNOWN);
         byte[] bytes = http.get(URI.create(file), MAX_GIF_BYTES)
-                .orElseThrow(() -> new ContentValidationException("Ce GIF n'a pas pu être récupéré, réessaie"));
+                .orElseThrow(() -> new ContentValidationException(GifError.UNREACHABLE));
         return assets.storeGif(username, bytes, "gif-" + id + ".gif");
     }
 
     private JsonNode call(URI uri) {
         byte[] body = http.get(uri, MAX_JSON_BYTES)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "GIPHY ne répond pas"));
+                .orElseThrow(() -> new UnavailableException(GifError.GIPHY_DOWN));
         try {
             return json.readTree(body);
         } catch (JacksonException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "GIPHY ne répond pas");
+            throw new UnavailableException(GifError.GIPHY_DOWN);
         }
     }
 
     private void requireKey() {
-        if (!enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Recherche de GIFs non configurée");
+        if (!enabled()) throw new UnavailableException(GifError.NOT_CONFIGURED);
     }
 }

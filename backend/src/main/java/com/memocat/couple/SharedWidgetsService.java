@@ -11,6 +11,7 @@ import com.memocat.profile.WidgetValidator;
 import com.memocat.profile.dto.WidgetDto;
 import com.memocat.repository.CoupleSettingsRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
@@ -58,12 +59,12 @@ public class SharedWidgetsService {
     public SharedWidgetsDto save(String username, List<WidgetDto> widgets, Integer version) {
         User me = requireUser(username);
         if (version == null) {
-            throw new ContentValidationException("version is required");
+            throw new ContentValidationException(CommonError.FIELD_REQUIRED, "version");
         }
         List<WidgetDto> clean = validated(widgets);
         CoupleSettings s = lockedSettings();
         if (s.getWidgetsVersion() != version) {
-            throw new ConflictException("Les widgets ont été modifiés entre-temps : recharge et recommence.");
+            throw new ConflictException(CoupleError.WIDGETS_CHANGED);
         }
         return store(me, s, clean);
     }
@@ -113,6 +114,6 @@ public class SharedWidgetsService {
 
     private User requireUser(String username) {
         return users.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

@@ -8,9 +8,4 @@ public class ConflictException extends ApiException {
     public ConflictException(ErrorCode code, Object... args) {
         super(HttpStatus.CONFLICT, code, args);
     }
-
-    /** Still in words: see {@link ApiException}. */
-    public ConflictException(String message) {
-        super(HttpStatus.CONFLICT, message);
-    }
 }

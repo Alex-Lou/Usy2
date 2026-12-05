@@ -27,19 +27,19 @@ public class ImageUploadValidator {
     /** @return the canonical file extension for the validated image. */
     public String validate(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new ContentValidationException("Aucune image reçue");
+            throw new ContentValidationException(AssetError.NO_IMAGE);
         }
         if (file.getSize() > MAX_SIZE_BYTES) {
-            throw new ContentValidationException("Image trop lourde (max 5 Mo)");
+            throw new ContentValidationException(AssetError.IMAGE_TOO_LARGE);
         }
         String contentType = file.getContentType();
         if (contentType == null || !EXTENSIONS.containsKey(contentType)) {
-            throw new ContentValidationException("Format d'image non supporté (JPEG, PNG, WebP ou GIF)");
+            throw new ContentValidationException(AssetError.IMAGE_FORMAT_UNSUPPORTED);
         }
 
         byte[] header = readHeader(file);
         if (!magicMatches(contentType, header)) {
-            throw new ContentValidationException("Le contenu ne correspond pas à une image valide");
+            throw new ContentValidationException(AssetError.IMAGE_CONTENT_MISMATCH);
         }
         return EXTENSIONS.get(contentType);
     }
@@ -49,7 +49,7 @@ public class ImageUploadValidator {
             byte[] all = file.getBytes();
             return Arrays.copyOf(all, Math.min(all.length, 16));
         } catch (Exception e) {
-            throw new ContentValidationException("Lecture de l'image impossible");
+            throw new ContentValidationException(AssetError.IMAGE_UNREADABLE);
         }
     }
 

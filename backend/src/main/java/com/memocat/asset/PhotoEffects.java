@@ -30,7 +30,7 @@ public final class PhotoEffects {
         if (ALL.contains(effect) || isCustomEmoji(effect)) {
             return effect;
         }
-        throw new ContentValidationException("Effet inconnu");
+        throw new ContentValidationException(AssetError.EFFECT_UNKNOWN);
     }
 
     private static boolean isCustomEmoji(String effect) {

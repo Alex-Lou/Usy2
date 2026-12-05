@@ -24,7 +24,7 @@ public record Framing(double x, double y, double zoom) {
             return null;
         }
         if (!inRange(f.x(), 0, 1) || !inRange(f.y(), 0, 1) || !inRange(f.zoom(), MIN_ZOOM, MAX_ZOOM)) {
-            throw new ContentValidationException("Cadrage invalide");
+            throw new ContentValidationException(AssetError.CROP_INVALID);
         }
         return new Framing(round(f.x()), round(f.y()), round(f.zoom()));
     }

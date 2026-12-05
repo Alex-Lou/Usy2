@@ -1,5 +1,6 @@
 package com.memocat.petitbac;
 
+import com.memocat.web.ContentValidationException;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -64,10 +65,10 @@ class PetitBacRulesTest {
     @Test
     void categoriesAreChecked() {
         assertThat(PetitBacRules.categories(List.of(" Prénom ", "Pays", "Un  surnom tendre"))).containsExactly("Prénom", "Pays", "Un surnom tendre");
-        assertThatThrownBy(() -> PetitBacRules.categories(List.of("Pays", "Ville"))).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> PetitBacRules.categories(List.of("Pays", "Ville", "pays"))).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> PetitBacRules.categories(List.of("Pays", "Ville", "x"))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> PetitBacRules.categories(List.of("Pays", "Ville"))).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> PetitBacRules.categories(List.of("Pays", "Ville", "pays"))).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> PetitBacRules.categories(List.of("Pays", "Ville", "x"))).isInstanceOf(ContentValidationException.class);
         assertThatThrownBy(() -> PetitBacRules.categories(java.util.stream.IntStream.range(0, 13)
-                .mapToObj(i -> "Catégorie " + i).toList())).isInstanceOf(IllegalArgumentException.class);
+                .mapToObj(i -> "Catégorie " + i).toList())).isInstanceOf(ContentValidationException.class);
     }
 }

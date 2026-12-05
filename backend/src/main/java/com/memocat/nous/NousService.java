@@ -12,6 +12,7 @@ import com.memocat.repository.NousGuessRepository;
 import com.memocat.repository.NousMarkRepository;
 import com.memocat.repository.NousResetRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
@@ -144,7 +145,7 @@ public class NousService {
         NousBank.Question q = question(request == null ? null : request.id());
         String kind = request.kind();
         if (!NousMark.FAV.equals(kind) && !NousMark.TALKED.equals(kind)) {
-            throw new ContentValidationException("Marque inconnue");
+            throw new ContentValidationException(NousError.MARK_UNKNOWN);
         }
         Optional<NousMark> existing = marks.findByUserIdAndQuestionIdAndKind(me.getId(), q.id(), kind);
         if (request.on() && existing.isEmpty()) {
@@ -179,7 +180,7 @@ public class NousService {
         User me = user(username);
         NousBank.Question q = question(request == null ? null : request.id());
         if (!q.guessable()) {
-            throw new ContentValidationException("Cette carte est juste pour en parler");
+            throw new ContentValidationException(NousError.CARD_TALK_ONLY);
         }
         Integer choices = ticks(q, request.choices());
         String ranking = NousBank.RANK.equals(q.kind()) ? ranking(q, request.choices()) : null;
@@ -217,7 +218,7 @@ public class NousService {
         scope(theme);
         Optional<NousReset> pending = resets.findFirstByOrderByCreatedAtDesc();
         if (pending.isPresent() && !pending.get().getRequestedBy().getId().equals(me.getId())) {
-            throw new ConflictException(pending.get().getRequestedBy().getDisplayName() + " t'a déjà proposé de repartir de zéro : réponds-lui d'abord");
+            throw new ConflictException(NousError.RESET_PENDING, pending.get().getRequestedBy().getDisplayName());
         }
         pending.ifPresent(resets::delete);
         NousReset r = resets.save(new NousReset(me, theme, clock.instant()));
@@ -230,9 +231,9 @@ public class NousService {
     public void acceptReset(String username) {
         User me = user(username);
         NousReset r = resets.findFirstByOrderByCreatedAtDesc()
-                .orElseThrow(() -> new ResourceNotFoundException("Aucune remise à zéro en attente"));
+                .orElseThrow(() -> new ResourceNotFoundException(NousError.NO_RESET_PENDING));
         if (r.getRequestedBy().getId().equals(me.getId())) {
-            throw new ConflictException("C'est à l'autre de dire oui");
+            throw new ConflictException(NousError.RESET_NOT_YOURS);
         }
         Set<String> scope = scope(r.getTheme());
         wipe(me, scope);
@@ -256,7 +257,7 @@ public class NousService {
     @Transactional(readOnly = true)
     public List<NousDtos.ToGuess> toGuess(String username) {
         User me = user(username);
-        User partner = partner(me).orElseThrow(() -> new ConflictException("Personne à deviner pour l'instant"));
+        User partner = partner(me).orElseThrow(() -> new ConflictException(NousError.NOBODY_TO_GUESS));
         List<NousGuess> mine = guesses.findByGuesserIdOrderByCreatedAtDesc(me.getId());
         Set<String> guessed = done(mine).stream().map(NousGuess::getQuestionId).collect(Collectors.toSet());
         Map<String, String> playing = mine.stream().filter(NousGuess::playing)
@@ -275,15 +276,15 @@ public class NousService {
     @Transactional
     public NousDtos.Reveal guess(String username, NousDtos.Answer request) {
         User me = user(username);
-        User partner = partner(me).orElseThrow(() -> new ConflictException("Personne à deviner pour l'instant"));
+        User partner = partner(me).orElseThrow(() -> new ConflictException(NousError.NOBODY_TO_GUESS));
         NousBank.Question q = question(request == null ? null : request.id());
         NousAnswer theirs = answers.findByUserIdAndQuestionId(partner.getId(), q.id())
-                .orElseThrow(() -> new ConflictException(partner.getDisplayName() + " n'a pas encore répondu à celle-ci"));
+                .orElseThrow(() -> new ConflictException(NousError.PARTNER_NOT_ANSWERED, partner.getDisplayName()));
         if (NousBank.HANGMAN.equals(q.kind())) {
-            throw new ConflictException("Celle-ci se joue au pendu, lettre par lettre");
+            throw new ConflictException(NousError.HANGMAN_ONLY);
         }
         if (guesses.findByGuesserIdAndQuestionId(me.getId(), q.id()).isPresent()) {
-            throw new ConflictException("Déjà deviné");
+            throw new ConflictException(NousError.ALREADY_GUESSED);
         }
         Instant now = clock.instant();
         NousGuess g;
@@ -312,24 +313,24 @@ public class NousService {
     @Transactional
     public NousDtos.HangmanState letter(String username, NousDtos.Letter request) {
         User me = user(username);
-        User partner = partner(me).orElseThrow(() -> new ConflictException("Personne à deviner pour l'instant"));
+        User partner = partner(me).orElseThrow(() -> new ConflictException(NousError.NOBODY_TO_GUESS));
         NousBank.Question q = question(request == null ? null : request.id());
         if (!NousBank.HANGMAN.equals(q.kind())) {
-            throw new ContentValidationException("Celle-ci ne se joue pas au pendu");
+            throw new ContentValidationException(NousError.NOT_HANGMAN);
         }
         char c = Hangman.letter(request.letter());
         if (c == 0) {
-            throw new ContentValidationException("Une lettre, de A à Z");
+            throw new ContentValidationException(NousError.LETTER_INVALID);
         }
         NousAnswer theirs = answers.findByUserIdAndQuestionId(partner.getId(), q.id())
                 .filter(a -> a.getText() != null)
-                .orElseThrow(() -> new ConflictException(partner.getDisplayName() + " n'a pas encore répondu à celle-ci"));
+                .orElseThrow(() -> new ConflictException(NousError.PARTNER_NOT_ANSWERED, partner.getDisplayName()));
         String word = theirs.getText();
         Instant now = clock.instant();
         NousGuess g = guesses.findByGuesserIdAndQuestionId(me.getId(), q.id())
                 .orElseGet(() -> NousGuess.hangman(me, partner, q.id(), now));
         if (!g.playing()) {
-            throw new ConflictException("Déjà deviné");
+            throw new ConflictException(NousError.ALREADY_GUESSED);
         }
         if (g.getLetters().indexOf(c) < 0) {
             g.tryLetter(c);
@@ -364,14 +365,14 @@ public class NousService {
     public NousDtos.Reveal say(String username, long guessId, NousDtos.Say request) {
         User me = user(username);
         NousGuess g = guesses.findById(guessId).filter(x -> x.getGuesser().getId().equals(me.getId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Devinette introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException(NousError.GUESS_NOT_FOUND));
         NousBank.Question q = question(g.getQuestionId());
         if (!q.inWords() || NousBank.HANGMAN.equals(q.kind())) {
-            throw new ConflictException("Celle-ci se corrige toute seule");
+            throw new ConflictException(NousError.SELF_CORRECTING);
         }
         String verdict = request == null ? null : request.verdict();
         if (verdict == null || !VERDICTS.contains(verdict)) {
-            throw new ContentValidationException("Verdict inconnu");
+            throw new ContentValidationException(NousError.VERDICT_UNKNOWN);
         }
         g.judge(verdict, g.getNote(), clock.instant());
         return reveal(g, q, answers.findByUserIdAndQuestionId(g.getAuthor().getId(), q.id()).orElse(null));
@@ -541,7 +542,7 @@ public class NousService {
     /** The questions a reset covers: a theme's, or null for all of them. */
     private Set<String> scope(String theme) {
         if (theme != null && NousBank.theme(theme).isEmpty()) {
-            throw new ContentValidationException("Catégorie inconnue");
+            throw new ContentValidationException(NousError.CATEGORY_UNKNOWN);
         }
         return theme == null ? null : bank.all().stream().filter(q -> q.theme().equals(theme)).map(NousBank.Question::id)
                 .collect(Collectors.toCollection(HashSet::new));
@@ -577,7 +578,7 @@ public class NousService {
     }
 
     private NousBank.Question question(String id) {
-        return bank.question(id).orElseThrow(() -> new ContentValidationException("Question inconnue"));
+        return bank.question(id).orElseThrow(() -> new ContentValidationException(NousError.QUESTION_UNKNOWN));
     }
 
     /**
@@ -596,7 +597,7 @@ public class NousService {
 
     private static int one(List<Integer> choices, int max) {
         if (choices == null || choices.size() != 1 || choices.get(0) == null || choices.get(0) < 0 || choices.get(0) > max) {
-            throw new ContentValidationException("Choisis une seule réponse");
+            throw new ContentValidationException(NousError.ONE_ANSWER_ONLY);
         }
         return 1 << choices.get(0);
     }
@@ -606,7 +607,7 @@ public class NousService {
         int n = q.options().size();
         if (order == null || order.size() != n || new HashSet<>(order).size() != n
                 || order.stream().anyMatch(i -> i == null || i < 0 || i >= n)) {
-            throw new ContentValidationException("Range toutes les propositions, de la première à la dernière");
+            throw new ContentValidationException(NousError.ORDER_ALL);
         }
         return order.stream().map(String::valueOf).collect(Collectors.joining(","));
     }
@@ -624,7 +625,7 @@ public class NousService {
         if (NousBank.HANGMAN.equals(q.kind())) {
             String w = text == null ? "" : text.strip().replaceAll("\\s+", " ");
             if (!Hangman.playable(w)) {
-                throw new ContentValidationException("Un mot (ou deux) de 2 à 20 lettres, sans chiffres ni symboles");
+                throw new ContentValidationException(NousError.WORD_INVALID);
             }
             return w;
         }
@@ -634,12 +635,12 @@ public class NousService {
     /** The ticked options as a bit set: at least one, each an option of the question. */
     static int mask(NousBank.Question q, List<Integer> choices) {
         if (choices == null || choices.isEmpty()) {
-            throw new ContentValidationException("Coche au moins une réponse");
+            throw new ContentValidationException(NousError.TICK_ONE);
         }
         int mask = 0;
         for (Integer c : choices) {
             if (c == null || c < 0 || c >= q.options().size()) {
-                throw new ContentValidationException("Réponse invalide");
+                throw new ContentValidationException(NousError.ANSWER_INVALID);
             }
             mask |= 1 << c;
         }
@@ -679,10 +680,10 @@ public class NousService {
     private static String words(String text, int max) {
         String t = text == null ? "" : text.strip();
         if (t.isEmpty()) {
-            throw new ContentValidationException("Écris quelque chose");
+            throw new ContentValidationException(NousError.TEXT_EMPTY);
         }
         if (t.length() > max) {
-            throw new ContentValidationException("Trop long (" + max + " caractères au plus)");
+            throw new ContentValidationException(NousError.TEXT_TOO_LONG, max);
         }
         return t;
     }
@@ -692,6 +693,6 @@ public class NousService {
     }
 
     private User user(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

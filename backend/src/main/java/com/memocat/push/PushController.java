@@ -6,6 +6,7 @@ import com.memocat.push.dto.PublicKeyDto;
 import com.memocat.push.dto.PushSubscribeRequest;
 import com.memocat.repository.UserRepository;
 import com.memocat.security.TokenGate;
+import com.memocat.web.CommonError;
 import com.memocat.web.ResourceNotFoundException;
 import com.memocat.web.TooSoonException;
 import jakarta.validation.Valid;
@@ -77,7 +78,7 @@ public class PushController {
     @PostMapping("/test")
     public TestDto test(Principal principal) {
         User me = users.findByUsername(principal.getName())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         Instant now = Instant.now();
         boolean[] tooSoon = {false};
         lastTest.compute(me.getId(), (id, last) -> {
@@ -85,7 +86,7 @@ public class PushController {
             return tooSoon[0] ? last : now;
         });
         if (tooSoon[0]) {
-            throw new TooSoonException("Un test est déjà en route, attends quelques secondes.");
+            throw new TooSoonException(PushError.TEST_PENDING);
         }
         return new TestDto(notifier.test(me), PushNotifier.TEST_AFTER.toSeconds());
     }

@@ -3,6 +3,7 @@ package com.memocat.profile;
 import com.memocat.couple.StyleCheck;
 import com.memocat.profile.dto.SidebarPrefsDto;
 import com.memocat.profile.dto.ThemeDto;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import org.springframework.stereotype.Component;
 
@@ -42,29 +43,29 @@ public class ThemeValidator {
 
     public void validate(ThemeDto theme) {
         if (theme == null) {
-            throw new ContentValidationException("theme is required");
+            throw new ContentValidationException(CommonError.FIELD_REQUIRED, "theme");
         }
         validateColors(theme.colors());
 
         if (theme.font() == null || !FONTS.contains(theme.font())) {
-            throw new ContentValidationException("Unsupported font: " + theme.font());
+            throw new ContentValidationException(ProfileError.FONT_UNKNOWN, theme.font());
         }
         if (theme.headingFont() != null && !FONTS.contains(theme.headingFont())) {
-            throw new ContentValidationException("Unsupported heading font: " + theme.headingFont());
+            throw new ContentValidationException(ProfileError.HEADING_FONT_UNKNOWN, theme.headingFont());
         }
         if (theme.fontScope() != null && !FONT_SCOPES.contains(theme.fontScope())) {
-            throw new ContentValidationException("Unsupported font scope: " + theme.fontScope());
+            throw new ContentValidationException(ProfileError.FONT_SCOPE_UNKNOWN, theme.fontScope());
         }
         if (theme.layout() == null || !LAYOUTS.contains(theme.layout())) {
-            throw new ContentValidationException("Unsupported layout: " + theme.layout());
+            throw new ContentValidationException(ProfileError.LAYOUT_UNKNOWN, theme.layout());
         }
         // Null mode means "app" (backward compatible with profiles saved before
         // the follow-app-theme option existed).
         if (theme.mode() != null && !MODES.contains(theme.mode())) {
-            throw new ContentValidationException("Unsupported theme mode: " + theme.mode());
+            throw new ContentValidationException(ProfileError.THEME_MODE_UNKNOWN, theme.mode());
         }
         if (theme.widgetGap() != null && !GAPS.contains(theme.widgetGap())) {
-            throw new ContentValidationException("Unsupported widget gap: " + theme.widgetGap());
+            throw new ContentValidationException(ProfileError.WIDGET_GAP_UNKNOWN, theme.widgetGap());
         }
         StyleValidator.validateParts(theme.parts());
         StyleCheck.checked(theme.style()); // the tools of Style de MemoCat, the same rules
@@ -82,11 +83,11 @@ public class ThemeValidator {
                 continue;
             }
             if (keys.size() > MAX_SIDEBAR_KEYS) {
-                throw new ContentValidationException("Too many side menu entries (max " + MAX_SIDEBAR_KEYS + ")");
+                throw new ContentValidationException(ProfileError.SIDEBAR_TOO_MANY, MAX_SIDEBAR_KEYS);
             }
             for (String key : keys) {
                 if (key == null || !SIDEBAR_KEY.matcher(key).matches()) {
-                    throw new ContentValidationException("Invalid side menu entry");
+                    throw new ContentValidationException(ProfileError.SIDEBAR_ENTRY_INVALID);
                 }
             }
         }
@@ -95,27 +96,26 @@ public class ThemeValidator {
     /** A glass choice: null (the default) or one of GLASSES. */
     public void validateGlass(String glass) {
         if (glass != null && !GLASSES.contains(glass)) {
-            throw new ContentValidationException("Unsupported glass: " + glass);
+            throw new ContentValidationException(ProfileError.GLASS_UNKNOWN, glass);
         }
     }
 
     private void validateColors(Map<String, String> colors) {
         if (colors == null) {
-            throw new ContentValidationException("theme.colors is required");
+            throw new ContentValidationException(CommonError.FIELD_REQUIRED, "theme.colors");
         }
         for (String key : COLOR_KEYS) {
             if (!colors.containsKey(key)) {
-                throw new ContentValidationException("Missing color: " + key);
+                throw new ContentValidationException(ProfileError.COLOR_MISSING, key);
             }
         }
         for (Map.Entry<String, String> entry : colors.entrySet()) {
             if (!COLOR_KEYS.contains(entry.getKey())) {
-                throw new ContentValidationException("Unknown color key: " + entry.getKey());
+                throw new ContentValidationException(ProfileError.COLOR_KEY_UNKNOWN, entry.getKey());
             }
             String value = entry.getValue();
             if (value == null || !HEX.matcher(value).matches()) {
-                throw new ContentValidationException(
-                        "Invalid color value for " + entry.getKey() + " (expected #rrggbb)");
+                throw new ContentValidationException(ProfileError.COLOUR_INVALID, entry.getKey());
             }
         }
     }

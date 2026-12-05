@@ -32,7 +32,7 @@ public enum CommonError implements ErrorCode {
         return key;
     }
 
-    /** The code of an error that only has a status (Spring's own, or one still written in words). */
+    /** The code of an error that only has a status (Spring's own, or a library's). */
     public static CommonError forStatus(HttpStatusCode status) {
         return switch (status.value()) {
             case 400 -> BAD_REQUEST;

@@ -16,6 +16,7 @@ import com.memocat.repository.HouseLayoutRepository;
 import com.memocat.repository.PetItemRepository;
 import com.memocat.repository.PetRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
@@ -87,11 +88,11 @@ public class HouseService {
         User actor = requireUser(username);
         HouseCatalog.Item item = requireItem(itemId);
         if (items.existsById(item.id())) {
-            throw new ContentValidationException("Déjà acheté");
+            throw new ContentValidationException(PetError.ALREADY_BOUGHT);
         }
         Pet pet = requirePet();
         if (pet.getCoins() < item.price()) {
-            throw new ContentValidationException("Pas assez de pièces");
+            throw new ContentValidationException(PetError.NOT_ENOUGH_COINS);
         }
         pet.spend(item.price());
         PetItem bought = new PetItem(item.id());
@@ -107,10 +108,10 @@ public class HouseService {
         User actor = requireUser(username);
         HouseCatalog.Item item = requireItem(itemId);
         if (!isSurface(item)) {
-            throw new ContentValidationException("Cet objet se pose dans la maison");
+            throw new ContentValidationException(PetError.ITEM_FOR_HOUSE);
         }
         PetItem owned = items.findById(item.id())
-                .orElseThrow(() -> new ContentValidationException("Pas encore acheté"));
+                .orElseThrow(() -> new ContentValidationException(PetError.NOT_BOUGHT));
         if (equipped) {
             items.findAll().stream()
                     .filter(i -> i.isEquipped() && slotOf(i.getItem()).equals(item.slot()))
@@ -125,44 +126,44 @@ public class HouseService {
     public HouseDto saveLayout(String username, String scene, HouseRequests.Layout request) {
         User actor = requireUser(username);
         if (!SCENES.contains(scene)) {
-            throw new ResourceNotFoundException("Unknown scene");
+            throw new ResourceNotFoundException(PetError.SCENE_NOT_FOUND);
         }
         if (request == null || request.version() == null || request.items() == null) {
-            throw new ContentValidationException("Disposition incomplète");
+            throw new ContentValidationException(PetError.LAYOUT_INCOMPLETE);
         }
         List<Placed> placed = request.items();
         if (placed.size() > MAX_PLACED) {
-            throw new ContentValidationException("Pas plus de " + MAX_PLACED + " objets par pièce");
+            throw new ContentValidationException(PetError.TOO_MANY_PLACED, MAX_PLACED);
         }
         Set<String> owned = items.findAll().stream().map(PetItem::getItem).collect(Collectors.toSet());
         for (Placed p : placed) {
             check(p, owned);
         }
-        HouseLayout layout = layouts.findById(scene).orElseThrow(() -> new ResourceNotFoundException("Scene not found"));
+        HouseLayout layout = layouts.findById(scene).orElseThrow(() -> new ResourceNotFoundException(PetError.SCENE_NOT_FOUND));
         if (layout.getVersion() != request.version()) {
-            throw new ConflictException("La maison a changé entre-temps : recharge pour voir la dernière version");
+            throw new ConflictException(PetError.HOUSE_CHANGED);
         }
         layout.replace(write(placed), actor, clock.instant());
         try {
             layouts.saveAndFlush(layout);
         } catch (ObjectOptimisticLockingFailureException e) {
-            throw new ConflictException("La maison a changé entre-temps : recharge pour voir la dernière version");
+            throw new ConflictException(PetError.HOUSE_CHANGED);
         }
         return publish(LAYOUT, actor, requirePet());
     }
 
     private static void check(Placed p, Set<String> owned) {
         if (p == null || p.item() == null) {
-            throw new ContentValidationException("Objet inconnu");
+            throw new ContentValidationException(PetError.ITEM_UNKNOWN);
         }
         HouseCatalog.Item item = HouseCatalog.find(p.item())
                 .filter(i -> HouseCatalog.DECOR.equals(i.slot()))
-                .orElseThrow(() -> new ContentValidationException("Objet inconnu : " + p.item()));
+                .orElseThrow(() -> new ContentValidationException(PetError.ITEM_UNKNOWN_NAMED, p.item()));
         if (!owned.contains(item.id())) {
-            throw new ContentValidationException("Pas encore acheté : " + item.label());
+            throw new ContentValidationException(PetError.NOT_BOUGHT_NAMED, item.label());
         }
         if (!within(p.x(), 0, 1) || !within(p.y(), 0, 1) || !within(p.s(), MIN_SCALE, MAX_SCALE) || !within(p.r(), -180, 180)) {
-            throw new ContentValidationException("Objet hors de la pièce : " + item.label());
+            throw new ContentValidationException(PetError.ITEM_OUTSIDE, item.label());
         }
     }
 
@@ -218,14 +219,14 @@ public class HouseService {
     }
 
     private HouseCatalog.Item requireItem(String id) {
-        return HouseCatalog.find(id).orElseThrow(() -> new ResourceNotFoundException("Unknown item"));
+        return HouseCatalog.find(id).orElseThrow(() -> new ResourceNotFoundException(PetError.ITEM_UNKNOWN));
     }
 
     private Pet requirePet() {
-        return pets.findById(Pet.SINGLETON_ID).orElseThrow(() -> new ResourceNotFoundException("Pet not found"));
+        return pets.findById(Pet.SINGLETON_ID).orElseThrow(() -> new ResourceNotFoundException(PetError.PET_NOT_FOUND));
     }
 
     private User requireUser(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

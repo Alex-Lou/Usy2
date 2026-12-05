@@ -10,6 +10,7 @@ import com.memocat.repository.AlbumRepository;
 import com.memocat.repository.AssetRepository;
 import com.memocat.repository.PostRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
 import com.memocat.web.PageResponse;
@@ -93,14 +94,14 @@ public class PostService {
         boolean intoAlbum = albumId != null || (newAlbumTitle != null && !newAlbumTitle.isBlank());
         if (intoAlbum) {
             if (photos.isEmpty()) {
-                throw new ContentValidationException("Il faut au moins une photo pour un album");
+                throw new ContentValidationException(FeedError.ALBUM_NEEDS_PHOTO);
             }
             Long target = albumId != null ? albumId : albumService.create(username, newAlbumTitle.strip(), null).id();
             for (Asset photo : photos) {
                 photoService.add(username, target, photo.getId(), null);
             }
             draft.setAlbum(albumRepository.findById(target)
-                    .orElseThrow(() -> new ContentValidationException("Cet album n'existe plus")));
+                    .orElseThrow(() -> new ContentValidationException(FeedError.ALBUM_GONE)));
         }
         Post post = postRepository.save(draft);
         events.publishEvent(FeedActivity.post(author, post, Mentions.in(post.getText(), userRepository.findAll(), author.getId())));
@@ -144,7 +145,7 @@ public class PostService {
 
     private void requireOwner(Post post, User user) {
         if (!post.getAuthor().getId().equals(user.getId())) {
-            throw new ForbiddenException("You can only modify your own posts");
+            throw new ForbiddenException(FeedError.POST_NOT_YOURS);
         }
     }
 
@@ -154,10 +155,10 @@ public class PostService {
             if (hasImage) {
                 return "";
             }
-            throw new ContentValidationException("Post text is required");
+            throw new ContentValidationException(FeedError.POST_EMPTY);
         }
         if (text.length() > MAX_TEXT) {
-            throw new ContentValidationException("Post text too long (max " + MAX_TEXT + ")");
+            throw new ContentValidationException(FeedError.POST_TOO_LONG, MAX_TEXT);
         }
         return text;
     }
@@ -175,19 +176,19 @@ public class PostService {
     private List<Asset> resolvePhotos(List<Long> ids, User author, List<Asset> alreadyThere) {
         List<Long> distinct = ids.stream().filter(Objects::nonNull).distinct().toList();
         if (distinct.size() > MAX_PHOTOS) {
-            throw new ContentValidationException("Pas plus de " + MAX_PHOTOS + " photos par publication");
+            throw new ContentValidationException(FeedError.POST_TOO_MANY_PHOTOS, MAX_PHOTOS);
         }
         List<Asset> photos = new ArrayList<>(distinct.size());
         for (Long id : distinct) {
             Asset a = assetRepository.findById(id)
-                    .orElseThrow(() -> new ContentValidationException("Unknown image asset"));
+                    .orElseThrow(() -> new ContentValidationException(FeedError.IMAGE_GONE));
             if (!a.getContentType().startsWith("image/")) {
-                throw new ContentValidationException("Seules des photos ou des GIFs peuvent être publiés");
+                throw new ContentValidationException(FeedError.POST_IMAGES_ONLY);
             }
             boolean theirs = a.getUploader().getId().equals(author.getId())
                     || alreadyThere.stream().anyMatch(p -> p.getId().equals(id));
             if (!theirs) {
-                throw new ForbiddenException("Cette photo n'est pas la tienne");
+                throw new ForbiddenException(FeedError.PHOTO_NOT_YOURS);
             }
             photos.add(a);
         }
@@ -196,12 +197,12 @@ public class PostService {
 
     private User requireUser(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 
     private Post requirePost(Long postId) {
         return postRepository.findById(postId)
-                .orElseThrow(() -> new ResourceNotFoundException("Post not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(FeedError.POST_NOT_FOUND));
     }
 
     private int clampSize(int size) {

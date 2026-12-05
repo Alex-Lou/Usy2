@@ -138,7 +138,7 @@ public class SecurityAlerts {
         Duration length = switch (p) {
             case "24h" -> Duration.ofDays(1);
             case "7d" -> Duration.ofDays(7);
-            default -> throw new ContentValidationException("period must be one of 24h, 7d");
+            default -> throw new ContentValidationException(GuardError.PERIOD_DAYS);
         };
         Instant now = clock.instant();
         Instant since = now.minus(length);

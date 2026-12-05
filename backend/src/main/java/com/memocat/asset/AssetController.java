@@ -3,11 +3,12 @@ package com.memocat.asset;
 import com.memocat.asset.dto.AssetDto;
 import com.memocat.asset.dto.StorageUsageDto;
 import com.memocat.chat.MediaDownloadTokens;
+import com.memocat.web.CommonError;
+import com.memocat.web.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
@@ -114,7 +114,7 @@ public class AssetController {
     @GetMapping("/download")
     public ResponseEntity<byte[]> download(@RequestParam String token, HttpServletResponse raw) {
         Long id = tokens.redeem(token).filter(ids -> ids.size() == 1).map(ids -> ids.get(0))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lien expiré"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.LINK_EXPIRED));
         AssetService.ServedFile served = assetService.serve(id);
         raw.addHeader("Content-Security-Policy", "sandbox");
         return ResponseEntity.ok()

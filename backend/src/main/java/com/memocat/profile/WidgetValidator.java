@@ -1,6 +1,7 @@
 package com.memocat.profile;
 
 import com.memocat.profile.dto.WidgetDto;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import org.springframework.stereotype.Component;
 
@@ -44,10 +45,10 @@ public class WidgetValidator {
 
     public void validate(List<WidgetDto> widgets) {
         if (widgets == null) {
-            throw new ContentValidationException("widgets is required");
+            throw new ContentValidationException(CommonError.FIELD_REQUIRED, "widgets");
         }
         if (widgets.size() > MAX_WIDGETS) {
-            throw new ContentValidationException("Too many widgets (max " + MAX_WIDGETS + ")");
+            throw new ContentValidationException(ProfileError.WIDGETS_TOO_MANY, MAX_WIDGETS);
         }
         for (WidgetDto widget : widgets) {
             validateOne(widget);
@@ -56,7 +57,7 @@ public class WidgetValidator {
 
     private void validateOne(WidgetDto widget) {
         if (widget == null || widget.type() == null) {
-            throw new ContentValidationException("widget type is required");
+            throw new ContentValidationException(CommonError.FIELD_REQUIRED, "type");
         }
         validateCells(widget.w(), "width");
         validateCells(widget.h(), "height");
@@ -70,24 +71,24 @@ public class WidgetValidator {
             case "image" -> validateImage(widget);
             case "svg" -> validateSvg(widget);
             case "pins" -> validatePins(widget);
-            default -> throw new ContentValidationException("Unknown widget type: " + widget.type());
+            default -> throw new ContentValidationException(ProfileError.WIDGET_TYPE_UNKNOWN, widget.type());
         }
     }
 
     /** A size on the profile grid: absent, or 1 to MAX_CELLS cells. */
     private void validateCells(Integer cells, String what) {
         if (cells != null && (cells < 1 || cells > MAX_CELLS)) {
-            throw new ContentValidationException("widget " + what + " must be 1 to " + MAX_CELLS + " cells");
+            throw new ContentValidationException(ProfileError.WIDGET_CELLS_RANGE, what, MAX_CELLS);
         }
     }
 
     private void requireText(WidgetDto widget, int max) {
         String text = widget.text();
         if (text == null || text.isBlank()) {
-            throw new ContentValidationException(widget.type() + " requires non-empty text");
+            throw new ContentValidationException(ProfileError.WIDGET_TEXT_REQUIRED, widget.type());
         }
         if (text.length() > max) {
-            throw new ContentValidationException(widget.type() + " text too long (max " + max + ")");
+            throw new ContentValidationException(ProfileError.WIDGET_TEXT_TOO_LONG, widget.type(), max);
         }
     }
 
@@ -96,7 +97,7 @@ public class WidgetValidator {
     private void validateMood(WidgetDto widget) {
         String emoji = widget.emoji();
         if (emoji != null && emoji.length() > MAX_EMOJI) {
-            throw new ContentValidationException("mood emoji too long");
+            throw new ContentValidationException(ProfileError.MOOD_EMOJI_TOO_LONG);
         }
         validateLabel(widget);
     }
@@ -104,26 +105,26 @@ public class WidgetValidator {
     private void validateCountdown(WidgetDto widget) {
         String date = widget.date();
         if (date == null || !DATE.matcher(date).matches()) {
-            throw new ContentValidationException("countdown requires a valid date (YYYY-MM-DD)");
+            throw new ContentValidationException(ProfileError.COUNTDOWN_DATE_INVALID);
         }
         try {
             LocalDate.parse(date.substring(0, 10));
         } catch (DateTimeParseException e) {
-            throw new ContentValidationException("countdown date is not a real date");
+            throw new ContentValidationException(ProfileError.COUNTDOWN_DATE_UNREAL);
         }
         validateLabel(widget);
     }
 
     private void validateImage(WidgetDto widget) {
         if (widget.assetId() == null || widget.assetId() <= 0) {
-            throw new ContentValidationException("image requires an assetId");
+            throw new ContentValidationException(ProfileError.IMAGE_REQUIRED);
         }
         validateLabel(widget);
     }
 
     private void validateSvg(WidgetDto widget) {
         if (widget.variant() == null || !SVG_VARIANTS.contains(widget.variant())) {
-            throw new ContentValidationException("Unsupported svg variant: " + widget.variant());
+            throw new ContentValidationException(ProfileError.SVG_VARIANT_UNKNOWN, widget.variant());
         }
         validateLabel(widget);
     }
@@ -132,14 +133,14 @@ public class WidgetValidator {
     private void validatePins(WidgetDto widget) {
         List<WidgetDto.PinDto> pins = widget.pins();
         if (pins == null || pins.isEmpty() || pins.size() > MAX_PINS) {
-            throw new ContentValidationException("pins requires 1 to " + MAX_PINS + " links");
+            throw new ContentValidationException(ProfileError.PINS_RANGE, MAX_PINS);
         }
         for (WidgetDto.PinDto pin : pins) {
             if (pin == null || !isWebAddress(pin.url())) {
-                throw new ContentValidationException("Each pin needs an http(s) address");
+                throw new ContentValidationException(ProfileError.PIN_ADDRESS_INVALID);
             }
             if (pin.label() != null && pin.label().length() > MAX_LABEL) {
-                throw new ContentValidationException("pin name too long (max " + MAX_LABEL + ")");
+                throw new ContentValidationException(ProfileError.PIN_NAME_TOO_LONG, MAX_LABEL);
             }
         }
         validateLabel(widget);
@@ -161,7 +162,7 @@ public class WidgetValidator {
 
     private void validateLabel(WidgetDto widget) {
         if (widget.label() != null && widget.label().length() > MAX_LABEL) {
-            throw new ContentValidationException("label too long (max " + MAX_LABEL + ")");
+            throw new ContentValidationException(ProfileError.LABEL_TOO_LONG, MAX_LABEL);
         }
     }
 }

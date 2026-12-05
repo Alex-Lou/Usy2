@@ -12,6 +12,7 @@ import com.memocat.live.LiveEvents;
 import com.memocat.repository.GameRepository;
 import com.memocat.repository.GameScoreRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
 import com.memocat.web.ResourceNotFoundException;
@@ -83,22 +84,22 @@ public class GameService {
         requireType(type);
         User user = requireUser(username);
         Game game = gameRepository.findFirstByTypeAndStatus(type, "active")
-                .orElseThrow(() -> new ResourceNotFoundException("No active game"));
+                .orElseThrow(() -> new ResourceNotFoundException(GameError.NO_ACTIVE_GAME));
         MorpionState st = parse(game);
 
         if (game.getTurnUser() == null || !game.getTurnUser().getId().equals(user.getId())) {
-            throw new ForbiddenException("Ce n'est pas ton tour");
+            throw new ForbiddenException(GameError.NOT_YOUR_TURN);
         }
         boolean isX = user.getId().equals(st.getX());
         boolean isO = user.getId().equals(st.getO());
         if (!isX && !isO) {
-            throw new ForbiddenException("Tu ne participes pas à cette partie");
+            throw new ForbiddenException(GameError.NOT_A_PLAYER);
         }
         if (cell < 0 || cell >= 9) {
-            throw new ContentValidationException("Case invalide");
+            throw new ContentValidationException(GameError.CELL_INVALID);
         }
         if (st.getBoard().get(cell) != null) {
-            throw new ContentValidationException("Case déjà occupée");
+            throw new ContentValidationException(GameError.CELL_TAKEN);
         }
 
         st.getBoard().set(cell, isX ? "X" : "O");
@@ -210,13 +211,13 @@ public class GameService {
 
     private void requireType(String type) {
         if (!MORPION.equals(type)) {
-            throw new ContentValidationException("Unknown game type: " + type);
+            throw new ContentValidationException(GameError.TYPE_UNKNOWN, type);
         }
     }
 
     private User requireUser(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 
     private MorpionState parse(Game game) {

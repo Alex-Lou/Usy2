@@ -6,6 +6,7 @@ import com.memocat.profile.dto.MessageBackgroundDto;
 import com.memocat.repository.AssetRepository;
 import com.memocat.repository.MessageBackgroundRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
@@ -50,7 +51,7 @@ public class MessageBackgroundService {
         String kind = request == null ? null : request.kind();
         String pattern = request == null ? null : request.pattern();
         if (pattern != null && !PATTERNS.contains(pattern)) {
-            throw new ContentValidationException("pattern must be one of " + PATTERNS);
+            throw new ContentValidationException(ProfileError.PATTERN_UNKNOWN);
         }
         if (kind == null && pattern == null) {
             backgrounds.deleteById(me);
@@ -67,7 +68,7 @@ public class MessageBackgroundService {
                         hue(request.hue2(), "hue2"), strength(request.sat2(), "sat2"), pattern);
                 case MessageBackground.PLAIN -> mine.set(MessageBackground.PLAIN, null,
                         hue(request.hue1(), "hue1"), strength(request.sat1(), "sat1"), null, null, pattern);
-                default -> throw new ContentValidationException("kind must be photo, gradient or plain");
+                default -> throw new ContentValidationException(ProfileError.BACKGROUND_KIND_UNKNOWN);
             }
         }
         return toDto(backgrounds.save(mine));
@@ -76,11 +77,11 @@ public class MessageBackgroundService {
     /** A picture stored with us (never another kind of file). */
     private Long picture(Long assetId) {
         if (assetId == null) {
-            throw new ContentValidationException("assetId is required for a photo");
+            throw new ContentValidationException(ProfileError.PHOTO_REQUIRED);
         }
-        var asset = assets.findById(assetId).orElseThrow(() -> new ResourceNotFoundException("Photo not found"));
+        var asset = assets.findById(assetId).orElseThrow(() -> new ResourceNotFoundException(ProfileError.PHOTO_NOT_FOUND));
         if (asset.getContentType() == null || !asset.getContentType().startsWith("image/")) {
-            throw new ContentValidationException("The background must be a photo");
+            throw new ContentValidationException(ProfileError.BACKGROUND_NOT_A_PHOTO);
         }
         return assetId;
     }
@@ -95,7 +96,7 @@ public class MessageBackgroundService {
 
     private static int within(Integer value, int min, int max, String name) {
         if (value == null || value < min || value > max) {
-            throw new ContentValidationException(name + " must be between " + min + " and " + max);
+            throw new ContentValidationException(ProfileError.VALUE_RANGE, name, min, max);
         }
         return value;
     }
@@ -111,6 +112,6 @@ public class MessageBackgroundService {
     }
 
     private User requireUser(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }
