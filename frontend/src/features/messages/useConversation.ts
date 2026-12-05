@@ -9,6 +9,7 @@ import { refreshUnread } from "../chat/unread";
 import { isLooking, markActive } from "../notifications/notifClient";
 import { joinLive, onLiveStatus } from "../../lib/api/live";
 import { clearConversationNotifications } from "../notifications/systemNotify";
+import { isMuted } from "./quiet";
 import { emitScene } from "./scene/sceneBus";
 
 const PAGE = 30;
@@ -100,7 +101,7 @@ export function useConversation(myId: number | undefined) {
         const mine = m.sender.id === myIdRef.current;
         if (!mine) {
           stopTyping();
-          if (document.visibilityState === "visible") feel.message();
+          if (document.visibilityState === "visible" && !isMuted()) feel.message(); // 🔕 not under the sourdine
         }
         if (!messagesRef.current.some((x) => x.id === m.id)) emitScene({ type: "msg", side: mine ? "me" : "her", id: m.id, replyToId: m.replyTo?.id ?? null });
         setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
