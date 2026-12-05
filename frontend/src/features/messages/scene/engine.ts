@@ -3,6 +3,7 @@
  * scenes of scenes.ts. Drawn over my own background, never instead of it: the canvas keeps a zero
  * alpha and only colour, so the page adds its light over what is under it (premultiplied: colour +
  * background), with no blend mode for the phone to recompose the whole screen with on every image.
+ * MemoChat in light: its alpha too, so it shows as ink over the page.
  *
  * Kept light on the phone: 30 images a second at most and 20 when nothing has happened for a while,
  * nothing while the app is hidden, its size read only when it changes (never a layout per image), a
@@ -220,6 +221,7 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
   const dprCap = phone ? 1.25 : 1.75; // soft points: a phone's full density adds pixels, not beauty
   const gov = governor(phone ? 1 : 0);
   let colors = { a: unit(palette.a), b: unit(palette.b), hi: unit(palette.hi) };
+  let light = palette.light;
   let K: GlKit = glKit(gl);
   let scene: SceneInstance | null = null;
   let seed = def.seed;
@@ -243,7 +245,9 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
     },
     blendPoints() {
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      // Dark: light adds up. Light: the same colours (darker) also cover what is under them, as ink.
+      if (light) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE);
+      else gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     },
     bgParams: (o) => o,
   };
@@ -276,10 +280,11 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
     size();
     scene.update();
     // Cleared to nothing; then colour only, alpha kept at zero: on the page, light simply adds up.
+    // In light, its alpha too: the page shows it as ink.
     gl.colorMask(true, true, true, true);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.colorMask(true, true, true, false);
+    gl.colorMask(true, true, true, light);
     scene.draw();
   };
 
@@ -361,6 +366,7 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
     },
     setPalette(p) {
       colors = { a: unit(p.a), b: unit(p.b), hi: unit(p.hi) };
+      light = p.light;
       if (still) render();
     },
     destroy() {

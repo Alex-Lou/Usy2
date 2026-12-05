@@ -7,7 +7,8 @@ import { StonePawButton } from "../calls/CallButtons";
 import { ColorWheel } from "./ColorWheel";
 import { MsgIcon } from "./icons";
 import { backgroundOf, PATTERNS, sameBackground, START, tryMessageBackground, type BackgroundBase, type MessageBackground, type PatternId } from "./messageBackground";
-import { applyColors, EMERALD, inUse, PALETTES, sameColors, sampleStyle, type MessageColors, type Tint } from "./messageColors";
+import { LumSlider } from "./LumSlider";
+import { applyColors, EMERALD, inUse, PALETTES, sameColors, sameLook, sampleStyle, type MessageColors, type Tint } from "./messageColors";
 import { tryMessageFx, tryMessageScene, type SceneId } from "./scene/messageScene";
 import { emitScene } from "./scene/sceneBus";
 import { ScenePicker } from "./scene/ScenePicker";
@@ -127,7 +128,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
     return next;
   };
   const palette = PALETTES.find((p) => sameColors(p.colors, draft));
-  const colorsDirty = !sameColors(draft, saved);
+  const colorsDirty = !sameLook(draft, saved);
   const backgroundDirty = !sameBackground(background, savedBackground);
   const sceneDirty = scene !== savedScene;
   const fxDirty = fxOn !== savedFx;
@@ -197,7 +198,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
             <h3 id="msg-palettes" className="text-[13px] font-bold">Palettes</h3>
             <div className="mt-2 grid grid-cols-4 gap-x-1.5 gap-y-3">
               {PALETTES.map((p) => (
-                <button key={p.name} type="button" onClick={() => change(p.colors)} aria-pressed={palette === p} className="flex flex-col items-center gap-1.5 text-[11.5px] press">
+                <button key={p.name} type="button" onClick={() => change({ ...p.colors, lum: draft.lum })} aria-pressed={palette === p} className="flex flex-col items-center gap-1.5 text-[11.5px] press">
                   <span className={"msg-colors msg-swatch " + (palette === p ? "msg-swatch--on" : "")} style={sampleStyle(p.colors)}>
                     {p.colors.count === 3 && <i className="msg-swatch-glow" />}
                   </span>
@@ -212,11 +213,14 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
           </section>
 
           <section className="msg-field flex flex-col items-center gap-2 rounded-[18px] px-3 py-4" aria-label="Sur mesure">
-            <ColorWheel tints={inUse(draft)} labels={labels} onChange={slide} />
+            <div className="flex items-start gap-5">
+              <ColorWheel tints={inUse(draft)} labels={labels} onChange={slide} />
+              <LumSlider value={draft.lum} onChange={(lum) => change({ ...draft, lum })} />
+            </div>
             <p className="text-center text-[11px] text-text-muted">
               Fais glisser les cercles : le tour change la couleur, le centre l'adoucit.
               <br />
-              Toujours sombre et vitré.
+              La barre : plus clair en haut, plus foncé en bas.
             </p>
           </section>
 
@@ -314,7 +318,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
           </section>
 
           <div className="flex gap-2.5">
-            <button type="button" onClick={() => change(EMERALD)} disabled={sameColors(draft, EMERALD)} className="msg-field flex-1 rounded-[14px] py-3 text-sm font-semibold press disabled:opacity-50">
+            <button type="button" onClick={() => change(EMERALD)} disabled={sameLook(draft, EMERALD)} className="msg-field flex-1 rounded-[14px] py-3 text-sm font-semibold press disabled:opacity-50">
               Rétablir l'émeraude
             </button>
             <button type="button" onClick={() => void save()} disabled={!dirty || state.busy} className="msg-cta flex-1 rounded-[14px] py-3 text-sm font-bold press disabled:opacity-60">

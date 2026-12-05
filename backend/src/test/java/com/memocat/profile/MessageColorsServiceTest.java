@@ -58,17 +58,17 @@ class MessageColorsServiceTest {
 
     @Test
     void savesThreeHuesAndTheirStrength() {
-        MessageColorsDto aurora = new MessageColorsDto(3, 318, 90, 196, 75, 268, 85);
+        MessageColorsDto aurora = new MessageColorsDto(3, 318, 90, 196, 75, 268, 85, null);
         assertThat(service.save("lou", aurora)).isEqualTo(aurora);
         assertThat(service.get("lou")).isEqualTo(aurora);
-        MessageColorsDto sapphire = new MessageColorsDto(1, 212, 100, 0, 0, 359, 100);
+        MessageColorsDto sapphire = new MessageColorsDto(1, 212, 100, 0, 0, 359, 100, null);
         assertThat(service.save("lou", sapphire)).isEqualTo(sapphire);
         assertThat(rows).hasSize(1);
     }
 
     @Test
     void noCountPutsTheEmeraldBack() {
-        service.save("lou", new MessageColorsDto(2, 272, 100, 262, 100, 262, 100));
+        service.save("lou", new MessageColorsDto(2, 272, 100, 262, 100, 262, 100, null));
         assertThat(service.save("lou", MessageColorsDto.EMERALD)).isEqualTo(MessageColorsDto.EMERALD);
         assertThat(service.save("lou", null)).isEqualTo(MessageColorsDto.EMERALD);
         assertThat(service.get("lou")).isEqualTo(MessageColorsDto.EMERALD);
@@ -76,16 +76,30 @@ class MessageColorsServiceTest {
     }
 
     @Test
+    void keepsTheClarityWithTheColours() {
+        MessageColorsDto light = new MessageColorsDto(2, 156, 100, 177, 100, 177, 100, 80);
+        assertThat(service.save("lou", light)).isEqualTo(light);
+        assertThat(service.get("lou")).isEqualTo(light);
+        MessageColorsDto night = new MessageColorsDto(2, 156, 100, 177, 100, 177, 100, 0);
+        assertThat(service.save("lou", night)).isEqualTo(night);
+        MessageColorsDto ownDark = new MessageColorsDto(2, 156, 100, 177, 100, 177, 100, null);
+        assertThat(service.save("lou", ownDark)).isEqualTo(ownDark);
+        assertThat(service.get("lou").lum()).isNull();
+    }
+
+    @Test
     void outOfRangeOrMissingIsRefusedAndNothingChanges() {
-        MessageColorsDto mine = new MessageColorsDto(2, 156, 100, 177, 100, 177, 100);
+        MessageColorsDto mine = new MessageColorsDto(2, 156, 100, 177, 100, 177, 100, null);
         service.save("lou", mine);
         for (MessageColorsDto wrong : new MessageColorsDto[] {
-                new MessageColorsDto(4, 156, 100, 177, 100, 177, 100),
-                new MessageColorsDto(0, 156, 100, 177, 100, 177, 100),
-                new MessageColorsDto(2, 360, 100, 177, 100, 177, 100),
-                new MessageColorsDto(2, 156, 101, 177, 100, 177, 100),
-                new MessageColorsDto(2, 156, 100, -1, 100, 177, 100),
-                new MessageColorsDto(3, 156, 100, 177, 100, null, 100),
+                new MessageColorsDto(4, 156, 100, 177, 100, 177, 100, null),
+                new MessageColorsDto(0, 156, 100, 177, 100, 177, 100, null),
+                new MessageColorsDto(2, 360, 100, 177, 100, 177, 100, null),
+                new MessageColorsDto(2, 156, 101, 177, 100, 177, 100, null),
+                new MessageColorsDto(2, 156, 100, -1, 100, 177, 100, null),
+                new MessageColorsDto(3, 156, 100, 177, 100, null, 100, null),
+                new MessageColorsDto(2, 156, 100, 177, 100, 177, 100, 101),
+                new MessageColorsDto(2, 156, 100, 177, 100, 177, 100, -1),
         }) {
             assertThatThrownBy(() -> service.save("lou", wrong)).isInstanceOf(ContentValidationException.class);
         }
