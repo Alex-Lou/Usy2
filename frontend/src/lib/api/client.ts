@@ -22,6 +22,44 @@ export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
 }
 
+/** A renewal: done, refused by the server (the password then), or not possible now (offline, nothing to renew with). */
+export type Renewal = "renewed" | "refused" | "later";
+
+let renewer: (() => Promise<Renewal>) | null = null;
+let renewing: Promise<Renewal> | null = null;
+
+/** Set by the auth (AuthContext): how this device renews its connection by itself. */
+export function setRenewer(renew: (() => Promise<Renewal>) | null): void {
+  renewer = renew;
+}
+
+/** Renews the connection: once at a time, however many ask together. */
+export function renewConnection(): Promise<Renewal> {
+  if (!renewer) return Promise.resolve("later");
+  renewing ??= renewer().finally(() => {
+    renewing = null;
+  });
+  return renewing;
+}
+
+/** Seconds the connection still has (below 0: run out), null without one. */
+export function tokenSecondsLeft(): number | null {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: unknown };
+    return typeof payload.exp === "number" ? payload.exp - Date.now() / 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Renews ahead when the connection has less than `marginSeconds` left: at the start, back on screen, before the live connection. */
+export async function keepConnectionFresh(marginSeconds = 12 * 3600): Promise<void> {
+  const left = tokenSecondsLeft();
+  if (left !== null && left < marginSeconds) await renewConnection();
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -40,6 +78,8 @@ interface RequestOptions {
   auth?: boolean;
   /** Extra headers (e.g. the trusted device's key when logging in). */
   headers?: Record<string, string>;
+  /** Refused for a run-out connection: renew it and try once more (default). Off for the renewal itself. */
+  renew?: boolean;
 }
 
 export async function apiRequest<T>(
@@ -64,6 +104,11 @@ export async function apiRequest<T>(
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+
+  // The connection ran out (or was refused): renewed by itself on a trusted device, then once more.
+  if (response.status === 401 && auth && options.renew !== false && getToken()) {
+    if ((await renewConnection()) === "renewed") return apiRequest<T>(path, { ...options, renew: false });
+  }
 
   if (!response.ok) {
     let message = response.statusText;

@@ -1,5 +1,5 @@
 import { Client, type IMessage, type StompSubscription } from "@stomp/stompjs";
-import { getToken } from "./client";
+import { getToken, keepConnectionFresh } from "./client";
 import { closeWhenLongHidden, wsUrl } from "./ws";
 
 /**
@@ -29,8 +29,10 @@ const tell = (connected: boolean) => statusListeners.forEach((l) => l(connected)
 const client = new Client({
   brokerURL: wsUrl(),
   reconnectDelay: 1000, // back quickly: the conversation is useless while it waits
-  // The token of the moment (a new login, a renewed token), at every (re)connection.
-  beforeConnect: () => {
+  // The token of the moment (a new login, a renewed token), at every (re)connection: renewed first
+  // when it is about to run out, so the server never refuses it.
+  beforeConnect: async () => {
+    await keepConnectionFresh(5 * 60);
     const token = getToken();
     client.connectHeaders = token ? { Authorization: `Bearer ${token}` } : {};
   },

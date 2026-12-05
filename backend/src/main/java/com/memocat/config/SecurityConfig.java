@@ -76,6 +76,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login").permitAll()
                         // A new device waiting for a yes (its secret is the key), and the trap's answers.
                         .requestMatchers("/api/auth/device-requests/wait", "/api/auth/challenge").permitAll()
+                        // A trusted device renewing its connection (its token may have run out; its secret is the key).
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/renew").permitAll()
                         // WebSocket handshake; auth is enforced at the STOMP CONNECT frame.
                         .requestMatchers("/ws/**").permitAll()
                         // The export ZIP: a plain browser download, the single-use token is the key.

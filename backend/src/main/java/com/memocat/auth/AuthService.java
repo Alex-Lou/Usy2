@@ -220,6 +220,28 @@ public class AuthService {
         return new PendingLogin(true, asked.code(), asked.expiresAt(), asked.secret(), asked.approver(), asked.reason());
     }
 
+    /** How long a trusted device may stay unopened and still renew its connection by itself (then: the password). */
+    static final java.time.Duration RENEW_WITHIN = java.time.Duration.ofDays(90);
+
+    /**
+     * A trusted device renews its connection by itself (like any app that keeps you logged in): its
+     * token, still running or run out less than {@link #RENEW_WITHIN} ago, and its own secret. Refused
+     * once the account chose "log out all" or changed its password, once the device was removed, or
+     * with another device's secret: the password is asked then.
+     */
+    @Transactional
+    public LoginResponse renew(String token, String deviceSecret) {
+        JwtService.Verified verified = tokenGate.renewable(token, RENEW_WITHIN)
+                .orElseThrow(() -> new BadCredentialsException("Connexion expirée"));
+        User user = userRepository.findByUsername(verified.username())
+                .orElseThrow(() -> new BadCredentialsException("Connexion expirée"));
+        if (!devices.holds(user, verified.deviceId(), deviceSecret)) {
+            throw new BadCredentialsException("Connexion expirée");
+        }
+        JwtService.IssuedToken issued = jwtService.generate(user.getUsername(), verified.deviceId());
+        return new LoginResponse(issued.token(), issued.expiresAt(), UserDto.from(user));
+    }
+
     /** The new device asks whether it was let in: once it was, its connection (only once). */
     @Transactional
     public WaitResponse waitForApproval(String secret, ClientInfo client) {

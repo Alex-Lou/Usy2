@@ -106,4 +106,27 @@ class JwtServiceTest {
         assertThatThrownBy(() -> new JwtService(props))
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void aTrustedDevicesTokenStaysRenewableUpTo90DaysAfterItRanOut() {
+        JwtService service = newService(60);
+        java.time.Instant now = java.time.Instant.now();
+        java.time.Duration within = java.time.Duration.ofDays(90);
+
+        assertThat(service.verifyRenewable(service.generate("alice", 3L).token(), within)).as("still running")
+                .hasValueSatisfying(v -> assertThat(v.deviceId()).isEqualTo(3L));
+        String lastWeek = fromBefore(SECRET, now.minus(java.time.Duration.ofDays(8)), now.minus(java.time.Duration.ofDays(7)), 3L);
+        assertThat(service.verifyRenewable(lastWeek, within)).as("ran out a week ago").isPresent();
+        assertThat(service.verify(lastWeek)).as("but it opens nothing by itself").isEmpty();
+
+        String tooOld = fromBefore(SECRET, now.minus(java.time.Duration.ofDays(92)), now.minus(java.time.Duration.ofDays(91)), 3L);
+        assertThat(service.verifyRenewable(tooOld, within)).as("ran out 91 days ago: the password").isEmpty();
+        String noDevice = fromBefore(SECRET, now.minus(java.time.Duration.ofDays(2)), now.minus(java.time.Duration.ofDays(1)), null);
+        assertThat(service.verifyRenewable(noDevice, within)).as("names no device").isEmpty();
+        String forged = fromBefore("another-secret-another-secret-another-1", now.minus(java.time.Duration.ofDays(2)),
+                now.minus(java.time.Duration.ofDays(1)), 3L);
+        assertThat(service.verifyRenewable(forged, within)).as("signed with another key: never").isEmpty();
+        assertThat(service.verifyRenewable(tamper(lastWeek), within)).as("altered signature: never").isEmpty();
+        assertThat(service.verifyRenewable("not-a-jwt", within)).isEmpty();
+    }
 }

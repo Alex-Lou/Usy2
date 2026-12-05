@@ -27,6 +27,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -510,5 +511,32 @@ class AuthServiceTest {
         } catch (BadCredentialsException e) {
             return e.getMessage();
         }
+    }
+
+    @Test
+    void aTrustedDeviceRenewsItsConnectionWithItsOwnSecret() {
+        when(tokenGate.renewable("old", AuthService.RENEW_WITHIN))
+                .thenReturn(Optional.of(new JwtService.Verified("alice", Instant.now().minusSeconds(90_000), 7L)));
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(devices.holds(user, 7L, DEVICE)).thenReturn(true);
+        when(jwtService.generate("alice", 7L)).thenReturn(new JwtService.IssuedToken("fresh", Instant.now().plusSeconds(86_400)));
+
+        LoginResponse renewed = authService.renew("old", DEVICE);
+
+        assertThat(renewed.token()).isEqualTo("fresh");
+        assertThat(renewed.user().username()).isEqualTo("alice");
+    }
+
+    @Test
+    void anotherDevicesSecretOrANonRenewableTokenAsksForThePassword() {
+        when(tokenGate.renewable("old", AuthService.RENEW_WITHIN))
+                .thenReturn(Optional.of(new JwtService.Verified("alice", Instant.now(), 7L)));
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(devices.holds(user, 7L, "someone-elses")).thenReturn(false);
+        when(tokenGate.renewable("revoked", AuthService.RENEW_WITHIN)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.renew("old", "someone-elses")).isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> authService.renew("revoked", DEVICE)).isInstanceOf(BadCredentialsException.class);
+        verify(jwtService, never()).generate(any(), anyLong());
     }
 }

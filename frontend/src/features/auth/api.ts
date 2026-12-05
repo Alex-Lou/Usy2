@@ -66,6 +66,14 @@ export function waitForApproval(secret: string): Promise<WaitResponse> {
   return apiRequest<WaitResponse>("/api/auth/device-requests/wait", { method: "POST", body: { secret }, auth: false });
 }
 
+/**
+ * A trusted device renews its connection by itself: the current one (even run out) and its secret.
+ * 401: refused (logged out everywhere, device removed, new password, or too long unopened).
+ */
+export function renewLogin(secret: string): Promise<LoginResponse> {
+  return apiRequest<LoginResponse>("/api/auth/renew", { method: "POST", headers: { "X-Memocat-Device": secret }, renew: false });
+}
+
 /** A device logged in from before trusted devices: trusted now (a new token naming it, and its secret). */
 export function adoptDevice(app: string | null): Promise<{ token: string; expiresAt: string; device: string }> {
   return apiRequest("/api/auth/device/adopt", { method: "POST", body: { app: app ?? undefined } });
