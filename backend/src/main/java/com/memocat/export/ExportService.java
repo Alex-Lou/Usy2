@@ -26,14 +26,18 @@ import java.util.zip.ZipOutputStream;
  * picked up by themselves) and {@code fichiers/} every uploaded file (photos,
  * voice messages, documents) under its original name. Secrets never leave:
  * password hashes, notification keys and devices; the link-preview cache is
- * skipped too. Written straight to the response, one row and one file at a time.
+ * skipped too, and so are the guardian's own tools (the sourdine), which exist
+ * for him alone. Written straight to the response, one row and one file at a time.
  */
 @Service
 public class ExportService {
 
-    /** Not our memories: keys, devices, the migration log, a cache; file bytes go to fichiers/. */
+    /**
+     * Not our memories: keys, devices, the migration log, a cache, the guardian's own tools (his
+     * alone: never in the other one's download, see chat/GuardianOnly); file bytes go to fichiers/.
+     */
     static final Set<String> SKIPPED_TABLES = Set.of("vapid_key", "push_subscription", "flyway_schema_history",
-            "link_preview", "asset_content");
+            "link_preview", "asset_content", "chat_quiet");
     /** Columns left out of a table's rows. */
     static final Map<String, Set<String>> SKIPPED_COLUMNS = Map.of(
             "app_user", Set.of("password_hash", "tokens_valid_after"));
