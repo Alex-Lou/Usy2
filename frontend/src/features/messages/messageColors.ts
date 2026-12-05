@@ -78,12 +78,12 @@ export const sameLook = (a: MessageColors, b: MessageColors) => sameColors(a, b)
  * The clarity as tokens.css takes it: light or dark, and how far from MemoChat's own (--msg-k,
  * 1: as it was; the lightnesses of the dark, or how far each light colour is from white, times it).
  * Under 50: from the deepest night (0.55) to MemoChat's own dark (1, at 25) to a soft dark (1.9);
- * from 50: from a soft light (1.9) to the light (1, at 75) to the brightest (0.4).
+ * from 50: from a soft light (2) to the light (1.3, at 75) to the brightest it goes (1, never glaring).
  */
 export function clarity(lum: number): { light: boolean; k: number } {
   const v = Math.max(0, Math.min(100, lum));
   if (v < 50) return { light: false, k: v <= 25 ? 0.55 + (0.45 * v) / 25 : 1 + (0.9 * (v - 25)) / 25 };
-  return { light: true, k: v <= 75 ? 1.9 - (0.9 * (v - 50)) / 25 : 1 - (0.6 * (v - 75)) / 25 };
+  return { light: true, k: v <= 75 ? 2 - (0.7 * (v - 50)) / 25 : 1.3 - (0.3 * (v - 75)) / 25 };
 }
 
 /** The CSS variables tokens.css reads (on the page, or on a .msg-colors sample). */
