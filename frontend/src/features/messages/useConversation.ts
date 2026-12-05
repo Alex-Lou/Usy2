@@ -216,13 +216,14 @@ export function useConversation(myId: number | undefined) {
     };
   }, [messages, connected, myId]);
 
-  // Looked at, the conversation shows its « pense à toi » clouds (and their « … aussi »): their
-  // entries are seen too, so MemoCat's bell and the phones' shades let them go (NotificationsListener).
+  // Looked at, the conversation shows its « pense à toi » clouds (and their « … aussi ») and its calls
+  // (a missed one included): their entries are seen too, so MemoCat's bell and the phones' shades let
+  // them go (NotificationsListener).
   useEffect(() => {
     const sent = new Set<number>(); // until the bell shows them read (several events in one touch)
     const seen = () => {
       if (!isLooking()) return;
-      const ids = bell.filter((n) => n.tag === "thinking" && !n.read && !sent.has(n.id)).map((n) => n.id);
+      const ids = bell.filter((n) => (n.tag === "thinking" || n.tag === "call") && !n.read && !sent.has(n.id)).map((n) => n.id);
       if (!ids.length) return;
       ids.forEach((id) => sent.add(id));
       markSeen(ids);
