@@ -1,5 +1,5 @@
 import { emitCrossword } from "../crossword/api";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useNotifications } from "../../app/notifications";
 import { useAuth } from "../auth/useAuth";
@@ -20,7 +20,7 @@ import { listenForShares } from "../messages/shareInbox";
 import { openNotification } from "../messages/memoChatApp";
 import { ensureNativePush, onNativeNotificationTap, onNativeOpen } from "./nativePush";
 import { ensurePushSubscription } from "./push";
-import { showSystemNotification } from "./systemNotify";
+import { clearConversationNotifications, clearTaggedNotifications, showSystemNotification } from "./systemNotify";
 
 /**
  * Already seen: the page it points to is the one on screen (a message while
@@ -43,9 +43,21 @@ function alreadyThere(n: NotificationEntry): boolean {
  */
 export function NotificationsListener() {
   const { user } = useAuth();
-  const { reload, markRead } = useNotifications();
+  const { items, reload, markRead } = useNotifications();
   const navigate = useNavigate();
   const myId = user?.id ?? -1;
+
+  // Read here, in the other app, on another device, or before this app started: its banners still
+  // in this device's shade go. Not while the same news is unread again; calls keep their own rule.
+  const wasRead = useRef(new Map<number, boolean>());
+  useEffect(() => {
+    const pending = new Set(items.filter((n) => !n.read).map((n) => n.tag));
+    const done = new Set(
+      items.filter((n) => n.read && wasRead.current.get(n.id) !== true && n.tag && n.tag !== "call" && !pending.has(n.tag)).map((n) => n.tag),
+    );
+    wasRead.current = new Map(items.map((n) => [n.id, n.read]));
+    if (done.size) void clearTaggedNotifications([...done]);
+  }, [items]);
 
   // Re-sync this device with the server (Web Push, or Firebase in the MemoChat app),
   // and open the right page when a notification is tapped (see sw.js, nativePush.ts).
@@ -100,6 +112,14 @@ export function NotificationsListener() {
 
     const client = createNotifClient({
       onNotification,
+      // Read elsewhere (MemoChat, MemoCat, another device): this app catches up at once.
+      onRead: (r) => {
+        void reload(); // the bell; what became read leaves the shade (above)
+        if (r.conversation) {
+          refreshUnread(); // the red bubble on the Messages tab
+          void clearConversationNotifications();
+        }
+      },
       onFeed: (a) => a.actorId !== myId && emitFeedActivity(a), // lets the feed show "new post" live
       onCouple: emitCoupleActivity, // open views re-fetch (also my other devices)
       onCommentReactions: emitCommentReactions, // open comment lists update live

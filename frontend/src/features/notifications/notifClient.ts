@@ -11,6 +11,8 @@ import type { NotificationEntry } from "./api";
 
 interface Handlers {
   onNotification: (n: NotificationEntry) => void;
+  /** Something of mine was read or cleared, here or elsewhere; `conversation`: the conversation itself. */
+  onRead: (r: { conversation: boolean }) => void;
   onFeed: (a: FeedActivity) => void;
   onCouple: (a: CoupleActivity) => void;
   onCommentReactions: (c: CommentReactionsChange) => void;
@@ -24,7 +26,8 @@ interface Handlers {
 
 /**
  * One app-wide STOMP connection: my new bell entries (/user/queue/notifications,
- * written by the server, sent to me only) and the shared activity the open pages follow live
+ * written by the server, sent to me only), what of mine got read (/user/queue/notifications-read,
+ * mine only too) and the shared activity the open pages follow live
  * (/topic/feed, /topic/couple, /topic/comment-reactions, /topic/live,
  * /topic/naval, /topic/crossword, /topic/petit-bac). Auto-reconnects like the other clients.
  */
@@ -38,6 +41,7 @@ export function createNotifClient(h: Handlers): Client {
       const on = <T,>(topic: string, handle: (body: T) => void) =>
         client.subscribe(topic, (f: IMessage) => handle(JSON.parse(f.body) as T));
       on("/user/queue/notifications", h.onNotification);
+      on("/user/queue/notifications-read", h.onRead);
       on("/topic/feed", h.onFeed);
       on("/topic/couple", h.onCouple);
       on("/topic/comment-reactions", h.onCommentReactions);
