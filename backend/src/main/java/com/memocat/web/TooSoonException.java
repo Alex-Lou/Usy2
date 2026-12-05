@@ -1,9 +1,11 @@
 package com.memocat.web;
 
-/** The same action was just done: wait a little before doing it again (HTTP 429). */
-public class TooSoonException extends RuntimeException {
+import org.springframework.http.HttpStatus;
 
-    public TooSoonException(String message) {
-        super(message);
+/** The same action was just done: wait a little before doing it again (HTTP 429). */
+public class TooSoonException extends ApiException {
+
+    public TooSoonException(ErrorCode code, Object... args) {
+        super(HttpStatus.TOO_MANY_REQUESTS, code, args);
     }
 }

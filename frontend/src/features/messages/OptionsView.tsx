@@ -10,6 +10,7 @@ import { MsgIcon } from "./icons";
 import { backgroundOf, PATTERNS, sameBackground, START, tryMessageBackground, type BackgroundBase, type MessageBackground, type PatternId } from "./messageBackground";
 import { LumSlider } from "./LumSlider";
 import { OwnerTools } from "./OwnerTools";
+import { CalmTools, type CalmControls } from "./CalmTools";
 import { applyColors, EMERALD, inUse, PALETTES, sameColors, sameLook, sampleStyle, type MessageColors, type Tint } from "./messageColors";
 import { tryMessageFx, tryMessageScene, type SceneId } from "./scene/messageScene";
 import { emitScene } from "./scene/sceneBus";
@@ -33,8 +34,9 @@ const KINDS = [
  * whole screen, a preview on top; « Enregistrer » keeps it on my account, leaving without it
  * goes back to the saved ones. The living scene is tried the same way, and kept on this phone.
  * {@code owner}: the guardian's own tools (« Rien que pour moi »), on his account alone; null elsewhere.
+ * {@code calm}: « Calmer le jeu », for both (his among his own tools, hers on its own).
  */
-export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, savedFx, onSaveFx, onBack, partnerName, owner = null }: {
+export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, savedFx, onSaveFx, onBack, partnerName, myName, calm, owner = null }: {
   saved: MessageColors;
   onSave: (colors: MessageColors) => Promise<void>;
   savedBackground: MessageBackground | null;
@@ -45,7 +47,10 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   onSaveFx: (on: boolean) => Promise<void>;
   onBack: () => void;
   partnerName: string;
-  owner?: { muted: boolean; myName: string; onOpenSandbox: () => void; calm: Parameters<typeof OwnerTools>[0]["calm"] } | null;
+  /** My display name (the calm question is in my name). */
+  myName: string;
+  calm: CalmControls;
+  owner?: { muted: boolean; onOpenSandbox: () => void } | null;
 }) {
   const [draft, setDraft] = useState(saved);
   const [state, setState] = useState<{ busy: boolean; text: string | null; ok?: boolean }>({ busy: false, text: null });
@@ -333,7 +338,13 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
               {state.text}
             </p>
           )}
-          {owner && <OwnerTools muted={owner.muted} partnerName={partnerName} myName={owner.myName} onOpenSandbox={owner.onOpenSandbox} calm={owner.calm} />}
+          {owner ? (
+            <OwnerTools muted={owner.muted} partnerName={partnerName} myName={myName} onOpenSandbox={owner.onOpenSandbox} calm={calm} />
+          ) : (
+            <section aria-labelledby="msg-calm" className="mt-2 flex flex-col gap-4 border-t border-border pt-5">
+              <CalmTools partnerName={partnerName} myName={myName} partner="il" calm={calm} />
+            </section>
+          )}
           <AppCredit app="MemoChat" />
         </div>
       </div>

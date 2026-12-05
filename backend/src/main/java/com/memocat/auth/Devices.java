@@ -12,6 +12,7 @@ import com.memocat.repository.DeviceRequestRepository;
 import com.memocat.repository.TrustedDeviceRepository;
 import com.memocat.repository.UserRepository;
 import com.memocat.security.TokenGate;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
 import com.memocat.web.ResourceNotFoundException;
@@ -57,9 +58,6 @@ public class Devices {
     static final Duration KEEP = Duration.ofDays(30);
     static final String QUEUE = "/queue/devices";
     static final Set<String> APPS = Set.of("MemoChat", "MemoCat");
-    static final String TOO_MANY = "Trop de demandes en attente : réessaie dans quelques minutes.";
-    static final String NOT_WAITING = "Cette demande n'attend plus.";
-    static final String GUARDIAN_ONLY = "Réservé au compte n°1.";
     private static final SecureRandom RANDOM = new SecureRandom();
     /** A device's own key: 32 random bytes or more, URL-safe base64 (as given by {@link #newSecret()}). */
     private static final java.util.regex.Pattern KEY = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{43,100}");
@@ -208,7 +206,7 @@ public class Devices {
         requests.forgetSecret(secretHash);
         if (requests.countByUserIdAndStatusAndExpiresAtAfter(user.getId(), DeviceRequest.Status.PENDING, now)
                 >= MAX_WAITING) {
-            throw new TooSoonException(TOO_MANY);
+            throw new TooSoonException(AuthError.DEVICE_REQUESTS_TOO_MANY);
         }
         String label = label(name, client.userAgent());
         String why = reason == null ? null : (reason.length() <= 80 ? reason : reason.substring(0, 80));
@@ -367,7 +365,7 @@ public class Devices {
         ClientInfo newcomer = new ClientInfo(request.getIp(), request.getUserAgent());
         String key = LoginThrottle.key(request.getUser().getUsername());
         if (requests.decide(requestId, DeviceRequest.Status.APPROVED, now, me.getId()) == 0) {
-            throw new ContentValidationException(NOT_WAITING);
+            throw new ContentValidationException(AuthError.REQUEST_NOT_WAITING);
         }
         if (devices.findBySecretHashAndUserId(request.getSecretHash(), request.getUser().getId()).isEmpty()) {
             devices.save(new TrustedDevice(request.getUser(), request.getSecretHash(), request.getLabel(), now));
@@ -388,7 +386,7 @@ public class Devices {
         DeviceRequest request = decidable(me, requestId);
         Instant now = clock.instant();
         if (requests.decide(requestId, DeviceRequest.Status.REFUSED, now, me.getId()) == 0) {
-            throw new ContentValidationException(NOT_WAITING);
+            throw new ContentValidationException(AuthError.REQUEST_NOT_WAITING);
         }
         ClientInfo newcomer = new ClientInfo(request.getIp(), request.getUserAgent());
         journal.record(now, Kind.DEVICE_REFUSED, LoginThrottle.key(request.getUser().getUsername()),
@@ -404,12 +402,12 @@ public class Devices {
     public void remove(String username, long deviceId) {
         User me = requireGuardian(username);
         TrustedDevice device = devices.findById(deviceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Appareil introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException(AuthError.DEVICE_NOT_FOUND));
         User owner = users.findById(device.getUser().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Appareil introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException(AuthError.DEVICE_NOT_FOUND));
         String label = device.getLabel();
         if (devices.removeOwned(deviceId, owner.getId()) == 0) {
-            throw new ResourceNotFoundException("Appareil introuvable");
+            throw new ResourceNotFoundException(AuthError.DEVICE_NOT_FOUND);
         }
         tokens.forgetDevice(deviceId);
         sockets.closeAllOf(owner.getUsername()); // the others reconnect at once; the removed one cannot
@@ -452,9 +450,9 @@ public class Devices {
 
     private DeviceRequest decidable(User me, long requestId) {
         DeviceRequest request = requests.findById(requestId)
-                .orElseThrow(() -> new ResourceNotFoundException("Demande introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException(AuthError.REQUEST_NOT_FOUND));
         if (!request.waiting(clock.instant())) {
-            throw new ContentValidationException(NOT_WAITING);
+            throw new ContentValidationException(AuthError.REQUEST_NOT_WAITING);
         }
         return request;
     }
@@ -467,13 +465,13 @@ public class Devices {
     private User requireGuardian(String username) {
         User me = user(username);
         if (!guardian(me)) {
-            throw new ForbiddenException(GUARDIAN_ONLY);
+            throw new ForbiddenException(AuthError.GUARDIAN_ONLY);
         }
         return me;
     }
 
     private User user(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("Compte introuvable"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 
     /**

@@ -5,6 +5,11 @@ spring:
     # Spring Boot 4 uses Jackson 3: same JSON as before (dates, nulls, unknown fields…) for the
     # apps and WuOS, which read this API.
     use-jackson2-defaults: true
+  # The words of the API's errors, by code (web/ApiExceptionHandler): one file, in French.
+  messages:
+    basename: i18n/errors
+    encoding: UTF-8
+    fallback-to-system-locale: false
   datasource:
     # MEMOCAT_DB_URL wins if set; otherwise the URL is composed from host/port/name
     # (so a managed Postgres that exposes those parts separately works out of the box).

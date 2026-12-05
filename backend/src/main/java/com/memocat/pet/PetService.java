@@ -8,6 +8,7 @@ import com.memocat.pet.dto.PetDto.PetItemDto;
 import com.memocat.repository.PetItemRepository;
 import com.memocat.repository.PetRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -106,7 +107,7 @@ public class PetService {
     public PetDto act(String username, String action) {
         Effect effect = EFFECTS.get(action);
         if (effect == null) {
-            throw new ContentValidationException("Action inconnue");
+            throw new ContentValidationException(PetError.ACTION_UNKNOWN);
         }
         User actor = requireUser(username);
         Pet pet = requirePet();
@@ -136,10 +137,10 @@ public class PetService {
     public PetDto playRound(String username, String gameId, Integer score) {
         Game game = GAMES.get(gameId);
         if (game == null) {
-            throw new ContentValidationException("Jeu inconnu");
+            throw new ContentValidationException(PetError.GAME_UNKNOWN);
         }
         if (score == null || score < 0 || score > game.maxScore()) {
-            throw new ContentValidationException("Score invalide");
+            throw new ContentValidationException(PetError.SCORE_INVALID);
         }
         User actor = requireUser(username);
         Pet pet = requirePet();
@@ -164,7 +165,7 @@ public class PetService {
         User actor = requireUser(username);
         String clean = name == null ? "" : name.strip();
         if (clean.isEmpty() || clean.length() > MAX_NAME) {
-            throw new ContentValidationException("Le nom doit faire entre 1 et " + MAX_NAME + " caractères");
+            throw new ContentValidationException(PetError.NAME_LENGTH, MAX_NAME);
         }
         Pet pet = requirePet();
         pet.setName(clean);
@@ -177,11 +178,11 @@ public class PetService {
         User actor = requireUser(username);
         PetCatalog.Item item = requireItem(itemId);
         if (items.existsById(item.id())) {
-            throw new ContentValidationException("Déjà acheté");
+            throw new ContentValidationException(PetError.ALREADY_BOUGHT);
         }
         Pet pet = requirePet();
         if (pet.getCoins() < item.price()) {
-            throw new ContentValidationException("Pas assez de pièces");
+            throw new ContentValidationException(PetError.NOT_ENOUGH_COINS);
         }
         pet.spend(item.price());
         PetItem bought = new PetItem(item.id());
@@ -198,7 +199,7 @@ public class PetService {
         User actor = requireUser(username);
         PetCatalog.Item item = requireItem(itemId);
         PetItem owned = items.findById(item.id())
-                .orElseThrow(() -> new ContentValidationException("Pas encore acheté"));
+                .orElseThrow(() -> new ContentValidationException(PetError.NOT_BOUGHT));
         if (equipped) {
             items.findAll().stream()
                     .filter(i -> i.isEquipped() && slotOf(i.getItem()).equals(item.slot()))
@@ -274,14 +275,14 @@ public class PetService {
     }
 
     private PetCatalog.Item requireItem(String id) {
-        return PetCatalog.find(id).orElseThrow(() -> new ResourceNotFoundException("Unknown item"));
+        return PetCatalog.find(id).orElseThrow(() -> new ResourceNotFoundException(PetError.ITEM_UNKNOWN));
     }
 
     private Pet requirePet() {
-        return pets.findById(Pet.SINGLETON_ID).orElseThrow(() -> new ResourceNotFoundException("Pet not found"));
+        return pets.findById(Pet.SINGLETON_ID).orElseThrow(() -> new ResourceNotFoundException(PetError.PET_NOT_FOUND));
     }
 
     private User requireUser(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

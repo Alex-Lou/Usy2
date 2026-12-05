@@ -9,6 +9,7 @@ import com.memocat.profile.ThemeValidator;
 import com.memocat.repository.AssetRepository;
 import com.memocat.repository.CoupleSettingsRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.context.ApplicationEventPublisher;
@@ -50,25 +51,25 @@ public class SharedAppearanceService {
 
     @Transactional
     public AppearanceDto save(String username, AppearanceDto request) {
-        User me = users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        User me = users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         AppearanceDto r = request == null ? new AppearanceDto(null, null, null, null, null, null, null) : request;
         String font = font(r.font());
         String headingFont = font(r.headingFont());
         String chatFont = font(r.chatFont());
         if (r.accent() != null && !HEX.matcher(r.accent()).matches()) {
-            throw new ContentValidationException("Couleur invalide (attendu #rrggbb)");
+            throw new ContentValidationException(CoupleError.COLOUR_INVALID);
         }
         if (r.chatSize() != null && !ReadingService.SIZES.contains(r.chatSize())) {
-            throw new ContentValidationException("Taille inconnue");
+            throw new ContentValidationException(CoupleError.SIZE_UNKNOWN);
         }
         if (r.background() != null && !BACKGROUNDS.contains(r.background())) {
-            throw new ContentValidationException("Fond inconnu");
+            throw new ContentValidationException(CoupleError.BACKGROUND_UNKNOWN);
         }
         Long photo = null;
         if ("photo".equals(r.background())) {
             Asset asset = r.backgroundAssetId() == null ? null : assets.findById(r.backgroundAssetId()).orElse(null);
             if (asset == null || asset.getContentType() == null || !asset.getContentType().startsWith("image/")) {
-                throw new ContentValidationException("Le fond photo doit être une image envoyée dans l'app");
+                throw new ContentValidationException(CoupleError.BACKGROUND_PHOTO_NOT_UPLOADED);
             }
             photo = asset.getId();
         }
@@ -86,7 +87,7 @@ public class SharedAppearanceService {
             return null;
         }
         if (!ThemeValidator.FONTS.contains(key)) {
-            throw new ContentValidationException("Police inconnue");
+            throw new ContentValidationException(CoupleError.FONT_UNKNOWN);
         }
         return key;
     }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../../components/ui/Icon";
-import { calmQuestion, calmQuiet, calmTime, type CalmView } from "./calm";
+import { CalmTools, type CalmControls } from "./CalmTools";
 import { MsgIcon } from "./icons";
 import { setMuted } from "./quiet";
 import { clearSandbox, readEcho, writeEcho } from "./sandbox";
@@ -8,7 +8,8 @@ import { clearSandbox, readEcho, writeEcho } from "./sandbox";
 /**
  * ⋮ → Options → « Rien que pour moi »: the guardian's own tools, on his account alone (nothing of it
  * shows anywhere else, nor for the other account): the sourdine, the sandbox with its Écho and
- * « Vider », and « Calmer le jeu ». Each acts at once (no « Enregistrer »).
+ * « Vider », and his « Calmer le jeu » (CalmTools; Anya has hers among her options). Each acts at once
+ * (no « Enregistrer »).
  */
 export function OwnerTools({ muted, partnerName, myName, onOpenSandbox, calm }: {
   muted: boolean;
@@ -16,7 +17,7 @@ export function OwnerTools({ muted, partnerName, myName, onOpenSandbox, calm }: 
   /** His display name: the question is in his name. */
   myName: string;
   onOpenSandbox: () => void;
-  calm: { view: CalmView; start: (ask: boolean) => Promise<void>; reopen: () => Promise<void> };
+  calm: CalmControls;
 }) {
   const [echo, setEcho] = useState(readEcho);
   const [sure, setSure] = useState(false); // « Vider » asks once more
@@ -42,28 +43,11 @@ export function OwnerTools({ muted, partnerName, myName, onOpenSandbox, calm }: 
       .catch(() => setSaid({ ok: false, text: "Le bac à sable n'a pas pu être vidé. Réessaie." }));
   };
 
-  const [ask, setAsk] = useState(true);
-  const [calmSure, setCalmSure] = useState(false); // « Calmer le jeu » asks once more
-  useEffect(() => {
-    if (!calmSure) return;
-    const t = window.setTimeout(() => setCalmSure(false), 5000);
-    return () => window.clearTimeout(t);
-  }, [calmSure]);
-  const calmOn = calm.view.phase !== "NONE";
-  const calmDo = (run: () => Promise<void>, ok: string) => {
-    setCalmSure(false);
-    setSaid(null);
-    run()
-      .then(() => setSaid({ ok: true, text: ok }))
-      .catch(() => setSaid({ ok: false, text: "Pas pris en compte. Réessaie." }));
-  };
-
   const chip = (on: boolean) => "msg-field msg-count rounded-full px-3.5 py-1.5 text-[13px] font-semibold press " + (on ? "msg-count--on" : "");
   return (
     <section aria-labelledby="msg-mine" className="mt-2 flex flex-col gap-4 border-t border-border pt-5">
       <div>
         <h2 id="msg-mine" className="text-[17px] font-bold">Rien que pour moi</h2>
-        <p className="mt-0.5 text-xs text-text-muted">Sur ton compte seulement : {partnerName} ne voit rien de tout ça.</p>
       </div>
 
       <div className="flex flex-col gap-2.5">
@@ -122,51 +106,7 @@ export function OwnerTools({ muted, partnerName, myName, onOpenSandbox, calm }: 
         </button>
       </div>
 
-      <div className="flex flex-col gap-2.5">
-        <div>
-          <h3 id="msg-calm" className="text-[15px] font-semibold">🕊️ Calmer le jeu</h3>
-          <p className="mt-0.5 text-xs text-text-muted">
-            Le temps de souffler : la conversation se met en pause des deux côtés (ni message, ni réaction, ni appel), et {partnerName} ne te voit plus écrire ni lire. Elle le voit en ouvrant MemoChat, sans notification. Tu rouvres quand tu veux.
-          </p>
-        </div>
-        {calmOn ? (
-          <>
-            <p role="status" className="msg-calm-note rounded-2xl px-3.5 py-2.5 text-[13px]">
-              {calm.view.phase === "ASKED" && <>En pause · {partnerName} a reçu la question.</>}
-              {calm.view.phase === "WAITING" && <>En pause · {partnerName} préfère attendre : la question revient à {calmTime(calm.view.retryAt)}.</>}
-              {calm.view.phase === "QUIET" && <>En pause, sans question · elle voit « {calmQuiet(myName)} »</>}
-            </p>
-            <button type="button" onClick={() => calmDo(calm.reopen, "Conversation rouverte.")} className="msg-cta rounded-[14px] py-3 text-sm font-bold press">
-              💚 Rouvrir la conversation
-            </button>
-          </>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Lui demander si elle veut parler calmement">
-              <span className="mr-1 text-[13px] font-semibold">Lui demander si elle veut parler calmement</span>
-              {[{ on: true, label: "Oui" }, { on: false, label: "Non" }].map((o) => (
-                <button key={o.label} type="button" role="radio" aria-checked={ask === o.on} onClick={() => setAsk(o.on)} className={chip(ask === o.on)}>
-                  {o.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs text-text-muted">Ce qu'elle verra :</span>
-              <p className="msg-calm-card rounded-[18px] px-3.5 py-3 text-center text-[13.5px] font-semibold">
-                {ask ? calmQuestion(myName) : calmQuiet(myName)}
-                {ask && <span className="mt-1.5 block text-[12px] font-normal opacity-80">« Oui, d'accord » · « Non, je préfère attendre »</span>}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => (calmSure ? calmDo(() => calm.start(ask), ask ? "Envoyé : elle le verra en ouvrant MemoChat." : "Conversation en pause.") : setCalmSure(true))}
-              className={"rounded-[14px] py-3 text-sm font-bold press " + (calmSure ? "msg-cta" : "msg-field")}
-            >
-              {calmSure ? "Sûr ? Toucher encore pour calmer le jeu" : "🕊️ Calmer le jeu"}
-            </button>
-          </>
-        )}
-      </div>
+      <CalmTools partnerName={partnerName} myName={myName} partner="elle" calm={calm} />
 
       {said && (
         <p role="status" className={"flex items-center gap-1 text-xs " + (said.ok ? "text-text-muted" : "text-danger")}>

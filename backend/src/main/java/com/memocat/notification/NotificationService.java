@@ -8,6 +8,7 @@ import com.memocat.repository.NotificationRepository;
 import com.memocat.repository.UserRepository;
 import com.memocat.web.ResourceNotFoundException;
 import com.memocat.chat.ConversationRead;
+import com.memocat.web.CommonError;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.PageRequest;
@@ -160,6 +161,6 @@ public class NotificationService {
 
     private User requireUser(String username) {
         return users.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

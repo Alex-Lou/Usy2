@@ -39,11 +39,11 @@ class VideoUploadValidatorTest {
                 .isInstanceOf(ContentValidationException.class);
         assertThatThrownBy(() -> validator.validate(file("video/mp4", ftyp("M4A "))))
                 .isInstanceOf(ContentValidationException.class)
-                .hasMessageContaining("Audio");
+                .hasMessage(AssetError.VIDEO_IS_AUDIO.key());
         byte[] big = new byte[(int) VideoUploadValidator.MAX_SIZE_BYTES + 1];
         System.arraycopy(ftyp("isom"), 0, big, 0, 12);
         assertThatThrownBy(() -> validator.validate(file("video/mp4", big)))
                 .isInstanceOf(ContentValidationException.class)
-                .hasMessageContaining("50 Mo");
+                .hasMessage(AssetError.VIDEO_TOO_LARGE.key());
     }
 }

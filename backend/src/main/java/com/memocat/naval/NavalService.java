@@ -8,6 +8,7 @@ import com.memocat.domain.User;
 import com.memocat.live.LiveEvents;
 import com.memocat.repository.NavalGameRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
@@ -82,9 +83,9 @@ public class NavalService {
         synchronized (LOCK) {
             User me = user(username);
             User other = users.findAll().stream().filter(u -> !u.getId().equals(me.getId())).findFirst()
-                    .orElseThrow(() -> new ConflictException("Personne avec qui jouer pour l'instant"));
+                    .orElseThrow(() -> new ConflictException(NavalError.NO_PARTNER));
             if (!games.findByStatusIn(ACTIVE).isEmpty()) {
-                throw new ConflictException("Une bataille est déjà en cours");
+                throw new ConflictException(NavalError.ALREADY_PLAYING);
             }
             String theme = games.findTopByOrderByIdDesc()
                     .map(last -> last.getNextTheme() != null ? last.getNextTheme() : last.getTheme())
@@ -104,7 +105,7 @@ public class NavalService {
             NavalGame g = mine(me, id);
             boolean host = g.isHost(me.getId());
             if (!NavalGame.PLACING.equals(g.getStatus()) || g.fleetOf(host) != null) {
-                throw new ConflictException("Ta flotte est déjà placée");
+                throw new ConflictException(NavalError.FLEET_PLACED);
             }
             Instant now = clock.instant();
             g.placeFleet(host, write(fleet(request)), now);
@@ -125,16 +126,16 @@ public class NavalService {
             User me = user(username);
             NavalGame g = mine(me, id);
             if (!NavalGame.PLAYING.equals(g.getStatus()) || g.getTurn() == null || !g.getTurn().getId().equals(me.getId())) {
-                throw new ConflictException("Ce n'est pas ton tour");
+                throw new ConflictException(NavalError.NOT_YOUR_TURN);
             }
             int cell = request == null ? -1 : request.cell();
             if (cell < 0 || cell >= SIZE * SIZE) {
-                throw new ContentValidationException("Case invalide");
+                throw new ContentValidationException(NavalError.CELL_INVALID);
             }
             boolean host = g.isHost(me.getId());
             List<Integer> shots = new ArrayList<>(read(g.shotsOf(host), SHOTS));
             if (shots.contains(cell)) {
-                throw new ConflictException("Déjà visé ici");
+                throw new ConflictException(NavalError.ALREADY_SHOT);
             }
             shots.add(cell);
             List<List<Integer>> target = read(g.fleetOf(!host), FLEET);
@@ -162,7 +163,7 @@ public class NavalService {
             User me = user(username);
             NavalGame g = mine(me, id);
             if (!g.isActive()) {
-                throw new ConflictException("La partie est déjà finie");
+                throw new ConflictException(NavalError.GAME_OVER);
             }
             g.end(null, "abandon", clock.instant());
             changed(g);
@@ -179,7 +180,7 @@ public class NavalService {
             NavalGame g = mine(me, id);
             boolean latest = games.findTopByOrderByIdDesc().map(last -> last.getId().equals(g.getId())).orElse(false);
             if (!NavalGame.DONE.equals(g.getStatus()) || g.getWinner() == null || !g.getWinner().getId().equals(me.getId()) || !latest) {
-                throw new ConflictException("Seul·e le ou la gagnant·e de la dernière partie choisit le thème");
+                throw new ConflictException(NavalError.THEME_WINNER_ONLY);
             }
             g.chooseNextTheme(theme(request == null ? null : request.theme()), clock.instant());
             changed(g);
@@ -222,26 +223,26 @@ public class NavalService {
     static List<List<Integer>> fleet(NavalDtos.Fleet request) {
         List<NavalDtos.Ship> ships = request == null || request.ships() == null ? List.of() : request.ships();
         if (ships.size() != LENGTHS.size()) {
-            throw new ContentValidationException("Il faut placer les 5 bateaux");
+            throw new ContentValidationException(NavalError.FLEET_INCOMPLETE);
         }
         Set<Integer> taken = new HashSet<>();
         List<List<Integer>> out = new ArrayList<>();
         for (int i = 0; i < ships.size(); i++) {
             NavalDtos.Ship s = ships.get(i);
             if (s == null || s.cell() < 0 || s.cell() >= SIZE * SIZE) {
-                throw new ContentValidationException("Bateau hors de la mer");
+                throw new ContentValidationException(NavalError.SHIP_OUTSIDE);
             }
             int row = s.cell() / SIZE;
             int col = s.cell() % SIZE;
             int len = LENGTHS.get(i);
             if ((s.vertical() ? row : col) + len > SIZE) {
-                throw new ContentValidationException("Bateau hors de la mer");
+                throw new ContentValidationException(NavalError.SHIP_OUTSIDE);
             }
             List<Integer> cells = new ArrayList<>();
             for (int k = 0; k < len; k++) {
                 int c = s.vertical() ? s.cell() + k * SIZE : s.cell() + k;
                 if (!taken.add(c)) {
-                    throw new ContentValidationException("Deux bateaux se chevauchent");
+                    throw new ContentValidationException(NavalError.SHIPS_OVERLAP);
                 }
                 cells.add(c);
             }
@@ -298,7 +299,7 @@ public class NavalService {
             return THEMES.get(0);
         }
         if (!THEMES.contains(theme)) {
-            throw new ContentValidationException("Thème inconnu");
+            throw new ContentValidationException(NavalError.THEME_UNKNOWN);
         }
         return theme;
     }
@@ -317,7 +318,7 @@ public class NavalService {
 
     private NavalGame mine(User me, long id) {
         return games.findById(id).filter(g -> g.isPlayer(me.getId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Partie introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException(NavalError.GAME_NOT_FOUND));
     }
 
     private List<List<Integer>> readFleet(String value) {
@@ -341,6 +342,6 @@ public class NavalService {
     }
 
     private User user(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

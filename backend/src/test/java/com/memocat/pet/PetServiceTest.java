@@ -198,7 +198,7 @@ class PetServiceTest {
     @Test
     void shopNeedsEnoughCoinsAndWearsTheItemIfTheSlotIsFree() {
         assertThatThrownBy(() -> service.buy("lou", "collar")).isInstanceOf(ContentValidationException.class)
-                .hasMessageContaining("pièces");
+                .hasMessage(PetError.NOT_ENOUGH_COINS.key());
         pet.earn(100, java.time.LocalDate.of(2026, 1, 1));
         when(items.existsById("collar")).thenReturn(false);
         when(items.findAll()).thenReturn(java.util.List.of());

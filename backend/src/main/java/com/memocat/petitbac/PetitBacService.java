@@ -15,6 +15,7 @@ import com.memocat.repository.PetitBacEntryRepository;
 import com.memocat.repository.PetitBacGameRepository;
 import com.memocat.repository.PetitBacRoundRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
@@ -127,14 +128,9 @@ public class PetitBacService {
     public GameDto create(String username, String mode, List<String> categories) {
         User me = requireUser(username);
         User partner = users.findAll().stream().filter(u -> !u.getId().equals(me.getId())).findFirst()
-                .orElseThrow(() -> new ConflictException("Personne avec qui jouer pour l'instant"));
+                .orElseThrow(() -> new ConflictException(PetitBacError.NO_PARTNER));
         String m = parseMode(mode);
-        List<String> cats;
-        try {
-            cats = PetitBacRules.categories(categories);
-        } catch (IllegalArgumentException e) {
-            throw new ContentValidationException(e.getMessage());
-        }
+        List<String> cats = PetitBacRules.categories(categories);
         Instant now = clock.instant();
         PetitBacGame game = games.save(new PetitBacGame(me, partner, m, toJson(cats), now));
         PetitBacRound round = newRound(game, 1, Set.of(), now);
@@ -149,7 +145,7 @@ public class PetitBacService {
         PetitBacGame game = visible(id, me);
         List<PetitBacRound> rs = rounds.findByGameIdOrderByNumber(id);
         PetitBacRound last = rs.get(rs.size() - 1);
-        if (last.getFinishedAt() == null) throw new ConflictException("Finissez d'abord cette manche");
+        if (last.getFinishedAt() == null) throw new ConflictException(PetitBacError.FINISH_ROUND);
         Instant now = clock.instant();
         Set<String> used = rs.stream().map(PetitBacRound::getLetter).collect(Collectors.toSet());
         PetitBacRound round = newRound(game, last.getNumber() + 1, used, now);
@@ -197,7 +193,7 @@ public class PetitBacService {
         Sheet s = sheet(game, round, me, entries.findByRoundId(round.getId()));
         Instant now = clock.instant();
         if (s.me.getDoneAt() != null) return toDto(game, me);
-        if (deadline(game, round, s.me) == null) throw new ConflictException("Cette manche n'a pas commencé");
+        if (deadline(game, round, s.me) == null) throw new ConflictException(PetitBacError.ROUND_NOT_STARTED);
         // Too late for these answers (the network): the sheet is handed in with what was saved.
         if (answers != null && writable(game, round, s.me, now)) write(game, round, s, answers, now);
         boolean wasWaiting = played(game, round, s.them, now);
@@ -219,13 +215,13 @@ public class PetitBacService {
         PetitBacRound round = lockRound(id, number);
         Sheet s = sheet(game, round, me, entries.findByRoundId(round.getId()));
         Instant now = clock.instant();
-        if (!"validation".equals(phase(game, round, s, now))) throw new ConflictException("Rien à valider pour l'instant");
-        if (s.me.getValidatedAt() != null) throw new ConflictException("Tu as déjà validé cette manche");
+        if (!"validation".equals(phase(game, round, s, now))) throw new ConflictException(PetitBacError.NOTHING_TO_CHECK);
+        if (s.me.getValidatedAt() != null) throw new ConflictException(PetitBacError.ALREADY_CHECKED);
         List<String> theirs = fromJson(s.them.getAnswers(), STRINGS);
         Set<Integer> picked = new HashSet<>(refused == null ? List.of() : refused);
         for (int i : picked) {
             if (i < 0 || i >= theirs.size() || !PetitBacRules.onLetter(theirs.get(i), round.getLetter())) {
-                throw new ContentValidationException("Cette réponse ne peut pas être refusée");
+                throw new ContentValidationException(PetitBacError.CANNOT_REFUSE);
             }
         }
         List<Integer> sorted = new ArrayList<>(picked);
@@ -296,7 +292,7 @@ public class PetitBacService {
         User me = requireUser(username);
         PetitBacGame game = visible(id, me);
         if (!game.getOwner().getId().equals(me.getId())) {
-            throw new ForbiddenException("Seul celui qui a lancé la partie peut la supprimer");
+            throw new ForbiddenException(PetitBacError.DELETE_NOT_YOURS);
         }
         games.delete(game);
     }
@@ -361,9 +357,9 @@ public class PetitBacService {
     }
 
     private void write(PetitBacGame g, PetitBacRound r, Sheet s, List<String> answers, Instant now) {
-        if (!writable(g, r, s.me, now)) throw new ConflictException("Temps écoulé");
+        if (!writable(g, r, s.me, now)) throw new ConflictException(PetitBacError.TIME_UP);
         int size = categoriesOf(g).size();
-        if (answers == null || answers.size() != size) throw new ContentValidationException("Une réponse par catégorie");
+        if (answers == null || answers.size() != size) throw new ContentValidationException(PetitBacError.ONE_PER_CATEGORY);
         s.me.write(toJson(answers.stream().map(PetitBacRules::clean).toList()));
     }
 
@@ -452,20 +448,20 @@ public class PetitBacService {
 
     static String parseMode(String raw) {
         String m = raw == null || raw.isBlank() ? DIRECT : raw.strip().toLowerCase(Locale.ROOT);
-        if (!m.equals(DIRECT) && !m.equals(OWN_PACE)) throw new ContentValidationException("Mode inconnu");
+        if (!m.equals(DIRECT) && !m.equals(OWN_PACE)) throw new ContentValidationException(PetitBacError.MODE_UNKNOWN);
         return m;
     }
 
     private PetitBacGame visible(Long id, User me) {
-        PetitBacGame g = games.findById(id).orElseThrow(() -> new ResourceNotFoundException("Partie introuvable"));
+        PetitBacGame g = games.findById(id).orElseThrow(() -> new ResourceNotFoundException(PetitBacError.GAME_NOT_FOUND));
         if (!g.getOwner().getId().equals(me.getId()) && !g.getPartner().getId().equals(me.getId())) {
-            throw new ResourceNotFoundException("Partie introuvable");
+            throw new ResourceNotFoundException(PetitBacError.GAME_NOT_FOUND);
         }
         return g;
     }
 
     private PetitBacRound lockRound(Long gameId, int number) {
-        return rounds.findForUpdate(gameId, number).orElseThrow(() -> new ResourceNotFoundException("Manche introuvable"));
+        return rounds.findForUpdate(gameId, number).orElseThrow(() -> new ResourceNotFoundException(PetitBacError.ROUND_NOT_FOUND));
     }
 
     private static User other(PetitBacGame g, User me) {
@@ -493,6 +489,6 @@ public class PetitBacService {
     }
 
     private User requireUser(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

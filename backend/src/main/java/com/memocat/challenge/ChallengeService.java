@@ -13,6 +13,7 @@ import com.memocat.repository.AssetRepository;
 import com.memocat.repository.PhotoChallengeEntryRepository;
 import com.memocat.repository.PhotoChallengeJokerRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
@@ -89,14 +90,14 @@ public class ChallengeService {
     public WeekDto post(String username, Long assetId, String caption) {
         User me = requireUser(username);
         Asset asset = assets.findById(assetId == null ? -1L : assetId)
-                .orElseThrow(() -> new ResourceNotFoundException("Photo introuvable"));
-        if (!asset.getUploader().getId().equals(me.getId())) throw new ForbiddenException("Ce n'est pas ta photo");
+                .orElseThrow(() -> new ResourceNotFoundException(ChallengeError.PHOTO_NOT_FOUND));
+        if (!asset.getUploader().getId().equals(me.getId())) throw new ForbiddenException(ChallengeError.PHOTO_NOT_YOURS);
         if (asset.getContentType() == null || !asset.getContentType().startsWith("image/")) {
-            throw new ContentValidationException("Il faut une photo");
+            throw new ContentValidationException(ChallengeError.PHOTO_REQUIRED);
         }
         String text = caption == null || caption.isBlank() ? null : caption.strip();
         if (text != null && text.length() > MAX_CAPTION) {
-            throw new ContentValidationException("La légende est trop longue (max " + MAX_CAPTION + ")");
+            throw new ContentValidationException(ChallengeError.CAPTION_TOO_LONG, MAX_CAPTION);
         }
         LocalDate week = currentWeek();
         List<PhotoChallengeEntry> posted = entries.findByWeekStartOrderByIdAsc(week);
@@ -118,14 +119,14 @@ public class ChallengeService {
     public WeekDto joker(String username, String theme) {
         User me = requireUser(username);
         String text = theme == null ? "" : theme.strip();
-        if (text.isEmpty()) throw new ContentValidationException("Le thème est vide");
-        if (text.length() > MAX_THEME) throw new ContentValidationException("Le thème est trop long (max " + MAX_THEME + ")");
+        if (text.isEmpty()) throw new ContentValidationException(ChallengeError.THEME_EMPTY);
+        if (text.length() > MAX_THEME) throw new ContentValidationException(ChallengeError.THEME_TOO_LONG, MAX_THEME);
         LocalDate week = currentWeek();
         if (!entries.findByWeekStartOrderByIdAsc(week).isEmpty()) {
-            throw new ConflictException("Une photo est déjà postée : le thème ne change plus");
+            throw new ConflictException(ChallengeError.THEME_LOCKED);
         }
         if (jokers.existsById(new PhotoChallengeJoker.Key(week, me.getId()))) {
-            throw new ConflictException("Tu as déjà utilisé ton joker cette semaine");
+            throw new ConflictException(ChallengeError.JOKER_USED);
         }
         jokers.save(new PhotoChallengeJoker(week, me.getId(), text, clock.now().toInstant()));
         return thisWeek(username);
@@ -149,6 +150,6 @@ public class ChallengeService {
     }
 
     private User requireUser(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

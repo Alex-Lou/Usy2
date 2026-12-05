@@ -8,6 +8,7 @@ import com.memocat.repository.AssetRepository;
 import com.memocat.repository.CoupleSettingsRepository;
 import com.memocat.repository.CoupleStyleRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.context.ApplicationEventPublisher;
@@ -62,7 +63,7 @@ public class CoupleStyleService {
     /** Saves it, all checked first; all null: MemoCat's own look (kept as such, the old one not offered again). */
     @Transactional
     public CoupleStyleDto save(String username, CoupleStyleDto request) {
-        User me = users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        User me = users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         CoupleStyleDto r = StyleCheck.checked(request == null ? CoupleStyleDto.NONE : request);
         Long assetId = PHOTO.equals(r.kind()) ? picture(r.assetId()) : null;
 
@@ -79,11 +80,11 @@ public class CoupleStyleService {
     /** A picture stored with us (never another kind of file). */
     private Long picture(Long assetId) {
         if (assetId == null) {
-            throw new ContentValidationException("assetId is required for a photo");
+            throw new ContentValidationException(CoupleError.PHOTO_REQUIRED);
         }
-        var asset = assets.findById(assetId).orElseThrow(() -> new ResourceNotFoundException("Photo not found"));
+        var asset = assets.findById(assetId).orElseThrow(() -> new ResourceNotFoundException(CoupleError.PHOTO_NOT_FOUND));
         if (asset.getContentType() == null || !asset.getContentType().startsWith("image/")) {
-            throw new ContentValidationException("The background must be a photo");
+            throw new ContentValidationException(CoupleError.BACKGROUND_NOT_A_PHOTO);
         }
         return assetId;
     }

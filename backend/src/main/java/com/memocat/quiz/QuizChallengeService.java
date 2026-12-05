@@ -93,16 +93,16 @@ public class QuizChallengeService {
     @Transactional(readOnly = true)
     public QuizDtos.Run create(String username, QuizDtos.Start request) {
         User me = quiz.user(username);
-        User partner = quiz.partner(me).orElseThrow(() -> new ConflictException("Personne à défier pour l'instant"));
+        User partner = quiz.partner(me).orElseThrow(() -> new ConflictException(QuizError.NOBODY_TO_CHALLENGE));
         if (challenges.countByFromUserIdAndFinishedAtIsNull(me.getId()) >= MAX_OPEN) {
-            throw new ConflictException(partner.getDisplayName() + " a déjà " + MAX_OPEN + " défis à relever : attends un peu");
+            throw new ConflictException(QuizError.PARTNER_BUSY, partner.getDisplayName(), MAX_OPEN);
         }
         String theme = request == null ? null : request.theme();
         boolean mix = MIX.equals(theme);
         int level = mix ? 0 : request == null || request.level() == null ? 0 : request.level();
         List<QuizService.Item> items = mix ? quiz.mixItems(MIX_MAX_LEVEL) : quiz.levelItems(me, theme, level);
         if (items.isEmpty()) {
-            throw new ConflictException("Pas de questions ici pour l'instant");
+            throw new ConflictException(QuizError.NO_QUESTIONS);
         }
         Long meId = me.getId();
         Long partnerId = partner.getId();
@@ -131,9 +131,9 @@ public class QuizChallengeService {
         User me = quiz.user(username);
         QuizChallenge c = challenges.findById(id)
                 .filter(x -> x.getToUser().getId().equals(me.getId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Défi introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException(QuizError.CHALLENGE_NOT_FOUND));
         if (c.isFinished()) {
-            throw new ConflictException("Défi déjà relevé");
+            throw new ConflictException(QuizError.CHALLENGE_DONE);
         }
         c.start(clock.instant());
         List<QuizService.Item> items = read(c.getItems()).stream()
@@ -149,7 +149,7 @@ public class QuizChallengeService {
 
             @Override
             public QuizDtos.Result finished(String marks, int score, int correct, int total) {
-                QuizChallenge x = challenges.findById(challengeId).orElseThrow(() -> new ResourceNotFoundException("Défi introuvable"));
+                QuizChallenge x = challenges.findById(challengeId).orElseThrow(() -> new ResourceNotFoundException(QuizError.CHALLENGE_NOT_FOUND));
                 x.progress(marks, score);
                 x.finish(clock.instant());
                 events.publishEvent(new CoupleActivity(CoupleActivity.QUIZ_DONE, meId, myName, label(x.getTheme(), x.getLevel()), challengeId));
@@ -165,9 +165,9 @@ public class QuizChallengeService {
         User me = quiz.user(username);
         QuizChallenge c = challenges.findById(id)
                 .filter(x -> x.getFromUser().getId().equals(me.getId()) || x.getToUser().getId().equals(me.getId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Défi introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException(QuizError.CHALLENGE_NOT_FOUND));
         if (!c.isFinished()) {
-            throw new ConflictException("Le défi n'est pas encore relevé");
+            throw new ConflictException(QuizError.CHALLENGE_NOT_DONE);
         }
         boolean iSent = c.getFromUser().getId().equals(me.getId());
         String mine = iSent ? c.getFromMarks() : c.getToMarks();

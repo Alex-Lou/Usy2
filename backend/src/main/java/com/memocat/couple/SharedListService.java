@@ -8,6 +8,7 @@ import com.memocat.domain.User;
 import com.memocat.repository.SharedListItemRepository;
 import com.memocat.repository.SharedListRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.context.ApplicationEventPublisher;
@@ -61,7 +62,7 @@ public class SharedListService {
     public SharedListDto create(String username, String name) {
         User me = requireUser(username);
         if (lists.count() >= MAX_LISTS) {
-            throw new ContentValidationException("Trop de listes (max " + MAX_LISTS + ")");
+            throw new ContentValidationException(CoupleError.LISTS_TOO_MANY, MAX_LISTS);
         }
         SharedList list = lists.save(new SharedList(Texts.required(name, MAX_NAME, "Le nom"), me));
         events.publishEvent(CoupleActivity.of(CoupleActivity.LIST, me, list.getName(), list.getId()));
@@ -89,7 +90,7 @@ public class SharedListService {
         User me = requireUser(username);
         SharedList list = requireList(listId);
         if (items.countByListId(listId) >= MAX_ITEMS) {
-            throw new ContentValidationException("Liste pleine (max " + MAX_ITEMS + ")");
+            throw new ContentValidationException(CoupleError.LIST_FULL, MAX_ITEMS);
         }
         items.save(new SharedListItem(list, Texts.required(text, MAX_ITEM, "L'élément"), me));
         events.publishEvent(CoupleActivity.of(CoupleActivity.LIST, me, list.getName(), list.getId()));
@@ -143,15 +144,15 @@ public class SharedListService {
     }
 
     private SharedList requireList(Long id) {
-        return lists.findById(id).orElseThrow(() -> new ResourceNotFoundException("List not found"));
+        return lists.findById(id).orElseThrow(() -> new ResourceNotFoundException(CoupleError.LIST_NOT_FOUND));
     }
 
     private SharedListItem requireItem(Long id) {
-        return items.findById(id).orElseThrow(() -> new ResourceNotFoundException("Item not found"));
+        return items.findById(id).orElseThrow(() -> new ResourceNotFoundException(CoupleError.ITEM_NOT_FOUND));
     }
 
     private User requireUser(String username) {
         return users.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

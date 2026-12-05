@@ -1,8 +1,11 @@
 package com.memocat.web;
 
+import org.springframework.http.HttpStatus;
+
 /** Thrown when the authenticated user may not act on a resource (-> 403). */
-public class ForbiddenException extends RuntimeException {
-    public ForbiddenException(String message) {
-        super(message);
+public class ForbiddenException extends ApiException {
+
+    public ForbiddenException(ErrorCode code, Object... args) {
+        super(HttpStatus.FORBIDDEN, code, args);
     }
 }

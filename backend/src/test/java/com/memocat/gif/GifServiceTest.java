@@ -4,8 +4,8 @@ import tools.jackson.databind.ObjectMapper;
 import com.memocat.asset.AssetService;
 import com.memocat.asset.dto.AssetDto;
 import com.memocat.web.ContentValidationException;
+import com.memocat.web.UnavailableException;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -54,7 +54,7 @@ class GifServiceTest {
     void offWithoutAKey() {
         GifService off = service(" ");
         assertThat(off.enabled()).isFalse();
-        assertThatThrownBy(() -> off.find("chat", 0)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> off.find("chat", 0)).isInstanceOf(UnavailableException.class);
         verify(http, never()).get(any(), anyInt());
     }
 

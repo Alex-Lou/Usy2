@@ -1,6 +1,7 @@
 package com.memocat.asset;
 
 import com.memocat.chat.MediaDownloadTokens;
+import com.memocat.web.CommonError;
 import com.memocat.web.ResourceNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,7 +12,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -57,13 +57,15 @@ class AssetControllerTest {
         assertThat(raw.getHeader("Content-Security-Policy")).isEqualTo("sandbox");
 
         assertThatThrownBy(() -> controller.download(token, new MockHttpServletResponse())) // used up
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+                .isInstanceOfSatisfying(ResourceNotFoundException.class, e -> {
+                    assertThat(e.status()).isEqualTo(HttpStatus.NOT_FOUND);
+                    assertThat(e.code()).isEqualTo(CommonError.LINK_EXPIRED);
+                });
     }
 
     @Test
     void noLinkForAMissingFile() {
-        doThrow(new ResourceNotFoundException("Asset not found")).when(assets).checkExists(9L);
+        doThrow(new ResourceNotFoundException(AssetError.NOT_FOUND)).when(assets).checkExists(9L);
 
         assertThatThrownBy(() -> controller.downloadLink(9L)).isInstanceOf(ResourceNotFoundException.class);
     }
@@ -72,8 +74,8 @@ class AssetControllerTest {
     void aZipTokenOrAnUnknownOneServesNothing() {
         String zipToken = tokens.issue(List.of(1L, 2L));
 
-        assertThatThrownBy(() -> controller.download(zipToken, new MockHttpServletResponse())).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(() -> controller.download("nope", new MockHttpServletResponse())).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> controller.download(zipToken, new MockHttpServletResponse())).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> controller.download("nope", new MockHttpServletResponse())).isInstanceOf(ResourceNotFoundException.class);
         verify(assets, never()).serve(anyLong());
     }
 }

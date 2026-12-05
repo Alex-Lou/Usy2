@@ -12,6 +12,7 @@ import com.memocat.profile.dto.PartStyleDto;
 import com.memocat.repository.AssetRepository;
 import com.memocat.repository.CoupleSettingsRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.context.ApplicationEventPublisher;
@@ -54,12 +55,12 @@ public class NousThemeService {
 
     @Transactional
     public NousThemeDto save(String username, NousThemeDto request) {
-        User me = users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        User me = users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         Map<String, PartStyleDto> parts = request == null ? null : request.parts();
         if (parts != null) {
             for (Map.Entry<String, PartStyleDto> entry : parts.entrySet()) {
                 if (!PARTS.contains(entry.getKey())) {
-                    throw new ContentValidationException("Unknown part: " + entry.getKey());
+                    throw new ContentValidationException(CoupleError.PART_UNKNOWN, entry.getKey());
                 }
                 StyleValidator.validate(entry.getValue(), "page".equals(entry.getKey()));
             }
@@ -67,7 +68,7 @@ public class NousThemeService {
             if (page != null && page.photoAssetId() != null) {
                 Asset asset = assets.findById(page.photoAssetId()).orElse(null);
                 if (asset == null || asset.getContentType() == null || !asset.getContentType().startsWith("image/")) {
-                    throw new ContentValidationException("Le fond photo doit être une image envoyée dans l'app");
+                    throw new ContentValidationException(CoupleError.BACKGROUND_PHOTO_NOT_UPLOADED);
                 }
             }
         }
@@ -76,7 +77,7 @@ public class NousThemeService {
         if (look != null && StyleCheck.PHOTO.equals(look.kind())) {
             Asset asset = assets.findById(look.assetId()).orElse(null);
             if (asset == null || asset.getContentType() == null || !asset.getContentType().startsWith("image/")) {
-                throw new ContentValidationException("Le fond photo doit être une image envoyée dans l'app");
+                throw new ContentValidationException(CoupleError.BACKGROUND_PHOTO_NOT_UPLOADED);
             }
         }
         if (StyleCheck.isEmpty(look)) {

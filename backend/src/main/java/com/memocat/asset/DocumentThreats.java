@@ -20,9 +20,8 @@ import java.util.zip.ZipInputStream;
  */
 final class DocumentThreats {
 
-    static final String MACROS = "Ce document contient des macros ou un programme caché : refusé par prudence.";
-    static final String PDF_CODE = "Ce PDF contient du code ou des fichiers cachés (JavaScript, lancement, pièce jointe) : "
-            + "refusé par prudence.";
+    static final AssetError MACROS = AssetError.DOCUMENT_MACROS;
+    static final AssetError PDF_CODE = AssetError.DOCUMENT_PDF_CODE;
 
     private static final Set<String> PROGRAM_ENDINGS = Set.of(".exe", ".dll", ".scr", ".com", ".bat", ".cmd", ".ps1",
             ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".jar", ".apk", ".msi", ".lnk", ".sh");
@@ -35,7 +34,7 @@ final class DocumentThreats {
     }
 
     /** @return why this document is refused, or null. */
-    static String find(String kind, byte[] content) {
+    static AssetError find(String kind, byte[] content) {
         return switch (kind) {
             case "PDF" -> pdf(content) ? PDF_CODE : null;
             case "ZIP" -> zip(content) ? MACROS : null;

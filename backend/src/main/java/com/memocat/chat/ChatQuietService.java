@@ -3,6 +3,7 @@ package com.memocat.chat;
 import com.memocat.domain.ChatQuiet;
 import com.memocat.domain.User;
 import com.memocat.repository.ChatQuietRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,7 +44,7 @@ public class ChatQuietService {
     public QuietDto set(String username, Boolean muted) {
         User me = guardian.require(username);
         if (muted == null) {
-            throw new ContentValidationException("muted est requis");
+            throw new ContentValidationException(CommonError.FIELD_REQUIRED, "muted");
         }
         if (!muted) {
             quiet.deleteById(me.getId());

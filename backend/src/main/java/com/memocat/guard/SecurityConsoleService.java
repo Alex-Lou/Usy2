@@ -22,6 +22,7 @@ import com.memocat.repository.IpBanRepository;
 import com.memocat.repository.TrustedDeviceRepository;
 import com.memocat.repository.LoginEventRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -116,7 +117,7 @@ public class SecurityConsoleService {
 
     public void requireGuardian(String username) {
         if (username == null || !username.equals(guardian())) {
-            throw new ForbiddenException("Forbidden");
+            throw new ForbiddenException(CommonError.FORBIDDEN);
         }
     }
 
@@ -217,7 +218,7 @@ public class SecurityConsoleService {
         String p = period == null || period.isBlank() ? "24h" : period;
         Duration length = PERIODS.get(p);
         if (length == null) {
-            throw new ContentValidationException("period must be one of 1h, 24h, 7d");
+            throw new ContentValidationException(GuardError.PERIOD_HOURS);
         }
         Instant since = clock.instant().minus(length);
         Map<Kind, Long> c = counts(since);

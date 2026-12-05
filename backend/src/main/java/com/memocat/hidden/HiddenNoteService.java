@@ -7,6 +7,7 @@ import com.memocat.repository.HiddenNoteRepository;
 import com.memocat.repository.PhotoRepository;
 import com.memocat.repository.PostRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
@@ -62,11 +63,11 @@ public class HiddenNoteService {
     public HiddenNoteDto hide(String username, Long assetId, String text) {
         User me = requireUser(username);
         String line = text == null ? "" : text.strip();
-        if (line.isEmpty()) throw new ContentValidationException("Le mot est vide");
-        if (line.length() > MAX_LENGTH) throw new ContentValidationException("Le mot est trop long (max " + MAX_LENGTH + ")");
-        if (assetId == null || linkOf(assetId) == null) throw new ResourceNotFoundException("Photo introuvable");
+        if (line.isEmpty()) throw new ContentValidationException(HiddenError.WORD_EMPTY);
+        if (line.length() > MAX_LENGTH) throw new ContentValidationException(HiddenError.WORD_TOO_LONG, MAX_LENGTH);
+        if (assetId == null || linkOf(assetId) == null) throw new ResourceNotFoundException(HiddenError.PHOTO_NOT_FOUND);
         if (notes.countByAuthorIdAndAssetIdAndFoundAtIsNull(me.getId(), assetId) > 0) {
-            throw new ConflictException("Un de tes mots attend déjà derrière cette photo");
+            throw new ConflictException(HiddenError.ALREADY_WAITING);
         }
         HiddenNote saved = notes.save(new HiddenNote(me, assetId, line, clock.instant()));
         return HiddenNoteDto.of(saved, me.getId());
@@ -76,8 +77,8 @@ public class HiddenNoteService {
     @Transactional
     public HiddenNoteDto find(String username, Long id) {
         User me = requireUser(username);
-        HiddenNote note = notes.findById(id).orElseThrow(() -> new ResourceNotFoundException("Mot introuvable"));
-        if (note.getAuthor().getId().equals(me.getId())) throw new ForbiddenException("C'est ton propre mot");
+        HiddenNote note = notes.findById(id).orElseThrow(() -> new ResourceNotFoundException(HiddenError.WORD_NOT_FOUND));
+        if (note.getAuthor().getId().equals(me.getId())) throw new ForbiddenException(HiddenError.OWN_WORD);
         if (note.find(clock.instant())) {
             events.publishEvent(CoupleActivity.of(CoupleActivity.HIDDEN_FOUND, me, linkOf(note.getAssetId()), note.getId()));
         }
@@ -87,8 +88,8 @@ public class HiddenNoteService {
     @Transactional
     public void delete(String username, Long id) {
         User me = requireUser(username);
-        HiddenNote note = notes.findById(id).orElseThrow(() -> new ResourceNotFoundException("Mot introuvable"));
-        if (!note.getAuthor().getId().equals(me.getId())) throw new ForbiddenException("Seul son auteur peut le retirer");
+        HiddenNote note = notes.findById(id).orElseThrow(() -> new ResourceNotFoundException(HiddenError.WORD_NOT_FOUND));
+        if (!note.getAuthor().getId().equals(me.getId())) throw new ForbiddenException(HiddenError.REMOVE_NOT_YOURS);
         notes.delete(note);
     }
 
@@ -100,6 +101,6 @@ public class HiddenNoteService {
     }
 
     private User requireUser(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

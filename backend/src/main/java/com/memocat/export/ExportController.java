@@ -1,13 +1,13 @@
 package com.memocat.export;
 
+import com.memocat.web.CommonError;
+import com.memocat.web.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.security.Principal;
@@ -40,7 +40,7 @@ public class ExportController {
     /** Public route (the token is the key): see SecurityConfig. Streams the ZIP as it is written. */
     @GetMapping("/download")
     public void download(@RequestParam String token, HttpServletResponse response) throws IOException {
-        tokens.redeem(token).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lien expiré"));
+        tokens.redeem(token).orElseThrow(() -> new ResourceNotFoundException(CommonError.LINK_EXPIRED));
         response.setContentType("application/zip");
         response.setHeader("Content-Disposition",
                 "attachment; filename=\"memocat-souvenirs-" + LocalDate.now() + ".zip\"");

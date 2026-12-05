@@ -14,6 +14,7 @@ import com.memocat.repository.CommentReactionRepository;
 import com.memocat.repository.CommentRepository;
 import com.memocat.repository.PostRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
 import com.memocat.web.PageResponse;
@@ -86,12 +87,12 @@ public class CommentService {
     /** A photo or GIF the author sent (a picture only). */
     private Asset imageOf(Long assetId, User author) {
         Asset a = assetRepository.findById(assetId)
-                .orElseThrow(() -> new ContentValidationException("Cette image n'existe plus"));
+                .orElseThrow(() -> new ContentValidationException(FeedError.IMAGE_GONE));
         if (!a.getContentType().startsWith("image/")) {
-            throw new ContentValidationException("Seules des photos ou des GIFs vont dans un commentaire");
+            throw new ContentValidationException(FeedError.COMMENT_IMAGES_ONLY);
         }
         if (!a.getUploader().getId().equals(author.getId())) {
-            throw new ForbiddenException("Cette image n'est pas la tienne");
+            throw new ForbiddenException(FeedError.IMAGE_NOT_YOURS);
         }
         return a;
     }
@@ -99,7 +100,7 @@ public class CommentService {
     private Comment threadOf(Long parentId, Post post) {
         Comment parent = commentRepository.findById(parentId)
                 .filter(c -> c.getPost().getId().equals(post.getId()))
-                .orElseThrow(() -> new ContentValidationException("Ce commentaire n'existe plus"));
+                .orElseThrow(() -> new ContentValidationException(FeedError.COMMENT_NOT_FOUND));
         return parent.getParent() == null ? parent : parent.getParent();
     }
 
@@ -107,9 +108,9 @@ public class CommentService {
     public void delete(String username, Long commentId) {
         User user = requireUser(username);
         Comment comment = commentRepository.findById(commentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Comment not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(FeedError.COMMENT_NOT_FOUND));
         if (!comment.getAuthor().getId().equals(user.getId())) {
-            throw new ForbiddenException("You can only delete your own comments");
+            throw new ForbiddenException(FeedError.COMMENT_NOT_YOURS);
         }
         commentRepository.delete(comment);
     }
@@ -131,22 +132,22 @@ public class CommentService {
             if (hasImage) {
                 return "";
             }
-            throw new ContentValidationException("Comment text is required");
+            throw new ContentValidationException(FeedError.COMMENT_EMPTY);
         }
         if (text.length() > MAX_TEXT) {
-            throw new ContentValidationException("Comment too long (max " + MAX_TEXT + ")");
+            throw new ContentValidationException(FeedError.COMMENT_TOO_LONG, MAX_TEXT);
         }
         return text;
     }
 
     private User requireUser(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 
     private Post requirePost(Long postId) {
         return postRepository.findById(postId)
-                .orElseThrow(() -> new ResourceNotFoundException("Post not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(FeedError.POST_NOT_FOUND));
     }
 
     private int clampSize(int size) {

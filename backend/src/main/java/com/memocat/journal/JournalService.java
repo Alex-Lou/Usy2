@@ -5,6 +5,7 @@ import com.memocat.domain.JournalEntry;
 import com.memocat.domain.User;
 import com.memocat.repository.JournalEntryRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
@@ -39,8 +40,8 @@ public class JournalService {
     /** The lines of a month, or of the whole year when {@code month} is null; newest day first. */
     @Transactional(readOnly = true)
     public Page lines(int year, Integer month) {
-        if (year < 2000 || year > 2100) throw new ContentValidationException("Année invalide");
-        if (month != null && (month < 1 || month > 12)) throw new ContentValidationException("Mois invalide");
+        if (year < 2000 || year > 2100) throw new ContentValidationException(JournalError.YEAR_INVALID);
+        if (month != null && (month < 1 || month > 12)) throw new ContentValidationException(JournalError.MONTH_INVALID);
         LocalDate from = LocalDate.of(year, month == null ? 1 : month, 1);
         LocalDate to = month == null ? from.plusYears(1).minusDays(1) : from.plusMonths(1).minusDays(1);
         List<JournalEntryDto> found = entries.findByDayBetweenOrderByDayDescIdAsc(from, to).stream()
@@ -57,15 +58,15 @@ public class JournalService {
     /** Writes my line of {@code day} (today when null); empty text erases it and returns empty. */
     @Transactional
     public Optional<JournalEntryDto> write(String username, LocalDate day, String text) {
-        User me = users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        User me = users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         LocalDate today = clock.today();
         LocalDate target = day == null ? today : day;
         if (target.isAfter(today) || target.isBefore(today.minusDays(1))) {
-            throw new ContentValidationException("On écrit la ligne d'aujourd'hui ou d'hier");
+            throw new ContentValidationException(JournalError.DAY_INVALID);
         }
         String line = text == null ? "" : text.strip();
         if (line.length() > MAX_LENGTH) {
-            throw new ContentValidationException("La ligne est trop longue (max " + MAX_LENGTH + ")");
+            throw new ContentValidationException(JournalError.LINE_TOO_LONG, MAX_LENGTH);
         }
         Optional<JournalEntry> existing = entries.findByAuthorIdAndDay(me.getId(), target);
         if (line.isEmpty()) {

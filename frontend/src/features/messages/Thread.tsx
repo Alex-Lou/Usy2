@@ -10,6 +10,8 @@ import { AttachmentView } from "../chat/AttachmentView";
 import { isImage } from "../chat/attachments";
 import { CallBubble } from "../calls/CallBubble";
 import { MsgIcon } from "./icons";
+import { kaomojiAlone } from "./kaomoji";
+import { kaomojiText } from "./KaomojiDrawer";
 import { MediaGrid } from "./MediaGrid";
 import { LongPress, ReactionBar, ReactionPills } from "../chat/MessageReactions";
 import { QuoteText } from "../chat/Quote";
@@ -155,7 +157,8 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
         const photos = files.filter(isImage);
         const others = files.filter((f) => !isImage(f));
         const removed = removedLabel(m.removedMedia);
-        const bare = !!text && files.length === 0 && !removed && isBare(m.content);
+        const kaoAlone = !!text && files.length === 0 && !removed && kaomojiAlone(m.content) !== null; // (◕ᴗ◕) alone: big, no bubble
+        const bare = !!text && files.length === 0 && !removed && (kaoAlone || isBare(m.content));
         const url = text && files.length === 0 ? firstUrl(m.content) : null;
         const photoOnly = !text && !removed && files.length > 0 && others.length === 0;
         const day = (!prev || dayKey(prev.createdAt) !== dayKey(m.createdAt)) && (
@@ -268,7 +271,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                         {others.map((f) => <AttachmentView key={f.id} asset={f} mine={mine} onOpenImage={(a) => onOpenImage([a], 0)} />)}
                       </div>
                     )}
-                    {text && <RichBody text={m.content} className="text-[14.5px]" />}
+                    {text && <RichBody text={m.content} className={kaoAlone ? "text-[22px]" : "text-[14.5px]"} renderText={kaomojiText} />}
                     {!bare && (
                       <span className="msg-meta float-right ml-4 mt-1 inline-flex items-center gap-1 leading-none">
                         {m.editedAt && <span className="italic">modifié</span>}

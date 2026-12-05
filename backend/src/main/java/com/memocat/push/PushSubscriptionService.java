@@ -7,6 +7,7 @@ import com.memocat.push.dto.PushSubscribeRequest;
 import com.memocat.repository.AppDeviceRepository;
 import com.memocat.repository.PushSubscriptionRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.slf4j.Logger;
@@ -64,7 +65,7 @@ public class PushSubscriptionService {
     @Transactional
     public void registerApp(String username, String fcmToken, String app, boolean nativeCalls, boolean nativeMessages) {
         User user = users.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         appDevices.findByFcmToken(fcmToken).ifPresentOrElse(
                 existing -> {
                     existing.rebind(user);
@@ -97,12 +98,12 @@ public class PushSubscriptionService {
     public void subscribe(String username, PushSubscribeRequest request) {
         String endpoint = request.endpoint();
         if (!PushEndpointPolicy.isAllowed(endpoint)) {
-            throw new ContentValidationException("Service de notification non reconnu");
+            throw new ContentValidationException(PushError.SERVICE_UNKNOWN);
         }
         String p256dh = canonicalPublicKey(request.keys().p256dh());
         String auth = canonicalAuthSecret(request.keys().auth());
         User user = users.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
 
         subscriptions.findByEndpoint(endpoint).ifPresentOrElse(
                 existing -> existing.rebind(user, p256dh, auth),
@@ -137,7 +138,7 @@ public class PushSubscriptionService {
             WebPushCrypto.decodePoint(point);
             return WebPushCrypto.b64url(point);
         } catch (IllegalArgumentException e) {
-            throw new ContentValidationException("Clé de notification invalide");
+            throw new ContentValidationException(PushError.KEY_INVALID);
         }
     }
 
@@ -149,7 +150,7 @@ public class PushSubscriptionService {
             }
             return WebPushCrypto.b64url(secret);
         } catch (IllegalArgumentException e) {
-            throw new ContentValidationException("Clé de notification invalide");
+            throw new ContentValidationException(PushError.KEY_INVALID);
         }
     }
 }

@@ -41,10 +41,10 @@ public final class StyleCheck {
         Integer lum = r.colors() == null || r.lum() == null ? null : within(r.lum(), 0, 100, "lum"); // with colours only
         String pattern = r.pattern();
         if (pattern != null && !PATTERNS.contains(pattern)) {
-            throw new ContentValidationException("pattern must be one of " + PATTERNS);
+            throw new ContentValidationException(CoupleError.PATTERN_UNKNOWN);
         }
         if (r.material() != null && !MATERIALS.contains(r.material())) {
-            throw new ContentValidationException("material must be one of " + MATERIALS);
+            throw new ContentValidationException(CoupleError.MATERIAL_UNKNOWN);
         }
         Long assetId = null;
         Integer hue1 = null, sat1 = null, hue2 = null, sat2 = null;
@@ -52,7 +52,7 @@ public final class StyleCheck {
             switch (r.kind()) {
                 case PHOTO -> {
                     if (r.assetId() == null) {
-                        throw new ContentValidationException("assetId is required for a photo");
+                        throw new ContentValidationException(CoupleError.PHOTO_REQUIRED);
                     }
                     assetId = r.assetId();
                 }
@@ -66,7 +66,7 @@ public final class StyleCheck {
                     hue1 = hue(r.hue1(), "hue1");
                     sat1 = strength(r.sat1(), "sat1");
                 }
-                default -> throw new ContentValidationException("kind must be photo, gradient or plain");
+                default -> throw new ContentValidationException(CoupleError.BACKGROUND_KIND_UNKNOWN);
             }
         }
         return new CoupleStyleDto(colors[0], colors[1], colors[2], colors[3], colors[4], colors[5], colors[6],
@@ -88,7 +88,7 @@ public final class StyleCheck {
 
     static int within(Integer value, int min, int max, String name) {
         if (value == null || value < min || value > max) {
-            throw new ContentValidationException(name + " must be between " + min + " and " + max);
+            throw new ContentValidationException(CoupleError.VALUE_RANGE, name, min, max);
         }
         return value;
     }

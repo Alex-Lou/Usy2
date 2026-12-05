@@ -32,8 +32,6 @@ import java.util.Set;
 @Component
 public class LoginThrottle {
 
-    static final String TOO_MANY = "Trop d'essais : réessaie plus tard.";
-
     static final int FIRST_LOCK = 5;
     static final int SECOND_LOCK = 10;
     static final int THIRD_LOCK = 15;

@@ -12,6 +12,7 @@ import com.memocat.repository.CoupleNoteRepository;
 import com.memocat.repository.CoupleSettingsRepository;
 import com.memocat.repository.MoodRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
 import com.memocat.web.PageResponse;
@@ -98,7 +99,7 @@ public class CoupleService {
     public void setTogetherSince(String username, LocalDate date) {
         User me = requireUser(username);
         if (date != null && date.isAfter(clock.today())) {
-            throw new ContentValidationException("La date ne peut pas être dans le futur");
+            throw new ContentValidationException(CoupleError.DATE_IN_FUTURE);
         }
         CoupleSettings s = settings.findById(CoupleSettings.SINGLETON_ID).orElseGet(CoupleSettings::create);
         s.setTogetherSince(date);
@@ -126,9 +127,9 @@ public class CoupleService {
     public void deleteNote(String username, Long noteId) {
         User me = requireUser(username);
         CoupleNote note = notes.findById(noteId)
-                .orElseThrow(() -> new ResourceNotFoundException("Note not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CoupleError.NOTE_NOT_FOUND));
         if (!note.getAuthor().getId().equals(me.getId())) {
-            throw new ForbiddenException("You can only delete your own notes");
+            throw new ForbiddenException(CoupleError.NOTE_NOT_YOURS);
         }
         notes.delete(note);
     }
@@ -148,7 +149,7 @@ public class CoupleService {
             return tooSoon[0] ? last : now;
         });
         if (tooSoon[0]) {
-            throw new TooSoonException("Déjà envoyé, réessaie dans une minute 💭");
+            throw new TooSoonException(CoupleError.THOUGHT_TOO_SOON);
         }
         Long cloud = messages.sendThought(me);
         events.publishEvent(CoupleActivity.of(CoupleActivity.THINKING, me, null, cloud));
@@ -156,6 +157,6 @@ public class CoupleService {
 
     private User requireUser(String username) {
         return users.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

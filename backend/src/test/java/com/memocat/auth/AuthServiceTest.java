@@ -12,13 +12,13 @@ import com.memocat.security.JwtService;
 import com.memocat.security.TokenGate;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.TooSoonException;
+import com.memocat.web.UnauthorizedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
@@ -245,7 +245,7 @@ class AuthServiceTest {
         when(throttle.failuresInARow("alice")).thenReturn(1L);
 
         assertThatThrownBy(() -> authService.login("alice", WRONG, DEVICE, null, CLIENT))
-                .isInstanceOf(BadCredentialsException.class);
+                .isInstanceOf(UnauthorizedException.class);
         verify(devices, never()).ask(any(), any(), any(), any(), any());
         verify(devices, never()).tellFailed(any(), any(), any(), org.mockito.ArgumentMatchers.anyLong());
     }
@@ -257,7 +257,7 @@ class AuthServiceTest {
         when(throttle.failuresInARow("alice")).thenReturn(2L);
 
         assertThatThrownBy(() -> authService.login("alice", WRONG, null, "MemoCat", CLIENT))
-                .isInstanceOf(BadCredentialsException.class);
+                .isInstanceOf(UnauthorizedException.class);
         verify(devices).tellFailed(user, CLIENT, "MemoCat", 2L);
         verify(devices, never()).ask(any(), any(), any(), any(), any());
     }
@@ -282,7 +282,7 @@ class AuthServiceTest {
         when(userRepository.findByUsernameIgnoreCase("ghost")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> authService.login("ghost", WRONG, DEVICE, null, CLIENT))
-                .isInstanceOf(BadCredentialsException.class);
+                .isInstanceOf(UnauthorizedException.class);
         verify(throttle).failed(Kind.UNKNOWN_USER, "ghost", null, CLIENT);
     }
 
@@ -291,7 +291,7 @@ class AuthServiceTest {
         when(honeytokens.isBait("bait-password-from-env-file")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.login("admin", "bait-password-from-env-file", null, null, CLIENT))
-                .isInstanceOf(BadCredentialsException.class);
+                .isInstanceOf(UnauthorizedException.class);
         verify(ipBans).honeytoken(CLIENT, "connexion");
         verifyNoInteractions(userRepository, jwtService, throttle);
         verify(passwordEncoder, never()).matches(any(), any());
@@ -303,7 +303,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches(WRONG, STORED)).thenReturn(false);
 
         assertThatThrownBy(() -> authService.login("alice", WRONG, DEVICE, null, CLIENT))
-                .isInstanceOf(BadCredentialsException.class);
+                .isInstanceOf(UnauthorizedException.class);
         verify(throttle).failed(Kind.LOGIN_FAILED, "alice", user, CLIENT);
         verify(throttle, never()).succeeded(any(), any(), any());
     }
@@ -341,7 +341,7 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.login("alice", RIGHT, DEVICE, null, CLIENT))
                 .isInstanceOf(TooSoonException.class)
-                .hasMessage(LoginThrottle.TOO_MANY);
+                .hasMessage(AuthError.TOO_MANY_TRIES.key());
         verify(passwordEncoder, never()).matches(anyString(), anyString());
         verify(jwtService, never()).generate(anyString(), org.mockito.ArgumentMatchers.anyLong());
     }
@@ -354,7 +354,7 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.login("alice", RIGHT, null, null, CLIENT))
                 .isInstanceOf(ChallengeException.class)
-                .hasMessage(LoginThrottle.TOO_MANY);
+                .hasMessage(AuthError.TOO_MANY_TRIES.key());
         verify(passwordEncoder, never()).matches(anyString(), anyString());
     }
 
@@ -467,7 +467,7 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.changePassword("alice", WRONG, NEW, CLIENT))
                 .isInstanceOf(ContentValidationException.class)
-                .hasMessage("Mot de passe actuel incorrect.");
+                .hasMessage(AuthError.PASSWORD_WRONG.key());
 
         verify(throttle).failed(Kind.PASSWORD_CHANGE_FAILED, "alice", user, CLIENT);
         assertThat(user.getPasswordHash()).isEqualTo(STORED);
@@ -508,8 +508,8 @@ class AuthServiceTest {
         try {
             r.run();
             return null;
-        } catch (BadCredentialsException e) {
-            return e.getMessage();
+        } catch (UnauthorizedException e) {
+            return e.code().key();
         }
     }
 
@@ -535,8 +535,8 @@ class AuthServiceTest {
         when(devices.holds(user, 7L, "someone-elses")).thenReturn(false);
         when(tokenGate.renewable("revoked", AuthService.RENEW_WITHIN)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> authService.renew("old", "someone-elses")).isInstanceOf(BadCredentialsException.class);
-        assertThatThrownBy(() -> authService.renew("revoked", DEVICE)).isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> authService.renew("old", "someone-elses")).isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> authService.renew("revoked", DEVICE)).isInstanceOf(UnauthorizedException.class);
         verify(jwtService, never()).generate(any(), anyLong());
     }
 }

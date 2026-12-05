@@ -5,6 +5,7 @@ import com.memocat.domain.User;
 import com.memocat.quiz.dto.QuizDtos;
 import com.memocat.repository.QuizProgressRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
@@ -134,7 +135,7 @@ public class QuizService {
         level = request.level() == null ? 0 : request.level();
         items = levelItems(me, theme, level);
         if (items.isEmpty()) {
-            throw new ConflictException("Pas de questions ici pour l'instant");
+            throw new ConflictException(QuizError.NO_QUESTIONS);
         }
         Instant now = clock.instant();
         forget(now);
@@ -145,14 +146,14 @@ public class QuizService {
 
     /** Ten shuffled questions of one of my open levels. */
     public List<Item> levelItems(User me, String theme, int level) {
-        QuizBank.Theme t = QuizBank.theme(theme == null ? "" : theme).orElseThrow(() -> new ContentValidationException("Thème inconnu"));
+        QuizBank.Theme t = QuizBank.theme(theme == null ? "" : theme).orElseThrow(() -> new ContentValidationException(QuizError.THEME_UNKNOWN));
         if (level < 1 || level > QuizBank.LEVELS) {
-            throw new ContentValidationException("Niveau inconnu");
+            throw new ContentValidationException(QuizError.LEVEL_UNKNOWN);
         }
         Map<String, QuizProgress> mine = progress.findByUserId(me.getId()).stream()
                 .collect(Collectors.toMap(QuizProgress::getLevelKey, p -> p));
         if (!unlocked(mine, t.id(), level)) {
-            throw new ConflictException("Gagne au moins une étoile au niveau " + (level - 1) + " pour ouvrir celui-ci");
+            throw new ConflictException(QuizError.LEVEL_LOCKED, (level - 1));
         }
         List<QuizBank.Question> pool = new ArrayList<>(bank.level(t.id(), level));
         Collections.shuffle(pool, ThreadLocalRandom.current());
@@ -179,7 +180,7 @@ public class QuizService {
     QuizDtos.Run startWith(User me, String theme, int level, List<Item> items, String marksSoFar, int scoreSoFar,
                            RunListener listener, String key) {
         if (marksSoFar.length() >= items.size()) {
-            throw new ConflictException("Partie déjà terminée");
+            throw new ConflictException(QuizError.RUN_FINISHED);
         }
         Instant now = clock.instant();
         forget(now);
@@ -199,15 +200,15 @@ public class QuizService {
         User me = user(username);
         Run run = runs.get(runId == null ? "" : runId);
         if (run == null || !run.userId.equals(me.getId())) {
-            throw new ResourceNotFoundException("Partie terminée ou expirée : relance le niveau");
+            throw new ResourceNotFoundException(QuizError.RUN_EXPIRED);
         }
         synchronized (run) {
             if (run.index >= run.items.size()) {
-                throw new ResourceNotFoundException("Partie déjà terminée");
+                throw new ResourceNotFoundException(QuizError.RUN_FINISHED);
             }
             Item item = run.items.get(run.index);
             if (choice < -1 || choice >= item.options().size()) {
-                throw new ContentValidationException("Réponse invalide");
+                throw new ContentValidationException(QuizError.ANSWER_INVALID);
             }
             Duration took = Duration.between(run.servedAt, clock.instant());
             boolean inTime = took.compareTo(Duration.ofSeconds(SECONDS).plus(GRACE)) <= 0;
@@ -289,6 +290,6 @@ public class QuizService {
     }
 
     User user(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

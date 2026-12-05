@@ -1,5 +1,6 @@
 package com.memocat.dictee;
 
+import com.memocat.web.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,17 +44,11 @@ public class DicteeService {
     static final Set<String> TYPES = Set.of("audio/ogg", "audio/mp4");
     private static final Pattern LANGUE = Pattern.compile("[a-z]{2}");
 
-    /** A refusal, with its HTTP status and what the keyboard shows. */
-    public static class Refused extends RuntimeException {
-        private final HttpStatus status;
+    /** A refusal, with its HTTP status and the code of what the keyboard shows (answered by ApiExceptionHandler). */
+    public static class Refused extends ApiException {
 
-        Refused(HttpStatus status, String message) {
-            super(message);
-            this.status = status;
-        }
-
-        public HttpStatus status() {
-            return status;
+        Refused(HttpStatus status, DicteeError code) {
+            super(status, code);
         }
     }
 
@@ -77,21 +72,21 @@ public class DicteeService {
     public String dictate(String username, String contentType, String langue, InputStream sound) throws IOException {
         String type = contentType == null ? "" : contentType.split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
         if (!TYPES.contains(type)) {
-            throw new Refused(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Format refusé : audio/ogg ou audio/mp4.");
+            throw new Refused(HttpStatus.UNSUPPORTED_MEDIA_TYPE, DicteeError.FORMAT);
         }
         String lang = langue == null ? "fr" : langue.strip().toLowerCase(Locale.ROOT);
         if (!LANGUE.matcher(lang).matches()) {
-            throw new Refused(HttpStatus.BAD_REQUEST, "Langue inconnue.");
+            throw new Refused(HttpStatus.BAD_REQUEST, DicteeError.LANGUAGE);
         }
         byte[] bytes = sound.readNBytes(MAX_BYTES + 1);
         if (bytes.length > MAX_BYTES) {
-            throw new Refused(HttpStatus.PAYLOAD_TOO_LARGE, "Trop long : une minute au plus.");
+            throw new Refused(HttpStatus.PAYLOAD_TOO_LARGE, DicteeError.TOO_LONG);
         }
         if (bytes.length == 0) {
-            throw new Refused(HttpStatus.BAD_REQUEST, "Aucun son.");
+            throw new Refused(HttpStatus.BAD_REQUEST, DicteeError.NO_SOUND);
         }
         if (!transcriber.enabled()) {
-            throw new Refused(HttpStatus.SERVICE_UNAVAILABLE, "Dictée indisponible sur ce serveur.");
+            throw new Refused(HttpStatus.SERVICE_UNAVAILABLE, DicteeError.UNAVAILABLE);
         }
         tooSoon(username);
         if (inLine.incrementAndGet() > 1 + MAX_WAITING) {
@@ -111,9 +106,9 @@ public class DicteeService {
                         log.info("Dictée : {} Ko en {} ms", bytes.length / 1024, ms);
                         yield done.texte();
                     }
-                    case 400 -> throw new Refused(HttpStatus.BAD_REQUEST, "Langue inconnue.");
-                    case 413 -> throw new Refused(HttpStatus.PAYLOAD_TOO_LARGE, "Trop long : une minute au plus.");
-                    case 415 -> throw new Refused(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Son illisible.");
+                    case 400 -> throw new Refused(HttpStatus.BAD_REQUEST, DicteeError.LANGUAGE);
+                    case 413 -> throw new Refused(HttpStatus.PAYLOAD_TOO_LARGE, DicteeError.TOO_LONG);
+                    case 415 -> throw new Refused(HttpStatus.UNSUPPORTED_MEDIA_TYPE, DicteeError.UNREADABLE);
                     default -> {
                         log.warn("Dictée : le service a répondu {}", done.status());
                         throw busy();
@@ -147,13 +142,13 @@ public class DicteeService {
                 times.pollFirst();
             }
             if (times.size() >= PER_MINUTE) {
-                throw new Refused(HttpStatus.TOO_MANY_REQUESTS, "Trop de dictées : attends un peu.");
+                throw new Refused(HttpStatus.TOO_MANY_REQUESTS, DicteeError.TOO_MANY);
             }
             times.addLast(now);
         }
     }
 
     private static Refused busy() {
-        return new Refused(HttpStatus.SERVICE_UNAVAILABLE, "Serveur occupé, réessaie.");
+        return new Refused(HttpStatus.SERVICE_UNAVAILABLE, DicteeError.BUSY);
     }
 }

@@ -7,6 +7,7 @@ import com.memocat.feed.dto.PostDto;
 import com.memocat.repository.PostRepository;
 import com.memocat.repository.ReactionRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.context.ApplicationEventPublisher;
@@ -37,7 +38,7 @@ public class ReactionService {
     @Transactional
     public PostDto react(String username, Long postId, String emoji) {
         if (emoji == null || !ReactionEmojis.ALLOWED.contains(emoji)) {
-            throw new ContentValidationException("Unsupported reaction");
+            throw new ContentValidationException(FeedError.REACTION_NOT_ALLOWED);
         }
         User user = requireUser(username);
         Post post = requirePost(postId);
@@ -61,11 +62,11 @@ public class ReactionService {
 
     private User requireUser(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 
     private Post requirePost(Long postId) {
         return postRepository.findById(postId)
-                .orElseThrow(() -> new ResourceNotFoundException("Post not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(FeedError.POST_NOT_FOUND));
     }
 }

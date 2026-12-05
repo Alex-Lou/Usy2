@@ -81,6 +81,6 @@ class DocumentUploadValidatorTest {
         big[0] = '%';
         assertThatThrownBy(() -> validator.validate(file("gros.pdf", "application/pdf", big)))
                 .isInstanceOf(ContentValidationException.class)
-                .hasMessageContaining("10 Mo");
+                .hasMessage(AssetError.DOCUMENT_TOO_LARGE.key());
     }
 }

@@ -38,7 +38,7 @@ public final class StyleValidator {
         }
         for (Map.Entry<String, PartStyleDto> entry : parts.entrySet()) {
             if (!PARTS.contains(entry.getKey())) {
-                throw new ContentValidationException("Unknown profile part: " + entry.getKey());
+                throw new ContentValidationException(ProfileError.PART_UNKNOWN, entry.getKey());
             }
             validate(entry.getValue(), "page".equals(entry.getKey()));
         }
@@ -55,7 +55,7 @@ public final class StyleValidator {
         color(style.accent(), "accent");
         color(style.borderColor(), "borderColor");
         if (style.opacity() != null && (style.opacity() < 0 || style.opacity() > 100)) {
-            throw new ContentValidationException("opacity must be 0 to 100");
+            throw new ContentValidationException(ProfileError.OPACITY_RANGE);
         }
         oneOf(style.border(), BORDERS, "border");
         oneOf(style.radius(), RADII, "radius");
@@ -64,25 +64,25 @@ public final class StyleValidator {
         oneOf(style.size(), SIZES, "size");
         oneOf(style.align(), ALIGNS, "align");
         if (!page && (style.photoAssetId() != null || style.veil() != null)) {
-            throw new ContentValidationException("Only the page can have a background photo");
+            throw new ContentValidationException(ProfileError.BACKGROUND_PHOTO_PAGE_ONLY);
         }
         if (style.photoAssetId() != null && style.photoAssetId() <= 0) {
-            throw new ContentValidationException("Invalid background photo");
+            throw new ContentValidationException(ProfileError.BACKGROUND_PHOTO_INVALID);
         }
         if (style.veil() != null && (style.veil() < 0 || style.veil() > MAX_VEIL)) {
-            throw new ContentValidationException("veil must be 0 to " + MAX_VEIL);
+            throw new ContentValidationException(ProfileError.VEIL_RANGE, MAX_VEIL);
         }
     }
 
     private static void color(String value, String field) {
         if (value != null && !HEX.matcher(value).matches()) {
-            throw new ContentValidationException("Invalid colour for " + field + " (expected #rrggbb)");
+            throw new ContentValidationException(ProfileError.COLOUR_INVALID, field);
         }
     }
 
     private static void oneOf(String value, Set<String> allowed, String field) {
         if (value != null && !allowed.contains(value)) {
-            throw new ContentValidationException("Unsupported " + field + ": " + value);
+            throw new ContentValidationException(ProfileError.VALUE_UNSUPPORTED, field, value);
         }
     }
 }

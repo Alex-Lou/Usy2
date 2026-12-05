@@ -1,9 +1,11 @@
 package com.memocat.web;
 
-/** The data changed since the client read it (HTTP 409): reload, then retry. */
-public class ConflictException extends RuntimeException {
+import org.springframework.http.HttpStatus;
 
-    public ConflictException(String message) {
-        super(message);
+/** The data changed since the client read it (HTTP 409): reload, then retry. */
+public class ConflictException extends ApiException {
+
+    public ConflictException(ErrorCode code, Object... args) {
+        super(HttpStatus.CONFLICT, code, args);
     }
 }

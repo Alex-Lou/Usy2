@@ -54,7 +54,7 @@ class MessageServiceTest {
 
     @Test
     void calmingThingsDownPausesWritingForBoth() {
-        org.mockito.Mockito.doThrow(new com.memocat.web.ForbiddenException("Pas pour l'instant")).when(calm).requireOpen();
+        org.mockito.Mockito.doThrow(new com.memocat.web.ForbiddenException(ChatError.CALM_NOT_NOW)).when(calm).requireOpen();
 
         assertThatThrownBy(() -> messageService.send("lou", "Coucou", null)).isInstanceOf(com.memocat.web.ForbiddenException.class);
         assertThatThrownBy(() -> messageService.edit("sam", 4L, "Pardon")).isInstanceOf(com.memocat.web.ForbiddenException.class);
@@ -65,14 +65,13 @@ class MessageServiceTest {
     }
 
     @Test
-    void calmingThingsDownHeSeemsAwayNothingOfHersIsSeen() {
-        User lou = new User("lou", "h", "Lou");
-        org.springframework.test.util.ReflectionTestUtils.setField(lou, "id", 1L);
-        when(calm.isOn()).thenReturn(true);
-        when(userRepository.findByUsername("lou")).thenReturn(Optional.of(lou));
-        when(userRepository.findFirstByOrderByIdAsc()).thenReturn(Optional.of(lou));
+    void calmingThingsDownTheOneWhoStartedItSeemsAwayNothingIsSeen() {
+        User sam = new User("sam", "h", "Anya");
+        org.springframework.test.util.ReflectionTestUtils.setField(sam, "id", 2L);
+        when(calm.isStartedBy(2L)).thenReturn(true);
+        when(userRepository.findByUsername("sam")).thenReturn(Optional.of(sam));
 
-        assertThat(messageService.markRead("lou", 40L)).isNull();
+        assertThat(messageService.markRead("sam", 40L)).isNull();
         verify(messageRepository, never()).markReadUpTo(any(), any(), any());
     }
 
@@ -152,8 +151,10 @@ class MessageServiceTest {
         java.util.List<Long> eleven = java.util.stream.LongStream.rangeClosed(1, 11).boxed().toList();
 
         assertThatThrownBy(() -> messageService.sendWithFiles("lou", "", eleven, null, null, null))
-                .isInstanceOf(ContentValidationException.class)
-                .hasMessageContaining("10");
+                .isInstanceOfSatisfying(ContentValidationException.class, e -> {
+                    assertThat(e.code()).isEqualTo(ChatError.MESSAGE_TOO_MANY_FILES);
+                    assertThat(e.args()).containsExactly(10);
+                });
         verify(messageRepository, never()).save(any());
     }
 
