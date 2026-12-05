@@ -46,6 +46,9 @@ public class MessageReactionService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         Message message = messages.findById(messageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+        if (message.getDeletedAt() != null) {
+            throw new ContentValidationException("Ce message a été supprimé"); // 🗑️ nothing left to react to
+        }
         String wanted = emoji == null || emoji.isBlank() ? null : emoji;
         if (wanted != null && !MessageEmoji.isValid(wanted)) {
             throw new ContentValidationException("Réaction non autorisée");

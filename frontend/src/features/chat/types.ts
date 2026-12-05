@@ -22,6 +22,8 @@ export interface Message {
   callVideo?: boolean | null;
   callState?: CallState | null;
   callEndedAt?: string | null;
+  /** 🗑️ Its sender deleted it then (« Message supprimé », nothing of it left); its sender may take it back for 30 s. */
+  deletedAt?: string | null;
 }
 
 export type CallState = "ringing" | "ongoing" | "ended" | "missed" | "declined";
@@ -63,6 +65,8 @@ export interface ReplyPreview {
   attachment: "image" | "gif" | "audio" | "video" | "file" | null;
   /** Its photo or GIF (the first, when several went together): shown small in the quote. */
   attachmentId?: number | null;
+  /** 🗑️ The quoted message was deleted: « Message supprimé ». */
+  deleted?: boolean;
 }
 
 export interface MessageReaction {

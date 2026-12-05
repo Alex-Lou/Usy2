@@ -137,6 +137,17 @@ public class NotificationService {
         }
     }
 
+    /**
+     * 🗑️ A message its sender deleted: its entry leaves the bell; still unread, the conversation's
+     * banners leave the phones' shades too (its words shown nowhere any more).
+     */
+    @Transactional
+    public void withdrawMessage(User recipient, Long messageId, boolean unread) {
+        if (notifications.deleteEntry(recipient.getId(), CHAT, "/chat?m=" + messageId) > 0 || unread) {
+            events.publishEvent(new BellRead(recipient.getUsername(), unread, false));
+        }
+    }
+
     /** Once it is saved (a reload then sees it), the reader's open apps hear it: only theirs. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void tellMyApps(BellRead read) {

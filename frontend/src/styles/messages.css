@@ -582,3 +582,17 @@
   border: 1px dashed var(--msg-glass-line);
   color: var(--msg-text);
 }
+/* 🗑️ « Message supprimé »: a quieter bubble; on mine, the ↶ whose ring empties over its 30 s. */
+.msg-deleted {
+  opacity: 0.72;
+}
+.msg-undo-ring {
+  animation-name: msg-undo-ring;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes msg-undo-ring {
+  to {
+    stroke-dashoffset: var(--ring);
+  }
+}

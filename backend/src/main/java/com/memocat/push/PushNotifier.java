@@ -177,6 +177,15 @@ public class PushNotifier {
         }
     }
 
+    /** 🗑️ A message deleted by its sender: the other one's notification of it goes, wherever it shows. */
+    @Async(PushConfig.EXECUTOR)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onMessageDeleted(com.memocat.chat.MessageService.MessageDeleted event) {
+        for (User recipient : othersThan(event.senderId())) {
+            notifications.withdrawMessage(recipient, event.messageId(), event.unread());
+        }
+    }
+
     /** 🕊️ She said « Oui, d'accord » to « Calmer le jeu »: he hears it (the conversation is open again). */
     @Async(PushConfig.EXECUTOR)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

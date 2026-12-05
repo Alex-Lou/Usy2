@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Asset } from "../../lib/api/assets";
 import { useNotifications } from "../../app/notifications";
 import { feel } from "../../lib/feel";
-import { answerThought, editMessage, getHistory, reactToMessage } from "../chat/api";
+import { answerThought, deleteMessage, editMessage, getHistory, reactToMessage, restoreMessage } from "../chat/api";
 import { listenToChat, sendCallSignal, sendMessage, sendRead, sendTyping } from "../chat/chatClient";
-import type { CallSignal, Message, MessageReaction } from "../chat/types";
+import type { CallSignal, Message, MessageReaction, ReplyPreview } from "../chat/types";
 import { refreshUnread } from "../chat/unread";
 import { isLooking, markActive } from "../notifications/notifClient";
 import { joinLive, onLiveStatus } from "../../lib/api/live";
@@ -22,6 +22,17 @@ export interface Outgoing {
   text: string;
   attachments: Asset[];
   replyToId: number | null;
+}
+
+/**
+ * 🗑️ A reply's quote of a message that was just deleted (« Message supprimé », nothing of it left on
+ * screen) or taken back (its words again, as the server would quote them).
+ */
+function quoteOf(quote: ReplyPreview, m: Message): ReplyPreview {
+  if (m.deletedAt) return { ...quote, deleted: true, excerpt: "", attachment: null, attachmentId: null };
+  const type = m.attachment?.contentType ?? null;
+  const attachment = !type ? null : type === "image/gif" ? "gif" : type.startsWith("image/") ? "image" : type.startsWith("audio/") ? "audio" : type.startsWith("video/") ? "video" : "file";
+  return { ...quote, deleted: false, excerpt: m.content.slice(0, 140), attachment, attachmentId: attachment === "image" || attachment === "gif" ? m.attachment?.id ?? null : null };
 }
 
 /** Adds messages not seen yet, keeping chronological (id) order. */
@@ -79,8 +90,10 @@ export function useConversation(myId: number | undefined, reading = true) {
       prev.map((m) => (m.id === edited.id ? {
         ...m, content: edited.content, editedAt: edited.editedAt, reactions: edited.reactions, answeredAt: edited.answeredAt,
         attachment: edited.attachment, attachments: edited.attachments, removedMedia: edited.removedMedia,
-        callState: edited.callState, callEndedAt: edited.callEndedAt,
-      } : m)),
+        callState: edited.callState, callEndedAt: edited.callEndedAt, deletedAt: edited.deletedAt ?? null,
+        // 🗑️ Deleted: its own quote goes too; taken back: the one this screen knew comes back.
+        replyTo: edited.deletedAt ? null : edited.replyTo ?? m.replyTo,
+      } : m.replyTo?.id === edited.id ? { ...m, replyTo: quoteOf(m.replyTo, edited) } : m)),
     );
   }, []);
   const setReactions = useCallback((messageId: number, reactions: MessageReaction[]) => {
@@ -285,6 +298,26 @@ export function useConversation(myId: number | undefined, reading = true) {
     [messages, myId, setReactions],
   );
 
+  // 🗑️ Mine, deleted at once on this screen (the server tells both); back as it was if refused.
+  const remove = useCallback(
+    (target: Message) => {
+      replace({ ...target, content: "", attachment: null, attachments: [], reactions: [], deletedAt: new Date().toISOString() });
+      deleteMessage(target.id)
+        .then(replace)
+        .catch(() => replace(target));
+    },
+    [replace],
+  );
+  // 🗑️ Taken back within its 30 s: as it was (or still deleted, if too late).
+  const restore = useCallback(
+    (target: Message) =>
+      restoreMessage(target.id)
+        .then(replace)
+        .then(() => true)
+        .catch(() => false),
+    [replace],
+  );
+
   const edit = useCallback(
     (target: Message, text: string) => {
       replace({ ...target, content: text, editedAt: new Date().toISOString() });
@@ -324,5 +357,5 @@ export function useConversation(myId: number | undefined, reading = true) {
   }, []);
   const callSignal = useCallback((signal: CallSignal) => sendCallSignal(signal), []);
 
-  return { messages, loaded, failed, connected, slow, outbox, hasOlder, typing, loadLatest, loadOlder, send, react, edit, meToo, notifyTyping, onCallSignal, callSignal };
+  return { messages, loaded, failed, connected, slow, outbox, hasOlder, typing, loadLatest, loadOlder, send, react, edit, remove, restore, meToo, notifyTyping, onCallSignal, callSignal };
 }

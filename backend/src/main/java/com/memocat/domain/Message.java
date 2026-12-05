@@ -97,6 +97,14 @@ public class Message {
     @Column(name = "removed_media", length = 64)
     private String removedMedia;
 
+    /** 🗑️ Its sender deleted it then (« Message supprimé » for both); null otherwise. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    /** Deleted for good: its words and files are gone (no taking it back any more). */
+    @Column(nullable = false)
+    private boolean wiped;
+
     protected Message() {
         // for JPA
     }
@@ -235,6 +243,31 @@ public class Message {
 
     public String getRemovedMedia() {
         return removedMedia;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
+    }
+
+    public boolean isWiped() {
+        return wiped;
+    }
+
+    /** 🗑️ Its sender deletes it: « Message supprimé » for both, still whole for a few seconds (undo). */
+    public void delete(Instant at) {
+        this.deletedAt = at;
+    }
+
+    /** Taken back in time: as it was. */
+    public void restore() {
+        this.deletedAt = null;
+    }
+
+    /** For good: its words and its first file go (the extras, in their own table, are the caller's). */
+    public void wipe() {
+        this.content = "";
+        this.attachment = null;
+        this.wiped = true;
     }
 
     /**
