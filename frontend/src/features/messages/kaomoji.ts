@@ -5,10 +5,11 @@
  * colour, alive. They stay plain text: copied and shown as such everywhere else.
  */
 
+import { fromOld, guessLife, refineLife } from "./kaomojiAnatomy";
 import { catalogueOf, catalogueSpans, catalogueVersion } from "./kaomojiCatalogue";
 
 /** How a whole kaomoji lives (messages.css: .kao-*). */
-export type Body = "" | "bounce" | "sway" | "beat" | "float" | "shake" | "shake-soft" | "tremble" | "droop" | "wave" | "pop" | "bow" | "peek" | "none";
+export type Body = string;
 
 export interface Mood {
   id: string;
@@ -90,35 +91,31 @@ export interface Look {
 export const PLAIN: Look = { hue: 155, body: "", mood: null };
 
 const catalogue = new Map<string, Look>();
-for (const m of MOODS) for (const k of m.list) if (!catalogue.has(k)) catalogue.set(k, { hue: m.hue, body: m.body, mood: m.id });
+// Each lives as it shows (a table flips, arms hug…), else its mood's way.
+for (const m of MOODS) {
+  for (const k of m.list) {
+    if (catalogue.has(k)) continue;
+    const read = guessLife(k);
+    catalogue.set(k, { hue: m.hue, body: refineLife(k, read === "blink" ? fromOld(m.body) : read), mood: m.id });
+  }
+}
 
 /** « ★ Les nôtres », as known on this phone (kaomojiOurs.ts keeps it up to date). */
 let ours = new Map<string, Look>();
 
 export function setOurs(list: { kaomoji: string; hue: number; life: string }[]): void {
-  ours = new Map(list.map((o) => [o.kaomoji, { hue: o.hue, body: o.life as Body, mood: "nous" }]));
+  ours = new Map(list.map((o) => [o.kaomoji, { hue: o.hue, body: fromOld(o.life), mood: "nous" }]));
   pattern = null;
 }
 
-/** The big catalogue's ways of living, as the whole face moves for now (the parts come with v2·2). */
-const LIFE_BODY: Record<string, Body> = {
-  love: "beat", beat: "beat", kiss: "beat", hug: "beat", pat: "beat", blush: "tremble",
-  run: "bounce", walk: "bounce", cheer: "bounce", hop: "bounce", bunny: "bounce", jolt: "pop", flex: "bounce", clap: "bounce", laugh: "shake-soft",
-  dance: "sway", sway: "sway", bear: "sway", wag: "sway", cat: "bounce", swim: "sway", fly: "float",
-  sleep: "float", float: "float", think: "sway", magic: "float", sparkle: "pop", twinkle: "pop", melt: "droop",
-  cry: "droop", rain: "droop", flop: "droop", rage: "shake", huff: "shake", flip: "shake", tremble: "tremble", sneeze: "tremble",
-  wave: "wave", beckon: "wave", give: "wave", bow: "bow", nod: "bow", peek: "peek", sly: "peek", stare: "peek",
-  pose: "pop", wink: "pop", chew: "bounce", sip: "", type: "", shrug: "none", bounce: "bounce",
-};
-
 /** A catalogue kaomoji's look, from its category's colour and its way of living. */
-export const catalogueLook = (hue: number, life: string, mood: string): Look => ({ hue, body: LIFE_BODY[life] ?? "", mood });
+export const catalogueLook = (hue: number, life: string, mood: string): Look => ({ hue, body: life, mood });
 
 export function lookOf(k: string): Look {
   const mine = ours.get(k) ?? catalogue.get(k);
   if (mine) return mine;
   const big = catalogueOf(k);
-  return big ? { hue: big.cat.h, body: LIFE_BODY[big.life] ?? "", mood: big.cat.id } : PLAIN;
+  return big ? { hue: big.cat.h, body: refineLife(k, big.life), mood: big.cat.id } : PLAIN;
 }
 
 /* ── The first 314 (chosen by hand) among the big catalogue's 68 categories: first in theirs ── */
@@ -329,29 +326,4 @@ export function askWorkshop(): void {
 export const workshopAsked = (): boolean => Date.now() - workshopAt < 5000;
 export function forgetWorkshop(): void {
   workshopAt = 0;
-}
-
-/* ── Its parts, each alive in its own way (messages.css: .kao-eye, .kao-heart…) ── */
-
-const EYES = new Set(["◕", "•", "^", "˘", "≧", "≦", "･", "◉", "◠", "Ò", "Ó", "´", "`", "・", "ᵔ", "°", "ಠ", "ʘ", "⊙", "☉", "￣", "ↀ", "①", "ಥ", "╥", "T", "ᴗ", "ˆ", "◔", "⇀", "↼", "º", "≖", "ㆆ", "눈", "ꏿ", "ò", "ó"]);
-const HEARTS = new Set(["♡", "♥", "❤", "❥"]);
-const SPARKS = new Set(["✧", "☆", "★", "✩", "⋆", "*", "ﾟ", "✿", "❀"]);
-const ZZ = new Set(["z", "Z", "ᶻ"]);
-const NOTES = new Set(["♪", "♫", "♬", "♩"]);
-const ARMS = new Set(["ノ", "ﾉ", "ヽ", "ヾ", "٩", "۶", "o", "ᕦ", "ᕤ", "ง", "و", "╯", "つ", "づ", "っ", "⊂", "⊃"]);
-const ANGER = new Set(["💢", "╬", "メ", "ꐦ", "#", "＃"]);
-
-type Segmenter = { segment: (s: string) => Iterable<{ segment: string }> };
-const SegmenterCtor = (Intl as unknown as { Segmenter?: new (locale: string, o: { granularity: string }) => Segmenter }).Segmenter;
-const segmenter = SegmenterCtor ? new SegmenterCtor("fr", { granularity: "grapheme" }) : null;
-
-/** Its signs as seen (an accent stays with its letter), each with how it lives ("" : still). */
-export function kaomojiParts(k: string, body: Body): { sign: string; life: string }[] {
-  const signs = segmenter ? [...segmenter.segment(k)].map((s) => s.segment) : [...k];
-  return signs.map((sign) => {
-    const c = [...sign][0];
-    const life = HEARTS.has(c) ? "heart" : SPARKS.has(c) ? "spark" : ZZ.has(c) ? "zz" : NOTES.has(c) ? "note" : ANGER.has(c) ? "anger"
-      : EYES.has(c) ? "eye" : body === "wave" && ARMS.has(c) ? "arm" : "";
-    return { sign, life };
-  });
 }

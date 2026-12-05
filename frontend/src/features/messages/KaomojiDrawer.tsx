@@ -3,13 +3,14 @@ import { createPortal } from "react-dom";
 import { linkify } from "../../components/rich/links";
 import { ApiError } from "../../lib/api/client";
 import {
-  build, catalogueLook, chosenFor, HUES, kaomojiParts, kaomojiSpans, LIVES, lookOf, readFavourites, readRecent, recognition, SLOTS,
+  build, catalogueLook, chosenFor, HUES, kaomojiSpans, LIVES, lookOf, readFavourites, readRecent, recognition, SLOTS,
   type Body, type Look,
 } from "./kaomoji";
 import {
   CATEGORIES, catalogueVersion, FAMILIES, livingAs, listOf, loadAll, loadCategory, search, TOTAL, useCatalogue,
   type Category, type Entry, type Family,
 } from "./kaomojiCatalogue";
+import { anatomy, fromOld } from "./kaomojiAnatomy";
 import { addOurs, refreshOurs, removeOurs, useOurs } from "./kaomojiOurs";
 
 /**
@@ -28,17 +29,53 @@ function watchAlive(el: Element): () => void {
   return () => watcher.unobserve(el);
 }
 
-/** A kaomoji in its colour, alive its way while on the screen; still plain text (selected and copied as written). */
+/** Its signs, each in its part (the first mouth sign marked: a kiss leaves from it). */
+function partsOf(k: string): { sign: string; cls: string | null }[] {
+  const { signs, roles } = anatomy(k);
+  let eyes = 0;
+  let mouth = false;
+  return signs.map((sign, i) => {
+    const r = roles[i];
+    if (r === "s") return { sign, cls: null };
+    let cls = `kao-p kao-p-${r}`;
+    if (r === "e" && ++eyes === 2) cls += " kao-p-e2";
+    if (r === "al" || r === "ar") cls += " kao-p-a";
+    if (r === "m" && !mouth) {
+      mouth = true;
+      cls += " kao-p-m1";
+    }
+    return { sign, cls };
+  });
+}
+
+/** Its classes: the way it lives (the old ways read as the new), and no right arm (the left one waves). */
+const kaoClass = (k: string, look: Look) => `kao kao-l-${fromOld(look.body)}${anatomy(k).roles.includes("ar") ? "" : " kao-noar"}`;
+
+/**
+ * A kaomoji in its colour, alive its way while on the screen, part by part (its arms, eyes, mouth,
+ * hearts…, messages.css: .kao-l-* and .kao-p-*); still plain text (selected and copied as written).
+ */
 export function Kao({ k, look, className = "" }: { k: string; look?: Look; className?: string }) {
   const l = look ?? lookOf(k);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => (ref.current ? watchAlive(ref.current) : undefined), []);
-  const parts = useMemo(() => kaomojiParts(k, l.body), [k, l.body]);
+  const parts = useMemo(() => partsOf(k), [k]);
   return (
-    <span ref={ref} className={`kao ${l.body ? `kao-${l.body}` : ""} ${className}`} style={{ "--h": l.hue } as CSSProperties} data-kao={k}>
-      {parts.map((p, i) => (p.life ? <i key={i} className={`kao-${p.life}`}>{p.sign}</i> : p.sign))}
+    <span ref={ref} className={`${kaoClass(k, l)} ${className}`} style={{ "--h": l.hue } as CSSProperties} data-kao={k}>
+      {parts.map((p, i) => (p.cls ? <i key={i} className={p.cls}>{p.sign}</i> : p.sign))}
     </span>
   );
+}
+
+const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
+
+/** The same, as markup (KaomojiBurst draws it big, alive at once); `wrap` puts each part in its own box. */
+export function kaoHtml(k: string, look: Look, wrap?: (inner: string, i: number) => string): string {
+  const inner = partsOf(k).map((p, i) => {
+    const sign = p.cls ? `<i class="${p.cls}">${escapeHtml(p.sign)}</i>` : escapeHtml(p.sign);
+    return wrap ? wrap(sign, i) : sign;
+  });
+  return `<span class="${kaoClass(k, look)}" data-live style="--h:${look.hue}">${inner.join("")}</span>`;
 }
 
 /** A tall drawer's row of tiles (px, with its gap), to hold the place of tiles not drawn yet. */

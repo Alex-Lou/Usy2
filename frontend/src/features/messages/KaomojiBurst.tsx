@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
-import { kaomojiAlone, kaomojiParts, lookOf, type Look } from "./kaomoji";
+import { kaomojiAlone, lookOf, type Look } from "./kaomoji";
+import { signsOf } from "./kaomojiAnatomy";
+import { kaoHtml } from "./KaomojiDrawer";
 import { lessMotion } from "./scene/palette";
 import { onScene } from "./scene/sceneBus";
 
@@ -11,7 +13,6 @@ const BITS: Record<string, string[]> = {
   coucou: ["✧", "~"], timide: ["♡", "~"], nous: ["★", "✧"],
 };
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
 /**
@@ -67,19 +68,17 @@ async function burst(st: HTMLDivElement, capsule: HTMLElement, k: string, look: 
   const veil = document.createElement("div");
   veil.className = "kao-veil";
   st.appendChild(veil);
-  const parts = kaomojiParts(k, look.body);
+  const n = signsOf(k).length;
   const big = document.createElement("div");
   big.className = "kao-big";
-  big.innerHTML = `<span class="kao ${look.body ? `kao-${look.body}` : ""}" data-live style="--h:${look.hue}">${parts
-    .map((p, i) => `<span class="kao-draw" style="animation-delay:${i * 85}ms">${p.life ? `<i class="kao-${p.life}">${esc(p.sign)}</i>` : esc(p.sign)}</span>`)
-    .join("")}</span><span class="kao-trace"></span>`;
+  big.innerHTML = `${kaoHtml(k, look, (inner, i) => `<span class="kao-draw" style="animation-delay:${i * 85}ms">${inner}</span>`)}<span class="kao-trace"></span>`;
   const room = Math.min(st.clientWidth, 520) - 48;
-  big.style.fontSize = `${Math.min(64, room / Math.max(4, parts.length * 0.62))}px`;
+  big.style.fontSize = `${Math.min(64, room / Math.max(4, n * 0.62))}px`;
   capsule.style.visibility = "hidden";
   st.appendChild(big);
   if (big.offsetWidth > room) big.style.fontSize = `${(parseFloat(big.style.fontSize) * room) / big.offsetWidth}px`;
   requestAnimationFrame(() => veil.classList.add("kao-veil--on"));
-  await wait(parts.length * 85 + 500);
+  await wait(n * 85 + 500);
 
   // Alive a moment: little bits fly off.
   const bits = BITS[look.mood ?? ""] ?? ["✧"];
