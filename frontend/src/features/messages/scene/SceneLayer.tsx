@@ -1,12 +1,16 @@
 import { useEffect, useRef } from "react";
-import type { SceneHandle } from "./engine";
+import type { SceneColors, SceneHandle } from "./engine";
 import type { SceneId } from "./messageScene";
 import { onScene, type SceneEvent, type Side } from "./sceneBus";
+import type { ToSceneWorker } from "./sceneWorker";
 import { lessMotion, readScenePalette, watchMyColors } from "./palette";
+import type { ScenePalette } from "./sceneTypes";
 
 /**
  * My living scene (Options → Scène vivante), behind the whole screen it is put in (a .msg-app), over
- * my own background: nothing at all when it is off (its code is not even loaded then).
+ * my own background: nothing at all when it is off (its code is not even loaded then). It runs in its
+ * own worker when the phone can (then the page's work never makes it stutter, nor the other way
+ * round); otherwise, or if that fails, on the page as before.
  */
 export function SceneLayer({ scene }: { scene: SceneId | null }) {
   if (!scene) return null;
@@ -17,40 +21,137 @@ export function SceneLayer({ scene }: { scene: SceneId | null }) {
   );
 }
 
+/** What the conversation's events are sent to: the worker, or the engine on the page. */
+type Driver = Pick<SceneHandle, "on">;
+
+const colorsOf = (p: ScenePalette): SceneColors => ({ a: p.a, b: p.b, hi: p.hi, light: p.light });
+const onAPhone = () => Math.min(innerWidth, innerHeight) < 600;
+const canWork = (canvas: HTMLCanvasElement) => typeof Worker !== "undefined" && typeof canvas.transferControlToOffscreen === "function";
+
 function SceneCanvas({ scene }: { scene: SceneId }) {
-  const ref = useRef<HTMLCanvasElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    let handle: SceneHandle | null = null;
-    let alive = true;
+    const box = ref.current;
+    if (!box) return;
     const timers = new Set<number>();
     const still = lessMotion();
-    import("./engine")
-      .then(({ startScene }) => {
-        if (alive) handle = startScene(canvas, scene, readScenePalette(), still);
-      })
-      .catch(() => {}); // not loaded (offline, old screens): no scene, nothing else changes
-
-    const stopColors = watchMyColors((p) => handle?.setPalette(p)); // it follows my colours
-
-    const off = onScene(router(canvas, () => handle, timers));
+    // A canvas of its own each time (one handed to a worker cannot be used again).
+    const fresh = () => box.appendChild(document.createElement("canvas"));
+    let canvas = fresh();
+    let run: Run;
+    let off = () => {};
+    let alive = true;
+    const start = (next: Run) => {
+      run = next;
+      off();
+      off = onScene(router(canvas, () => run.driver(), timers));
+    };
+    // The worker could not: the page runs it, on a new canvas.
+    const onPageInstead = () => {
+      if (!alive) return;
+      run.stop();
+      canvas.remove();
+      canvas = fresh();
+      start(onThePage(canvas, scene, still));
+    };
+    start(canWork(canvas) ? inWorker(canvas, scene, still, onPageInstead) : onThePage(canvas, scene, still));
     return () => {
       alive = false;
       off();
-      stopColors();
       timers.forEach((t) => window.clearTimeout(t));
-      handle?.destroy();
+      run.stop();
+      canvas.remove();
     };
   }, [scene]);
-  return <canvas ref={ref} />;
+  return <div ref={ref} className="h-full w-full" />;
+}
+
+interface Run {
+  driver: () => Driver | null;
+  stop: () => void;
+}
+
+/** In its own worker: the canvas handed over, then only messages. */
+function inWorker(canvas: HTMLCanvasElement, scene: SceneId, still: boolean, failed: () => void): Run {
+  let worker: Worker | null = null;
+  const send = (m: ToSceneWorker, transfer: Transferable[] = []) => worker?.postMessage(m, transfer);
+  const give = () => {
+    worker?.terminate();
+    worker = null;
+    failed();
+  };
+  try {
+    worker = new Worker(new URL("./sceneWorker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = (e: MessageEvent<{ type: string }>) => e.data?.type === "failed" && give();
+    worker.onerror = give;
+    const offscreen = canvas.transferControlToOffscreen();
+    const p = colorsOf(readScenePalette());
+    send({ type: "start", canvas: offscreen, id: scene, colors: p, still, phone: onAPhone(), dpr: window.devicePixelRatio || 1, width: canvas.clientWidth, height: canvas.clientHeight }, [offscreen]);
+  } catch {
+    // no worker here after all: the page runs it (with a new canvas)
+    queueMicrotask(give);
+  }
+  const resize = new ResizeObserver((entries) => {
+    const box = entries[entries.length - 1]?.contentRect;
+    if (box) send({ type: "resize", width: box.width, height: box.height });
+  });
+  resize.observe(canvas);
+  const visibility = () => send({ type: "visible", visible: document.visibilityState === "visible" });
+  document.addEventListener("visibilitychange", visibility);
+  const stopColors = watchMyColors((p) => send({ type: "palette", colors: colorsOf(p) })); // it follows my colours
+  const driver = (): Driver | null => (worker ? { on: (event, d) => send({ type: "on", event, d }) } : null);
+  return {
+    driver,
+    stop() {
+      resize.disconnect();
+      document.removeEventListener("visibilitychange", visibility);
+      stopColors();
+      const w = worker;
+      worker = null;
+      if (!w) return;
+      w.postMessage({ type: "stop" } satisfies ToSceneWorker); // it gives its GPU memory back, then ends
+      window.setTimeout(() => w.terminate(), 1000);
+    },
+  };
+}
+
+/** On the page's own thread (no worker for it on this phone). */
+function onThePage(canvas: HTMLCanvasElement, scene: SceneId, still: boolean): Run {
+  let handle: SceneHandle | null = null;
+  let alive = true;
+  import("./engine")
+    .then(({ startScene }) => {
+      if (!alive) return;
+      const env = { canvas, phone: onAPhone(), dpr: window.devicePixelRatio || 1, width: canvas.clientWidth, height: canvas.clientHeight };
+      handle = startScene(env, scene, colorsOf(readScenePalette()), still);
+      handle?.setVisible(document.visibilityState === "visible");
+    })
+    .catch(() => {}); // not loaded (offline, old screens): no scene, nothing else changes
+  const resize = new ResizeObserver((entries) => {
+    const box = entries[entries.length - 1]?.contentRect;
+    if (box) handle?.resize(box.width, box.height);
+  });
+  resize.observe(canvas);
+  const visibility = () => handle?.setVisible(document.visibilityState === "visible");
+  document.addEventListener("visibilitychange", visibility);
+  const stopColors = watchMyColors((p) => handle?.setPalette(colorsOf(p))); // it follows my colours
+  return {
+    driver: (): Driver | null => handle,
+    stop() {
+      alive = false;
+      resize.disconnect();
+      document.removeEventListener("visibilitychange", visibility);
+      stopColors();
+      handle?.destroy();
+    },
+  };
 }
 
 /** How strongly the scene answers what happens: softer than full, never too much. */
 const SOFT = 0.65;
 
 /** From what happens in the conversation to where it happens in the scene (CSS px of its canvas). */
-function router(canvas: HTMLCanvasElement, get: () => SceneHandle | null, timers: Set<number>) {
+function router(canvas: HTMLCanvasElement, get: () => Driver | null, timers: Set<number>) {
   // A burst of messages: the first lights up, the next one half, then quietly; full again after 2.5 s of calm.
   let recent: number[] = [];
   const strength = () => {
@@ -85,7 +186,7 @@ function router(canvas: HTMLCanvasElement, get: () => SceneHandle | null, timers
   };
 
   // Options → « Démo »: the scene's moments, played without a real message.
-  const demo = (scene: SceneHandle) => {
+  const demo = (scene: Driver) => {
     const { w, h } = box();
     const hers = { x: w * 0.3, y: h * 0.62 }, mine = { x: w * 0.7, y: h * 0.72 };
     scene.on("typing", { side: "her", on: true, ...nearBottom("her") });

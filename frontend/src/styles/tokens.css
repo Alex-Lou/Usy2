@@ -325,6 +325,7 @@
   /* The effects on the bubbles (scene/BubbleFx): the light that runs on a bubble's glass. */
   --msg-fx-glint: var(--msg-scene-hi);
   --msg-fx-sheen: hsl(var(--msg-hue-glow) calc(60% * var(--msg-sat-glow)) 88% / 0.18);
+  --msg-fx-ripple: var(--msg-scene-hi);
   --msg-fx-paw: color-mix(in srgb, var(--msg-accent) 75%, var(--msg-text));
 }
 
@@ -395,6 +396,7 @@
     hsl(var(--msg-hue-glass) calc(70% * var(--msg-sat-glass)) 55%), hsl(var(--msg-hue-glow) calc(70% * var(--msg-sat-glow)) 50%));
   --msg-fx-glint: hsl(var(--msg-hue-glow) calc(80% * var(--msg-sat-glow)) 45%);
   --msg-fx-sheen: rgba(255, 255, 255, 0.55);
+  --msg-fx-ripple: var(--msg-accent);
 }
 
 /* 🎨 MemoCat's colours, each person's own (Mes couleurs, see features/profile/appColors.ts): the

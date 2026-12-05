@@ -5,19 +5,23 @@
  * background), with no blend mode for the phone to recompose the whole screen with on every image.
  * MemoChat in light: its alpha too, so it shows as ink over the page.
  *
- * Kept light on the phone: 30 images a second only for a moment after something happens, 20 the
- * rest of the time and 12 once nothing has happened for a while, nothing while the app is hidden, its size read only when it changes (never a layout per image), a
- * quality that steps down by itself when frames come late (and never back and forth), a still image
- * when the phone asks for less motion. A lost GPU context stops it quietly and starts again after.
+ * Steady and light on the phone: run in its own worker when it can (sceneWorker.ts: whatever the page
+ * is doing, a message being shown, the scene keeps its pace), at an even 30 images a second (24 once
+ * nothing has happened for a minute), nothing while the app is hidden, its size told only when it
+ * changes, fewer pixels and particles on a phone, a quality that steps down by itself when frames
+ * come late (and never back and forth), a still image when the phone asks for less motion. A lost GPU
+ * context stops it quietly and starts again after.
  */
 import { SCENES } from "./scenes";
 import type { SceneId } from "./messageScene";
 import type { GlAttr, GlKit, GlMesh, GlProgram, SceneEventData, SceneEventType, SceneInstance, ScenePalette, SceneRuntime } from "./sceneTypes";
 
-/** The scene's handle for SceneLayer. */
+/** The scene's handle (SceneLayer on the page, or sceneWorker.ts). */
 export interface SceneHandle {
   on(type: SceneEventType, d: SceneEventData): void;
-  setPalette(p: ScenePalette): void;
+  setPalette(p: SceneColors): void;
+  resize(width: number, height: number): void; // CSS px
+  setVisible(visible: boolean): void; // the app hidden: no images at all
   destroy(): void;
 }
 
@@ -50,11 +54,9 @@ const LEVELS = [
   { res: 1, dens: 1 }, { res: 0.85, dens: 1 }, { res: 0.85, dens: 0.75 },
   { res: 0.7, dens: 0.6 }, { res: 0.6, dens: 0.45 }, { res: 0.5, dens: 0.35 },
 ];
-const LIVELY_FRAME_MS = 1000 / 30; // a moment after something happens: smooth
-const LIVELY_FOR_MS = 4000;
-const FRAME_MS = 1000 / 20; // the rest of the time: the particles drift slowly, 20 are enough
-const CALM_FRAME_MS = 1000 / 12; // nothing for a while: the scene dozes, fewer images
-const CALM_AFTER_MS = 30_000;
+const FRAME_MS = 1000 / 30; // an even pace: fewer images look like stutter, not calm
+const CALM_FRAME_MS = 1000 / 24; // nothing for a minute: the scene dozes, still smooth
+const CALM_AFTER_MS = 60_000;
 
 function glKit(gl: WebGLRenderingContext): GlKit {
   const progs: WebGLProgram[] = [];
@@ -214,12 +216,29 @@ function governor(start: number) {
 
 const unit = (c: [number, number, number]) => new Float32Array([c[0] / 255, c[1] / 255, c[2] / 255]);
 
-/** Starts a scene on this canvas; null when this phone has no WebGL (then nothing shows). */
-export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: ScenePalette, still: boolean): SceneHandle | null {
+/** Where the scene runs: the page's canvas, or a worker's (OffscreenCanvas, see sceneWorker.ts). */
+export interface SceneEnv {
+  canvas: HTMLCanvasElement | OffscreenCanvas;
+  phone: boolean; // a phone's screen: a little lighter from the start
+  dpr: number; // the screen's devicePixelRatio
+  width: number; // its size on the page, CSS px
+  height: number;
+}
+
+/** Its colours, as numbers (they cross to the worker). */
+export type SceneColors = Pick<ScenePalette, "a" | "b" | "hi" | "light">;
+
+// Images: requestAnimationFrame (on the page, and in a worker with an OffscreenCanvas), else a timer.
+const nextFrame = (cb: (now: number) => void): number =>
+  typeof requestAnimationFrame === "function" ? requestAnimationFrame(cb) : (setTimeout(() => cb(performance.now()), 16) as unknown as number);
+const cancelFrame = (h: number) => (typeof cancelAnimationFrame === "function" ? cancelAnimationFrame(h) : clearTimeout(h));
+
+/** Starts a scene on this canvas; null when there is no WebGL (then nothing shows). */
+export function startScene(env: SceneEnv, id: SceneId, palette: SceneColors, still: boolean): SceneHandle | null {
+  const { canvas, phone } = env;
   const def = SCENES[id];
-  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
+  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" }) as WebGLRenderingContext | null;
   if (!def || !gl) return null;
-  const phone = Math.min(innerWidth, innerHeight) < 600;
   const dprCap = phone ? 1 : 1.75; // soft points: a phone's full density adds pixels, not beauty
   const gov = governor(phone ? 2 : 0); // on a phone: a little lighter from the start (pixels, particles)
   let colors = { a: unit(palette.a), b: unit(palette.b), hi: unit(palette.hi) };
@@ -254,12 +273,11 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
     bgParams: (o) => o,
   };
 
-  // Its size on the page: read once, then told by a ResizeObserver (reading it at every image would
-  // make the browser lay the whole page out again each time).
-  let cssW = Math.max(1, canvas.clientWidth), cssH = Math.max(1, canvas.clientHeight);
+  // Its size on the page: told when it changes (never read at each image).
+  let cssW = Math.max(1, env.width), cssH = Math.max(1, env.height);
   const size = () => {
     const L = LEVELS[gov.level];
-    const dpr = Math.min(window.devicePixelRatio || 1, dprCap) * L.res;
+    const dpr = Math.min(env.dpr || 1, dprCap) * L.res;
     const w = Math.max(2, Math.round(cssW * dpr)), h = Math.max(2, Math.round(cssH * dpr));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
@@ -290,15 +308,14 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
     scene.draw();
   };
 
-  let raf = 0, last = 0, running = true, lastEvent = performance.now();
+  let raf = 0, last = 0, running = true, visible = true, lastEvent = performance.now();
   const frame = (now: number) => {
     raf = 0;
-    if (!running) return;
-    const quiet = now - lastEvent;
-    const target = quiet < LIVELY_FOR_MS ? LIVELY_FRAME_MS : quiet > CALM_AFTER_MS ? CALM_FRAME_MS : FRAME_MS;
+    if (!running || !visible) return;
+    const target = now - lastEvent > CALM_AFTER_MS ? CALM_FRAME_MS : FRAME_MS;
     const step = last ? now - last : target;
     if (step < target - 2) {
-      raf = requestAnimationFrame(frame); // 30, 20 or 12 a second at most
+      raf = nextFrame(frame); // at its own steady pace
       return;
     }
     last = now;
@@ -309,21 +326,15 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
     schedule();
   };
   const schedule = () => {
-    if (!raf && running && !still && document.visibilityState === "visible") raf = requestAnimationFrame(frame);
+    if (!raf && running && visible && !still) raf = nextFrame(frame);
   };
-  const onVisibility = () => {
-    if (document.visibilityState === "visible") {
-      last = 0;
-      schedule();
-    } else if (raf) {
-      cancelAnimationFrame(raf);
-      raf = 0;
-    }
+  const stop = () => {
+    if (raf) cancelFrame(raf);
+    raf = 0;
   };
   const onLost = (e: Event) => {
     e.preventDefault(); // let it come back
-    if (raf) cancelAnimationFrame(raf);
-    raf = 0;
+    stop();
     scene = null;
   };
   const onRestored = () => {
@@ -337,14 +348,6 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
       scene = null;
     }
   };
-  const resize = new ResizeObserver((entries) => {
-    const box = entries[entries.length - 1]?.contentRect;
-    if (box) {
-      cssW = Math.max(1, box.width);
-      cssH = Math.max(1, box.height);
-    }
-    if (still) render();
-  });
 
   try {
     build();
@@ -357,10 +360,8 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
     S.t = 7; // a still moment of it
     render();
   } else schedule();
-  document.addEventListener("visibilitychange", onVisibility);
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
-  resize.observe(canvas);
 
   return {
     on(type, d) {
@@ -372,14 +373,23 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
       light = p.light;
       if (still) render();
     },
+    resize(width, height) {
+      cssW = Math.max(1, width);
+      cssH = Math.max(1, height);
+      if (still) render();
+    },
+    setVisible(on) {
+      visible = on;
+      if (on) {
+        last = 0;
+        schedule();
+      } else stop();
+    },
     destroy() {
       running = false;
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
-      document.removeEventListener("visibilitychange", onVisibility);
+      stop();
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
-      resize.disconnect();
       K.dispose();
       gl.getExtension("WEBGL_lose_context")?.loseContext(); // give the GPU its memory back now
     },
