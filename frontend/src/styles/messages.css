@@ -614,6 +614,11 @@
   font-style: normal;
   display: inline-block;
 }
+/* Alive only while seen (data-live, set by Kao): off the screen, still, and no work for the phone. */
+.kao:not([data-live]),
+.kao:not([data-live]) i {
+  animation: none;
+}
 /* In a bubble: a little capsule of glass, of its colour. */
 .msg-kao {
   margin: 0 1px;
