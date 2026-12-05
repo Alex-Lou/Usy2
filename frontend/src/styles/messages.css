@@ -24,6 +24,10 @@
 :root.msg-mode body {
   background: var(--msg-bg);
 }
+/* In light (Options → Couleurs → Clair): the same pieces, their colours from tokens.css. */
+:root.msg-mode.msg-light {
+  color-scheme: light;
+}
 
 .msg-app {
   position: relative;
@@ -353,6 +357,10 @@
   filter: blur(2.5px) brightness(0.48) saturate(1.05);
   transform: scale(1.03);
 }
+/* In light: washed out and a little blurred instead, for the same reason. */
+.msg-light .msg-backdrop-photo {
+  filter: blur(2.5px) brightness(1.18) contrast(0.55) saturate(0.85);
+}
 /* Patterns, over the base (or over MemoChat's own): the shapes (masks) in a faint ink. */
 .msg-backdrop-pattern {
   background: var(--msg-pattern-ink);
@@ -392,85 +400,69 @@
   height: 100%;
   pointer-events: none;
 }
-/* A new bubble: its ink spreads from its corner on the sender's side (the clip is gone after). */
-.msg-fx-ink-l {
-  animation: msg-fx-ink-l 0.8s cubic-bezier(0.3, 0.6, 0.2, 1);
+/* On a bubble while its effect plays: a layer under its text, over its glass (gone after). */
+.msg-fx-lit {
+  isolation: isolate;
 }
-.msg-fx-ink-r {
-  animation: msg-fx-ink-r 0.8s cubic-bezier(0.3, 0.6, 0.2, 1);
-}
-@keyframes msg-fx-ink-l {
-  from { clip-path: circle(0% at 0% 100%); }
-  to { clip-path: circle(150% at 0% 100%); }
-}
-@keyframes msg-fx-ink-r {
-  from { clip-path: circle(0% at 100% 100%); }
-  to { clip-path: circle(150% at 100% 100%); }
-}
-/* …and two lights leave that corner, run round the edge, meet, and the edge fades again. */
-.msg-fx-edge {
-  --fx: var(--msg-scene-her);
+.msg-fx-glass {
   position: absolute;
-  left: 0;
-  top: 0;
-  overflow: visible;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  overflow: hidden;
   pointer-events: none;
 }
-.msg-fx-edge--me {
-  --fx: var(--msg-scene-me);
-}
-.msg-fx-edge path {
-  fill: none;
-}
-.msg-fx-edge .eb {
-  stroke: var(--fx);
-  stroke-width: 1.2;
-  opacity: 0;
-  animation: msg-fx-edge 1.6s cubic-bezier(0.45, 0, 0.2, 1) both;
-}
-@keyframes msg-fx-edge {
-  0% { stroke-dasharray: 0 100 0 0; opacity: 0.55; }
-  70% { stroke-dasharray: 50 0 50 0; opacity: 0.55; }
-  100% { stroke-dasharray: 50 0 50 0; opacity: 0; }
-}
-.msg-fx-edge .er {
-  --k: 0.75;
-  stroke: color-mix(in srgb, var(--fx) 45%, var(--msg-scene-hi));
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-dasharray: 7 93;
+/* A new bubble: a soft light crosses its glass... */
+.msg-fx-sheen {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: 20%;
+  width: 60%;
+  background: linear-gradient(90deg, transparent, var(--msg-fx-sheen) 50%, transparent);
   opacity: 0;
 }
-/* The glow of each light: the same dash, wide and faint (cheaper than a blur filter). */
-.msg-fx-edge .erg {
-  --k: 0.22;
-  stroke: var(--fx);
-  stroke-width: 6;
+/* ...and its rim lights up from the sender's corner: one soft front running along both edges
+   (a 1px ring: the padding the mask keeps). */
+@property --fx-r {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
 }
-.msg-fx-edge--soft .er {
-  --k: 0.32;
+.msg-fx-rim {
+  --fx-at: 0% 100%;
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(farthest-corner at var(--fx-at), transparent calc(var(--fx-r) - 45%), var(--msg-fx-glint) var(--fx-r),
+    transparent calc(var(--fx-r) + 8%));
+  -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
 }
-.msg-fx-edge--soft .erg {
-  --k: 0.1;
+.msg-fx-rim--me {
+  --fx-at: 100% 100%;
 }
-.msg-fx-edge .er1 {
-  animation: msg-fx-run1 1.15s cubic-bezier(0.45, 0, 0.2, 1) both;
+/* Read: a glint along the bottom of my bubble, towards the ticks. */
+.msg-fx-glint {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 1px;
+  overflow: hidden;
 }
-.msg-fx-edge .er2 {
-  animation: msg-fx-run2 1.15s cubic-bezier(0.45, 0, 0.2, 1) both;
+.msg-fx-glint > span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--msg-fx-glint), transparent);
+  opacity: 0;
 }
-@keyframes msg-fx-run1 {
-  0% { stroke-dashoffset: 0; opacity: 0; }
-  15%, 75% { opacity: var(--k); }
-  100% { stroke-dashoffset: -43; opacity: 0; }
-}
-@keyframes msg-fx-run2 {
-  0% { stroke-dashoffset: 7; opacity: 0; }
-  15%, 75% { opacity: var(--k); }
-  100% { stroke-dashoffset: 50; opacity: 0; }
-}
-/* « … écrit »: two neon paws tapping in turn. Its place opens and closes smoothly, so the thread
-   glides instead of jumping. */
+/* « … écrit »: little paw prints walking by, one after the other. Its place opens and closes
+   smoothly, so the thread glides instead of jumping. */
 .msg-fx-typing {
   display: grid;
   grid-template-rows: 0fr;
@@ -491,38 +483,44 @@
 .msg-fx-pill {
   position: relative;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  gap: 12px;
-  width: 78px;
-  height: 36px;
-  padding-bottom: 8px;
-  border-radius: 18px 18px 18px 5px;
+  gap: 4px;
+  width: 64px;
+  height: 34px;
+  border-radius: 17px 17px 17px 5px;
   background: var(--msg-in-glass), var(--msg-in);
   box-shadow: var(--msg-in-glass-edge);
 }
 .msg-fx-paw {
-  position: relative;
-  width: 16px;
-  height: 15px;
-  fill: color-mix(in srgb, var(--msg-scene-her) 70%, var(--msg-scene-hi));
-  filter: drop-shadow(0 0 3px var(--msg-scene-her));
-  will-change: transform; /* its glow drawn once, then only moved */
-  animation: msg-fx-tap 0.42s ease-in-out infinite;
+  width: 11px;
+  height: 10px;
+  fill: var(--msg-fx-paw);
+  opacity: 0;
+  transform: translateY(2.5px) rotate(80deg);
+  animation: msg-fx-step 1.6s ease-in-out infinite;
+}
+.msg-fx-paw:nth-child(2) {
+  transform: translateY(-2.5px) rotate(100deg);
+  animation-delay: 0.27s;
+}
+.msg-fx-paw:nth-child(3) {
+  animation-delay: 0.54s;
 }
 .msg-fx-typing:not(.msg-fx-typing--on) .msg-fx-paw {
   animation-play-state: paused;
 }
-.msg-fx-paw + .msg-fx-paw {
-  animation-delay: 0.21s;
-}
-@keyframes msg-fx-tap {
-  0%, 100% { transform: translateY(-5px); }
-  50% { transform: translateY(1px); }
+@keyframes msg-fx-step {
+  0% { opacity: 0; }
+  14%, 50% { opacity: 0.9; }
+  78%, 100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .msg-fx-paw,
   .msg-fx-typing {
+    transition: none;
+  }
+  .msg-fx-paw {
     animation: none;
+    opacity: 0.7;
   }
 }

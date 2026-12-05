@@ -8,6 +8,8 @@ export interface ScenePalette {
   a: Rgb;
   b: Rgb;
   hi: Rgb;
+  /** MemoChat in light: the scene draws ink over the page instead of light. */
+  light: boolean;
   css: (c: Rgb, alpha?: number) => string;
 }
 
