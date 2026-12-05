@@ -115,6 +115,11 @@ export function tryMessageBackground(b: MessageBackground | null | undefined): v
  * My MemoChat background: this device's copy at once, then the server's (every device agrees).
  * `shown`: the one being tried, else mine. `save` keeps a new one on my account (null: none).
  */
+/** My MemoChat background as the server keeps it, without showing it (« Reprendre mon look MemoChat » in MemoCat). */
+export async function fetchMyMessageBackground(): Promise<MessageBackground | null> {
+  return fromDto(await apiRequest<BackgroundDto>("/api/me/message-background"));
+}
+
 export function useMessageBackground(userId: number | undefined) {
   const [background, setBackground] = useState<MessageBackground | null>(() => mineOf(userId));
   const [tried, setTried] = useState(trying);

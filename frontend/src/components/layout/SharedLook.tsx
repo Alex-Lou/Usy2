@@ -41,8 +41,8 @@ export function SharedLook() {
   return <StyleBackdrop background={shown.background} />;
 }
 
-/** The background: its base (photo, gradient, plain colour), then its patterns over it. */
-export function StyleBackdrop({ background }: { background: StyleBackground | null }) {
+/** The background: its base (photo, gradient, plain colour), then its patterns over it. `inline`: inside its box (a preview), not behind the screen. */
+export function StyleBackdrop({ background, inline = false }: { background: StyleBackground | null; inline?: boolean }) {
   if (!background) return null;
   const { base, pattern } = background;
   const mask = STYLE_PATTERNS.find((p) => p.id === pattern)?.mask;
@@ -57,7 +57,7 @@ export function StyleBackdrop({ background }: { background: StyleBackground | nu
     } as CSSProperties;
   }
   return (
-    <div className="mc-backdrop pointer-events-none fixed inset-0 -z-10 overflow-hidden" style={vars} aria-hidden="true">
+    <div className={"mc-backdrop pointer-events-none inset-0 -z-10 overflow-hidden " + (inline ? "absolute" : "fixed")} style={vars} aria-hidden="true">
       {base?.kind === "photo" && <AssetImage key={base.assetId} assetId={base.assetId} className="mc-backdrop-photo" />}
       {(base?.kind === "gradient" || base?.kind === "plain") && <div className={`mc-backdrop-fill mc-backdrop-fill--${base.kind}`} />}
       {mask && <div className="mc-backdrop-pattern" style={{ maskImage: mask, WebkitMaskImage: mask }} />}

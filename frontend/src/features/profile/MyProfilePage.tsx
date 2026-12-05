@@ -12,6 +12,8 @@ import { getMyProfile, updateMyProfile } from "./api";
 import { emitMyThemeSaved } from "./AppFonts";
 import { compact, partsOf, PRESETS, type Parts } from "./partStyle";
 import { ProfileBody } from "./ProfileBody";
+import { lookOf, lookToTheme } from "./LookScope";
+import { LookTools } from "./LookTools";
 import { GAPS, MAX_CELLS, widthOf } from "./ProfileGrid";
 import { FontRow, StyleControls } from "./StyleControls";
 import { withFontChoice } from "./theme";
@@ -524,7 +526,10 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** The look: a ready-made theme, a photo behind, the spacing; the fine settings folded. */
+/**
+ * The look: the tools of Style de MemoCat first (take a look, colours, background, patterns,
+ * material), the spacing; the ready-made themes, the photo behind and the fine settings folded.
+ */
 function LookPanel({ theme, onTheme, onPart, onBackgroundPhoto }: {
   theme: Theme;
   onTheme: (patch: Partial<Theme>) => void;
@@ -536,35 +541,7 @@ function LookPanel({ theme, onTheme, onPart, onBackgroundPhoto }: {
   const gap = theme.widgetGap ?? "m";
   return (
     <div className="flex flex-col gap-4">
-      <section>
-        <h3 className="mb-2 text-xs font-semibold text-text-muted">Thème</h3>
-        <div className="flex flex-wrap gap-2">
-          <Swatch label="Celui de l'app" background="var(--app-bg)" onClick={() => onTheme({ parts: { page: page?.photoAssetId ? { photoAssetId: page.photoAssetId, veil: page.veil } : undefined } })} />
-          {PRESETS.map((p) => (
-            <Swatch
-              key={p.id}
-              label={p.label}
-              background={p.swatch}
-              onClick={() => onTheme({ parts: { ...p.parts, page: { ...p.parts.page, photoAssetId: page?.photoAssetId, veil: page?.veil } } })}
-            />
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <h3 className="mb-2 text-xs font-semibold text-text-muted">Photo de fond</h3>
-        <div className="flex flex-wrap gap-2">
-          <label className="chip cursor-pointer press hover:border-primary/50">
-            <Icon name="images" size={14} /> {page?.photoAssetId ? "Changer" : "Choisir une photo"}
-            <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && onBackgroundPhoto(e.target.files[0])} />
-          </label>
-          {page?.photoAssetId && (
-            <button type="button" onClick={() => onPart("page", { ...page, photoAssetId: undefined, veil: undefined })} className="chip press text-danger">
-              Retirer
-            </button>
-          )}
-        </div>
-      </section>
+      <LookTools value={lookOf(theme.style)} onChange={(next) => onTheme({ style: lookToTheme(next) })} />
 
       <section>
         <h3 className="mb-2 text-xs font-semibold text-text-muted">Espace entre les blocs</h3>
@@ -588,23 +565,55 @@ function LookPanel({ theme, onTheme, onPart, onBackgroundPhoto }: {
           <span className="group-open:hidden">Plus d'options ▸</span>
           <span className="hidden group-open:inline">Moins d'options ▾</span>
         </summary>
-        <div className="mt-3 flex flex-col gap-3">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Partie à régler">
-            {PART_TARGETS.map((t) => (
-              <button key={t.id} type="button" aria-pressed={target === t.id} onClick={() => setTarget(t.id)} className={"chip press text-xs " + (target === t.id ? "border-primary text-primary" : "text-text-muted")}>
-                {t.label}
-              </button>
-            ))}
+        <div className="mt-3 flex flex-col gap-4">
+          <section>
+            <h3 className="mb-2 text-xs font-semibold text-text-muted">Thèmes prêts</h3>
+            <div className="flex flex-wrap gap-2">
+              <Swatch label="Celui de l'app" background="var(--app-bg)" onClick={() => onTheme({ parts: { page: page?.photoAssetId ? { photoAssetId: page.photoAssetId, veil: page.veil } : undefined } })} />
+              {PRESETS.map((p) => (
+                <Swatch
+                  key={p.id}
+                  label={p.label}
+                  background={p.swatch}
+                  onClick={() => onTheme({ parts: { ...p.parts, page: { ...p.parts.page, photoAssetId: page?.photoAssetId, veil: page?.veil } } })}
+                />
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <h3 className="mb-2 text-xs font-semibold text-text-muted">Photo de fond</h3>
+            <div className="flex flex-wrap gap-2">
+              <label className="chip cursor-pointer press hover:border-primary/50">
+                <Icon name="images" size={14} /> {page?.photoAssetId ? "Changer" : "Choisir une photo"}
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && onBackgroundPhoto(e.target.files[0])} />
+              </label>
+              {page?.photoAssetId && (
+                <button type="button" onClick={() => onPart("page", { ...page, photoAssetId: undefined, veil: undefined })} className="chip press text-danger">
+                  Retirer
+                </button>
+              )}
+            </div>
+          </section>
+
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Partie à régler">
+              {PART_TARGETS.map((t) => (
+                <button key={t.id} type="button" aria-pressed={target === t.id} onClick={() => setTarget(t.id)} className={"chip press text-xs " + (target === t.id ? "border-primary text-primary" : "text-text-muted")}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <StyleControls
+              key={target}
+              title={PART_TARGETS.find((p) => p.id === target)!.label}
+              page={target === "page"}
+              value={theme.parts?.[target] ?? {}}
+              onChange={(s) => onPart(target, s)}
+              onReset={() => onPart(target, undefined)}
+              pageText={target === "page" ? <PageFonts theme={theme} onChange={onTheme} /> : undefined}
+            />
           </div>
-          <StyleControls
-            key={target}
-            title={PART_TARGETS.find((p) => p.id === target)!.label}
-            page={target === "page"}
-            value={theme.parts?.[target] ?? {}}
-            onChange={(s) => onPart(target, s)}
-            onReset={() => onPart(target, undefined)}
-            pageText={target === "page" ? <PageFonts theme={theme} onChange={onTheme} /> : undefined}
-          />
         </div>
       </details>
     </div>

@@ -1,5 +1,7 @@
 package com.memocat.profile;
 
+import com.memocat.couple.StyleCheck;
+import com.memocat.couple.dto.CoupleStyleDto;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -124,6 +126,16 @@ public class ProfileService {
             requireImage(cover, "Photo de couverture");
         }
 
+        // Its look (the tools of Style de MemoCat): kept checked, with only what it needs; its photo one of mine, as the page's.
+        CoupleStyleDto look = StyleCheck.checked(request.theme().style());
+        if (look != null && StyleCheck.PHOTO.equals(look.kind())) {
+            Asset asset = assetRepository.findById(look.assetId())
+                    .orElseThrow(() -> new ContentValidationException("Photo de fond introuvable"));
+            if (!asset.getUploader().getId().equals(user.getId()) || !asset.getContentType().startsWith("image/")) {
+                throw new ContentValidationException("La photo de fond doit être une de tes photos");
+            }
+        }
+
         Long pagePhoto = pagePhotoOf(request.theme());
         if (pagePhoto != null) {
             Asset asset = assetRepository.findById(pagePhoto)
@@ -143,7 +155,8 @@ public class ProfileService {
         // a profile save (maybe from an older page) keeps what is stored.
         ThemeDto stored = readJson(profile.getThemeJson(), new TypeReference<ThemeDto>() {
         });
-        ThemeDto theme = request.theme().withGlass(stored.glass()).withSidebar(stored.sidebar()).withNews(stored.news());
+        ThemeDto theme = request.theme().withStyle(StyleCheck.isEmpty(look) ? null : look)
+                .withGlass(stored.glass()).withSidebar(stored.sidebar()).withNews(stored.news());
         profile.setCoverAssetId(cover);
         profile.setCoverFraming(cover == null ? null : Framing.validate(request.coverFraming()));
         profile.setThemeJson(writeJson(theme));

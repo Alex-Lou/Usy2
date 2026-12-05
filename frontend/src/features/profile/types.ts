@@ -1,4 +1,5 @@
 import type { Framing } from "../../lib/framing";
+import type { StyleDto } from "../couple/coupleStyle";
 
 export type FontKey =
   | "app" // the app's own font (no override)
@@ -56,6 +57,7 @@ export interface Theme {
   parts?: Partial<Record<PartKey, PartStyle>> | null; // each part's look (see partStyle.ts)
   glass?: Glass | null; // my cards over a background (null: "medium"), see GlassSync
   sidebar?: SidebarPrefs | null; // my own side menu (see features/couple/sidebar.ts)
+  style?: Partial<StyleDto> | null; // the profile's look with the tools of Style de MemoCat (see LookScope.tsx)
 }
 
 /** My side menu, only for me: hidden items and my order (item keys), or the whole section off. */

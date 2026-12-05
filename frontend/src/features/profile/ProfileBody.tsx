@@ -10,6 +10,7 @@ import { Icon } from "../../components/ui/Icon";
 import { useFonts } from "../../lib/fonts";
 import { filled } from "../../lib/framing";
 import { fillOf, pageVars, partFonts, partsOf, skin, widgetStyle } from "./partStyle";
+import { LookScope, lookOf } from "./LookScope";
 import { ProfileGrid, type GridEditing } from "./ProfileGrid";
 import { fontsApply, fontVars } from "./theme";
 import type { PartStyle, Profile, Theme, Widget } from "./types";
@@ -58,10 +59,16 @@ export function ProfileBody({
   const [isAvatarZoomed, setIsAvatarZoomed] = useState(false);
   const headerBox = skin(parts.header ?? {}, { box: true, scope: true });
   const headerText = skin(parts.header ?? {}, { text: true });
+  const look = lookOf(theme.style); // the tools of Style de MemoCat: its background, when it has one, before the page's
 
   return (
-    <div style={{ ...fontVars(theme), ...pageVars(page) }} className={"relative flex flex-col gap-6 font-sans text-text " + (backdrop === "inline" ? "isolate overflow-hidden rounded-token p-4" : "")}>
-      {backdrop === "page" ? <PageBackdrop look={page} /> : <InlineBackdrop look={page} />}
+    <LookScope
+      look={look}
+      backdrop={backdrop}
+      style={{ ...fontVars(theme), ...pageVars(page) }}
+      className={"relative flex flex-col gap-6 font-sans text-text " + (backdrop === "inline" ? "isolate overflow-hidden rounded-token p-4" : "")}
+    >
+      {!look.background && (backdrop === "page" ? <PageBackdrop look={page} /> : <InlineBackdrop look={page} />)}
 
       <div className={headerBox.className} style={headerBox.style}>
         <div className="card overflow-hidden bg-bg animate-fade-up">
@@ -153,7 +160,7 @@ export function ProfileBody({
           onClose={() => setIsAvatarZoomed(false)}
         />
       )}
-    </div>
+    </LookScope>
   );
 }
 

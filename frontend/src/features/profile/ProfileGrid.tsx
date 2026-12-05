@@ -199,7 +199,7 @@ function Cell({
       onKeyDown={editing ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), editing.onSelect(index)) : undefined}
     >
       <div
-        className={`min-h-0 flex-1 [&>*]:h-full ${editing ? "pointer-events-none select-none" : ""} ${dressed?.className ?? ""}`}
+        className={`mc-block min-h-0 flex-1 [&>*]:h-full ${editing ? "pointer-events-none select-none" : ""} ${dressed?.className ?? ""}`}
         style={dressed?.style}
       >
         <WidgetRenderer widget={widget} ownerId={ownerId} />
