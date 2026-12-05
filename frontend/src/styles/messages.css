@@ -929,6 +929,45 @@
   text-shadow: 0 0 16px hsl(var(--h) 95% 60% / 0.8);
 }
 
+/* Its ways out of the screen (kaomojiExits.ts): what flies, the kaomoji drawn big, the veils. */
+.kao-fx {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  color: hsl(var(--h) 95% 80%);
+  text-shadow: 0 0 10px hsl(var(--h) 95% 60%);
+}
+.kao-fly {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font-weight: 700;
+  will-change: transform;
+}
+.kao-fly .kao {
+  color: hsl(var(--h) 95% 86%);
+  text-shadow: 0 0 18px hsl(var(--h) 95% 60% / 0.85);
+}
+.kao-fx--kiss { color: var(--kao-kiss); text-shadow: 0 0 16px var(--kao-kiss); }
+.kao-fx--moon { color: var(--kao-moon); text-shadow: 0 0 24px var(--kao-moon); }
+.kao-fx--star { color: var(--kao-star); text-shadow: 0 0 8px var(--kao-star); }
+.kao-fx--bang { color: var(--kao-bang); }
+.kao-fx--drop { width: 2px; height: 14px; border-radius: 2px; background: linear-gradient(180deg, transparent, var(--kao-tear)); }
+.kao-fx--splash { width: 12px; height: 4px; border-radius: 50%; border: 1px solid var(--kao-tear); }
+.kao-fx--ring { width: 80px; height: 80px; border-radius: 50%; border: 3px solid hsl(var(--h) 95% 70%); }
+.kao-veil--night { background: var(--kao-night); }
+.kao-veil--rain { background: var(--kao-rain); }
+.kao-veil--rage { background: var(--kao-rage); }
+.kao-veil--hug { background: var(--kao-hug); }
+.kao-veil--disco { background: var(--kao-disco); animation: kao-disco 1.5s linear 3; }
+@keyframes kao-disco { to { filter: hue-rotate(360deg); } }
+/* The bubble a kiss lands on glows a moment. */
+.kao-kissed { animation: kao-kissed 1.2s ease-out; }
+@keyframes kao-kissed { 0% { box-shadow: 0 0 0 0 var(--kao-kiss); } 40% { box-shadow: 0 0 24px 6px var(--kao-kiss); } 100% { box-shadow: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   .kao,
   .kao i,
