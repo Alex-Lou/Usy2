@@ -44,6 +44,11 @@ export function asMessage(m: SandboxMessage, me: User): Message {
   };
 }
 
+/** « Vider »: everything in it goes, its GIFs too (from Options, see OwnerTools). */
+export function clearSandbox(): Promise<void> {
+  return apiRequest<void>(PATH, { method: "DELETE" });
+}
+
 export function readEcho(): boolean {
   try {
     return localStorage.getItem(ECHO_KEY) === "1";
@@ -60,7 +65,7 @@ export function writeEcho(on: boolean): void {
   }
 }
 
-/** The sandbox while it is open: its messages, then sending (and its echo) and emptying. */
+/** The sandbox while it is open: its messages, and sending (with its echo). */
 export function useSandbox(open: boolean) {
   const [messages, setMessages] = useState<SandboxMessage[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -103,17 +108,5 @@ export function useSandbox(open: boolean) {
     }
   }, []);
 
-  const clear = useCallback(async () => {
-    setError(null);
-    try {
-      await apiRequest<void>(PATH, { method: "DELETE" });
-      timers.current.forEach((t) => window.clearTimeout(t));
-      timers.current = [];
-      setMessages([]);
-    } catch {
-      setError("Le bac à sable n'a pas pu être vidé. Réessaie.");
-    }
-  }, []);
-
-  return { messages, loaded, error, send, clear };
+  return { messages, loaded, error, send };
 }
