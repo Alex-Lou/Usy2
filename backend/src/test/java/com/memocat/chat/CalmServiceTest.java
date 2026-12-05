@@ -1,6 +1,7 @@
 package com.memocat.chat;
 
 import com.memocat.chat.CalmService.CalmAccepted;
+import com.memocat.chat.CalmService.CalmStarted;
 import com.memocat.chat.CalmService.CalmView;
 import com.memocat.chat.CalmService.Phase;
 import com.memocat.domain.Calm;
@@ -38,7 +39,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-/** 🕊️ « Calmer le jeu »: his to start and reopen, hers to answer, nothing for her otherwise. */
+/** 🕊️ « Calmer le jeu »: either one starts it and reopens it, the other answers, one pause at a time. */
 @ExtendWith(MockitoExtension.class)
 class CalmServiceTest {
 
@@ -66,20 +67,18 @@ class CalmServiceTest {
             @Override public Clock withZone(ZoneId zone) { return this; }
             @Override public Instant instant() { return now; }
         };
-        calm = new CalmService(repo, new GuardianOnly(users), users, messaging, events, clock);
+        calm = new CalmService(repo, users, messaging, events, clock);
         lenient().when(users.findFirstByOrderByIdAsc()).thenReturn(Optional.of(lou));
         lenient().when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
         lenient().when(users.findByUsername("sam")).thenReturn(Optional.of(sam));
         lenient().when(users.findAll()).thenReturn(List.of(lou, sam));
         lenient().when(repo.findAll()).thenAnswer(i -> List.copyOf(rows));
         lenient().when(repo.count()).thenAnswer(i -> (long) rows.size());
-        lenient().when(repo.findById(1L)).thenAnswer(i -> rows.stream().findFirst());
         lenient().when(repo.save(any())).thenAnswer(i -> {
             Calm c = i.getArgument(0);
             if (!rows.contains(c)) rows.add(c);
             return c;
         });
-        lenient().doAnswer(i -> { rows.clear(); return null; }).when(repo).deleteById(1L);
         lenient().doAnswer(i -> rows.remove((Calm) i.getArgument(0))).when(repo).delete(any());
     }
 
@@ -91,12 +90,66 @@ class CalmServiceTest {
     }
 
     @Test
-    void onlyHeStartsOrReopens() {
-        assertThatThrownBy(() -> calm.start("sam", true)).isInstanceOf(ResourceNotFoundException.class);
-        assertThatThrownBy(() -> calm.reopen("sam")).isInstanceOf(ResourceNotFoundException.class);
+    void aChoiceIsNeededAndReopeningNothingDoesNothing() {
         assertThatThrownBy(() -> calm.start("lou", null)).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> calm.start("sam", null)).isInstanceOf(ContentValidationException.class);
+        assertThat(calm.reopen("sam").phase()).isEqualTo(Phase.NONE);
         assertThat(rows).isEmpty();
         verify(messaging, never()).convertAndSendToUser(anyString(), anyString(), any(Object.class));
+    }
+
+    @Test
+    void sheCanCalmThingsDownTooAndHeIsToldOnScreenAndByNotification() {
+        CalmView view = calm.start("sam", true);
+
+        assertThat(view.phase()).isEqualTo(Phase.ASKED);
+        assertThat(view.mine()).isTrue();
+        assertThat(calm.view("lou")).isEqualTo(new CalmView(Phase.ASKED, null, false, false)); // the question, on his screen
+        assertThat(calm.view("sam").mine()).isTrue();
+        assertThatThrownBy(calm::requireOpen).isInstanceOf(ForbiddenException.class); // paused both ways
+        verify(messaging).convertAndSendToUser("lou", CalmService.QUEUE, new CalmView(Phase.ASKED, null, false, false));
+        verify(events).publishEvent(new CalmStarted(1L, "Anya", true));
+    }
+
+    @Test
+    void sheHasTheQuietPauseToo() {
+        calm.start("sam", false);
+
+        assertThat(calm.view("lou").phase()).isEqualTo(Phase.QUIET);
+        verify(events).publishEvent(new CalmStarted(1L, "Anya", false));
+        assertThatThrownBy(() -> calm.answer("lou", true)).isInstanceOf(ConflictException.class); // nothing to answer
+    }
+
+    @Test
+    void hisYesToHerQuestionReopensAndSheSeesItOnHerScreenOnly() {
+        calm.start("sam", true);
+
+        assertThat(calm.answer("lou", true).phase()).isEqualTo(Phase.NONE);
+
+        assertThat(calm.isOn()).isFalse();
+        verify(messaging).convertAndSendToUser("sam", CalmService.QUEUE, new CalmView(Phase.NONE, null, true, true));
+        verify(events, never()).publishEvent(any(CalmAccepted.class)); // no notification for her
+    }
+
+    @Test
+    void onePauseAtATimeAndOnlyTheOneWhoStartedItReopensIt() {
+        calm.start("sam", true);
+
+        assertThatThrownBy(() -> calm.start("lou", false)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> calm.reopen("lou")).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> calm.answer("sam", true)).isInstanceOf(ResourceNotFoundException.class); // her own question
+        assertThat(calm.isOn()).isTrue();
+
+        assertThat(calm.reopen("sam").phase()).isEqualTo(Phase.NONE);
+        assertThat(calm.isOn()).isFalse();
+    }
+
+    @Test
+    void theOneWhoStartedItSeemsAway() {
+        assertThat(calm.isStartedBy(1L)).isFalse();
+        calm.start("sam", true);
+        assertThat(calm.isStartedBy(2L)).isTrue();
+        assertThat(calm.isStartedBy(1L)).isFalse();
     }
 
     @Test
@@ -112,6 +165,7 @@ class CalmServiceTest {
         assertThat(calm.view("lou").mine()).isTrue();
         verify(messaging).convertAndSendToUser("sam", CalmService.QUEUE, new CalmView(Phase.ASKED, null, false, false)); // live, on her screen
         verify(messaging).convertAndSendToUser("lou", CalmService.QUEUE, new CalmView(Phase.ASKED, null, false, true));
+        verify(events, never()).publishEvent(any(CalmStarted.class)); // his: no notification for her
     }
 
     @Test

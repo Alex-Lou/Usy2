@@ -24,15 +24,17 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 🕊️ « Calmer le jeu »: the guardian (account n°1) alone starts it, when he wants (off unless he
- * does), and reopens when he wants. Meanwhile MemoChat's conversation is paused both ways: nobody
- * writes, reacts, edits, sends « je pense à toi » or calls (refused here, not only on screen), and
- * he seems away (no « écrit… », nothing of hers counts as seen by him). The other one sees nothing
- * of it before he starts it, and nothing else than this: with {@code ask}, the question « … voudrais-tu
- * parler calmement ? » — « Oui, d'accord » reopens and he is told; « Non, je préfère attendre » brings
- * it back {@value #RETRY_MINUTES} minutes later — or, without, « … a besoin d'un moment de calme. ».
- * No notification for her: she sees it when she opens MemoChat. Every change reaches both screens
- * live (/user/queue/calm).
+ * 🕊️ « Calmer le jeu »: either of the two starts it, when they want (off unless one does), and
+ * reopens it when they want; one pause at a time. Meanwhile MemoChat's conversation is paused both
+ * ways: nobody writes, reacts, edits, sends « je pense à toi » or calls (refused here, not only on
+ * screen), and the one who started it seems away (no « écrit… », nothing of the other's counts as
+ * seen). The other one sees nothing of it before, and nothing else than this: with {@code ask}, the
+ * question « … voudrais-tu parler calmement ? » — « Oui, d'accord » reopens and the one who started
+ * it is told; « Non, je préfère attendre » brings it back {@value #RETRY_MINUTES} minutes later — or,
+ * without, « … a besoin d'un moment de calme. ».
+ * Started by Ilya (account n°1): no notification for Anya, she sees it when she opens MemoChat, and
+ * he is notified of her yes. Started by Anya: Ilya sees it on screen and is notified too; her own
+ * « he said yes » shows on her screen only. Every change reaches both screens live (/user/queue/calm).
  */
 @Service
 public class CalmService {
@@ -45,8 +47,8 @@ public class CalmService {
     public enum Phase { NONE, ASKED, WAITING, QUIET }
 
     /**
-     * {@code retryAt}: when the question comes back (WAITING); {@code accepted}: she just said yes (his
-     * screen only); {@code mine}: his screen (he started it), else hers.
+     * {@code retryAt}: when the question comes back (WAITING); {@code accepted}: the other one just said
+     * yes (the starter's screen only); {@code mine}: the screen of the one who started it, else the other's.
      */
     public record CalmView(Phase phase, Instant retryAt, boolean accepted, boolean mine) {
 
@@ -54,32 +56,34 @@ public class CalmService {
             return new CalmView(Phase.NONE, null, false, mine);
         }
 
-        CalmView forHim() {
+        CalmView forStarter() {
             return new CalmView(phase, retryAt, accepted, true);
         }
     }
 
-    /** She said « Oui, d'accord »: he is told (push/PushNotifier). */
+    /** Anya said « Oui, d'accord » to Ilya's pause: he is told (push/PushNotifier). */
     public record CalmAccepted(Long guardianId, String name) {
     }
 
+    /** Anya calmed things down: Ilya is told (push/PushNotifier), besides his screen. */
+    public record CalmStarted(Long guardianId, String name, boolean ask) {
+    }
+
     private final CalmRepository calm;
-    private final GuardianOnly guardian;
     private final UserRepository users;
     private final SimpMessagingTemplate messaging;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
     @Autowired
-    public CalmService(CalmRepository calm, GuardianOnly guardian, UserRepository users, SimpMessagingTemplate messaging,
+    public CalmService(CalmRepository calm, UserRepository users, SimpMessagingTemplate messaging,
                        ApplicationEventPublisher events) {
-        this(calm, guardian, users, messaging, events, Clock.systemUTC());
+        this(calm, users, messaging, events, Clock.systemUTC());
     }
 
-    CalmService(CalmRepository calm, GuardianOnly guardian, UserRepository users, SimpMessagingTemplate messaging,
+    CalmService(CalmRepository calm, UserRepository users, SimpMessagingTemplate messaging,
                 ApplicationEventPublisher events, Clock clock) {
         this.calm = calm;
-        this.guardian = guardian;
         this.users = users;
         this.messaging = messaging;
         this.events = events;
@@ -99,23 +103,38 @@ public class CalmService {
         }
     }
 
+    /** The pause is on and this one started it: they seem away meanwhile (nothing they read counts as seen). */
+    @Transactional(readOnly = true)
+    public boolean isStartedBy(Long userId) {
+        return current().map(row -> row.getStartedBy().equals(userId)).orElse(false);
+    }
+
     /** What this account's screen shows now. */
     @Transactional(readOnly = true)
     public CalmView view(String username) {
-        boolean mine = isGuardian(user(username));
-        CalmView view = current().map(this::viewOf).orElse(CalmView.none(false));
-        return mine ? view.forHim() : view;
+        User me = user(username);
+        return current().map(row -> {
+            CalmView view = viewOf(row);
+            return row.getStartedBy().equals(me.getId()) ? view.forStarter() : view;
+        }).orElse(CalmView.none(false));
     }
 
-    /** He calms things down, asking her or not (again: the new choice, from now). */
+    /**
+     * One of the two calms things down, asking the other or not (again: the new choice, from now);
+     * refused while the other one's pause is on.
+     */
     @Transactional
     public CalmView start(String username, Boolean ask) {
-        User me = guardian.require(username);
+        User me = user(username);
         if (ask == null) {
             throw new ContentValidationException(CommonError.FIELD_REQUIRED, "ask");
         }
+        Optional<Calm> on = current();
+        if (on.isPresent() && !on.get().getStartedBy().equals(me.getId())) {
+            throw new ConflictException(ChatError.CALM_ALREADY);
+        }
         Instant now = clock.instant();
-        Calm row = calm.findById(me.getId()).orElse(null);
+        Calm row = on.orElse(null);
         if (row == null) {
             row = new Calm(me.getId(), ask, now);
         } else {
@@ -123,46 +142,57 @@ public class CalmService {
         }
         calm.save(row);
         CalmView view = viewOf(row);
-        tellBoth(view.forHim(), view);
-        return view.forHim();
+        tellBoth(me.getId(), view.forStarter(), view);
+        if (!isGuardian(me)) {
+            guardian().ifPresent(g -> events.publishEvent(new CalmStarted(g.getId(), me.getDisplayName(), ask)));
+        }
+        return view.forStarter();
     }
 
-    /** He reopens the conversation, whenever he wants. */
+    /** The one who started it reopens the conversation, whenever they want (the other cannot). */
     @Transactional
     public CalmView reopen(String username) {
-        User me = guardian.require(username);
-        calm.deleteById(me.getId());
-        tellBoth(CalmView.none(true), CalmView.none(false));
+        User me = user(username);
+        Optional<Calm> on = current();
+        if (on.isEmpty()) {
+            return CalmView.none(false);
+        }
+        if (!on.get().getStartedBy().equals(me.getId())) {
+            throw new ResourceNotFoundException(CommonError.NOT_FOUND); // the other one's pause: not theirs to lift
+        }
+        calm.delete(on.get());
+        tellBoth(me.getId(), CalmView.none(true), CalmView.none(false));
         return CalmView.none(true);
     }
 
     /**
-     * Her answer to the question (only while it is asked, and never his): yes reopens and he is told;
-     * no brings it back in {@value #RETRY_MINUTES} minutes.
+     * The other one's answer to the question (only while it is asked, and never the starter's): yes
+     * reopens and the one who started it is told; no brings it back in {@value #RETRY_MINUTES} minutes.
      */
     @Transactional
     public CalmView answer(String username, Boolean yes) {
         User me = user(username);
-        User first = users.findFirstByOrderByIdAsc().orElseThrow(() -> new ResourceNotFoundException(CommonError.NOT_FOUND));
-        if (first.getId().equals(me.getId())) {
-            throw new ResourceNotFoundException(CommonError.NOT_FOUND); // his own question: not his to answer
-        }
         if (yes == null) {
             throw new ContentValidationException(CommonError.FIELD_REQUIRED, "yes");
         }
         Calm row = current().orElseThrow(() -> new ConflictException(ChatError.CALM_NO_QUESTION));
+        if (row.getStartedBy().equals(me.getId())) {
+            throw new ResourceNotFoundException(CommonError.NOT_FOUND); // one's own question: not one's to answer
+        }
         if (viewOf(row).phase() != Phase.ASKED) {
             throw new ConflictException(ChatError.CALM_NOT_ASKED);
         }
         if (yes) {
             calm.delete(row);
-            tellBoth(new CalmView(Phase.NONE, null, true, true), CalmView.none(false));
-            events.publishEvent(new CalmAccepted(row.getGuardianId(), me.getDisplayName()));
+            tellBoth(row.getStartedBy(), new CalmView(Phase.NONE, null, true, true), CalmView.none(false));
+            if (guardian().map(g -> g.getId().equals(row.getStartedBy())).orElse(false)) {
+                events.publishEvent(new CalmAccepted(row.getStartedBy(), me.getDisplayName()));
+            }
             return CalmView.none(false);
         }
         row.waitUntil(clock.instant().plus(RETRY));
         CalmView view = viewOf(row);
-        tellBoth(view.forHim(), view);
+        tellBoth(row.getStartedBy(), view.forStarter(), view);
         return view;
     }
 
@@ -181,10 +211,10 @@ public class CalmService {
                 : new CalmView(Phase.ASKED, null, false, false);
     }
 
-    /** Both screens follow, once this is saved: his view to him, hers to her. */
-    private void tellBoth(CalmView his, CalmView hers) {
+    /** Both screens follow, once this is saved: the starter's view to the starter, the other's to the other. */
+    private void tellBoth(Long starterId, CalmView starters, CalmView others) {
         Runnable send = () -> users.findAll().forEach(u -> messaging.convertAndSendToUser(u.getUsername(), QUEUE,
-                isGuardian(u) ? his : hers));
+                u.getId().equals(starterId) ? starters : others));
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
@@ -197,8 +227,12 @@ public class CalmService {
         }
     }
 
+    private Optional<User> guardian() {
+        return users.findFirstByOrderByIdAsc();
+    }
+
     private boolean isGuardian(User u) {
-        return users.findFirstByOrderByIdAsc().map(first -> first.getId().equals(u.getId())).orElse(false);
+        return guardian().map(first -> first.getId().equals(u.getId())).orElse(false);
     }
 
     private User user(String username) {

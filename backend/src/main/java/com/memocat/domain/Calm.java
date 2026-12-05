@@ -7,14 +7,17 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
-/** 🕊️ « Calmer le jeu » is on (see chat/CalmService): one row, the guardian's. */
+/**
+ * 🕊️ « Calmer le jeu » is on (see chat/CalmService): one row, the one who started it's (Ilya's or
+ * Anya's; the column keeps its first name, from when only the guardian could).
+ */
 @Entity
 @Table(name = "calm")
 public class Calm {
 
     @Id
     @Column(name = "guardian_id")
-    private Long guardianId;
+    private Long startedBy;
 
     @Column(nullable = false)
     private boolean ask;
@@ -28,8 +31,8 @@ public class Calm {
     protected Calm() {
     }
 
-    public Calm(Long guardianId, boolean ask, Instant since) {
-        this.guardianId = guardianId;
+    public Calm(Long startedBy, boolean ask, Instant since) {
+        this.startedBy = startedBy;
         this.ask = ask;
         this.since = since;
     }
@@ -46,8 +49,8 @@ public class Calm {
         this.retryAt = retryAt;
     }
 
-    public Long getGuardianId() {
-        return guardianId;
+    public Long getStartedBy() {
+        return startedBy;
     }
 
     public boolean isAsk() {

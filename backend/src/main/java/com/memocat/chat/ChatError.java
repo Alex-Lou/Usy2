@@ -30,7 +30,8 @@ public enum ChatError implements ErrorCode {
     SANDBOX_GIF_NOT_PICKED("chat.sandbox.gifNotPicked"),
     CALM_NOT_NOW("chat.calm.notNow"),
     CALM_NO_QUESTION("chat.calm.noQuestion"),
-    CALM_NOT_ASKED("chat.calm.notAsked");
+    CALM_NOT_ASKED("chat.calm.notAsked"),
+    CALM_ALREADY("chat.calm.already");
 
     private final String key;
 

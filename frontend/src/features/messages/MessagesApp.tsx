@@ -344,12 +344,12 @@ function ConversationScreen() {
         <OptionsView
           saved={colors.colors} onSave={colors.save} savedBackground={background.background} onSaveBackground={background.save}
           savedScene={scene.scene} onSaveScene={scene.save} savedFx={fx.fx} onSaveFx={fx.save} onBack={closeView} partnerName={partnerName}
+          myName={user?.displayName ?? ""}
+          calm={{ view: calm.view, start: calm.start, reopen: calm.reopen }} // 🕊️ either of the two calms things down
           // ✎ His own tools, on his account alone; the sandbox opens in place of Options (or back to it).
           owner={muted === null ? null : {
             muted,
-            myName: user?.displayName ?? "",
             onOpenSandbox: () => (wantsSandbox ? closeView() : setParams({ c: "sable" }, { replace: true })),
-            calm: { view: calm.view, start: calm.start, reopen: calm.reopen },
           }}
         />
         {callLayer}
@@ -557,7 +557,7 @@ function ConversationScreen() {
       {calmShown && !lastCalm.current.mine && <div className="msg-calm-veil pointer-events-none fixed inset-0 z-10" aria-hidden="true" />}
       <div className="mx-auto w-full max-w-3xl shrink-0" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
         {calmShown ? (
-          <CalmPanel view={lastCalm.current} mine={lastCalm.current.mine} partnerName={partnerName} onAnswer={calm.answer} onBusy={setCalmBusy} />
+          <CalmPanel view={lastCalm.current} mine={lastCalm.current.mine} me={guardian ? "il" : "elle"} partnerName={partnerName} onAnswer={calm.answer} onBusy={setCalmBusy} />
         ) : (
         <Composer
           key={inSandbox ? "sandbox" : "conversation"}
