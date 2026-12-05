@@ -434,13 +434,24 @@
   opacity: 1;
   transition-duration: 0.08s;
 }
+/* Now and then a soft light glides across the glass: wide, faint and slow, fading in and out; on
+   the second paw a moment after the first, as one light passing over both. */
 .call-stone-sweep {
-  transform: translateX(-30px);
-  animation: call-stone-sweep 7s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+  transform: translateX(-56px);
+  opacity: 0;
+  animation: call-stone-sweep 12s cubic-bezier(0.37, 0, 0.63, 1) infinite, call-stone-sweep-fade 12s ease-in-out infinite;
+}
+.call-stone + .call-stone .call-stone-sweep {
+  animation-delay: 0.45s;
 }
 @keyframes call-stone-sweep {
-  0%, 78% { transform: translateX(-30px); }
-  100% { transform: translateX(110px); }
+  0%, 66% { transform: translateX(-56px); }
+  100% { transform: translateX(104px); }
+}
+@keyframes call-stone-sweep-fade {
+  0%, 66% { opacity: 0; }
+  78%, 88% { opacity: 1; }
+  100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .call-stone-sweep { animation: none; }
