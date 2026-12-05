@@ -213,16 +213,16 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
             </div>
           </section>
 
-          <section className="msg-field flex flex-col items-center gap-2 rounded-[18px] px-3 py-4" aria-label="Sur mesure">
-            <div className="flex items-start gap-5">
-              <ColorWheel tints={inUse(draft)} labels={labels} onChange={slide} />
+          <section aria-labelledby="msg-lum">
+            <h3 id="msg-lum" className="text-[13px] font-bold">Plus foncé ou plus clair</h3>
+            <div className="msg-field mt-2 rounded-[16px] px-3 py-3">
               <LumSlider value={draft.lum} onChange={(lum) => change({ ...draft, lum })} />
             </div>
-            <p className="text-center text-[11px] text-text-muted">
-              Fais glisser les cercles : le tour change la couleur, le centre l'adoucit.
-              <br />
-              La barre : plus clair en haut, plus foncé en bas.
-            </p>
+          </section>
+
+          <section className="msg-field flex flex-col items-center gap-2 rounded-[18px] px-3 py-4" aria-label="Sur mesure">
+            <ColorWheel tints={inUse(draft)} labels={labels} onChange={slide} />
+            <p className="text-center text-[11px] text-text-muted">Fais glisser les cercles : le tour change la couleur, le centre l'adoucit.</p>
           </section>
 
           <section aria-labelledby="msg-bg" className="flex flex-col gap-2.5">

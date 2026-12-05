@@ -170,6 +170,20 @@ class CoupleStyleServiceTest {
     }
 
     @Test
+    void itsColoursALittleDarkerOrLighter() {
+        CoupleStyleDto lighter = new CoupleStyleDto(2, 335, 100, 330, 100, 335, 100,
+                null, null, null, null, null, null, "hearts", null, 72);
+        assertThat(service.save("lou", lighter)).isEqualTo(lighter);
+        assertThat(service.get().lum()).isEqualTo(72);
+        // Without colours (MemoCat's own), no lightness kept
+        CoupleStyleDto own = new CoupleStyleDto(null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, 30);
+        assertThat(service.save("lou", own).lum()).isNull();
+        assertThatThrownBy(() -> service.save("lou", new CoupleStyleDto(2, 335, 100, 330, 100, 335, 100,
+                null, null, null, null, null, null, null, null, 101))).isInstanceOf(ContentValidationException.class);
+    }
+
+    @Test
     void hueAndSaturationOfAColour() {
         assertThat(CoupleStyleService.hueSat("#ff0000")).containsExactly(0, 100);
         assertThat(CoupleStyleService.hueSat("#14b8a6")).containsExactly(173, 80);

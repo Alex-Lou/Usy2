@@ -76,6 +76,7 @@ public class CoupleStyleService {
                 hue(r.accentHue(), "accentHue"), strength(r.accentSat(), "accentSat"),
                 hue(r.tintHue(), "tintHue"), strength(r.tintSat(), "tintSat"),
                 hue(r.glintHue(), "glintHue"), strength(r.glintSat(), "glintSat")};
+        Integer lum = r.colors() == null || r.lum() == null ? null : within(r.lum(), 0, 100, "lum"); // with colours only
         String pattern = r.pattern();
         if (pattern != null && !PATTERNS.contains(pattern)) {
             throw new ContentValidationException("pattern must be one of " + PATTERNS);
@@ -106,6 +107,7 @@ public class CoupleStyleService {
         style.setColors(colors[0], colors[1], colors[2], colors[3], colors[4], colors[5], colors[6]);
         style.setBackground(r.kind(), assetId, hue1, sat1, hue2, sat2, pattern);
         style.setMaterial(r.material());
+        style.setLum(lum);
         CoupleStyleDto saved = toDto(styles.save(style));
         events.publishEvent(CoupleActivity.of(CoupleActivity.STYLE, me, null, null));
         return saved;
@@ -144,7 +146,7 @@ public class CoupleStyleService {
         return new CoupleStyleDto(s.getColors(), s.getAccentHue(), s.getAccentSat(), s.getTintHue(), s.getTintSat(),
                 s.getGlintHue(), s.getGlintSat(),
                 photoGone ? null : s.getBgKind(), s.getBgAssetId(), s.getBgHue1(), s.getBgSat1(), s.getBgHue2(), s.getBgSat2(),
-                s.getPattern(), s.getMaterial());
+                s.getPattern(), s.getMaterial(), s.getLum());
     }
 
     /** The old shared accent and background, in the new terms (as close as they go). */

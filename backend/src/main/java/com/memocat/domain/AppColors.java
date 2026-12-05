@@ -43,6 +43,10 @@ public class AppColors {
     @Column(name = "glint_sat", nullable = false)
     private short glintSat;
 
+    /** A little darker or lighter, 0 to 100 (null: 50, as they always were). */
+    @Column
+    private Short lum;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -61,7 +65,8 @@ public class AppColors {
     }
 
     /** The values, already checked. */
-    public void set(int colors, int accentHue, int accentSat, int tintHue, int tintSat, int glintHue, int glintSat) {
+    public void set(int colors, int accentHue, int accentSat, int tintHue, int tintSat, int glintHue, int glintSat, Integer lum) {
+        this.lum = lum == null ? null : lum.shortValue();
         this.colors = (short) colors;
         this.accentHue = (short) accentHue;
         this.accentSat = (short) accentSat;
@@ -101,5 +106,9 @@ public class AppColors {
 
     public int getGlintSat() {
         return glintSat;
+    }
+
+    public Integer getLum() {
+        return lum == null ? null : lum.intValue();
     }
 }
