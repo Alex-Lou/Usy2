@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LiveToast } from "../../components/layout/LiveToast";
 import { useNewVersion } from "../../components/layout/UpdateBanner";
@@ -185,6 +185,10 @@ function ConversationScreen() {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
+  // ↑ Older messages: the arrow shows near the top; what is on screen stays where it is when they come.
+  const [nearTop, setNearTop] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const keepPlace = useRef<number | null>(null); // the distance from the bottom to keep, while they load
 
   useEffect(() => {
     getAllProfiles().then((all) => setPartner(all.find((p) => p.userId !== user?.id) ?? null)).catch(() => {});
@@ -209,8 +213,38 @@ function ConversationScreen() {
 
   const loadOlder = useCallback(async () => {
     stickToBottom.current = false;
-    await chat.loadOlder();
+    const el = scrollerRef.current;
+    keepPlace.current = el ? el.scrollHeight - el.scrollTop : null;
+    // The browser's own anchoring would move it a second time: this once, only ours.
+    if (el) el.style.overflowAnchor = "none";
+    try {
+      await chat.loadOlder();
+    } catch (e) {
+      keepPlace.current = null;
+      if (el) el.style.overflowAnchor = "";
+      throw e;
+    }
   }, [chat.loadOlder]);
+  // Once they are drawn above, the scroll moves by as much: the same message stays under the finger.
+  useLayoutEffect(() => {
+    const el = scrollerRef.current;
+    if (!el || keepPlace.current === null) return;
+    el.scrollTop = el.scrollHeight - keepPlace.current;
+    keepPlace.current = null;
+    requestAnimationFrame(() => (el.style.overflowAnchor = "")); // photos loading later: the browser keeps them in place again
+  }, [chat.messages]);
+  // A short conversation (nothing to scroll) is near the top from the start.
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (el) setNearTop(el.scrollTop < 320);
+  }, [chat.messages, chat.hasOlder]);
+  const showOlder = () => {
+    if (loadingOlder) return;
+    setLoadingOlder(true);
+    loadOlder()
+      .catch(() => setNotice("Les messages plus anciens ne se chargent pas. Réessaie."))
+      .finally(() => setLoadingOlder(false));
+  };
 
   // ?m=42 (a search result, a notification): bring that message into view,
   // loading older pages as needed, a bounded number of times.
@@ -396,15 +430,30 @@ function ConversationScreen() {
       <NotifPrompt />
       <CallSetupPrompt />
 
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      {!inSandbox && chat.hasOlder && nearTop && (
+        // ↑ Light, over the conversation: the page before loads above, nothing moves.
+        <button
+          type="button"
+          onClick={showOlder}
+          disabled={loadingOlder}
+          aria-label="Charger les messages plus anciens"
+          className="msg-field absolute left-1/2 top-3 z-[5] grid h-9 w-9 -translate-x-1/2 place-items-center rounded-full opacity-75 backdrop-blur-sm animate-pop press hover:opacity-100 disabled:opacity-60"
+        >
+          <Icon name="arrowUp" size={18} className={loadingOlder ? "animate-pulse" : ""} />
+        </button>
+      )}
       <div
         ref={scrollerRef}
         className="msg-scroll-fade min-h-0 flex-1 overflow-y-auto px-3"
         onScroll={(e) => {
           const el = e.currentTarget;
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          setNearTop(el.scrollTop < 320);
         }}
       >
-        <div ref={contentRef} className="mx-auto flex min-h-full max-w-3xl flex-col justify-end pb-2 pt-4">
+        {/* With older messages to load, a little room on top: the ↑ sits there, over nothing. */}
+        <div ref={contentRef} className={"mx-auto flex min-h-full max-w-3xl flex-col justify-end pb-2 " + (!inSandbox && chat.hasOlder ? "pt-16" : "pt-4")}>
           {inSandbox ? (
             <>
               {sandbox.loaded && sandbox.messages.length === 0 && (
@@ -425,11 +474,6 @@ function ConversationScreen() {
             </>
           ) : (
           <>
-          {chat.hasOlder && (
-            <button type="button" onClick={() => void loadOlder()} className="mx-auto my-2 block text-xs text-text-muted hover:underline">
-              Messages plus anciens
-            </button>
-          )}
           {chat.failed && !chat.loaded && (
             <p className="m-auto p-6 text-center text-sm text-text-muted">
               Les messages ne se chargent pas. <button type="button" onClick={chat.loadLatest} className="underline">Réessayer</button>
@@ -478,6 +522,7 @@ function ConversationScreen() {
           </>
           )}
         </div>
+      </div>
       </div>
 
       {/* « Nouvelle version » : en bas, juste au-dessus de la zone d'écriture, comme dans MemoCat. */}

@@ -63,7 +63,6 @@ export function OwnerTools({ muted, partnerName, myName, onOpenSandbox, calm }: 
     <section aria-labelledby="msg-mine" className="mt-2 flex flex-col gap-4 border-t border-border pt-5">
       <div>
         <h2 id="msg-mine" className="text-[17px] font-bold">Rien que pour moi</h2>
-        <p className="mt-0.5 text-xs text-text-muted">Sur ton compte seulement : {partnerName} ne voit rien de tout ça.</p>
       </div>
 
       <div className="flex flex-col gap-2.5">
