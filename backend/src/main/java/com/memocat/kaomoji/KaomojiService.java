@@ -31,11 +31,16 @@ public class KaomojiService {
     /** In characters as stored, and in signs as seen. */
     static final int MAX_CHARS = 64;
     static final int MAX_SIGNS = 40;
-    static final Set<String> LIVES = Set.of("", "bounce", "sway", "beat", "float", "tremble");
+    /** Its way of living: "" is « Cligne » of before, "auto" read from what it shows (frontend kaomojiAnatomy.ts). */
+    static final Set<String> LIVES = Set.of("", "auto", "blink", "wink", "bounce", "sway", "dance", "beat", "float", "tremble", "spin", "hop",
+            "run", "wave", "cry", "sparkle", "sleep", "blush", "chew", "laugh", "hug", "kiss", "melt", "flex", "think", "peek");
+    /** Its way out of the screen (frontend kaomojiExits.ts); none given: the one that goes with how it lives. */
+    static final Set<String> EXITS = Set.of("none", "draw", "traverse", "flip", "kiss", "hug", "hearts", "night", "disco", "rain", "shake",
+            "confetti", "peek", "hello", "wand", "paws", "fall", "bow", "flex", "jolt", "munch", "fly", "think");
     /** No line breaks nor invisible controls: one line of signs. */
     private static final Pattern CONTROL = Pattern.compile("[\\p{Cc}\\p{Zl}\\p{Zp}]");
 
-    public record OursDto(Long id, String kaomoji, int hue, String life, String by, boolean mine, Instant createdAt) {
+    public record OursDto(Long id, String kaomoji, int hue, String life, String exit, boolean rainbow, String by, boolean mine, Instant createdAt) {
     }
 
     private final KaomojiOursRepository ours;
@@ -59,8 +64,13 @@ public class KaomojiService {
         return ours.findAllByOrderByCreatedAtDescIdDesc().stream().map(k -> dto(k, me)).toList();
     }
 
-    @Transactional
+    /** As before the workshop v2: no way out of its own, one colour. */
     public OursDto add(String username, String kaomoji, Integer hue, String life) {
+        return add(username, kaomoji, hue, life, null, false);
+    }
+
+    @Transactional
+    public OursDto add(String username, String kaomoji, Integer hue, String life, String exit, Boolean rainbow) {
         User me = user(username);
         String text = kaomoji == null ? "" : kaomoji.strip();
         if (text.isEmpty()) {
@@ -76,13 +86,16 @@ public class KaomojiService {
         if (!LIVES.contains(way)) {
             throw new ContentValidationException(KaomojiError.LIFE_UNKNOWN);
         }
+        if (exit != null && !EXITS.contains(exit)) {
+            throw new ContentValidationException(KaomojiError.EXIT_UNKNOWN);
+        }
         if (ours.existsByKaomoji(text)) {
             throw new ConflictException(KaomojiError.ALREADY);
         }
         if (ours.count() >= MAX) {
             throw new ConflictException(KaomojiError.TOO_MANY, MAX);
         }
-        return dto(ours.save(new KaomojiOurs(text, hue, way, me, clock.instant())), me);
+        return dto(ours.save(new KaomojiOurs(text, hue, way, exit, Boolean.TRUE.equals(rainbow), me, clock.instant())), me);
     }
 
     /** Each removes their own. */
@@ -97,7 +110,7 @@ public class KaomojiService {
     }
 
     private static OursDto dto(KaomojiOurs k, User me) {
-        return new OursDto(k.getId(), k.getKaomoji(), k.getHue(), k.getLife(), k.getCreatedBy().getDisplayName(),
+        return new OursDto(k.getId(), k.getKaomoji(), k.getHue(), k.getLife(), k.getExitWay(), k.isRainbow(), k.getCreatedBy().getDisplayName(),
                 k.getCreatedBy().getId().equals(me.getId()), k.getCreatedAt());
     }
 

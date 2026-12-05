@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { kaomojiAlone, lookOf, type Look } from "./kaomoji";
-import { fromOld, signsOf } from "./kaomojiAnatomy";
-import { exitOf, playExit } from "./kaomojiExits";
+import { lifeOf, signsOf } from "./kaomojiAnatomy";
+import { exitOf, isExit, playExit } from "./kaomojiExits";
 import { kaoHtml } from "./KaomojiDrawer";
 import { lessMotion } from "./scene/palette";
 import { onScene } from "./scene/sceneBus";
@@ -30,22 +30,30 @@ export function KaomojiBurst({ contentOf }: { contentOf: (id: number) => string 
   content.current = contentOf;
 
   useEffect(() => {
-    const play = async (capsule: HTMLElement, k: string) => {
+    const play = async (capsule: HTMLElement, k: string, given?: Look, preview = false) => {
       const st = stage.current;
       if (!st || busy.current || lessMotion()) return;
+      const look = given ?? lookOf(k);
+      // One of ours may have its own way out (or none).
+      if (look.exit === "none") return;
+      const id = look.exit && isExit(look.exit) ? look.exit : exitOf(lifeOf(k, look.body));
       busy.current = true;
       try {
-        const look = lookOf(k);
-        const id = exitOf(fromOld(look.body));
         if (id === "draw") await burst(st, capsule, k, look);
         else {
-          await playExit(id, { stage: st, capsule, k, look, target: otherBubble(capsule), thread: scrollerOf(capsule) });
+          await playExit(id, { stage: st, capsule, k, look, target: preview ? null : otherBubble(capsule), thread: preview ? null : scrollerOf(capsule) });
           replay(capsule);
         }
       } finally {
         busy.current = false;
       }
     };
+    // « ▶ Sa sortie » in the workshop: the one being made, tried.
+    const onTry = (e: Event) => {
+      const d = (e as CustomEvent<{ el: HTMLElement; k: string; look: Look }>).detail;
+      if (d?.el) void play(d.el, d.k, d.look, true);
+    };
+    window.addEventListener("kao-try", onTry);
     // A message that is a kaomoji alone, as it arrives.
     const stop = onScene((e) => {
       if (e.type !== "msg") return;
@@ -65,10 +73,11 @@ export function KaomojiBurst({ contentOf }: { contentOf: (id: number) => string 
     return () => {
       stop();
       document.removeEventListener("click", onClick);
+      window.removeEventListener("kao-try", onTry);
     };
   }, []);
 
-  return <div ref={stage} className="kao-stage pointer-events-none fixed inset-0 z-40 grid place-items-center" aria-hidden="true" />;
+  return <div ref={stage} className="kao-stage pointer-events-none fixed inset-0 z-[60] grid place-items-center" aria-hidden="true" />;
 }
 
 async function burst(st: HTMLDivElement, capsule: HTMLElement, k: string, look: Look): Promise<void> {

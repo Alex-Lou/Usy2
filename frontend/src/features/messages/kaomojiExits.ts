@@ -26,6 +26,7 @@ const EXIT_OF: Record<string, ExitId> = {
   flop: "fall", melt: "fall", bow: "bow", nod: "bow", flex: "flex", jolt: "jolt", chew: "munch", sip: "munch", fly: "fly", swim: "fly", hop: "fly",
   bunny: "fly", bear: "fly", think: "think", spin: "fly",
 };
+export const isExit = (x: string): x is ExitId => x in EXITS;
 /** The way out that goes with a way of living (else drawn big again, sign by sign). */
 export const exitOf = (life: string): ExitId => EXIT_OF[life] ?? "draw";
 

@@ -8,6 +8,7 @@ public enum KaomojiError implements ErrorCode {
     TOO_LONG("kaomoji.tooLong"),
     HUE_INVALID("kaomoji.hueInvalid"),
     LIFE_UNKNOWN("kaomoji.lifeUnknown"),
+    EXIT_UNKNOWN("kaomoji.exitUnknown"),
     ALREADY("kaomoji.already"),
     TOO_MANY("kaomoji.tooMany"),
     NOT_FOUND("kaomoji.notFound"),

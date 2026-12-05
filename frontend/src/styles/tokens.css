@@ -555,6 +555,7 @@
   --kao-kiss: hsl(340 95% 75%);
   --kao-anger: hsl(0 95% 72%);
   --kao-blush: hsl(345 100% 76%);
+  --kao-rainbow: hsl(0 90% 65%), hsl(60 90% 65%), hsl(120 90% 60%), hsl(200 90% 65%), hsl(280 90% 68%), hsl(360 90% 65%);
   /* Their ways out of the screen: the night, the moon and stars, the rain, anger, a hug, the dance floor. */
   --kao-moon: hsl(50 100% 85%);
   --kao-star: hsl(0 0% 100%);

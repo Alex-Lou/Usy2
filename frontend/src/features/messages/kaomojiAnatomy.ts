@@ -134,6 +134,8 @@ const OLD: Record<string, string> = {
   droop: "melt", wave: "wave", pop: "pose", bow: "bow", peek: "peek", none: "shrug",
 };
 export const fromOld = (body: string): string => OLD[body] ?? body;
+/** How it lives: as asked (the old ways as the new), or read from what it shows (« Auto »). */
+export const lifeOf = (k: string, body: string): string => (body === "auto" ? refineLife(k, guessLife(k)) : fromOld(body));
 
 /**
  * A little more: a tired one with closed eyes nods off; one who drinks hiccups after (in the « sip »

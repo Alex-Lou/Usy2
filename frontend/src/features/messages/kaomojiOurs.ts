@@ -12,6 +12,10 @@ export interface Ours {
   kaomoji: string;
   hue: number;
   life: string;
+  /** Its own way out of the screen (null: the one that goes with how it lives; "none": none). */
+  exit: string | null;
+  /** In all colours. */
+  rainbow: boolean;
   /** Who made it (display name). */
   by: string;
   mine: boolean;
@@ -36,8 +40,8 @@ export function refreshOurs(): Promise<void> {
     });
 }
 
-export async function addOurs(kaomoji: string, hue: number, life: string): Promise<Ours> {
-  const made = await apiRequest<Ours>(PATH, { method: "POST", body: { kaomoji, hue, life } });
+export async function addOurs(kaomoji: string, hue: number, life: string, exit: string | null = null, rainbow = false): Promise<Ours> {
+  const made = await apiRequest<Ours>(PATH, { method: "POST", body: { kaomoji, hue, life, exit, rainbow } });
   set([made, ...list.filter((o) => o.id !== made.id)]);
   return made;
 }

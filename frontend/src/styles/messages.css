@@ -976,3 +976,22 @@
     animation: none !important;
   }
 }
+
+/* One of ours in all colours: each part its own hue (KaomojiDrawer: --h on each). */
+.kao-rainbow .kao-p {
+  color: hsl(var(--h) 92% 80%);
+  text-shadow: 0 0 10px hsl(var(--h) 92% 60% / 0.5);
+}
+.msg-light .kao-rainbow .kao-p {
+  color: hsl(var(--h) 72% 38%);
+  text-shadow: none;
+}
+/* The workshop's preview: it stays at the top while the pieces scroll under it. */
+.kao-workshop-stage {
+  background: radial-gradient(60% 80% at 50% 70%, hsl(var(--h) 80% 40% / 0.32), transparent), var(--msg-surface);
+  border: 1px solid hsl(var(--h) 80% 70% / 0.25);
+  box-shadow: 0 10px 20px var(--msg-veil);
+}
+.kao-swatch--rainbow {
+  background: conic-gradient(var(--kao-rainbow));
+}
