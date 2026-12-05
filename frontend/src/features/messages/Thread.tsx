@@ -11,6 +11,13 @@ import { isImage } from "../chat/attachments";
 import { CallBubble } from "../calls/CallBubble";
 import { MsgIcon } from "./icons";
 import { kaomojiAlone } from "./kaomoji";
+import { signsOf } from "./kaomojiAnatomy";
+
+/** (◕ᴗ◕) Alone in its message, a big face: as big as its length allows (messages.css: .kao-solo-*). */
+function soloSize(text: string): string {
+  const n = signsOf(text.trim()).length;
+  return n <= 8 ? "kao-solo-l" : n <= 13 ? "kao-solo-m" : n <= 18 ? "kao-solo-s" : "kao-solo-xs";
+}
 import { kaomojiText } from "./KaomojiDrawer";
 import { MediaGrid } from "./MediaGrid";
 import { LongPress, ReactionBar, ReactionPills } from "../chat/MessageReactions";
@@ -271,7 +278,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                         {others.map((f) => <AttachmentView key={f.id} asset={f} mine={mine} onOpenImage={(a) => onOpenImage([a], 0)} />)}
                       </div>
                     )}
-                    {text && <RichBody text={m.content} className={kaoAlone ? "text-[22px]" : "text-[14.5px]"} renderText={kaomojiText} />}
+                    {text && <RichBody text={m.content} className={kaoAlone ? `kao-solo ${soloSize(m.content)}` : "text-[14.5px]"} renderText={kaomojiText} />}
                     {!bare && (
                       <span className="msg-meta float-right ml-4 mt-1 inline-flex items-center gap-1 leading-none">
                         {m.editedAt && <span className="italic">modifié</span>}

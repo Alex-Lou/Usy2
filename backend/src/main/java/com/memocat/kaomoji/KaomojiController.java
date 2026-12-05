@@ -25,7 +25,7 @@ public class KaomojiController {
         this.kaomoji = kaomoji;
     }
 
-    public record AddRequest(String kaomoji, Integer hue, String life) {
+    public record AddRequest(String kaomoji, Integer hue, String life, String exit, Boolean rainbow) {
     }
 
     @GetMapping
@@ -37,7 +37,7 @@ public class KaomojiController {
     @ResponseStatus(HttpStatus.CREATED)
     public OursDto add(Principal principal, @RequestBody(required = false) AddRequest request) {
         return request == null ? kaomoji.add(principal.getName(), null, null, null)
-                : kaomoji.add(principal.getName(), request.kaomoji(), request.hue(), request.life());
+                : kaomoji.add(principal.getName(), request.kaomoji(), request.hue(), request.life(), request.exit(), request.rainbow());
     }
 
     @DeleteMapping("/{id}")

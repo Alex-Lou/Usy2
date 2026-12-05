@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "react";
-import { kaomojiAlone, kaomojiParts, lookOf, type Look } from "./kaomoji";
+import { kaomojiAlone, lookOf, type Look } from "./kaomoji";
+import { lifeOf, signsOf } from "./kaomojiAnatomy";
+import { exitOf, isExit, playExit } from "./kaomojiExits";
+import { kaoHtml } from "./KaomojiDrawer";
 import { lessMotion } from "./scene/palette";
 import { onScene } from "./scene/sceneBus";
 
@@ -11,14 +14,14 @@ const BITS: Record<string, string[]> = {
   coucou: ["✧", "~"], timide: ["♡", "~"], nous: ["★", "✧"],
 };
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
 /**
  * (◕ᴗ◕) Out of the screen: a message that is a kaomoji alone, as it arrives (mine or the other's, live
- * only), or a capsule touched in any bubble, leaves its bubble, is drawn big sign by sign, lives a
- * moment (zzZ rising, hearts beating…), then goes back into its capsule. One at a time; not at all
- * when the phone asks for less motion.
+ * only), or a capsule touched in any bubble, leaves its bubble its own way, the one that goes with
+ * how it lives (kaomojiExits.ts: it runs across, a table flies, a kiss flies to the other's bubble…;
+ * else drawn big sign by sign), then goes back into its capsule. One at a time; not at all when the
+ * phone asks for less motion.
  */
 export function KaomojiBurst({ contentOf }: { contentOf: (id: number) => string | null }) {
   const stage = useRef<HTMLDivElement>(null);
@@ -27,16 +30,30 @@ export function KaomojiBurst({ contentOf }: { contentOf: (id: number) => string 
   content.current = contentOf;
 
   useEffect(() => {
-    const play = async (capsule: HTMLElement, k: string) => {
+    const play = async (capsule: HTMLElement, k: string, given?: Look, preview = false) => {
       const st = stage.current;
       if (!st || busy.current || lessMotion()) return;
+      const look = given ?? lookOf(k);
+      // One of ours may have its own way out (or none).
+      if (look.exit === "none") return;
+      const id = look.exit && isExit(look.exit) ? look.exit : exitOf(lifeOf(k, look.body));
       busy.current = true;
       try {
-        await burst(st, capsule, k, lookOf(k));
+        if (id === "draw") await burst(st, capsule, k, look);
+        else {
+          await playExit(id, { stage: st, capsule, k, look, target: preview ? null : otherBubble(capsule), thread: preview ? null : scrollerOf(capsule) });
+          replay(capsule);
+        }
       } finally {
         busy.current = false;
       }
     };
+    // « ▶ Sa sortie » in the workshop: the one being made, tried.
+    const onTry = (e: Event) => {
+      const d = (e as CustomEvent<{ el: HTMLElement; k: string; look: Look }>).detail;
+      if (d?.el) void play(d.el, d.k, d.look, true);
+    };
+    window.addEventListener("kao-try", onTry);
     // A message that is a kaomoji alone, as it arrives.
     const stop = onScene((e) => {
       if (e.type !== "msg") return;
@@ -56,10 +73,11 @@ export function KaomojiBurst({ contentOf }: { contentOf: (id: number) => string 
     return () => {
       stop();
       document.removeEventListener("click", onClick);
+      window.removeEventListener("kao-try", onTry);
     };
   }, []);
 
-  return <div ref={stage} className="kao-stage pointer-events-none fixed inset-0 z-40 grid place-items-center" aria-hidden="true" />;
+  return <div ref={stage} className="kao-stage pointer-events-none fixed inset-0 z-[60] grid place-items-center" aria-hidden="true" />;
 }
 
 async function burst(st: HTMLDivElement, capsule: HTMLElement, k: string, look: Look): Promise<void> {
@@ -67,19 +85,17 @@ async function burst(st: HTMLDivElement, capsule: HTMLElement, k: string, look: 
   const veil = document.createElement("div");
   veil.className = "kao-veil";
   st.appendChild(veil);
-  const parts = kaomojiParts(k, look.body);
+  const n = signsOf(k).length;
   const big = document.createElement("div");
   big.className = "kao-big";
-  big.innerHTML = `<span class="kao ${look.body ? `kao-${look.body}` : ""}" data-live style="--h:${look.hue}">${parts
-    .map((p, i) => `<span class="kao-draw" style="animation-delay:${i * 85}ms">${p.life ? `<i class="kao-${p.life}">${esc(p.sign)}</i>` : esc(p.sign)}</span>`)
-    .join("")}</span><span class="kao-trace"></span>`;
+  big.innerHTML = `${kaoHtml(k, look, (inner, i) => `<span class="kao-draw" style="animation-delay:${i * 85}ms">${inner}</span>`)}<span class="kao-trace"></span>`;
   const room = Math.min(st.clientWidth, 520) - 48;
-  big.style.fontSize = `${Math.min(64, room / Math.max(4, parts.length * 0.62))}px`;
+  big.style.fontSize = `${Math.min(64, room / Math.max(4, n * 0.62))}px`;
   capsule.style.visibility = "hidden";
   st.appendChild(big);
   if (big.offsetWidth > room) big.style.fontSize = `${(parseFloat(big.style.fontSize) * room) / big.offsetWidth}px`;
   requestAnimationFrame(() => veil.classList.add("kao-veil--on"));
-  await wait(parts.length * 85 + 500);
+  await wait(n * 85 + 500);
 
   // Alive a moment: little bits fly off.
   const bits = BITS[look.mood ?? ""] ?? ["✧"];
@@ -112,7 +128,29 @@ async function burst(st: HTMLDivElement, capsule: HTMLElement, k: string, look: 
   st.querySelectorAll(".kao-bit").forEach((b) => b.remove());
   veil.remove();
   capsule.style.visibility = "";
+  replay(capsule);
+}
+
+/** Back in its capsule, it flashes and plays its few turns again (like a GIF touched). */
+function replay(capsule: HTMLElement) {
+  capsule.removeAttribute("data-live");
+  void capsule.offsetWidth;
+  capsule.setAttribute("data-live", "");
   capsule.classList.add("kao-flash");
-  await wait(700);
-  capsule.classList.remove("kao-flash");
+  window.setTimeout(() => capsule.classList.remove("kao-flash"), 700);
+}
+
+/** The other's last bubble (mine: hers; hers: mine): a kiss flies to it. */
+function otherBubble(capsule: HTMLElement): HTMLElement | null {
+  const mine = !!capsule.closest(".msg-out");
+  const all = document.querySelectorAll<HTMLElement>(mine ? ".msg-in .msg-bubble" : ".msg-out .msg-bubble");
+  return all[all.length - 1] ?? null;
+}
+
+/** The thread around it (what a hug squeezes, what anger shakes). */
+function scrollerOf(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+  }
+  return null;
 }

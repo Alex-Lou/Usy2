@@ -3,9 +3,15 @@ import { createPortal } from "react-dom";
 import { linkify } from "../../components/rich/links";
 import { ApiError } from "../../lib/api/client";
 import {
-  build, HUES, kaomojiParts, kaomojiPattern, LIVES, lookOf, MOODS, moodsFor, readFavourites, readRecent, SLOTS,
-  type Body, type Look,
+  buildKao, catalogueLook, chosenFor, HUES2, kaomojiSpans, LIVES2, lookOf, PIECES, readFavourites, readRecent, recognition,
+  type Look,
 } from "./kaomoji";
+import {
+  CATEGORIES, catalogueVersion, FAMILIES, livingAs, listOf, loadAll, loadCategory, search, TOTAL, useCatalogue,
+  type Category, type Entry, type Family,
+} from "./kaomojiCatalogue";
+import { anatomy, lifeOf } from "./kaomojiAnatomy";
+import { EXITS, exitOf, isExit } from "./kaomojiExits";
 import { addOurs, refreshOurs, removeOurs, useOurs } from "./kaomojiOurs";
 
 /**
@@ -24,17 +30,55 @@ function watchAlive(el: Element): () => void {
   return () => watcher.unobserve(el);
 }
 
-/** A kaomoji in its colour, alive its way while on the screen; still plain text (selected and copied as written). */
+/** Its signs, each in its part (the first mouth sign marked: a kiss leaves from it); in all colours, each its hue. */
+function partsOf(k: string, rainbow = false, hue = 0): { sign: string; cls: string | null; h?: number }[] {
+  const { signs, roles } = anatomy(k);
+  let eyes = 0;
+  let mouth = false;
+  return signs.map((sign, i) => {
+    const r = roles[i];
+    if (r === "s") return { sign, cls: null };
+    const h = rainbow ? (hue + i * 37) % 360 : undefined;
+    let cls = `kao-p kao-p-${r}`;
+    if (r === "e" && ++eyes === 2) cls += " kao-p-e2";
+    if (r === "al" || r === "ar") cls += " kao-p-a";
+    if (r === "m" && !mouth) {
+      mouth = true;
+      cls += " kao-p-m1";
+    }
+    return { sign, cls, h };
+  });
+}
+
+/** Its classes: the way it lives (the old ways read as the new), and no right arm (the left one waves). */
+const kaoClass = (k: string, look: Look) =>
+  `kao kao-l-${lifeOf(k, look.body)}${anatomy(k).roles.includes("ar") ? "" : " kao-noar"}${look.rainbow ? " kao-rainbow" : ""}`;
+
+/**
+ * A kaomoji in its colour, alive its way while on the screen, part by part (its arms, eyes, mouth,
+ * hearts…, messages.css: .kao-l-* and .kao-p-*); still plain text (selected and copied as written).
+ */
 export function Kao({ k, look, className = "" }: { k: string; look?: Look; className?: string }) {
   const l = look ?? lookOf(k);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => (ref.current ? watchAlive(ref.current) : undefined), []);
-  const parts = useMemo(() => kaomojiParts(k, l.body), [k, l.body]);
+  const parts = useMemo(() => partsOf(k, l.rainbow, l.hue), [k, l.rainbow, l.hue]);
   return (
-    <span ref={ref} className={`kao ${l.body ? `kao-${l.body}` : ""} ${className}`} style={{ "--h": l.hue } as CSSProperties} data-kao={k}>
-      {parts.map((p, i) => (p.life ? <i key={i} className={`kao-${p.life}`}>{p.sign}</i> : p.sign))}
+    <span ref={ref} className={`${kaoClass(k, l)} ${className}`} style={{ "--h": l.hue } as CSSProperties} data-kao={k}>
+      {parts.map((p, i) => (p.cls ? <i key={i} className={p.cls} style={p.h === undefined ? undefined : ({ "--h": p.h } as CSSProperties)}>{p.sign}</i> : p.sign))}
     </span>
   );
+}
+
+const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
+
+/** The same, as markup (KaomojiBurst draws it big, alive at once); `wrap` puts each part in its own box. */
+export function kaoHtml(k: string, look: Look, wrap?: (inner: string, i: number) => string): string {
+  const inner = partsOf(k, look.rainbow, look.hue).map((p, i) => {
+    const sign = p.cls ? `<i class="${p.cls}"${p.h === undefined ? "" : ` style="--h:${p.h}"`}>${escapeHtml(p.sign)}</i>` : escapeHtml(p.sign);
+    return wrap ? wrap(sign, i) : sign;
+  });
+  return `<span class="${kaoClass(k, look)}" data-live style="--h:${look.hue}">${inner.join("")}</span>`;
 }
 
 /** A tall drawer's row of tiles (px, with its gap), to hold the place of tiles not drawn yet. */
@@ -64,21 +108,42 @@ const ATELIER = "atelier";
 const NOUS = "nous";
 const RECENT = "recent";
 const FAVS = "favs";
+const SPECIAL = new Set([ATELIER, NOUS, RECENT, FAVS]);
+/** How many tiles at first: a section in the tall drawer, a category alone (then « Encore »). */
+const IN_SECTION = 12;
+const FIRST_PAGE = 30;
+const NEXT_PAGE = 60;
+
+/** A category's kaomoji: the ones chosen by hand first, then the big catalogue's (each once). */
+function merged(c: Category): Entry[] {
+  const list = listOf(c.id) ?? [];
+  const seen = new Set<string>();
+  const out: Entry[] = [];
+  for (const k of chosenFor(c.id)) if (!seen.has(k)) { seen.add(k); out.push([k, lookOf(k).body || c.life]); }
+  for (const e of list) if (!seen.has(e[0])) { seen.add(e[0]); out.push(e); }
+  return out;
+}
 
 /**
  * (◕ᴗ◕) The drawer. Half the screen at first; pulled up by its handle (or touched), nearly all of it,
- * with a search and every mood one after the other. Each kaomoji in its colour. « ★ Les nôtres »:
- * the ones made in the workshop, by either of the two; « ✎ Atelier »: make one, piece by piece or by
- * hand, its colour and its way of living, and keep it for both. It is the first tab, so it is seen;
- * {@code startTab} "atelier": opened on it, tall (« ✎ Créer » in Options).
+ * with a search. 14 000 kaomoji in 4 families (Visages, Gestes, Animaux, Fêtes) and 68 categories,
+ * each in its colour; a category's list comes only when it is looked at (kaomojiCatalogue.ts), and is
+ * drawn a page at a time. « ✎ Créer » (first, so it is seen): the workshop; « ★ Les nôtres »: what
+ * either of the two made there. {@code startTab} "atelier": opened on it, tall (« ✎ Créer » in Options).
  */
 export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPick: (k: string) => void; onClose: () => void; partnerName: string; startTab?: "atelier" }) {
   const ours = useOurs();
   useEffect(() => void refreshOurs(), []);
+  useCatalogue(); // drawn again as lists come
   const recent = useMemo(readRecent, []);
   const favs = useMemo(readFavourites, []);
   const [tall, setTall] = useState(startTab === "atelier");
-  const [tab, setTab] = useState<string>(() => (startTab === "atelier" ? ATELIER : ours.length ? NOUS : recent.length ? RECENT : MOODS[0].id));
+  const [family, setFamily] = useState<Family>("Visages");
+  const familyCats = CATEGORIES.filter((c) => c.group === family);
+  const [tab, setTab] = useState<string>(() => (startTab === "atelier" ? ATELIER : ours.length ? NOUS : recent.length ? RECENT : familyCats[0].id));
+  /** Tall: one category alone (« Tout voir »), else every category of the family one after the other. */
+  const [one, setOne] = useState<string | null>(null);
+  const [shown, setShown] = useState(FIRST_PAGE);
   const [query, setQuery] = useState("");
   const body = useRef<HTMLDivElement>(null);
   const tabsRow = useRef<HTMLDivElement>(null);
@@ -118,25 +183,48 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
     },
   };
 
-  const special = tab === ATELIER || tab === NOUS || tab === RECENT || tab === FAVS;
-  const shownMoods = tall && !special ? moodsFor(query) : [];
-  // Tall, on the moods: a tab touched scrolls to its mood; scrolling lights the mood in view.
+  const special = SPECIAL.has(tab);
+  const found = tall && !special && query.trim() ? search(query) : null;
+  const sections = tall && !special && !one && !found;
+  // A search for a way of living (« court ») looks through everything: the whole comes.
+  useEffect(() => {
+    if (found?.life) void loadAll();
+  }, [found?.life]);
+  // A category looked at alone: its list comes.
+  const alone = !special && !found && (!tall || one) ? CATEGORIES.find((c) => c.id === (one ?? tab)) : undefined;
+  useEffect(() => {
+    if (alone) void loadCategory(alone.id);
+  }, [alone]);
+
+  const pickFamily = (f: Family) => {
+    setFamily(f);
+    setOne(null);
+    setShown(FIRST_PAGE);
+    setQuery("");
+    const first = CATEGORIES.find((c) => c.group === f)!;
+    setTab(first.id);
+    requestAnimationFrame(() => body.current?.scrollTo({ top: 0 }));
+  };
+  // Tall, on the sections: a tab touched goes to its category; scrolling lights the one in view.
   const choose = (id: string) => {
     setTab(id);
-    if (tall && !(id === ATELIER || id === NOUS || id === RECENT || id === FAVS)) {
+    if (id === ATELIER) setTall(true); // the workshop needs the room
+    setOne(null);
+    setShown(FIRST_PAGE);
+    if (tall && !SPECIAL.has(id)) {
       requestAnimationFrame(() => {
         const sec = body.current?.querySelector<HTMLElement>(`[data-mood="${id}"]`);
         if (!sec || !body.current) return;
         const top = sec.offsetTop - body.current.offsetTop;
-        // Near: it glides there; far: it jumps (gliding past every mood would draw them all).
+        // Near: it glides there; far: it jumps (gliding past every category would draw them all).
         body.current.scrollTo({ top, behavior: Math.abs(top - body.current.scrollTop) > 1200 ? "auto" : "smooth" });
       });
-    }
+    } else body.current?.scrollTo({ top: 0 });
   };
   const onScroll = () => {
-    if (!tall || special || !body.current) return;
+    if (!sections || !body.current) return;
     const top = body.current.scrollTop + body.current.offsetTop + 12;
-    let current = shownMoods[0]?.id;
+    let current = familyCats[0]?.id;
     body.current.querySelectorAll<HTMLElement>("[data-mood]").forEach((s) => {
       if (s.offsetTop <= top) current = s.dataset.mood ?? current;
     });
@@ -151,33 +239,74 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
     ...(ours.length ? [{ id: NOUS, label: "★ Les nôtres", hue: 48 }] : []),
     ...(recent.length ? [{ id: RECENT, label: "Récents", hue: 155 }] : []),
     ...(favs.length ? [{ id: FAVS, label: "☆ Favoris", hue: 48 }] : []),
-    ...MOODS.map((m) => ({ id: m.id, label: `${m.icon} ${m.name}`, hue: m.hue })),
+    ...familyCats.map((c) => ({ id: c.id, label: `${c.icon} ${c.name}`, hue: c.h })),
   ];
-  const tile = (k: string, look?: Look, under?: ReactNode) => (
-    <button key={k} type="button" onClick={() => onPick(k)} className="kao-tile msg-field flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[14px] px-1 py-2.5 press" style={{ "--h": (look ?? lookOf(k)).hue } as CSSProperties}>
+  const pick = (k: string) => {
+    void loadAll(); // so the bubble knows it, colour and life
+    onPick(k);
+  };
+  const tile = (k: string, look?: Look) => (
+    <button key={k} type="button" onClick={() => pick(k)} className="kao-tile msg-field flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[14px] px-1 py-2.5 press" style={{ "--h": (look ?? lookOf(k)).hue } as CSSProperties}>
       <Kao k={k} look={look} className="max-w-full overflow-hidden" />
-      {under}
     </button>
   );
+  const tilesOf = (c: Category, entries: Entry[]) => entries.map(([k, life]) => tile(k, catalogueLook(c.h, life, c.id)));
   const grid = (children: ReactNode) => <div className={"grid gap-2 " + (tall ? "grid-cols-3 text-[14px]" : "grid-cols-2 text-[15px]")}>{children}</div>;
+  const waiting = <p className="py-6 text-center text-sm text-text-muted">…</p>;
+  const head = (c: Category, all: Entry[] | null, more?: () => void) => (
+    <h3 className="kao-head mb-1.5 ml-0.5 flex items-center gap-1.5 text-[12.5px] font-bold">
+      {c.icon} {c.name} <span className="font-semibold text-text-muted">{(all ? all.length : c.n).toLocaleString("fr-FR")}</span>
+      {more && <button type="button" onClick={more} className="ml-auto rounded-full px-2 py-0.5 text-[11.5px] font-bold press">Tout voir ›</button>}
+    </h3>
+  );
+  const section = (c: Category, eager: boolean) => {
+    const draw = () => <SectionTiles c={c} render={(all) => grid(tilesOf(c, all.slice(0, IN_SECTION)))} placeholder={waiting} />;
+    return (
+      <section key={c.id} data-mood={c.id} className="mb-3" style={{ "--h": c.h } as CSSProperties}>
+        {head(c, listOf(c.id) ? merged(c) : null, () => { setTab(c.id); setOne(c.id); setShown(FIRST_PAGE); body.current?.scrollTo({ top: 0 }); })}
+        {eager ? draw() : <Later root={body} rows={Math.ceil(IN_SECTION / 3)}>{draw}</Later>}
+      </section>
+    );
+  };
 
   let content: ReactNode;
-  if (tab === ATELIER) content = <Workshop onPick={onPick} partnerName={partnerName} onKept={() => setTab(NOUS)} />;
-  else if (tab === NOUS) content = <OursList onPick={onPick} />;
+  if (tab === ATELIER) content = <Workshop onPick={pick} partnerName={partnerName} onKept={() => setTab(NOUS)} />;
+  else if (tab === NOUS) content = <OursList onPick={pick} />;
   else if (tab === RECENT) content = grid(recent.map((k) => tile(k)));
   else if (tab === FAVS) content = grid(favs.map((k) => tile(k)));
-  else if (!tall) content = grid(MOODS.find((m) => m.id === tab)?.list.map((k) => tile(k)));
-  else if (!shownMoods.length) content = <p className="py-8 text-center text-sm text-text-muted">Aucune humeur pour « {query} ».</p>;
-  else {
-    // The first moods at once, the others as the finger brings them near.
-    content = shownMoods.map((m, i) => (
-      <section key={m.id} data-mood={m.id} className="mb-3" style={{ "--h": m.hue } as CSSProperties}>
-        <h3 className="kao-head mb-1.5 ml-0.5 flex items-center gap-1.5 text-[12.5px] font-bold">
-          {m.icon} {m.name} <span className="font-semibold text-text-muted">{m.list.length}</span>
-        </h3>
-        {i < 2 ? grid(m.list.map((k) => tile(k))) : <Later root={body} rows={Math.ceil(m.list.length / 3)}>{() => grid(m.list.map((k) => tile(k)))}</Later>}
+  else if (found) {
+    const others = found.life && catalogueVersion() && livingAs(found.life, new Set(found.cats.map((c) => c.id)));
+    content = !found.cats.length && !found.life ? (
+      <p className="py-8 text-center text-sm text-text-muted">Rien pour « {query} ».</p>
+    ) : (
+      <>
+        {found.cats.map((c, i) => section(c, i < 2))}
+        {found.life && (
+          <section className="mb-3" style={{ "--h": found.cats[0]?.h ?? 155 } as CSSProperties}>
+            <h3 className="kao-head mb-1.5 ml-0.5 text-[12.5px] font-bold">
+              Et partout ailleurs <span className="font-semibold text-text-muted">{others ? others.length.toLocaleString("fr-FR") : ""}</span>
+            </h3>
+            {others ? grid(others.slice(0, 60).map(({ k, cat }) => tile(k, catalogueLook(cat.h, found.life!, cat.id)))) : waiting}
+          </section>
+        )}
+      </>
+    );
+  } else if (alone) {
+    const all = listOf(alone.id) ? merged(alone) : null;
+    content = !all ? waiting : (
+      <section style={{ "--h": alone.h } as CSSProperties}>
+        {tall && head(alone, all)}
+        {grid(tilesOf(alone, all.slice(0, shown)))}
+        {all.length > shown && (
+          <button type="button" onClick={() => setShown((n) => n + NEXT_PAGE)} className="msg-field mt-2.5 w-full rounded-[14px] py-2.5 text-[13px] font-bold press">
+            Encore {Math.min(NEXT_PAGE, all.length - shown)} · {(all.length - shown).toLocaleString("fr-FR")} de plus
+          </button>
+        )}
       </section>
-    ));
+    );
+  } else {
+    // The first categories at once, the others as the finger brings them near.
+    content = familyCats.map((c, i) => section(c, i < 2));
   }
 
   return createPortal(
@@ -199,12 +328,28 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
             <span aria-hidden="true" className="text-text-muted">⌕</span>
             <input
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Chercher : câlin, dodo, chat…"
-              aria-label="Chercher une humeur"
+              onChange={(e) => { setQuery(e.target.value); setOne(null); }}
+              placeholder={`Chercher parmi ${TOTAL.toLocaleString("fr-FR")} : court, câlin, table…`}
+              aria-label="Chercher un kaomoji"
               className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-text-muted"
             />
           </label>
+        )}
+        {tab !== ATELIER && (
+          <div className="msg-field mx-3 mb-2 grid shrink-0 grid-cols-4 gap-1 rounded-[14px] p-1" role="radiogroup" aria-label="Famille">
+            {FAMILIES.map((f) => (
+              <button
+                key={f}
+                type="button"
+                role="radio"
+                aria-checked={!special && family === f}
+                onClick={() => pickFamily(f)}
+                className={"rounded-[10px] py-1.5 text-[12px] font-bold press " + (!special && family === f ? "msg-count--on" : "text-text-muted")}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
         )}
         <div ref={tabsRow} className="no-scrollbar flex shrink-0 gap-1.5 overflow-x-auto px-3 pb-2" role="tablist">
           {tabs.map((t) => (
@@ -230,6 +375,12 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
   );
 }
 
+/** A section's tiles: its category's list asked for when drawn (it comes, then they show). */
+function SectionTiles({ c, render, placeholder }: { c: Category; render: (all: Entry[]) => ReactNode; placeholder: ReactNode }) {
+  useEffect(() => void loadCategory(c.id), [c.id]);
+  return <>{listOf(c.id) ? render(merged(c)) : placeholder}</>;
+}
+
 /** « ★ Les nôtres »: by either of the two; one's own can be taken out (a second touch confirms). */
 function OursList({ onPick }: { onPick: (k: string) => void }) {
   const ours = useOurs();
@@ -246,7 +397,7 @@ function OursList({ onPick }: { onPick: (k: string) => void }) {
       {ours.map((o) => (
         <div key={o.id} className="kao-our flex items-center gap-2 rounded-[14px] py-1 pl-1 pr-2" style={{ "--h": o.hue } as CSSProperties}>
           <button type="button" onClick={() => onPick(o.kaomoji)} className="min-w-0 flex-1 overflow-hidden rounded-[12px] px-2.5 py-2 text-left text-[16px] press">
-            <Kao k={o.kaomoji} look={{ hue: o.hue, body: o.life as Body, mood: "nous" }} />
+            <Kao k={o.kaomoji} look={lookOf(o.kaomoji)} />
           </button>
           <span className="shrink-0 text-right text-[11px] text-text-muted">par {o.mine ? "toi" : o.by}</span>
           {o.mine && (
@@ -270,22 +421,29 @@ function OursList({ onPick }: { onPick: (k: string) => void }) {
   );
 }
 
-/** ✎ The workshop: piece by piece (or by hand), its colour, its way of living; kept for both. */
+/** ✎ The workshop: piece by piece (or by hand), its way of living, its way out, its colour; kept for both. */
 function Workshop({ onPick, partnerName, onKept }: { onPick: (k: string) => void; partnerName: string; onKept: () => void }) {
-  const [sel, setSel] = useState([0, 0, 0, 0, 0, 0]);
-  const [hue, setHue] = useState(HUES[0]);
-  const [body, setBody] = useState<Body>("");
+  const [sel, setSel] = useState([0, 0, 0, 0, 0, 0, 0]);
+  const [hue, setHue] = useState(HUES2[0]);
+  const [rainbow, setRainbow] = useState(false);
+  const [life, setLife] = useState("auto");
+  /** Its way out: null, the one that goes with how it lives; "none": none. */
+  const [exit, setExit] = useState<string | null>(null);
   const [hand, setHand] = useState<string | null>(null);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const made = (hand ?? build(sel)).trim();
-  const look: Look = { hue, body, mood: null };
+  const preview = useRef<HTMLDivElement>(null);
+  const made = (hand ?? buildKao(sel)).trim();
+  const look: Look = { hue, body: life, mood: null, exit, rainbow };
+  const lifeNow = made ? lifeOf(made, life) : "blink";
+  const exitNow = exit === "none" ? null : exit && isExit(exit) ? exit : exitOf(lifeNow);
+  const lifeName = (l: string) => LIVES2.find(([, v]) => v === l)?.[0] ?? l;
 
   const keep = () => {
     if (!made) return;
     setBusy(true);
     setSaid(null);
-    addOurs(made, hue, body)
+    addOurs(made, hue, life, exit, rainbow)
       .then(() => {
         setSaid({ ok: true, text: `Ajouté à ★ Les nôtres : chez toi et chez ${partnerName}.` });
         window.setTimeout(onKept, 1100);
@@ -293,14 +451,36 @@ function Workshop({ onPick, partnerName, onKept }: { onPick: (k: string) => void
       .catch((e) => setSaid({ ok: false, text: e instanceof ApiError ? e.message : "Pas gardé, réessaie." }))
       .finally(() => setBusy(false));
   };
+  // ▶ Its way out, tried (KaomojiBurst plays it over everything).
+  const tryOut = () => {
+    const el = preview.current?.querySelector<HTMLElement>(".kao");
+    if (el && made) window.dispatchEvent(new CustomEvent("kao-try", { detail: { el, k: made, look } }));
+  };
+  // 🎲 Something made up: pieces, a way of living, a way out, a colour.
+  const surprise = () => {
+    setHand(null);
+    setSel(PIECES.map((p, i) => (i === 6 && Math.random() < 0.5) || (i === 1 && Math.random() < 0.5) ? 0 : Math.floor(Math.random() * p.opts.length)));
+    setLife(LIVES2[1 + Math.floor(Math.random() * (LIVES2.length - 1))][1]);
+    const ways = Object.keys(EXITS);
+    setExit(ways[Math.floor(Math.random() * ways.length)]);
+    setHue(HUES2[Math.floor(Math.random() * HUES2.length)]);
+    setRainbow(false);
+  };
+  const chip = (on: boolean) => "msg-field shrink-0 rounded-full px-3 py-1.5 text-[12.5px] font-bold press " + (on ? "msg-count--on" : "text-text-muted");
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="kao-preview flex min-h-[64px] items-center justify-center py-2 text-[30px]" aria-live="polite">
-        {made ? <Kao key={`${made}-${hue}-${body}`} k={made} look={look} /> : <span className="text-[14px] text-text-muted">Écris-le ci-dessous</span>}
-      </p>
+      <div ref={preview} className="kao-workshop-stage sticky top-0 z-10 flex min-h-[96px] items-center justify-center rounded-[18px] px-3 py-3 text-[34px]" style={{ "--h": hue } as CSSProperties} aria-live="polite">
+        <button type="button" onClick={tryOut} disabled={!made || !exitNow} className="msg-field absolute left-2 top-2 rounded-full px-2.5 py-1 text-[11.5px] font-bold press disabled:opacity-40">
+          ▶ Sa sortie
+        </button>
+        <button type="button" onClick={surprise} className="msg-field absolute right-2 top-2 rounded-full px-2.5 py-1 text-[11.5px] font-bold press">
+          🎲 Surprise
+        </button>
+        {made ? <Kao key={`${made}-${hue}-${life}-${rainbow}`} k={made} look={look} className="mt-4 max-w-full" /> : <span className="text-[14px] text-text-muted">Écris-le ci-dessous</span>}
+      </div>
       {hand === null &&
-        SLOTS.map((s, i) => (
+        PIECES.map((s, i) => (
           <div key={i} className="flex flex-col gap-1">
             <small className="pl-0.5 text-[11px] font-bold text-text-muted">{s.name}</small>
             <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
@@ -311,7 +491,7 @@ function Workshop({ onPick, partnerName, onKept }: { onPick: (k: string) => void
                   aria-label={`${s.name} : ${o || "rien"}`}
                   aria-pressed={sel[i] === j}
                   onClick={() => setSel((v) => v.map((x, k) => (k === i ? j : x)))}
-                  className={"msg-field h-9 min-w-[38px] shrink-0 rounded-xl px-2 text-[16px] press " + (sel[i] === j ? "msg-count--on" : "")}
+                  className={"msg-field h-9 min-w-[38px] shrink-0 whitespace-nowrap rounded-xl px-2 text-[16px] press " + (sel[i] === j ? "msg-count--on" : "")}
                 >
                   {o || "·"}
                 </button>
@@ -319,42 +499,8 @@ function Workshop({ onPick, partnerName, onKept }: { onPick: (k: string) => void
             </div>
           </div>
         ))}
-      <div className="flex flex-col gap-1">
-        <small className="pl-0.5 text-[11px] font-bold text-text-muted">Couleur</small>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Couleur">
-          {HUES.map((h) => (
-            <button
-              key={h}
-              type="button"
-              role="radio"
-              aria-checked={hue === h}
-              aria-label={`Couleur ${HUES.indexOf(h) + 1}`}
-              onClick={() => setHue(h)}
-              style={{ "--h": h } as CSSProperties}
-              className={"kao-swatch h-8 w-8 rounded-full press " + (hue === h ? "kao-swatch--on" : "")}
-            />
-          ))}
-        </div>
-      </div>
-      <div className="flex flex-col gap-1">
-        <small className="pl-0.5 text-[11px] font-bold text-text-muted">Il vit…</small>
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Façon de vivre">
-          {LIVES.map((l) => (
-            <button
-              key={l.name}
-              type="button"
-              role="radio"
-              aria-checked={body === l.body}
-              onClick={() => setBody(l.body)}
-              className={"msg-field rounded-full px-3 py-1.5 text-[12.5px] font-bold press " + (body === l.body ? "msg-count--on" : "text-text-muted")}
-            >
-              {l.name}
-            </button>
-          ))}
-        </div>
-      </div>
       {hand === null ? (
-        <button type="button" onClick={() => setHand(build(sel))} className="msg-field rounded-[12px] border-dashed px-3 py-2 text-left text-[13px] text-text-muted press">
+        <button type="button" onClick={() => setHand(buildKao(sel))} className="msg-field rounded-[12px] border-dashed px-3 py-2 text-left text-[13px] text-text-muted press">
           ✎ ou écris-le à la main…
         </button>
       ) : (
@@ -370,6 +516,50 @@ function Workshop({ onPick, partnerName, onKept }: { onPick: (k: string) => void
           <button type="button" onClick={() => setHand(null)} className="shrink-0 text-[12.5px] text-text-muted press">Pièces</button>
         </div>
       )}
+      <div className="flex flex-col gap-1">
+        <small className="pl-0.5 text-[11px] font-bold text-text-muted">Il vit…</small>
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto" role="radiogroup" aria-label="Façon de vivre">
+          {LIVES2.map(([name, value]) => (
+            <button key={value} type="button" role="radio" aria-checked={life === value} onClick={() => setLife(value)} className={chip(life === value)}>
+              {value === "auto" && life === "auto" && made ? `Auto · ${lifeName(lifeNow)}` : name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <small className="pl-0.5 text-[11px] font-bold text-text-muted">Sa sortie de l'écran</small>
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto" role="radiogroup" aria-label="Sortie de l'écran">
+          <button type="button" role="radio" aria-checked={exit === null} onClick={() => setExit(null)} className={chip(exit === null)}>
+            {exit === null && exitNow ? `Auto · ${EXITS[exitNow]}` : "Auto"}
+          </button>
+          {(Object.keys(EXITS) as (keyof typeof EXITS)[]).map((id) => (
+            <button key={id} type="button" role="radio" aria-checked={exit === id} onClick={() => setExit(id)} className={chip(exit === id)}>
+              {EXITS[id]}
+            </button>
+          ))}
+          <button type="button" role="radio" aria-checked={exit === "none"} onClick={() => setExit("none")} className={chip(exit === "none")}>
+            Aucune
+          </button>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <small className="pl-0.5 text-[11px] font-bold text-text-muted">Couleur</small>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Couleur">
+          {HUES2.map((h) => (
+            <button
+              key={h}
+              type="button"
+              role="radio"
+              aria-checked={!rainbow && hue === h}
+              aria-label={`Couleur ${HUES2.indexOf(h) + 1}`}
+              onClick={() => { setHue(h); setRainbow(false); }}
+              style={{ "--h": h } as CSSProperties}
+              className={"kao-swatch h-8 w-8 rounded-full press " + (!rainbow && hue === h ? "kao-swatch--on" : "")}
+            />
+          ))}
+          <button type="button" role="radio" aria-checked={rainbow} aria-label="Arc-en-ciel" onClick={() => setRainbow(true)} className={"kao-swatch kao-swatch--rainbow h-8 w-8 rounded-full press " + (rainbow ? "kao-swatch--on" : "")} />
+        </div>
+      </div>
       <div className="flex gap-2">
         <button type="button" disabled={!made || busy} onClick={keep} className="msg-field flex-1 rounded-[14px] py-2.5 text-[13.5px] font-semibold press disabled:opacity-50">
           ☆ Garder pour nous deux
@@ -389,25 +579,19 @@ function Workshop({ onPick, partnerName, onKept }: { onPick: (k: string) => void
  * come out of the screen (KaomojiBurst).
  */
 export function kaomojiText(text: string): ReactNode[] {
-  const re = kaomojiPattern();
-  if (textsFor !== re) {
+  const now = recognition();
+  if (textsFor !== now) {
     texts.clear();
-    textsFor = re;
+    textsFor = now;
   }
   const known = texts.get(text);
   if (known) return known;
   const out: ReactNode[] = [];
   let last = 0;
-  re.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
-    if (!m[0]) {
-      re.lastIndex++;
-      continue;
-    }
-    if (m.index > last) out.push(...linkify(text.slice(last, m.index)));
-    out.push(<Kao key={`k${m.index}`} k={m[0]} className="msg-kao" />);
-    last = m.index + m[0].length;
+  for (const [start, end] of kaomojiSpans(text)) {
+    if (start > last) out.push(...linkify(text.slice(last, start)));
+    out.push(<Kao key={`k${start}`} k={text.slice(start, end)} className="msg-kao" />);
+    last = end;
   }
   if (last < text.length) out.push(...linkify(text.slice(last)));
   if (texts.size >= 500) texts.clear();
@@ -417,7 +601,8 @@ export function kaomojiText(text: string): ReactNode[] {
 
 /**
  * Each text read once: the thread draws itself again often (someone writing, a reaction…), and the
- * same pieces given back let React leave them as they are. Until the pattern changes (ours).
+ * same pieces given back let React leave them as they are. Until the readings change (ours, the
+ * big catalogue come).
  */
 const texts = new Map<string, ReactNode[]>();
-let textsFor: RegExp | null = null;
+let textsFor = "";

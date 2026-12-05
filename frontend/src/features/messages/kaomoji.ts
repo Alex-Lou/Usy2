@@ -5,8 +5,11 @@
  * colour, alive. They stay plain text: copied and shown as such everywhere else.
  */
 
+import { fromOld, guessLife, refineLife } from "./kaomojiAnatomy";
+import { catalogueOf, catalogueSpans, catalogueVersion } from "./kaomojiCatalogue";
+
 /** How a whole kaomoji lives (messages.css: .kao-*). */
-export type Body = "" | "bounce" | "sway" | "beat" | "float" | "shake" | "shake-soft" | "tremble" | "droop" | "wave" | "pop" | "bow" | "peek" | "none";
+export type Body = string;
 
 export interface Mood {
   id: string;
@@ -82,25 +85,65 @@ export interface Look {
   hue: number;
   body: Body;
   mood: string | null;
+  /** One of ours: its own way out of the screen (none: the one that goes with how it lives; "none": none). */
+  exit?: string | null;
+  /** One of ours: in all colours. */
+  rainbow?: boolean;
 }
 
 /** Any kaomoji not from the catalogue nor ours (one made in the workshop and sent as is): mint. */
 export const PLAIN: Look = { hue: 155, body: "", mood: null };
 
 const catalogue = new Map<string, Look>();
-for (const m of MOODS) for (const k of m.list) if (!catalogue.has(k)) catalogue.set(k, { hue: m.hue, body: m.body, mood: m.id });
+// Each lives as it shows (a table flips, arms hug…), else its mood's way.
+for (const m of MOODS) {
+  for (const k of m.list) {
+    if (catalogue.has(k)) continue;
+    const read = guessLife(k);
+    catalogue.set(k, { hue: m.hue, body: refineLife(k, read === "blink" ? fromOld(m.body) : read), mood: m.id });
+  }
+}
 
 /** « ★ Les nôtres », as known on this phone (kaomojiOurs.ts keeps it up to date). */
 let ours = new Map<string, Look>();
 
-export function setOurs(list: { kaomoji: string; hue: number; life: string }[]): void {
-  ours = new Map(list.map((o) => [o.kaomoji, { hue: o.hue, body: o.life as Body, mood: "nous" }]));
+export function setOurs(list: { kaomoji: string; hue: number; life: string; exit?: string | null; rainbow?: boolean }[]): void {
+  ours = new Map(list.map((o) => [o.kaomoji, { hue: o.hue, body: o.life === "auto" ? guessLife(o.kaomoji) : fromOld(o.life), mood: "nous", exit: o.exit ?? null, rainbow: !!o.rainbow }]));
   pattern = null;
 }
 
+/** A catalogue kaomoji's look, from its category's colour and its way of living. */
+export const catalogueLook = (hue: number, life: string, mood: string): Look => ({ hue, body: life, mood });
+
 export function lookOf(k: string): Look {
-  return ours.get(k) ?? catalogue.get(k) ?? PLAIN;
+  const mine = ours.get(k) ?? catalogue.get(k);
+  if (mine) return mine;
+  const big = catalogueOf(k);
+  return big ? { hue: big.cat.h, body: refineLife(k, big.life), mood: big.cat.id } : PLAIN;
 }
+
+/* ── The first 314 (chosen by hand) among the big catalogue's 68 categories: first in theirs ── */
+
+const MOOD_CAT: Record<string, string> = {
+  calins: "calins", amour: "amour", bisous: "bisous", content: "content", rire: "rire", fete: "hourra", chat: "chats", timide: "gene",
+  clin: "clin", surpris: "surpris", triste: "triste", pleure: "triste", boude: "boude", table: "table", peur: "peur", dodo: "dodo",
+  miam: "miam", pense: "pense", bof: "bof", coucou: "coucou", merci: "merci", courage: "force", magie: "magie", musique: "musique",
+  cache: "cache", louche: "malice",
+};
+/** « Animaux » was one mood: each goes to its own (bears, dogs, birds, the sea, rabbits, the zoo). */
+const animalCat = (k: string) =>
+  /ʕ/.test(k) ? "ours" : /ᴥ/.test(k) ? "chiens" : /[θө⊝]/.test(k) ? "oiseaux" : /彡|<コ/.test(k) ? "mer" : /x|🐰/.test(k) ? "lapins" : "zoo";
+const CHOSEN = new Map<string, string[]>();
+for (const m of MOODS) {
+  for (const k of m.list) {
+    const cat = m.id === "animaux" ? animalCat(k) : MOOD_CAT[m.id];
+    if (!cat) continue;
+    if (!CHOSEN.has(cat)) CHOSEN.set(cat, []);
+    if (!CHOSEN.get(cat)!.includes(k)) CHOSEN.get(cat)!.push(k);
+  }
+}
+/** The ones chosen by hand for a category of the big catalogue (shown first there). */
+export const chosenFor = (catId: string): string[] => CHOSEN.get(catId) ?? [];
 
 /* ── Suggestions while writing ── */
 
@@ -166,6 +209,36 @@ export const LIVES: { name: string; body: Body }[] = [
   { name: "Bat ♡", body: "beat" }, { name: "Flotte", body: "float" }, { name: "Tremble", body: "tremble" },
 ];
 
+/* ── The workshop v2: a form, arms, cheeks, eyes, a mouth, something more; its way of living, its way out, its colour ── */
+
+export const FORMS: [string, string, string][] = [["( )", "(", ")"], ["ʕ ʔ", "ʕ", "ʔ"], ["(= =)", "(=", "=)"], ["૮ ა", "૮", "ა"], ["꒰ ꒱", "꒰", "꒱"], ["༼ ༽", "༼", "༽"], ["[ ]", "[", "]"], ["ฅ( )ฅ", "ฅ(", ")ฅ"]];
+export const ARMS_L = ["", "ヽ", "٩", "ᕦ", "⊂", "ヾ", "\\", "ლ", "┌", "o", "σ", "ʚ", "ε=ε=┌", "|"];
+export const ARMS_R = ["", "ノ", "۶", "ᕤ", "⊃", "っ", "づ", "/", "ლ", "┘", "o", "ɞ", "و", "ゞ", "b", "ﾉｼ"];
+export const CHEEKS = ["", "｡", "*", "๑", "˶", "⁄", "✿", "〃", "灬"];
+export const EYES: [string, string][] = [["◕", "◕"], ["•", "•"], ["^", "^"], ["˘", "˘"], ["≧", "≦"], ["･", "･"], ["ᵔ", "ᵔ"], ["ಥ", "ಥ"], ["ʘ", "ʘ"], ["⊙", "⊙"],
+  ["♥", "♥"], ["✧", "✧"], ["¬", "¬"], [">", "<"], ["´", "`"], ["￣", "￣"], ["T", "T"], ["°", "°"], ["ˆ", "ˆ"], ["◉", "◉"], ["⇀", "↼"], ["ò", "ó"], ["ಠ", "ಠ"],
+  ["◔", "◔"], ["≖", "≖"], ["•̀", "•́"], ["×", "×"], ["@", "@"], ["Ф", "Ф"], ["ꈍ", "ꈍ"], ["◠", "◠"], ["❛", "❛"], ["⁰", "⁰"], ["-", "-"], ["^", "-"], ["◕", "-"],
+  ["ᴗ", "ᴗ"], ["≗", "≗"], ["⌒", "⌒"], ["◡", "◡"]];
+export const MOUTHS = ["ᴗ", "ᴥ", "ω", "‿", "▽", "ε", "ㅅ", "ﻌ", "◡", "ڡ", "﹏", "Д", "□", "ᗜ", "꒳", "_", "∀", "◇", "o", "³", "з", "⌓", "‸", "ヮ", "益", "ᆺ", "ㅂ", "‿‿", "﹃", "ө"];
+export const EXTRAS = ["", "♡", "✧", "zzZ", "♪", "💢", "☆", "✿", "💧", "≡", "━☆ﾟ.*･｡ﾟ", "︵ ┻━┻", "⌒♡", "✉", "?"];
+/** The pieces in order: [form, left arm, cheeks, eyes, mouth, right arm, more]. */
+export const PIECES: { name: string; opts: string[] }[] = [
+  { name: "Forme", opts: FORMS.map((f) => f[0]) }, { name: "Bras", opts: ARMS_L }, { name: "Joues", opts: CHEEKS },
+  { name: "Yeux", opts: EYES.map(([a, b]) => a + b) }, { name: "Bouche", opts: MOUTHS }, { name: "Bras", opts: ARMS_R }, { name: "En plus", opts: EXTRAS },
+];
+export function buildKao(sel: number[]): string {
+  const [f, al, ch, e, m, ar, x] = sel;
+  const [, open, close] = FORMS[f];
+  const [el, er] = EYES[e];
+  return `${ARMS_L[al]}${open}${CHEEKS[ch]}${el}${MOUTHS[m]}${er}${CHEEKS[ch]}${close}${ARMS_R[ar]}${EXTRAS[x]}`;
+}
+/** Its ways of living to choose (Auto: read from what it shows). */
+export const LIVES2: [string, string][] = [["Auto", "auto"], ["Cligne", "blink"], ["Clin d'œil", "wink"], ["Sautille", "bounce"], ["Danse", "dance"],
+  ["Bat ♡", "beat"], ["Flotte", "float"], ["Tremble", "tremble"], ["Tourne", "spin"], ["Rebondit", "hop"], ["Court", "run"], ["Salue", "wave"],
+  ["Pleure", "cry"], ["Brille", "sparkle"], ["Dort", "sleep"], ["Rougit", "blush"], ["Mâche", "chew"], ["Rit", "laugh"], ["Câline", "hug"],
+  ["Bisou", "kiss"], ["Fond", "melt"], ["Muscle", "flex"], ["Réfléchit", "think"], ["Coucou caché", "peek"]];
+export const HUES2 = [155, 330, 48, 262, 200, 15, 0, 285, 120, 180, 30, 345];
+
 /* ── Favourites and the last ones used, on this phone ── */
 
 const FAVS = "memocat.kaomoji.favs";
@@ -200,37 +273,79 @@ export function rememberUsed(k: string): void {
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const alt = (opts: string[]) => `(?:${opts.filter(Boolean).sort((a, b) => b.length - a.length).map(escapeRe).join("|")})`;
 const WORKSHOP = `${alt(SLOTS[0].opts)}${alt(SLOTS[1].opts)}?${alt(SLOTS[2].opts)}${alt(SLOTS[3].opts)}${alt([...SLOTS[2].opts, "≦"])}${alt(SLOTS[1].opts)}?${alt(SLOTS[4].opts)}${alt(SLOTS[5].opts)}?`;
+/** Any the workshop v2 makes (a form, eyes and a mouth at least). */
+const WORKSHOP2 = `${alt(ARMS_L)}?${alt(FORMS.map((f) => f[1]))}${alt(CHEEKS)}?${alt(EYES.map((e) => e[0]))}${alt(MOUTHS)}${alt(EYES.map((e) => e[1]))}${alt(CHEEKS)}?${alt(FORMS.map((f) => f[2]))}${alt(ARMS_R)}?${alt(EXTRAS)}?`;
 
 let pattern: RegExp | null = null;
+let patternSerial = 0;
 
 /** Every kaomoji a bubble recognises: ours, the catalogue's, and any the workshop can make (longest first). */
 export function kaomojiPattern(): RegExp {
   if (!pattern) {
     const known = [...new Set([...ours.keys(), ...catalogue.keys()])].sort((a, b) => b.length - a.length).map(escapeRe);
-    pattern = new RegExp(`${known.join("|")}|${WORKSHOP}`, "gu");
+    pattern = new RegExp(`${known.join("|")}|${WORKSHOP2}|${WORKSHOP}`, "gu");
+    patternSerial++;
   }
   return pattern;
 }
 
-/** Each message read once (the thread draws itself again often), until the pattern changes (ours). */
+/**
+ * What the readings were made with: ours (the pattern) and how far the big catalogue has come.
+ * Another, and every text is read again (the caches below, and KaomojiDrawer's).
+ */
+export function recognition(): string {
+  kaomojiPattern(); // ours changed: made again first
+  return `${patternSerial}:${catalogueVersion()}`;
+}
+
+/**
+ * The kaomoji in a text, as [start, end): ours, the first 314 and any the workshop makes (the
+ * pattern), and the big catalogue's once it is here (the longest where two meet).
+ */
+export function kaomojiSpans(text: string): [number, number][] {
+  const re = kaomojiPattern();
+  re.lastIndex = 0;
+  const spans: [number, number][] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (!m[0]) {
+      re.lastIndex++;
+      continue;
+    }
+    spans.push([m.index, m.index + m[0].length]);
+  }
+  const more = catalogueSpans(text);
+  if (!more.length) return spans;
+  const all = [...spans, ...more].sort((a, b) => a[0] - b[0] || b[1] - b[0] - (a[1] - a[0]));
+  const out: [number, number][] = [];
+  let end = -1;
+  for (const s of all) {
+    if (s[0] >= end) {
+      out.push(s);
+      end = s[1];
+    }
+  }
+  return out;
+}
+
+/** Each message read once (the thread draws itself again often), until the readings change. */
 const alone = new Map<string, string | null>();
-let aloneFor: RegExp | null = null;
+let aloneFor = "";
 
 /** A message that is a kaomoji alone: it comes out of the screen. */
 export function kaomojiAlone(text: string): string | null {
-  const re = kaomojiPattern();
-  if (aloneFor !== re) {
+  const now = recognition();
+  if (aloneFor !== now) {
     alone.clear();
-    aloneFor = re;
+    aloneFor = now;
   }
   const known = alone.get(text);
   if (known !== undefined) return known;
   const t = text.trim();
   let found: string | null = null;
   if (t && t.length <= 64) {
-    re.lastIndex = 0;
-    const m = re.exec(t);
-    found = m && m.index === 0 && m[0].length === t.length ? t : null;
+    const spans = kaomojiSpans(t);
+    found = spans.length === 1 && spans[0][0] === 0 && spans[0][1] === t.length ? t : null;
   }
   if (alone.size >= 500) alone.clear();
   alone.set(text, found);
@@ -247,29 +362,4 @@ export function askWorkshop(): void {
 export const workshopAsked = (): boolean => Date.now() - workshopAt < 5000;
 export function forgetWorkshop(): void {
   workshopAt = 0;
-}
-
-/* ── Its parts, each alive in its own way (messages.css: .kao-eye, .kao-heart…) ── */
-
-const EYES = new Set(["◕", "•", "^", "˘", "≧", "≦", "･", "◉", "◠", "Ò", "Ó", "´", "`", "・", "ᵔ", "°", "ಠ", "ʘ", "⊙", "☉", "￣", "ↀ", "①", "ಥ", "╥", "T", "ᴗ", "ˆ", "◔", "⇀", "↼", "º", "≖", "ㆆ", "눈", "ꏿ", "ò", "ó"]);
-const HEARTS = new Set(["♡", "♥", "❤", "❥"]);
-const SPARKS = new Set(["✧", "☆", "★", "✩", "⋆", "*", "ﾟ", "✿", "❀"]);
-const ZZ = new Set(["z", "Z", "ᶻ"]);
-const NOTES = new Set(["♪", "♫", "♬", "♩"]);
-const ARMS = new Set(["ノ", "ﾉ", "ヽ", "ヾ", "٩", "۶", "o", "ᕦ", "ᕤ", "ง", "و", "╯", "つ", "づ", "っ", "⊂", "⊃"]);
-const ANGER = new Set(["💢", "╬", "メ", "ꐦ", "#", "＃"]);
-
-type Segmenter = { segment: (s: string) => Iterable<{ segment: string }> };
-const SegmenterCtor = (Intl as unknown as { Segmenter?: new (locale: string, o: { granularity: string }) => Segmenter }).Segmenter;
-const segmenter = SegmenterCtor ? new SegmenterCtor("fr", { granularity: "grapheme" }) : null;
-
-/** Its signs as seen (an accent stays with its letter), each with how it lives ("" : still). */
-export function kaomojiParts(k: string, body: Body): { sign: string; life: string }[] {
-  const signs = segmenter ? [...segmenter.segment(k)].map((s) => s.segment) : [...k];
-  return signs.map((sign) => {
-    const c = [...sign][0];
-    const life = HEARTS.has(c) ? "heart" : SPARKS.has(c) ? "spark" : ZZ.has(c) ? "zz" : NOTES.has(c) ? "note" : ANGER.has(c) ? "anger"
-      : EYES.has(c) ? "eye" : body === "wave" && ARMS.has(c) ? "arm" : "";
-    return { sign, life };
-  });
 }

@@ -549,6 +549,25 @@
   --msg-backdrop-plain: hsl(var(--msg-bg-hue-1) calc(35% * var(--msg-bg-sat-1)) calc(100% - min(40%, 8% * var(--msg-k, 1) * var(--msg-bg-g))));
   --msg-pattern-ink: var(--pal-slate-950);
 }
+/* (◕ᴗ◕) Kaomoji's little touches (messages.css): a tear, a kiss leaving, anger, a blush. */
+:root {
+  --kao-tear: hsl(200 95% 78%);
+  --kao-kiss: hsl(340 95% 75%);
+  --kao-anger: hsl(0 95% 72%);
+  --kao-blush: hsl(345 100% 76%);
+  --kao-rainbow: hsl(0 90% 65%), hsl(60 90% 65%), hsl(120 90% 60%), hsl(200 90% 65%), hsl(280 90% 68%), hsl(360 90% 65%);
+  /* Their ways out of the screen: the night, the moon and stars, the rain, anger, a hug, the dance floor. */
+  --kao-moon: hsl(50 100% 85%);
+  --kao-star: hsl(0 0% 100%);
+  --kao-bang: hsl(50 100% 70%);
+  --kao-night: linear-gradient(180deg, hsl(234 74% 9% / 0.92), hsl(230 68% 12% / 0.86));
+  --kao-rain: linear-gradient(180deg, hsl(215 55% 18% / 0.55), hsl(215 55% 8% / 0.35));
+  --kao-rage: radial-gradient(80% 70% at 50% 50%, transparent 40%, hsl(0 90% 40% / 0.45));
+  --kao-hug: radial-gradient(70% 55% at 50% 45%, hsl(330 90% 55% / 0.28), transparent 75%);
+  --kao-disco: conic-gradient(from 0deg at 50% -10%, transparent 0 20deg, hsl(300 95% 60% / 0.22) 20deg 32deg, transparent 32deg 60deg,
+    hsl(180 95% 60% / 0.2) 60deg 72deg, transparent 72deg 100deg, hsl(50 95% 60% / 0.2) 100deg 112deg, transparent 112deg 140deg,
+    hsl(140 95% 60% / 0.2) 140deg 152deg, transparent 152deg), hsl(200 40% 3% / 0.55);
+}
 /* Options › Fond, under the wheel (LumSlider "bg"): the background's own colours, deep to light
    (its tints set on the slider itself, so they are read there). */
 .msg-lum--bg {

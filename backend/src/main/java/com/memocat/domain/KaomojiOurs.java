@@ -30,6 +30,14 @@ public class KaomojiOurs {
     @Column(nullable = false, length = 12)
     private String life;
 
+    /** Its own way out of the screen (null: the one that goes with how it lives; "none": none). */
+    @Column(name = "exit_way", length = 12)
+    private String exitWay;
+
+    /** Its colour turning (the hue then only a starting point). */
+    @Column(nullable = false)
+    private boolean rainbow;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by")
     private User createdBy;
@@ -40,10 +48,12 @@ public class KaomojiOurs {
     protected KaomojiOurs() {
     }
 
-    public KaomojiOurs(String kaomoji, int hue, String life, User createdBy, Instant createdAt) {
+    public KaomojiOurs(String kaomoji, int hue, String life, String exitWay, boolean rainbow, User createdBy, Instant createdAt) {
         this.kaomoji = kaomoji;
         this.hue = (short) hue;
         this.life = life;
+        this.exitWay = exitWay;
+        this.rainbow = rainbow;
         this.createdBy = createdBy;
         this.createdAt = createdAt;
     }
@@ -62,6 +72,14 @@ public class KaomojiOurs {
 
     public String getLife() {
         return life;
+    }
+
+    public String getExitWay() {
+        return exitWay;
+    }
+
+    public boolean isRainbow() {
+        return rainbow;
     }
 
     public User getCreatedBy() {
