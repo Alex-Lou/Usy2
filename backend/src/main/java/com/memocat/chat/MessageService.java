@@ -13,6 +13,7 @@ import com.memocat.repository.MessageExtraAttachmentRepository;
 import com.memocat.repository.MessageReactionRepository;
 import com.memocat.repository.MessageRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
 import com.memocat.web.PageResponse;
@@ -95,15 +96,15 @@ public class MessageService {
         String bubble = MessageLooks.style(style);
         String screen = MessageLooks.effect(effect);
         User sender = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         List<Long> ids = assetIds == null ? List.of() : assetIds.stream().filter(Objects::nonNull).distinct().toList();
         if (ids.size() > MAX_FILES) {
-            throw new ContentValidationException(MAX_FILES + " photos ou fichiers au plus par message");
+            throw new ContentValidationException(ChatError.MESSAGE_TOO_MANY_FILES, MAX_FILES);
         }
         List<Asset> files = ids.stream().map(id -> resolveAttachment(sender, id)).toList();
         Asset first = files.isEmpty() ? null : files.get(0);
         Message replyTo = replyToId == null ? null : messageRepository.findById(replyToId)
-                .orElseThrow(() -> new ContentValidationException("Le message cité n'existe plus"));
+                .orElseThrow(() -> new ContentValidationException(ChatError.QUOTE_GONE));
         Message message = messageRepository.save(
                 new Message(sender, validateContent(content, first != null), first, replyTo, bubble, screen));
         List<Asset> extras = files.size() > 1 ? files.subList(1, files.size()) : List.of();
@@ -142,14 +143,14 @@ public class MessageService {
     public MessageDto answerThought(String username, Long messageId) {
         calm.requireOpen();
         User me = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         Message message = messageRepository.findById(messageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(ChatError.MESSAGE_NOT_FOUND));
         if (!Message.THINKING.equals(message.getKind())) {
-            throw new ContentValidationException("Seul un « je pense à toi » se répond ainsi");
+            throw new ContentValidationException(ChatError.THOUGHT_ONLY);
         }
         if (message.getSender().getId().equals(me.getId())) {
-            throw new ForbiddenException("Only the one it was sent to can answer it");
+            throw new ForbiddenException(ChatError.THOUGHT_NOT_FOR_YOU);
         }
         if (message.getAnsweredAt() == null) {
             message.answer(Instant.now());
@@ -169,7 +170,7 @@ public class MessageService {
             return null;
         }
         User reader = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         if (calm.isOn() && userRepository.findFirstByOrderByIdAsc().map(g -> g.getId().equals(reader.getId())).orElse(false)) {
             return null; // 🕊️ he seems away: nothing of hers counts as seen meanwhile
         }
@@ -189,14 +190,14 @@ public class MessageService {
     public MessageDto edit(String username, Long messageId, String content) {
         calm.requireOpen();
         User me = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         Message message = messageRepository.findById(messageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(ChatError.MESSAGE_NOT_FOUND));
         if (!message.getSender().getId().equals(me.getId())) {
-            throw new ForbiddenException("You can only edit your own messages");
+            throw new ForbiddenException(ChatError.MESSAGE_EDIT_NOT_YOURS);
         }
         if (message.getKind() != null || message.getDeletedAt() != null) {
-            throw new ContentValidationException("Ce message ne se modifie pas");
+            throw new ContentValidationException(ChatError.MESSAGE_NOT_EDITABLE);
         }
         message.edit(validateContent(content, message.getAttachment() != null), Instant.now());
         List<MessageReactionDto> reactions = reactionRepository.findByMessageIdInOrderByCreatedAtAsc(List.of(messageId))
@@ -215,7 +216,7 @@ public class MessageService {
         calm.requireOpen();
         Message message = ownMessage(username, messageId);
         if (message.getKind() != null) {
-            throw new ContentValidationException("Ce message ne se supprime pas");
+            throw new ContentValidationException(ChatError.MESSAGE_NOT_DELETABLE);
         }
         if (message.getDeletedAt() == null) {
             message.delete(Instant.now());
@@ -233,7 +234,7 @@ public class MessageService {
             return view(messageId);
         }
         if (message.isWiped() || !Instant.now().isBefore(message.getDeletedAt().plus(UNDO))) {
-            throw new com.memocat.web.ConflictException("Trop tard : il est effacé");
+            throw new com.memocat.web.ConflictException(ChatError.MESSAGE_RESTORE_TOO_LATE);
         }
         message.restore();
         return view(messageId);
@@ -245,11 +246,11 @@ public class MessageService {
 
     private Message ownMessage(String username, Long messageId) {
         User me = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         Message message = messageRepository.findById(messageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(ChatError.MESSAGE_NOT_FOUND));
         if (!message.getSender().getId().equals(me.getId())) {
-            throw new ForbiddenException("You can only delete your own messages");
+            throw new ForbiddenException(ChatError.MESSAGE_DELETE_NOT_YOURS);
         }
         return message;
     }
@@ -258,7 +259,7 @@ public class MessageService {
     @Transactional(readOnly = true)
     public MessageDto view(Long messageId) {
         Message message = messageRepository.findById(messageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(ChatError.MESSAGE_NOT_FOUND));
         List<MessageReactionDto> reactions = reactionRepository.findByMessageIdInOrderByCreatedAtAsc(List.of(messageId))
                 .stream().map(MessageReactionDto::from).toList();
         return MessageDto.from(message, reactions, extrasOf(List.of(messageId)).getOrDefault(messageId, List.of()));
@@ -268,7 +269,7 @@ public class MessageService {
     @Transactional(readOnly = true)
     public long unreadCount(String username) {
         User me = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         return messageRepository.countUnreadFor(me.getId());
     }
 
@@ -301,9 +302,9 @@ public class MessageService {
             return null;
         }
         Asset asset = assetRepository.findById(assetId)
-                .orElseThrow(() -> new ContentValidationException("Unknown attachment"));
+                .orElseThrow(() -> new ContentValidationException(ChatError.ATTACHMENT_UNKNOWN));
         if (!asset.getUploader().getId().equals(sender.getId())) {
-            throw new ContentValidationException("Attachment not uploaded by the sender");
+            throw new ContentValidationException(ChatError.ATTACHMENT_NOT_YOURS);
         }
         return asset;
     }
@@ -313,10 +314,10 @@ public class MessageService {
             if (hasAttachment) {
                 return "";
             }
-            throw new ContentValidationException("Message content is required");
+            throw new ContentValidationException(ChatError.MESSAGE_EMPTY);
         }
         if (content.length() > MAX_CONTENT) {
-            throw new ContentValidationException("Message too long (max " + MAX_CONTENT + ")");
+            throw new ContentValidationException(ChatError.MESSAGE_TOO_LONG, MAX_CONTENT);
         }
         return content;
     }

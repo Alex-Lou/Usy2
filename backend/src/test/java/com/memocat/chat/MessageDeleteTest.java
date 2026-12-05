@@ -138,7 +138,7 @@ class MessageDeleteTest {
 
     @Test
     void calmingThingsDownDeletingWaitsToo() {
-        org.mockito.Mockito.doThrow(new ForbiddenException("Pas pour l'instant")).when(calm).requireOpen();
+        org.mockito.Mockito.doThrow(new ForbiddenException(ChatError.CALM_NOT_NOW)).when(calm).requireOpen();
         assertThatThrownBy(() -> service.delete("lou", 40L)).isInstanceOf(ForbiddenException.class);
         verify(messages, never()).findById(anyLong());
     }

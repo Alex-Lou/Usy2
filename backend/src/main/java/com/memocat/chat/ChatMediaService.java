@@ -12,6 +12,7 @@ import com.memocat.repository.AssetRepository;
 import com.memocat.repository.MessageExtraAttachmentRepository;
 import com.memocat.repository.MessageRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
 import com.memocat.web.ResourceNotFoundException;
@@ -92,14 +93,14 @@ public class ChatMediaService {
         User me = user(username);
         List<ChatMediaQueries.Holding> holdings = holdingsOf(assetIds);
         if (holdings.stream().anyMatch(h -> h.senderId() != me.getId())) {
-            throw new ForbiddenException("You can only delete the files you sent");
+            throw new ForbiddenException(ChatError.MEDIA_DELETE_NOT_YOURS);
         }
         Set<Long> messageIds = new LinkedHashSet<>();
         for (ChatMediaQueries.Holding h : holdings) {
             Message message = messageRepository.findById(h.messageId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+                    .orElseThrow(() -> new ResourceNotFoundException(ChatError.MESSAGE_NOT_FOUND));
             Asset asset = assetRepository.findById(h.assetId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Fichier introuvable"));
+                    .orElseThrow(() -> new ResourceNotFoundException(ChatError.MEDIA_NOT_FOUND));
             boolean first = message.getAttachment() != null && message.getAttachment().getId().equals(asset.getId());
             if (!first) {
                 extraRepository.deleteByMessageIdAndAssetId(message.getId(), asset.getId());
@@ -164,12 +165,12 @@ public class ChatMediaService {
     private List<ChatMediaQueries.Holding> holdingsOf(List<Long> assetIds) {
         List<Long> ids = assetIds == null ? List.of() : assetIds.stream().filter(Objects::nonNull).distinct().toList();
         if (ids.isEmpty() || ids.size() > MAX_SELECTION) {
-            throw new ContentValidationException("Choisis entre 1 et " + MAX_SELECTION + " fichiers");
+            throw new ContentValidationException(ChatError.MEDIA_SELECTION, MAX_SELECTION);
         }
         List<ChatMediaQueries.Holding> holdings = queries.holdings(ids);
         Set<Long> found = new HashSet<>(holdings.stream().map(ChatMediaQueries.Holding::assetId).toList());
         if (!found.containsAll(ids)) {
-            throw new ResourceNotFoundException("Fichier introuvable dans la conversation");
+            throw new ResourceNotFoundException(ChatError.MEDIA_NOT_IN_CONVERSATION);
         }
         return holdings;
     }
@@ -195,6 +196,6 @@ public class ChatMediaService {
 
     private User user(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

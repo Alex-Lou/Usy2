@@ -8,6 +8,7 @@ import com.memocat.feed.ReactionAdded;
 import com.memocat.repository.MessageReactionRepository;
 import com.memocat.repository.MessageRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.context.ApplicationEventPublisher;
@@ -43,15 +44,15 @@ public class MessageReactionService {
     public MessageReactionsChanged react(String username, Long messageId, String emoji) {
         calm.requireOpen(); // 🕊️ « Calmer le jeu »: nobody reacts meanwhile
         User user = users.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         Message message = messages.findById(messageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(ChatError.MESSAGE_NOT_FOUND));
         if (message.getDeletedAt() != null) {
-            throw new ContentValidationException("Ce message a été supprimé"); // 🗑️ nothing left to react to
+            throw new ContentValidationException(ChatError.REACTION_ON_DELETED); // 🗑️ nothing left to react to
         }
         String wanted = emoji == null || emoji.isBlank() ? null : emoji;
         if (wanted != null && !MessageEmoji.isValid(wanted)) {
-            throw new ContentValidationException("Réaction non autorisée");
+            throw new ContentValidationException(ChatError.REACTION_NOT_ALLOWED);
         }
 
         Optional<MessageReaction> mine = reactions.findByMessageIdAndUserId(messageId, user.getId());

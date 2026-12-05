@@ -5,6 +5,7 @@ import com.memocat.call.dto.IceServersDto;
 import com.memocat.chat.dto.MessageDto;
 import com.memocat.domain.User;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -72,7 +73,7 @@ public class CallController {
     /** Where the phones may meet (our relay), with a password for this user. */
     @GetMapping("/ice")
     public IceServersDto ice(Principal principal) {
-        User me = users.findByUsername(principal.getName()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        User me = users.findByUsername(principal.getName()).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         return turn.forUser(me.getId());
     }
 }

@@ -4,6 +4,7 @@ import com.memocat.domain.Calm;
 import com.memocat.domain.User;
 import com.memocat.repository.CalmRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
@@ -94,7 +95,7 @@ public class CalmService {
     /** Writing, reacting, calling: refused while the conversation is paused. */
     public void requireOpen() {
         if (isOn()) {
-            throw new ForbiddenException("Pas pour l'instant");
+            throw new ForbiddenException(ChatError.CALM_NOT_NOW);
         }
     }
 
@@ -111,7 +112,7 @@ public class CalmService {
     public CalmView start(String username, Boolean ask) {
         User me = guardian.require(username);
         if (ask == null) {
-            throw new ContentValidationException("ask est requis");
+            throw new ContentValidationException(CommonError.FIELD_REQUIRED, "ask");
         }
         Instant now = clock.instant();
         Calm row = calm.findById(me.getId()).orElse(null);
@@ -142,16 +143,16 @@ public class CalmService {
     @Transactional
     public CalmView answer(String username, Boolean yes) {
         User me = user(username);
-        User first = users.findFirstByOrderByIdAsc().orElseThrow(() -> new ResourceNotFoundException("Not found"));
+        User first = users.findFirstByOrderByIdAsc().orElseThrow(() -> new ResourceNotFoundException(CommonError.NOT_FOUND));
         if (first.getId().equals(me.getId())) {
-            throw new ResourceNotFoundException("Not found"); // his own question: not his to answer
+            throw new ResourceNotFoundException(CommonError.NOT_FOUND); // his own question: not his to answer
         }
         if (yes == null) {
-            throw new ContentValidationException("yes est requis");
+            throw new ContentValidationException(CommonError.FIELD_REQUIRED, "yes");
         }
-        Calm row = current().orElseThrow(() -> new ConflictException("Plus de question"));
+        Calm row = current().orElseThrow(() -> new ConflictException(ChatError.CALM_NO_QUESTION));
         if (viewOf(row).phase() != Phase.ASKED) {
-            throw new ConflictException("Pas de question pour l'instant");
+            throw new ConflictException(ChatError.CALM_NOT_ASKED);
         }
         if (yes) {
             calm.delete(row);
@@ -201,6 +202,6 @@ public class CalmService {
     }
 
     private User user(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

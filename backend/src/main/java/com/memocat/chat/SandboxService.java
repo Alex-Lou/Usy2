@@ -77,10 +77,10 @@ public class SandboxService {
         Asset gif = assetId == null ? null : gif(me, assetId);
         String text = content == null ? "" : content;
         if (text.length() > MAX_CONTENT) {
-            throw new ContentValidationException("Message trop long (" + MAX_CONTENT + " caractères au plus)");
+            throw new ContentValidationException(ChatError.MESSAGE_TOO_LONG, MAX_CONTENT);
         }
         if (text.isBlank() && gif == null) {
-            throw new ContentValidationException("Message vide");
+            throw new ContentValidationException(ChatError.MESSAGE_EMPTY);
         }
         Instant now = Instant.now();
         List<SandboxMessage> added = new ArrayList<>();
@@ -125,10 +125,10 @@ public class SandboxService {
 
     /** Only an image he uploaded himself (the GIF picker stores each one as his). */
     private Asset gif(User me, Long assetId) {
-        Asset asset = assets.findById(assetId).orElseThrow(() -> new ContentValidationException("GIF introuvable"));
+        Asset asset = assets.findById(assetId).orElseThrow(() -> new ContentValidationException(ChatError.SANDBOX_GIF_UNKNOWN));
         if (!asset.getUploader().getId().equals(me.getId()) || asset.getContentType() == null
                 || !asset.getContentType().startsWith("image/")) {
-            throw new ContentValidationException("Seul un GIF choisi ici peut aller dans le bac à sable");
+            throw new ContentValidationException(ChatError.SANDBOX_GIF_NOT_PICKED);
         }
         return asset;
     }
