@@ -24,7 +24,7 @@ const NONE: CalmView = { phase: "NONE", retryAt: null, accepted: false, mine: fa
 const PATH = "/api/calm";
 
 /** The question, in the starter's name (never written in the app: it is their display name). */
-export const calmQuestion = (name: string) => `${name} ne veut plus se disputer ou se faire disputer sans raison, voudrais-tu parler calmement ?`;
+export const calmQuestion = (name: string) => `${name} ne veut plus se disputer et souhaite parler calmement pour faire la paix. Est-ce que tu voudrais aussi ?`;
 export const calmQuiet = (name: string) => `${name} a besoin d'un moment de calme.`;
 
 /** « HH:MM », when the question comes back. */
