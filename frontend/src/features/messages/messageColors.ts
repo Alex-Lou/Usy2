@@ -182,6 +182,11 @@ function remember(userId: number, c: MessageColors): void {
  * My MemoChat colours, on the page while MemoChat is open: this device's copy at once, then the
  * server's (every device agrees). `save` keeps new ones on my account.
  */
+/** My MemoChat colours as the server keeps them, without putting them on the page (« Reprendre mon look MemoChat » in MemoCat). */
+export async function fetchMyMessageColors(): Promise<MessageColors> {
+  return fromDto(await apiRequest<ColorsDto>("/api/me/message-colors"));
+}
+
 export function useMessageColors(userId: number | undefined) {
   const [colors, setColors] = useState<MessageColors>(() => cached(userId));
 

@@ -1,5 +1,6 @@
 package com.memocat.profile;
 
+import com.memocat.couple.StyleCheck;
 import com.memocat.profile.dto.SidebarPrefsDto;
 import com.memocat.profile.dto.ThemeDto;
 import com.memocat.web.ContentValidationException;
@@ -66,6 +67,7 @@ public class ThemeValidator {
             throw new ContentValidationException("Unsupported widget gap: " + theme.widgetGap());
         }
         StyleValidator.validateParts(theme.parts());
+        StyleCheck.checked(theme.style()); // the tools of Style de MemoCat, the same rules
         validateGlass(theme.glass());
         validateSidebar(theme.sidebar());
     }

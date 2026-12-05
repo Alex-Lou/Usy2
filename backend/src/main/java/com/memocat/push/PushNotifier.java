@@ -8,6 +8,7 @@ import com.memocat.call.CallChanged;
 import com.memocat.call.CallMissed;
 import com.memocat.call.CallRinging;
 import com.memocat.chat.ChatMessageSent;
+import com.memocat.chat.ChatQuietService;
 import com.memocat.chat.ChatReceipts;
 import com.memocat.chat.ThoughtAnswered;
 import com.memocat.couple.CoupleActivity;
@@ -86,6 +87,8 @@ public class PushNotifier {
     private final Previews previews;
     private final NotificationService notifications;
     private final ChatReceipts receipts;
+    /** 🔕 The guardian's sourdine: the conversation notifies him nowhere (calls still ring). */
+    private final ChatQuietService quiet;
     private final ObjectMapper json;
     private final Clock clock;
     private final Map<Long, Instant> lastListPush = new ConcurrentHashMap<>();
@@ -107,22 +110,24 @@ public class PushNotifier {
     @Autowired
     public PushNotifier(PushSubscriptionRepository subscriptions, AppDeviceRepository appDevices, UserRepository users,
                         PresenceRegistry presence, WebPushSender sender, FcmSender fcm, Previews previews,
-                        NotificationService notifications, ChatReceipts receipts, ObjectMapper json) {
-        this(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts, json,
+                        NotificationService notifications, ChatReceipts receipts, ChatQuietService quiet,
+                        ObjectMapper json) {
+        this(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts, quiet, json,
                 Clock.systemUTC());
     }
 
     PushNotifier(PushSubscriptionRepository subscriptions, AppDeviceRepository appDevices, UserRepository users,
                  PresenceRegistry presence, WebPushSender sender, FcmSender fcm, Previews previews,
-                 NotificationService notifications, ChatReceipts receipts, ObjectMapper json, Clock clock) {
-        this(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts, json, clock,
+                 NotificationService notifications, ChatReceipts receipts, ChatQuietService quiet, ObjectMapper json,
+                 Clock clock) {
+        this(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts, quiet, json, clock,
                 (delay, task) -> LATER.schedule(task, delay.toMillis(), TimeUnit.MILLISECONDS));
     }
 
     PushNotifier(PushSubscriptionRepository subscriptions, AppDeviceRepository appDevices, UserRepository users,
                  PresenceRegistry presence, WebPushSender sender, FcmSender fcm, Previews previews,
-                 NotificationService notifications, ChatReceipts receipts, ObjectMapper json, Clock clock,
-                 BiConsumer<Duration, Runnable> later) {
+                 NotificationService notifications, ChatReceipts receipts, ChatQuietService quiet, ObjectMapper json,
+                 Clock clock, BiConsumer<Duration, Runnable> later) {
         this.subscriptions = subscriptions;
         this.appDevices = appDevices;
         this.users = users;
@@ -132,6 +137,7 @@ public class PushNotifier {
         this.previews = previews;
         this.notifications = notifications;
         this.receipts = receipts;
+        this.quiet = quiet;
         this.json = json;
         this.clock = clock;
         this.later = later;
@@ -177,7 +183,9 @@ public class PushNotifier {
     public void onThoughtAnswered(ThoughtAnswered event) {
         Alert alert = alert(event.answererName() + " pense à toi aussi 💞", "/messages?m=" + event.messageId(), "thinking").inBoth();
         for (User recipient : othersThan(event.answererId())) {
-            notify(recipient, alert, true);
+            if (!hushed(recipient, "thinking")) {
+                notify(recipient, alert, true);
+            }
         }
     }
 
@@ -246,6 +254,13 @@ public class PushNotifier {
         Alert payload = new Alert(event.senderName() + " t'a envoyé un message 💬", excerpt,
                 excerpt == null ? "/chat" : "/chat?m=" + event.messageId(), "chat", event.senderName() + " 💬", Side.CHAT, null);
         for (User recipient : othersThan(event.senderId())) {
+            if (hushed(recipient, "chat")) {
+                // Nothing reaches him, yet ✓✓ shows as always: a phone of his would have had it.
+                if (event.messageId() != null && (presence.isConnected(recipient.getUsername()) || hasDevices(recipient))) {
+                    receipts.delivered(recipient.getId(), event.messageId());
+                }
+                continue;
+            }
             boolean looking = presence.isLookingAtApp(recipient.getUsername());
             boolean pushed = notify(recipient, payload, true);
             // ✓✓: it reached their app (connected) or their phone (push accepted).
@@ -278,7 +293,7 @@ public class PushNotifier {
         Alert alert = alert(body, excerpt, url, r.target() + "-reaction-" + r.refId());
         Alert payload = message ? alert.inChat() : alert;
         for (User recipient : othersThan(r.actorId())) {
-            if (recipient.getId().equals(r.ownerId())) {
+            if (recipient.getId().equals(r.ownerId()) && !(message && hushed(recipient, payload.tag()))) {
                 notify(recipient, payload, true);
             }
         }
@@ -338,8 +353,11 @@ public class PushNotifier {
         if (payload == null) {
             return;
         }
+        boolean conversation = CoupleActivity.THINKING.equals(a.kind());
         for (User recipient : othersThan(a.actorId())) {
-            notify(recipient, payload, true);
+            if (!(conversation && hushed(recipient, payload.tag()))) {
+                notify(recipient, payload, true);
+            }
         }
     }
 
@@ -462,6 +480,20 @@ public class PushNotifier {
         Instant now = clock.instant();
         Instant previous = lastListPush.put(listId, now);
         return previous == null || !now.isBefore(previous.plus(LIST_QUIET));
+    }
+
+    /** 🔕 His sourdine is on: this piece of the conversation notifies him nowhere (said in the log). */
+    private boolean hushed(User recipient, String tag) {
+        if (!quiet.isMuted(recipient.getId())) {
+            return false;
+        }
+        log.info("push tag={} to={} skipped: sourdine", tag, recipient.getUsername());
+        return true;
+    }
+
+    /** Somewhere a notification could have reached: a browser or an app of theirs. */
+    private boolean hasDevices(User recipient) {
+        return !subscriptions.findByUserIdOrderByCreatedAtAsc(recipient.getId()).isEmpty() || !appsOf(recipient).isEmpty();
     }
 
     private Iterable<User> othersThan(Long actorId) {

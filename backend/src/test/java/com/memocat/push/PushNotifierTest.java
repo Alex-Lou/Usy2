@@ -53,6 +53,7 @@ class PushNotifierTest {
     @Mock private Previews previews; // no excerpt unless a test says so
     @Mock private com.memocat.notification.NotificationService notifications;
     @Mock private com.memocat.chat.ChatReceipts receipts;
+    @Mock private com.memocat.chat.ChatQuietService quiet; // 🔕 off unless a test turns it on
 
     private final PresenceRegistry presence = new PresenceRegistry();
     private final ObjectMapper json = new ObjectMapper();
@@ -71,7 +72,7 @@ class PushNotifierTest {
 
     @BeforeEach
     void setUp() {
-        notifier = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts, json);
+        notifier = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts, quiet, json);
         lenient().when(users.findAll()).thenReturn(List.of(lou, sam));
         lenient().when(subscriptions.findByUserIdOrderByCreatedAtAsc(2L)).thenReturn(List.of(phone, oldLaptop));
     }
@@ -235,6 +236,76 @@ class PushNotifierTest {
         com.memocat.auth.dto.UserDto lou = new com.memocat.auth.dto.UserDto(1L, "lou", "Lou", null, "cat", null);
         return new com.memocat.chat.dto.MessageDto(id, lou, null, null, Instant.now(), List.of(), null, null, null, null, null, null,
                 "call", List.of(), null, List.of(), false, state, null);
+    }
+
+    // 🔕 The sourdine (whoever has it on here; the service keeps it for the guardian alone).
+
+    @Test
+    void sourdineAMessageNotifiesNowhereButShowsDeliveredAsAlways() {
+        samHas(memoChat, memoCat);
+        when(quiet.isMuted(2L)).thenReturn(true);
+
+        notifier.onChatMessage(new ChatMessageSent(1L, "Lou", 40L));
+
+        verify(notifications, never()).record(any(), any(), any(), any(), any()); // not even in the bell
+        verify(notifications, never()).publish(any(), any());
+        verify(fcm, never()).send(any(), any(), anyBoolean());
+        verify(sender, never()).send(any(), any(), anyBoolean());
+        verify(receipts).delivered(2L, 40L); // ✓✓ for her, as when it reaches a phone
+    }
+
+    @Test
+    void sourdineWithNoDeviceAndNotConnectedStaysSentLikeAPhoneOff() {
+        when(quiet.isMuted(2L)).thenReturn(true);
+        when(subscriptions.findByUserIdOrderByCreatedAtAsc(2L)).thenReturn(List.of());
+
+        notifier.onChatMessage(new ChatMessageSent(1L, "Lou", 40L));
+
+        verify(receipts, never()).delivered(any(), any());
+    }
+
+    @Test
+    void sourdineWhileLookingSchedulesNoPushLater() {
+        java.util.List<Runnable> scheduled = new java.util.ArrayList<>();
+        PushNotifier withLater = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts,
+                quiet, json, java.time.Clock.systemUTC(), (delay, task) -> scheduled.add(task));
+        presence.report("session", "sam", true);
+        when(quiet.isMuted(2L)).thenReturn(true);
+
+        withLater.onChatMessage(new ChatMessageSent(1L, "Lou", 40L));
+
+        assertThat(scheduled).isEmpty();
+        verify(receipts).delivered(2L, 40L); // connected: it reached his screen
+    }
+
+    @Test
+    void sourdineSilencesTheWholeConversationButCallsStillRing() {
+        samHas(memoChat, memoCat);
+        when(quiet.isMuted(2L)).thenReturn(true);
+
+        notifier.onReactionAdded(new ReactionAdded(ReactionAdded.MESSAGE, 1L, "Lou", 2L, "❤️", 40L, null));
+        notifier.onCoupleActivity(new CoupleActivity(CoupleActivity.THINKING, 1L, "Lou", null, null));
+        notifier.onThoughtAnswered(new ThoughtAnswered(1L, "Lou", 40L));
+        verify(notifications, never()).record(any(), any(), any(), any(), any());
+        verify(fcm, never()).send(any(), any(), anyBoolean());
+
+        notifier.onCallRinging(new CallRinging(1L, "Lou", 7L, false));
+        notifier.onCallMissed(new CallMissed(1L, "Lou", 7L, false));
+        verify(fcm, times(2)).send(eq("token-chat"), any(), anyBoolean());
+        verify(notifications).record(eq(2L), eq("📞 Lou t'appelle"), any(), any(), eq("call"));
+        verify(notifications).record(eq(2L), eq("Appel manqué de Lou"), any(), any(), eq("call"));
+    }
+
+    @Test
+    void sourdineLeavesTheRestOfMemoCatAsItIs() {
+        samHas(memoChat, memoCat);
+        lenient().when(quiet.isMuted(2L)).thenReturn(true); // never even asked: none of it is the conversation
+
+        notifier.onFeedActivity(new FeedActivity(FeedActivity.POST, 1L, "Lou", 12L, 1L, null));
+        notifier.onReactionAdded(new ReactionAdded(ReactionAdded.COMMENT, 1L, "Lou", 2L, "😂", 41L, 9L));
+        notifier.onCoupleActivity(new CoupleActivity(CoupleActivity.NOTE, 1L, "Lou", null, 3L));
+
+        verify(fcm, times(3)).send(eq("token-cat"), any(), anyBoolean());
     }
 
     @Test
@@ -405,7 +476,7 @@ class PushNotifierTest {
     void lookingButStillUnreadALittleLaterRingsAnyway() throws Exception {
         java.util.List<Runnable> scheduled = new java.util.ArrayList<>();
         PushNotifier withLater = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts,
-                json, java.time.Clock.systemUTC(), (delay, task) -> {
+                quiet, json, java.time.Clock.systemUTC(), (delay, task) -> {
                     assertThat(delay).isEqualTo(PushNotifier.UNSEEN_AFTER);
                     scheduled.add(task);
                 });
@@ -425,7 +496,7 @@ class PushNotifierTest {
     void aTestReachesMyOwnDevicesALittleLaterEvenWhileLooking() throws Exception {
         java.util.List<Runnable> scheduled = new java.util.ArrayList<>();
         PushNotifier withLater = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts,
-                json, java.time.Clock.systemUTC(), (delay, task) -> {
+                quiet, json, java.time.Clock.systemUTC(), (delay, task) -> {
                     assertThat(delay).isEqualTo(PushNotifier.TEST_AFTER);
                     scheduled.add(task);
                 });
@@ -443,7 +514,7 @@ class PushNotifierTest {
     void lookingAndReadMeansNoPushLater() {
         java.util.List<Runnable> scheduled = new java.util.ArrayList<>();
         PushNotifier withLater = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts,
-                json, java.time.Clock.systemUTC(), (delay, task) -> scheduled.add(task));
+                quiet, json, java.time.Clock.systemUTC(), (delay, task) -> scheduled.add(task));
         presence.report("session", "sam", true);
         when(receipts.isUnread(40L)).thenReturn(false); // seen on screen meanwhile
 
@@ -595,7 +666,7 @@ class PushNotifierTest {
     @Test
     void listBurstNotifiesOnceThenAgainAfterAQuietWhile() {
         MutableClock clock = new MutableClock(Instant.parse("2026-09-23T10:00:00Z"));
-        PushNotifier throttled = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts, json, clock);
+        PushNotifier throttled = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts, quiet, json, clock);
         when(sender.send(any(), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
         CoupleActivity added = new CoupleActivity(CoupleActivity.LIST, 1L, "Lou", "Courses", 3L);
 

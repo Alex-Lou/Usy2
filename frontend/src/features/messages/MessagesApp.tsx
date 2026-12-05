@@ -33,6 +33,7 @@ import { MessagesLogin } from "./MessagesLogin";
 import { NotifPrompt } from "./NotifPrompt";
 import { CallSetupPrompt } from "../calls/CallSetupPrompt";
 import { OptionsView } from "./OptionsView";
+import { setMuted, useQuiet } from "./quiet";
 import { SearchView } from "./SearchView";
 import { Thread } from "./Thread";
 import { useTilt } from "./tilt";
@@ -147,6 +148,7 @@ function ConversationScreen() {
   const background = useMessageBackground(user?.id); // and my own background
   const scene = useMessageScene(user?.id); // and my living scene, on this phone (off unless chosen)
   const fx = useMessageFx(user?.id); // and the effects on the bubbles, on this phone (off unless chosen)
+  const muted = useQuiet(user?.id); // 🔕 the guardian's alone (null: not for this account)
   useNativeCalls(call, chat.loaded, params.get("answer") === "1" ? Number(params.get("call")) || null : null,
     () => setParams((p) => {
       p.delete("call");
@@ -308,6 +310,23 @@ function ConversationScreen() {
           <StonePawButton label="Appel vocal" onClick={() => void call.start(false)}><MsgIcon name="phone" size={14} /></StonePawButton>
           <StonePawButton label="Appel vidéo" onClick={() => void call.start(true)}><MsgIcon name="video" size={14} /></StonePawButton>
         </span>
+        {muted !== null && (
+          <button
+            type="button"
+            onClick={() => {
+              const next = !muted;
+              setMuted(next)
+                .then(() => setNotice(next ? `Sourdine : plus aucune notification de ${partnerName}. Ses appels sonnent toujours.` : `Sourdine levée : les notifications de ${partnerName} reviennent.`))
+                .catch(() => setNotice("La sourdine n'a pas pu changer. Réessaie."));
+            }}
+            aria-pressed={muted}
+            aria-label="Sourdine"
+            title={muted ? "Sourdine activée" : "Sourdine"}
+            className="-mr-1.5 grid h-10 w-9 place-items-center rounded-full press"
+          >
+            <Icon name={muted ? "bellOff" : "bell"} size={21} />
+          </button>
+        )}
         <button type="button" onClick={() => setParams({ v: "search" })} aria-label="Rechercher" className="grid h-10 w-10 place-items-center rounded-full press">
           <Icon name="search" size={21} />
         </button>

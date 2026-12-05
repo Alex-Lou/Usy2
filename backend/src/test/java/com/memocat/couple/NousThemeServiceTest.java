@@ -1,6 +1,7 @@
 package com.memocat.couple;
 
 import tools.jackson.databind.ObjectMapper;
+import com.memocat.couple.dto.CoupleStyleDto;
 import com.memocat.couple.dto.NousThemeDto;
 import com.memocat.domain.Asset;
 import com.memocat.domain.CoupleSettings;
@@ -77,5 +78,34 @@ class NousThemeServiceTest {
         assertThatThrownBy(() -> service.save("lou", new NousThemeDto(Map.of("page", look("#000000", 9L)))))
                 .isInstanceOf(ContentValidationException.class);
         verify(events, never()).publishEvent(any());
+    }
+
+    @Test
+    void ourSpaceWithTheToolsOfStyleDeMemoCat() {
+        // Rose poudré, lighter, a gradient, hearts, cushions: kept with only what each part needs
+        CoupleStyleDto asked = new CoupleStyleDto(2, 335, 100, 330, 100, 335, 100,
+                "gradient", 99L, 330, 80, 262, 70, "hearts", "cushion", 64);
+        NousThemeDto saved = service.save("lou", new NousThemeDto(null, asked));
+        assertThat(saved.style().assetId()).isNull(); // a gradient keeps no photo
+        assertThat(saved.style().pattern()).isEqualTo("hearts");
+        assertThat(saved.style().lum()).isEqualTo(64);
+        assertThat(service.get()).isEqualTo(saved);
+
+        // Wrong ones refused, nothing saved
+        when(assets.findById(9L)).thenReturn(Optional.of(new Asset("k", "doc.pdf", "application/pdf", 1, lou)));
+        for (CoupleStyleDto wrong : new CoupleStyleDto[] {
+                new CoupleStyleDto(4, 335, 100, 330, 100, 335, 100, null, null, null, null, null, null, null, null, null),
+                new CoupleStyleDto(null, null, null, null, null, null, null, null, null, null, null, null, null, "dragons", null, null),
+                new CoupleStyleDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, "velvet", null),
+                new CoupleStyleDto(null, null, null, null, null, null, null, "photo", 9L, null, null, null, null, null, null, null),
+        }) {
+            assertThatThrownBy(() -> service.save("lou", new NousThemeDto(null, wrong))).isInstanceOf(ContentValidationException.class);
+        }
+        assertThat(service.get()).isEqualTo(saved);
+
+        // Nothing chosen any more: the app's shared look
+        CoupleStyleDto none = new CoupleStyleDto(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        service.save("lou", new NousThemeDto(null, none));
+        assertThat(row.getNousThemeJson()).isNull();
     }
 }

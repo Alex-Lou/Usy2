@@ -37,16 +37,22 @@ export const NO_STYLE: CoupleStyle = { colors: null, background: null, material:
 /** Its patterns: the same as MemoChat's (see lib/patterns.ts). */
 export const STYLE_PATTERNS = PATTERNS;
 
-export function applyStyleColors(c: AppColors | null): () => void {
-  const root = document.documentElement;
-  if (!c) return () => {};
-  root.dataset.styleColors = String(c.count);
+/** The CSS variables tokens.css reads for these colours (on the page, or on a profile's .mc-look). */
+export function styleVars(c: AppColors): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const part of ["accent", "tint", "glint"] as const) {
     vars[`--style-hue-${part}`] = String(c[part].hue);
     vars[`--style-sat-${part}`] = String(c[part].sat / 100);
   }
   vars["--style-lum"] = String(lumOf(c));
+  return vars;
+}
+
+export function applyStyleColors(c: AppColors | null): () => void {
+  const root = document.documentElement;
+  if (!c) return () => {};
+  root.dataset.styleColors = String(c.count);
+  const vars = styleVars(c);
   for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
   return () => {
     delete root.dataset.styleColors;
@@ -58,8 +64,8 @@ export function sameStyle(a: CoupleStyle, b: CoupleStyle): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** As the server keeps it (all null: MemoCat's own). */
-interface StyleDto {
+/** As the server keeps it (all null: MemoCat's own); a profile's look too (Theme.style, the Nous theme). */
+export interface StyleDto {
   colors: number | null;
   accentHue: number | null;
   accentSat: number | null;
@@ -81,7 +87,7 @@ interface StyleDto {
 const tint = (hue: number | null, sat: number | null) => ({ hue: hue ?? 0, sat: sat ?? 100 });
 const isMaterial = (m: unknown): m is StyleMaterial => MATERIALS.some((x) => x.id !== null && x.id === m);
 
-function fromDto(d: StyleDto): CoupleStyle {
+export function fromDto(d: StyleDto): CoupleStyle {
   const hues: AppColors | null =
     d.colors === 1 || d.colors === 2 || d.colors === 3
       ? { count: d.colors, accent: tint(d.accentHue, d.accentSat), tint: tint(d.tintHue, d.tintSat), glint: tint(d.glintHue, d.glintSat) }
@@ -96,7 +102,7 @@ function fromDto(d: StyleDto): CoupleStyle {
   return { colors, background: base || pattern ? { base, pattern } : null, material: isMaterial(d.material) ? d.material : null };
 }
 
-function toDto(s: CoupleStyle): Partial<StyleDto> {
+export function toDto(s: CoupleStyle): Partial<StyleDto> {
   const c = s.colors;
   const b = s.background?.base ?? null;
   return {
