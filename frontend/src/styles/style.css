@@ -371,6 +371,7 @@
    the widest), one shown at a time: the label, the paws walking while it saves, ✓ once saved,
    red « ! Réessayer » when it failed. Saving or saved, it is never dimmed. */
 button.save-btn { /* over the page's inline-flex */
+  position: relative; /* its screen-reader words stay inside it (else, set at the bottom of the page, they stretched MemoChat's Options into the void) */
   display: inline-grid;
   place-items: center;
   overflow: hidden;
