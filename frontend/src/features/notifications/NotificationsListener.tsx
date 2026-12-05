@@ -15,6 +15,7 @@ import { refreshUnread } from "../chat/unread";
 import { DEVICES_CHANGED } from "../devices/api";
 import { createNotifClient, isLooking, markActive, reportPresence } from "./notifClient";
 import { isCapacitorApp } from "../../lib/native";
+import { closeWhenLongHidden } from "../../lib/api/ws";
 import { handToChat } from "../feed/sharedContent";
 import { listenForShares } from "../messages/shareInbox";
 import { openNotification } from "../messages/memoChatApp";
@@ -130,8 +131,14 @@ export function NotificationsListener() {
       onPetitBac: emitPetitBac,
       onDevices: () => window.dispatchEvent(new Event(DEVICES_CHANGED)), // DeviceRequests, DevicesSetting
     });
+    // Out of sight for a while, the connection closes (the push takes over); back, it reopens
+    // (the bell and the red bubble reload on their own when the app comes back).
+    const stopClosing = closeWhenLongHidden(() => void client.deactivate());
     const onVisibility = () => {
-      if (document.visibilityState === "visible") markActive();
+      if (document.visibilityState === "visible") {
+        markActive();
+        if (!client.active) client.activate();
+      }
       reportPresence(client);
     };
     const onActivity = () => {
@@ -145,6 +152,7 @@ export function NotificationsListener() {
     // in case the phone froze this page before it could say it was hidden); gone idle → said once.
     const idleCheck = window.setInterval(() => reportPresence(client, !isLooking()), 20_000);
     return () => {
+      stopClosing();
       document.removeEventListener("visibilitychange", onVisibility);
       for (const type of ACTIVITY) window.removeEventListener(type, onActivity);
       window.clearInterval(idleCheck);

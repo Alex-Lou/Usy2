@@ -8,6 +8,7 @@ import { createChatClient, sendCallSignal, sendMessage, sendRead, sendTyping } f
 import type { CallSignal, Message, MessageReaction } from "../chat/types";
 import { refreshUnread } from "../chat/unread";
 import { isLooking, markActive } from "../notifications/notifClient";
+import { closeWhenLongHidden } from "../../lib/api/ws";
 import { clearConversationNotifications } from "../notifications/systemNotify";
 import { emitScene } from "./scene/sceneBus";
 
@@ -150,7 +151,10 @@ export function useConversation(myId: number | undefined) {
 
   // Back on the app, or the network back: connect again now, not at the next try.
   // After a long while away, the socket may look open but be dead: a fresh one.
+  // Out of sight for a while (not during a call), it closes: the push takes over, and on the
+  // return what came meanwhile is caught up (loadLatest, below).
   useEffect(() => {
+    const stopClosing = closeWhenLongHidden(() => void clientRef.current?.deactivate());
     let hiddenAt: number | null = null;
     const reconnect = () => {
       const client = clientRef.current;
@@ -166,11 +170,12 @@ export function useConversation(myId: number | undefined) {
       if (!clientRef.current?.connected || away > STALE_AFTER_MS) reconnect();
     };
     const onOnline = () => {
-      if (!clientRef.current?.connected) reconnect();
+      if (document.visibilityState === "visible" && !clientRef.current?.connected) reconnect(); // out of sight: at the return
     };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", onOnline);
     return () => {
+      stopClosing();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onOnline);
     };

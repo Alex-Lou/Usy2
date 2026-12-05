@@ -52,8 +52,20 @@ export function useTilt(): void {
       if (!frame) frame = requestAnimationFrame(draw);
     };
 
-    window.addEventListener("deviceorientation", onTilt);
+    // Only while the app is on screen: out of sight, the sensor is let go (and taken back on return).
+    const follow = () => {
+      if (document.visibilityState === "visible") {
+        window.addEventListener("deviceorientation", onTilt);
+      } else {
+        window.removeEventListener("deviceorientation", onTilt);
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    };
+    follow();
+    document.addEventListener("visibilitychange", follow);
     return () => {
+      document.removeEventListener("visibilitychange", follow);
       window.removeEventListener("deviceorientation", onTilt);
       cancelAnimationFrame(frame);
       root.style.removeProperty("--tilt-x");

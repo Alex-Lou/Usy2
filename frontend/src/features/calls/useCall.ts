@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../lib/api/client";
+import { holdConnections } from "../../lib/api/ws";
 import type { CallSignal, Message } from "../chat/types";
 import { clearCallNotifications } from "../notifications/systemNotify";
 import { answerCall, callAlive, declineCall, earlySignals, endCall, iceServers, startCall } from "./callApi";
@@ -120,6 +121,12 @@ export function useCall({ messages, myId, partnerName, onCallSignal, callSignal 
     : call.callState === "ringing"
       ? mine ? (inCall ? "outgoing" : null) : "incoming"
       : inCall ? (since ? "active" : "connecting") : null;
+
+  // A call on this phone (ringing, connecting, talking): its connection stays, even with the app out of sight.
+  useEffect(() => {
+    holdConnections(phase !== null);
+    return () => holdConnections(false);
+  }, [phase]);
 
   const send = useCallback((type: CallSignal["type"], data: string) => {
     if (joinedRef.current !== null) callSignal({ callId: joinedRef.current, type, data });
