@@ -557,3 +557,12 @@
     opacity: 0.5;
   }
 }
+/* ✎ The other one wrote while the guardian was in his sandbox: a gem dot by their name. */
+.msg-unread-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--msg-gem);
+  box-shadow: var(--msg-gem-edge);
+}

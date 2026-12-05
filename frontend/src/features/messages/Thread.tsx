@@ -71,7 +71,7 @@ function Ticks({ m }: { m: Message }) {
  * A long press opens the reactions and the actions; a swipe answers. The
  * bubble styles and screen effects sent from MemoCat show as plain messages.
  */
-export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onReply, onEdit, onMeToo, onCall }: {
+export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onReply, onEdit, onMeToo, onCall, actions = true }: {
   messages: Message[];
   myId: number | undefined;
   partnerName: string;
@@ -84,6 +84,8 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
   onMeToo: (m: Message) => void;
   /** « Rappeler » on a missed call. */
   onCall: (video: boolean) => void;
+  /** false: no reactions or actions on a bubble (the guardian's sandbox: nothing there is a real message). */
+  actions?: boolean;
 }) {
   const [menu, setMenu] = useState<{ message: Message; anchor: DOMRect } | null>(null);
   const [more, setMore] = useState<Message | null>(null); // every emoji, for this message
@@ -171,7 +173,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
             {day}
             <div id={`msg-${m.id}`} className={`flex flex-col ${mine ? "msg-out items-end" : "msg-in items-start"} ${lastOfRun ? "msg-tail" : ""} ${firstOfRun ? "mt-2.5" : "mt-0.5"}`}>
               <div className={`flex max-w-[82%] flex-col ${mine ? "items-end" : "items-start"}`}>
-                <LongPress onLongPress={(anchor) => setMenu({ message: m, anchor })} onSwipe={() => onReply(m)}>
+                <LongPress onLongPress={(anchor) => actions && setMenu({ message: m, anchor })} onSwipe={actions ? () => onReply(m) : undefined}>
                   <div className={bare ? "" : "msg-bubble" + (photoOnly ? " msg-bubble-media" : "")}>
                     {m.replyTo && (
                       <button type="button" onClick={() => flashElement(`msg-${m.replyTo!.id}`)} className="msg-quote mb-1.5 flex w-full items-center gap-2 px-2 py-1 text-left text-[12.5px]">

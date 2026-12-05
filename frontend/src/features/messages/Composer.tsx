@@ -24,9 +24,10 @@ interface Pending {
 /**
  * The message box: text that grows, a ＋ for a photo, the camera, a GIF or a
  * file (uploaded first, then sent), and the microphone while it is empty.
- * Above it, the message being answered or rewritten.
+ * Above it, the message being answered or rewritten. In the guardian's sandbox: text and GIF only
+ * (nothing shared from another app lands there).
  */
-export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEdit, onCancel, onTyping }: {
+export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEdit, onCancel, onTyping, sandbox = false }: {
   partnerName: string;
   myId: number | undefined;
   replyTo: Message | null;
@@ -35,6 +36,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
   onSaveEdit: (text: string) => void;
   onCancel: () => void;
   onTyping: () => void;
+  sandbox?: boolean;
 }) {
   const [text, setText] = useState("");
   const [menu, setMenu] = useState(false);
@@ -94,6 +96,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
   // Content shared from another app (the feed's "post or message?" choice, or MemoChat's « Partager »,
   // also while open): in the box, nothing sent.
   useEffect(() => {
+    if (sandbox) return; // meant for the real conversation: it waits for it
     const take = () => {
       const shared = takeForChat();
       if (!shared) return;
@@ -165,7 +168,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
   }
 
   const empty = text.trim().length === 0 && pending.length === 0;
-  const showMic = canRecordVoice && empty && !editing;
+  const showMic = canRecordVoice && empty && !editing && !sandbox;
 
   if (voice.recording) {
     return (
@@ -253,13 +256,13 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
       )}
       {menu && (
         <div className="msg-sheet absolute bottom-full left-3 z-30 mb-1 flex flex-col overflow-hidden rounded-2xl text-[14.5px] shadow-lg">
-          <MenuItem icon={<Icon name="images" size={20} />} label="Photos" onClick={() => { setMenu(false); photoInput.current?.click(); }} />
-          <MenuItem icon={<Icon name="camera" size={20} />} label="Appareil photo" onClick={() => { setMenu(false); cameraInput.current?.click(); }} />
+          {!sandbox && <MenuItem icon={<Icon name="images" size={20} />} label="Photos" onClick={() => { setMenu(false); photoInput.current?.click(); }} />}
+          {!sandbox && <MenuItem icon={<Icon name="camera" size={20} />} label="Appareil photo" onClick={() => { setMenu(false); cameraInput.current?.click(); }} />}
           <MenuItem icon={<Icon name="smile" size={20} />} label="GIF" onClick={() => { setMenu(false); setGifs(true); }} />
-          <MenuItem icon={<MsgIcon name="video" size={20} />} label="Vidéo" onClick={() => openPicker(VIDEO_ACCEPT)} />
-          <MenuItem icon={<Icon name="music" size={20} />} label="Audio" onClick={() => openPicker(AUDIO_ACCEPT)} />
-          <MenuItem icon={<Icon name="file" size={20} />} label="PDF" onClick={() => openPicker(PDF_ACCEPT)} />
-          <MenuItem icon={<Icon name="paperclip" size={20} />} label="Autre fichier" hint="Word, Excel…" onClick={() => openPicker(DOCUMENT_ACCEPT)} />
+          {!sandbox && <MenuItem icon={<MsgIcon name="video" size={20} />} label="Vidéo" onClick={() => openPicker(VIDEO_ACCEPT)} />}
+          {!sandbox && <MenuItem icon={<Icon name="music" size={20} />} label="Audio" onClick={() => openPicker(AUDIO_ACCEPT)} />}
+          {!sandbox && <MenuItem icon={<Icon name="file" size={20} />} label="PDF" onClick={() => openPicker(PDF_ACCEPT)} />}
+          {!sandbox && <MenuItem icon={<Icon name="paperclip" size={20} />} label="Autre fichier" hint="Word, Excel…" onClick={() => openPicker(DOCUMENT_ACCEPT)} />}
         </div>
       )}
 
@@ -275,8 +278,8 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
             rows={1}
             value={text}
             maxLength={MAX_TEXT}
-            placeholder="Message"
-            aria-label="Message"
+            placeholder={sandbox ? "Bac à sable" : "Message"}
+            aria-label={sandbox ? "Message dans le bac à sable" : "Message"}
             onChange={(e) => {
               const typed = e.target.value.trim();
               const sent = lastSent.current;

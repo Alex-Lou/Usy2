@@ -3,9 +3,7 @@ package com.memocat.chat;
 import com.memocat.domain.ChatQuiet;
 import com.memocat.domain.User;
 import com.memocat.repository.ChatQuietRepository;
-import com.memocat.repository.UserRepository;
 import com.memocat.web.ContentValidationException;
-import com.memocat.web.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,11 +18,11 @@ import java.time.Instant;
 public class ChatQuietService {
 
     private final ChatQuietRepository quiet;
-    private final UserRepository users;
+    private final GuardianOnly guardian;
 
-    public ChatQuietService(ChatQuietRepository quiet, UserRepository users) {
+    public ChatQuietService(ChatQuietRepository quiet, GuardianOnly guardian) {
         this.quiet = quiet;
-        this.users = users;
+        this.guardian = guardian;
     }
 
     public record QuietDto(boolean muted) {
@@ -38,12 +36,12 @@ public class ChatQuietService {
 
     @Transactional(readOnly = true)
     public QuietDto get(String username) {
-        return new QuietDto(quiet.existsById(guardian(username).getId()));
+        return new QuietDto(quiet.existsById(guardian.require(username).getId()));
     }
 
     @Transactional
     public QuietDto set(String username, Boolean muted) {
-        User me = guardian(username);
+        User me = guardian.require(username);
         if (muted == null) {
             throw new ContentValidationException("muted est requis");
         }
@@ -53,14 +51,5 @@ public class ChatQuietService {
             quiet.save(new ChatQuiet(me.getId(), Instant.now()));
         }
         return new QuietDto(muted);
-    }
-
-    /** The guardian (account n°1), the only one this exists for. */
-    private User guardian(String username) {
-        User first = users.findFirstByOrderByIdAsc().orElseThrow(() -> new ResourceNotFoundException("Not found"));
-        if (username == null || !username.equals(first.getUsername())) {
-            throw new ResourceNotFoundException("Not found");
-        }
-        return first;
     }
 }
