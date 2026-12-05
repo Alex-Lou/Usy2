@@ -4,6 +4,7 @@ import { useAuth } from "../auth/useAuth";
 import { sameColors, tryAppColors, useAppColors, type AppColors } from "./appColors";
 import { AppColorsPicker } from "./AppColorsPicker";
 import { Icon } from "../../components/ui/Icon";
+import { SaveButton, useSaving } from "../../components/ui/SaveButton";
 
 /**
  * « Mes couleurs » (menu of my avatar): my own MemoCat colours, like MemoChat's Options › Couleurs.
@@ -15,6 +16,7 @@ export function MyColorsPage() {
   const { colors: saved, save } = useAppColors(user?.id);
   const [draft, setDraft] = useState<AppColors | null>(saved);
   const [state, setState] = useState<{ busy: boolean; text: string | null; ok?: boolean }>({ busy: false, text: null });
+  const saving = useSaving();
   // The saved ones may come from the server after the page opened: followed until something is tried.
   const touched = useRef(false);
   useEffect(() => {
@@ -32,12 +34,8 @@ export function MyColorsPage() {
 
   async function submit() {
     setState({ busy: true, text: null });
-    try {
-      await save(draft);
-      setState({ busy: false, text: "Enregistré, sur tous tes appareils.", ok: true });
-    } catch {
-      setState({ busy: false, text: "Pas enregistré : réessaie." });
-    }
+    const ok = await saving.run(() => save(draft));
+    setState(ok ? { busy: false, text: "Sur tous tes appareils.", ok: true } : { busy: false, text: null }); // failed: the button says it
   }
 
   return (
@@ -50,9 +48,7 @@ export function MyColorsPage() {
         <button type="button" onClick={() => change(null)} disabled={draft === null} className="card press flex-1 rounded-token py-3 text-sm font-semibold disabled:opacity-50">
           Turquoise d'origine
         </button>
-        <button type="button" onClick={() => void submit()} disabled={!dirty || state.busy} className="btn-brand press flex-1 rounded-token py-3 text-sm font-bold disabled:opacity-60">
-          {state.busy ? "…" : "Enregistrer"}
-        </button>
+        <SaveButton state={saving.state} onClick={() => void submit()} disabled={!dirty} className="btn-brand press flex-1 rounded-token py-3 text-sm font-bold disabled:opacity-60" />
       </div>
       {state.text && (
         <p role="status" className="-mt-1 flex items-center justify-center gap-1 text-center text-xs text-text-muted">

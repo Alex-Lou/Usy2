@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { FramingEditor } from "../../components/photo/FramingEditor";
 import { Button } from "../../components/ui/Button";
+import { SaveButton, useSaving } from "../../components/ui/SaveButton";
 import { Icon, type IconName } from "../../components/ui/Icon";
 import { uploadImage } from "../../lib/api/assets";
 import { ApiError } from "../../lib/api/client";
@@ -94,7 +95,7 @@ export function MyProfilePage() {
     return () => cancelAnimationFrame(frame);
   }, [selected]);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const saving = useSaving();
   const [savedOnce, setSavedOnce] = useState(false);
   const imageInput = useRef<HTMLInputElement>(null);
 
@@ -166,32 +167,32 @@ export function MyProfilePage() {
       choose({ selected: draft.widgets.findIndex((w) => w.type === "image" && (!w.assetId || w.assetId <= 0)) });
       return;
     }
-    setSaving(true);
     setError(null);
-    try {
-      const parts = Object.fromEntries(
-        Object.entries(draft.theme.parts ?? {}).flatMap(([k, v]) => (compact(v) ? [[k, compact(v)]] : [])),
-      ) as Parts;
-      const saved = await updateMyProfile(
-        { ...draft.theme, mode: "app", parts }, // the old custom colours now live in the parts
-        draft.widgets.map((w) => ({ ...cleanWidget(w), style: compact(w.style) })),
-        draft.avatarAssetId,
-        draft.bio.trim() || null,
-        draft.coverAssetId,
-        draft.avatarFraming,
-        draft.coverFraming,
-      );
-      setBase(saved);
-      setDraft(draftOf(saved));
-      setDirty(false);
-      setSavedOnce(true);
-      emitMyThemeSaved(saved.theme); // "Toute l'app" fonts change right away
-      await refreshUser(); // header/avatar reflect the new photo
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Enregistrement impossible.");
-    } finally {
-      setSaving(false);
-    }
+    await saving.run(async () => {
+      try {
+        const parts = Object.fromEntries(
+          Object.entries(draft.theme.parts ?? {}).flatMap(([k, v]) => (compact(v) ? [[k, compact(v)]] : [])),
+        ) as Parts;
+        const saved = await updateMyProfile(
+          { ...draft.theme, mode: "app", parts }, // the old custom colours now live in the parts
+          draft.widgets.map((w) => ({ ...cleanWidget(w), style: compact(w.style) })),
+          draft.avatarAssetId,
+          draft.bio.trim() || null,
+          draft.coverAssetId,
+          draft.avatarFraming,
+          draft.coverFraming,
+        );
+        setBase(saved);
+        setDraft(draftOf(saved));
+        setDirty(false);
+        setSavedOnce(true);
+        emitMyThemeSaved(saved.theme); // "Toute l'app" fonts change right away
+        await refreshUser(); // header/avatar reflect the new photo
+      } catch (err) {
+        if (err instanceof ApiError) setError(err.message); // the server's reason; else the button says it
+        throw err;
+      }
+    });
   }
 
   if (!draft || !base) return <div className="p-8 text-text-muted">{error ?? "Chargement…"}</div>;
@@ -216,20 +217,26 @@ export function MyProfilePage() {
           <Icon name="chevronLeft" size={20} />
         </Link>
         <h1 className="min-w-0 flex-1 truncate font-semibold">Modifier</h1>
-        {dirty ? (
+        {dirty || saving.state === "saving" || saving.state === "done" ? (
           <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setDraft(draftOf(base));
-                setDirty(false);
-                choose({});
-              }}
-              className="!px-3 !py-1.5 text-sm"
-            >
-              Annuler
-            </Button>
-            <Button onClick={save} disabled={saving} className="!px-4 !py-1.5 text-sm">{saving ? "…" : "Enregistrer"}</Button>
+            {dirty && saving.state !== "saving" && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setDraft(draftOf(base));
+                  setDirty(false);
+                  choose({});
+                }}
+                className="!px-3 !py-1.5 text-sm"
+              >
+                Annuler
+              </Button>
+            )}
+            <SaveButton
+              state={saving.state}
+              onClick={() => void save()}
+              className="btn-brand press rounded-token px-4 py-1.5 text-sm font-semibold transition hover:brightness-110"
+            />
           </>
         ) : savedOnce ? (
           <Link to={`/profile/${base.userId}`} className="chip press flex items-center gap-1 text-sm font-semibold text-primary"><Icon name="check" size={14} /> Enregistré · Voir</Link>

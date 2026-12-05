@@ -58,6 +58,8 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Notifications: Android 13+ asks once (from the bell, see NotificationBell). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The light buzzes of the app (lib/feel.ts: a reaction, « Enregistrer »…), never asked: as MemoChat. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Updates of the app from inside it (ApkInstallerPlugin): Android asks once to allow it,
          then asks each time before installing. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
