@@ -27,7 +27,7 @@ import java.util.zip.ZipOutputStream;
  * voice messages, documents) under its original name. Secrets never leave:
  * password hashes, notification keys and devices; the link-preview cache is
  * skipped too, and so are the guardian's own tools (the sourdine, the sandbox and
- * its GIFs), which exist for him alone. Written straight to the response, one row
+ * its GIFs, « Calmer le jeu »), which exist for him alone. Written straight to the response, one row
  * and one file at a time.
  */
 @Service
@@ -38,7 +38,7 @@ public class ExportService {
      * alone: never in the other one's download, see chat/GuardianOnly); file bytes go to fichiers/.
      */
     static final Set<String> SKIPPED_TABLES = Set.of("vapid_key", "push_subscription", "flyway_schema_history",
-            "link_preview", "asset_content", "chat_quiet", "sandbox_message");
+            "link_preview", "asset_content", "chat_quiet", "sandbox_message", "calm");
     /**
      * A file of the guardian's alone (a GIF of his sandbox), unless the conversation uses it too:
      * neither its row nor its bytes leave. {@code %1$s}: the asset table's alias.

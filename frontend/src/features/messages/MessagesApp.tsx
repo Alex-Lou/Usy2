@@ -32,10 +32,13 @@ import { setSharePartner } from "./shareInbox";
 import { MessagesLogin } from "./MessagesLogin";
 import { NotifPrompt } from "./NotifPrompt";
 import { CallSetupPrompt } from "../calls/CallSetupPrompt";
-import { ConversationPicker, SandboxMark } from "./ConversationPicker";
 import { OptionsView } from "./OptionsView";
-import { asMessage, readEcho, useSandbox, writeEcho } from "./sandbox";
-import { setMuted, useQuiet } from "./quiet";
+import { calmQuiet, useCalm } from "./calm";
+import { CalmPanel } from "./CalmPanel";
+import { feel } from "../../lib/feel";
+import { SandboxMark } from "./OwnerTools";
+import { asMessage, readEcho, useSandbox } from "./sandbox";
+import { useQuiet } from "./quiet";
 import { SearchView } from "./SearchView";
 import { Thread } from "./Thread";
 import { useTilt } from "./tilt";
@@ -149,8 +152,12 @@ function ConversationScreen() {
   // Nothing of theirs counts as seen from the sandbox's address, even before his account is known.
   const chat = useConversation(user?.id, !wantsSandbox);
   const sandbox = useSandbox(inSandbox);
-  const [picking, setPicking] = useState(false);
-  const [echo, setEcho] = useState(readEcho);
+  const accepted = useRef<() => void>(() => {});
+  const calm = useCalm(user?.id, () => accepted.current()); // 🕊️ « Calmer le jeu »: the conversation paused both ways
+  const [calmBusy, setCalmBusy] = useState(false); // her answer on its way: the card stays for its paws
+  const lastCalm = useRef(calm.view);
+  if (calm.on) lastCalm.current = calm.view;
+  const calmShown = (calm.on || calmBusy) && !inSandbox;
   const [partner, setPartner] = useState<Profile | null>(null);
   const call = useCall({ messages: chat.messages, myId: user?.id, partnerName: partner?.displayName ?? "", onCallSignal: chat.onCallSignal, callSignal: chat.callSignal });
   const newVersion = useNewVersion();
@@ -244,7 +251,6 @@ function ConversationScreen() {
 
   // ✎ To the sandbox and back (one step in the history: « back » returns to the conversation).
   const pickConversation = (toSandbox: boolean) => {
-    setPicking(false);
     if (toSandbox === inSandbox) return;
     setReplyTo(null);
     setEditing(null);
@@ -263,6 +269,14 @@ function ConversationScreen() {
   }, [notice]);
 
   const partnerName = partner?.displayName ?? "…";
+  accepted.current = () => {
+    setNotice(`💚 ${partnerName} veut bien parler calmement : la conversation est rouverte.`);
+    feel.notify();
+  };
+  // 🕊️ Paused: no call either way, said instead.
+  const calmCall = () => setNotice(calm.view.mine ? "La conversation est en pause : rouvre-la dans ⋮ › Options."
+    : calm.view.phase === "QUIET" ? calmQuiet(partnerName) : `Pour appeler ${partnerName}, choisis d'abord de parler calmement 💚`);
+  const startCall = (video: boolean) => (calm.on ? calmCall() : void call.start(video));
   const callLayer = <CallScreen call={call} partner={partner} />; // over every view
   // Behind every view: my background, then my living scene over it (nothing when it is off).
   const backdrop = (
@@ -293,7 +307,17 @@ function ConversationScreen() {
     return (
       <div className="msg-app">
         {backdrop}
-        <OptionsView saved={colors.colors} onSave={colors.save} savedBackground={background.background} onSaveBackground={background.save} savedScene={scene.scene} onSaveScene={scene.save} savedFx={fx.fx} onSaveFx={fx.save} onBack={closeView} partnerName={partnerName} />
+        <OptionsView
+          saved={colors.colors} onSave={colors.save} savedBackground={background.background} onSaveBackground={background.save}
+          savedScene={scene.scene} onSaveScene={scene.save} savedFx={fx.fx} onSaveFx={fx.save} onBack={closeView} partnerName={partnerName}
+          // ✎ His own tools, on his account alone; the sandbox opens in place of Options (or back to it).
+          owner={muted === null ? null : {
+            muted,
+            myName: user?.displayName ?? "",
+            onOpenSandbox: () => (wantsSandbox ? closeView() : setParams({ c: "sable" }, { replace: true })),
+            calm: { view: calm.view, start: calm.start, reopen: calm.reopen },
+          }}
+        />
         {callLayer}
       </div>
     );
@@ -315,7 +339,7 @@ function ConversationScreen() {
     );
   }
 
-  const status = inSandbox ? "juste moi, pour essayer" : chat.typing ? "écrit…" : chat.slow ? "Connexion…" : null;
+  const status = inSandbox ? (unreadAway ? `nouveau message de ${partnerName}` : "juste moi, pour essayer") : chat.typing ? "écrit…" : chat.slow ? "Connexion…" : null;
   const photo = partner ? (
     <Avatar name={partner.displayName} size={40} assetId={partner.avatarAssetId} framing={partner.avatarFraming} />
   ) : (
@@ -327,41 +351,23 @@ function ConversationScreen() {
       {backdrop}
       <header className="msg-bar msg-bar--top shrink-0">
         <div className="mx-auto flex max-w-3xl items-center gap-2 py-2.5 pl-3 pr-1.5">
-        {guardian ? (
-          // ✎ His account: the photo opens Infos, the name chooses the conversation (or the sandbox).
-          <div className="relative flex min-w-0 flex-1 items-center gap-3">
-            {inSandbox ? <SandboxMark size={40} /> : (
-              <button type="button" onClick={() => setParams({ v: "info" })} className="shrink-0 rounded-full press" aria-label={`Infos sur ${partnerName}`}>{photo}</button>
-            )}
-            <button type="button" onClick={() => setPicking((p) => !p)} aria-haspopup="menu" aria-expanded={picking} className="flex min-w-0 items-center text-left press" aria-label={`Conversation : ${inSandbox ? "Bac à sable" : partnerName}`}>
-              <span className="min-w-0 leading-tight">
-                <b className="flex min-w-0 items-center gap-1 text-base font-bold tracking-tight">
-                  <span className="truncate">{inSandbox ? "Bac à sable" : partnerName}</span>
-                  <Icon name="chevronDown" size={16} className={"shrink-0 text-text-muted transition-transform " + (picking ? "rotate-180" : "")} />
-                  {unreadAway && <span className="msg-unread-dot" aria-label={`Nouveau message de ${partnerName}`} />}
-                </b>
-                {statusLine}
-              </span>
+        {inSandbox ? (
+          // ✎ His sandbox (opened from Options): ‹ back to the conversation, with a dot when the other one wrote.
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => pickConversation(false)}
+              aria-label={unreadAway ? `Revenir à la conversation · nouveau message de ${partnerName}` : "Revenir à la conversation"}
+              className="relative -ml-1.5 grid h-10 w-9 shrink-0 place-items-center rounded-full press"
+            >
+              <Icon name="chevronLeft" size={22} />
+              {unreadAway && <span className="msg-unread-dot absolute right-0.5 top-1.5" aria-hidden="true" />}
             </button>
-            {picking && (
-              <ConversationPicker
-                partner={partner}
-                partnerName={partnerName}
-                sandbox={inSandbox}
-                unread={unreadAway}
-                echo={echo}
-                onPick={pickConversation}
-                onEcho={(on) => {
-                  setEcho(on);
-                  writeEcho(on);
-                }}
-                onClear={() => {
-                  setPicking(false);
-                  void sandbox.clear();
-                }}
-                onClose={() => setPicking(false)}
-              />
-            )}
+            <SandboxMark size={40} />
+            <span className="min-w-0 leading-tight">
+              <b className="block truncate text-base font-bold tracking-tight">Bac à sable</b>
+              {statusLine}
+            </span>
           </div>
         ) : (
           <button type="button" onClick={() => setParams({ v: "info" })} className="flex min-w-0 flex-1 items-center gap-3 text-left press" aria-label={`Infos sur ${partnerName}`}>
@@ -373,32 +379,15 @@ function ConversationScreen() {
           </button>
         )}
         {!inSandbox && <span className="msg-calls">
-          <StonePawButton label="Appel vocal" onClick={() => void call.start(false)}><MsgIcon name="phone" size={14} /></StonePawButton>
-          <StonePawButton label="Appel vidéo" onClick={() => void call.start(true)}><MsgIcon name="video" size={14} /></StonePawButton>
+          <StonePawButton label="Appel vocal" onClick={() => startCall(false)}><MsgIcon name="phone" size={14} /></StonePawButton>
+          <StonePawButton label="Appel vidéo" onClick={() => startCall(true)}><MsgIcon name="video" size={14} /></StonePawButton>
         </span>}
-        {muted !== null && (
-          <button
-            type="button"
-            onClick={() => {
-              const next = !muted;
-              setMuted(next)
-                .then(() => setNotice(next ? `Sourdine : plus aucune notification de ${partnerName}. Ses appels sonnent toujours.` : `Sourdine levée : les notifications de ${partnerName} reviennent.`))
-                .catch(() => setNotice("La sourdine n'a pas pu changer. Réessaie."));
-            }}
-            aria-pressed={muted}
-            aria-label="Sourdine"
-            title={muted ? "Sourdine activée" : "Sourdine"}
-            className="-mr-1.5 grid h-10 w-9 place-items-center rounded-full press"
-          >
-            <Icon name={muted ? "bellOff" : "bell"} size={21} />
-          </button>
-        )}
         {!inSandbox && (
           <button type="button" onClick={() => setParams({ v: "search" })} aria-label="Rechercher" className="grid h-10 w-10 place-items-center rounded-full press">
             <Icon name="search" size={21} />
           </button>
         )}
-        <button type="button" onClick={() => setParams({ v: "options" })} aria-label="Options" className="-ml-1.5 grid h-10 w-8 place-items-center rounded-full press">
+        <button type="button" onClick={() => setParams(inSandbox ? { v: "options", c: "sable" } : { v: "options" })} aria-label="Options" className="-ml-1.5 grid h-10 w-8 place-items-center rounded-full press">
           <MsgIcon name="dots" size={21} strokeWidth={3.2} />
         </button>
         </div>
@@ -453,8 +442,9 @@ function ConversationScreen() {
             partnerName={partnerName}
             onOpenImage={openPhotos}
             onReact={chat.react}
-            onCall={(video) => void call.start(video)}
+            onCall={startCall}
             onMeToo={chat.meToo}
+            actions={!calm.on} // 🕊️ paused: no reaction, reply or « moi aussi »
             onReply={(m) => {
               setEditing(null);
               setReplyTo(m);
@@ -510,9 +500,14 @@ function ConversationScreen() {
         </div>
       )}
 
-      {notice && <p role="status" className="msg-sheet mx-auto mb-1 rounded-full px-4 py-1.5 text-xs">{notice}</p>}
+      {notice && <p role="status" className="msg-sheet relative z-20 mx-auto mb-1 rounded-full px-4 py-1.5 text-xs">{notice}</p>}
 
+      {/* 🕊️ Her screen darkened (not dead: she can still scroll and read), the question over it. */}
+      {calmShown && !lastCalm.current.mine && <div className="msg-calm-veil pointer-events-none fixed inset-0 z-10" aria-hidden="true" />}
       <div className="mx-auto w-full max-w-3xl shrink-0" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+        {calmShown ? (
+          <CalmPanel view={lastCalm.current} mine={lastCalm.current.mine} partnerName={partnerName} onAnswer={calm.answer} onBusy={setCalmBusy} />
+        ) : (
         <Composer
           key={inSandbox ? "sandbox" : "conversation"}
           sandbox={inSandbox}
@@ -523,7 +518,7 @@ function ConversationScreen() {
           onSend={(text, attachments) => {
             stickToBottom.current = true;
             if (inSandbox) {
-              void sandbox.send(text, attachments[0] ?? null, echo); // ✎ never to the conversation
+              void sandbox.send(text, attachments[0] ?? null, readEcho()); // ✎ never to the conversation (Écho: set in Options)
               return;
             }
             chat.send(text, attachments, replyTo?.id ?? null);
@@ -539,6 +534,7 @@ function ConversationScreen() {
           }}
           onTyping={inSandbox ? () => {} : chat.notifyTyping}
         />
+        )}
       </div>
 
       {viewer}

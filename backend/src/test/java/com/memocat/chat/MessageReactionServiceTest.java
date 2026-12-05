@@ -36,13 +36,14 @@ class MessageReactionServiceTest {
     @Mock private MessageRepository messages;
     @Mock private UserRepository users;
     @Mock private ApplicationEventPublisher events;
+    @Mock private CalmService calm; // 🕊️ off unless a test turns it on
     private MessageReactionService service;
     private User lou;
     private final User sam = new User("sam", "h", "Sam");
 
     @BeforeEach
     void setUp() {
-        service = new MessageReactionService(reactions, messages, users, events);
+        service = new MessageReactionService(reactions, messages, users, events, calm);
         lou = new User("lou", "h", "Lou");
         ReflectionTestUtils.setField(lou, "id", 1L);
         ReflectionTestUtils.setField(sam, "id", 2L);

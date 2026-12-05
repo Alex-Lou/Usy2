@@ -28,17 +28,20 @@ public class MessageReactionService {
     private final MessageRepository messages;
     private final UserRepository users;
     private final ApplicationEventPublisher events;
+    private final CalmService calm;
 
     public MessageReactionService(MessageReactionRepository reactions, MessageRepository messages,
-                                  UserRepository users, ApplicationEventPublisher events) {
+                                  UserRepository users, ApplicationEventPublisher events, CalmService calm) {
         this.reactions = reactions;
         this.messages = messages;
         this.users = users;
         this.events = events;
+        this.calm = calm;
     }
 
     @Transactional
     public MessageReactionsChanged react(String username, Long messageId, String emoji) {
+        calm.requireOpen(); // 🕊️ « Calmer le jeu »: nobody reacts meanwhile
         User user = users.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         Message message = messages.findById(messageId)

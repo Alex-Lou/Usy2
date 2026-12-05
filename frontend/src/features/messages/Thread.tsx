@@ -130,7 +130,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
           // answer « moi aussi »; the answer is a smaller cloud just below, leaning to the
           // side of the one who answered (mine to the right, theirs to the left).
           const answered = !!m.answeredAt;
-          const canAnswer = !mine && !answered;
+          const canAnswer = !mine && !answered && actions;
           return (
             <Fragment key={m.id}>
               {day}

@@ -566,3 +566,19 @@
   background: var(--msg-gem);
   box-shadow: var(--msg-gem-edge);
 }
+/* 🕊️ « Calmer le jeu »: her screen darkened (not dead), the question in a green card over it, like
+   her own bubbles; his note of where she is. */
+.msg-calm-veil {
+  background: var(--msg-veil);
+}
+.msg-calm-card {
+  background: var(--msg-out-glass), var(--msg-out);
+  border: 1px solid var(--msg-glass-line);
+  box-shadow: var(--msg-out-glass-edge), 0 10px 28px var(--msg-veil);
+  color: var(--msg-out-text);
+}
+.msg-calm-note {
+  background: var(--msg-glass);
+  border: 1px dashed var(--msg-glass-line);
+  color: var(--msg-text);
+}

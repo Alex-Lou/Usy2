@@ -1,6 +1,7 @@
 package com.memocat.call;
 
 import com.memocat.call.dto.CallSignal;
+import com.memocat.chat.CalmService;
 import com.memocat.chat.MessageService;
 import com.memocat.chat.dto.MessageDto;
 import com.memocat.domain.Message;
@@ -56,6 +57,7 @@ public class CallService {
     private final UserRepository users;
     private final MessageService messageService;
     private final ApplicationEventPublisher events;
+    private final CalmService calm;
     private final Clock clock;
     /** Last sign of life of each ongoing call (in memory: after a restart, the sweep starts counting again). */
     private final Map<Long, Instant> lastAlive = new ConcurrentHashMap<>();
@@ -63,22 +65,24 @@ public class CallService {
 
     @Autowired
     public CallService(MessageRepository messages, UserRepository users, MessageService messageService,
-                       ApplicationEventPublisher events) {
-        this(messages, users, messageService, events, Clock.systemUTC());
+                       ApplicationEventPublisher events, CalmService calm) {
+        this(messages, users, messageService, events, calm, Clock.systemUTC());
     }
 
     CallService(MessageRepository messages, UserRepository users, MessageService messageService,
-                ApplicationEventPublisher events, Clock clock) {
+                ApplicationEventPublisher events, CalmService calm, Clock clock) {
         this.messages = messages;
         this.users = users;
         this.messageService = messageService;
         this.events = events;
+        this.calm = calm;
         this.clock = clock;
     }
 
     /** {@code username} calls the other one; one call at a time. */
     @Transactional
     public MessageDto start(String username, boolean video) {
+        calm.requireOpen(); // 🕊️ « Calmer le jeu »: nobody calls meanwhile
         User caller = user(username);
         if (!messages.findByCallStateIn(ACTIVE).isEmpty()) {
             throw new ConflictException("Un appel est déjà en cours");
