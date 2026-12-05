@@ -5,8 +5,8 @@
  * background), with no blend mode for the phone to recompose the whole screen with on every image.
  * MemoChat in light: its alpha too, so it shows as ink over the page.
  *
- * Kept light on the phone: 30 images a second at most and 20 when nothing has happened for a while,
- * nothing while the app is hidden, its size read only when it changes (never a layout per image), a
+ * Kept light on the phone: 30 images a second only for a moment after something happens, 20 the
+ * rest of the time and 12 once nothing has happened for a while, nothing while the app is hidden, its size read only when it changes (never a layout per image), a
  * quality that steps down by itself when frames come late (and never back and forth), a still image
  * when the phone asks for less motion. A lost GPU context stops it quietly and starts again after.
  */
@@ -50,9 +50,11 @@ const LEVELS = [
   { res: 1, dens: 1 }, { res: 0.85, dens: 1 }, { res: 0.85, dens: 0.75 },
   { res: 0.7, dens: 0.6 }, { res: 0.6, dens: 0.45 }, { res: 0.5, dens: 0.35 },
 ];
-const FRAME_MS = 1000 / 30;
-const CALM_FRAME_MS = 1000 / 20; // nothing for a while: the scene dozes, fewer images
-const CALM_AFTER_MS = 20_000;
+const LIVELY_FRAME_MS = 1000 / 30; // a moment after something happens: smooth
+const LIVELY_FOR_MS = 4000;
+const FRAME_MS = 1000 / 20; // the rest of the time: the particles drift slowly, 20 are enough
+const CALM_FRAME_MS = 1000 / 12; // nothing for a while: the scene dozes, fewer images
+const CALM_AFTER_MS = 30_000;
 
 function glKit(gl: WebGLRenderingContext): GlKit {
   const progs: WebGLProgram[] = [];
@@ -175,7 +177,7 @@ function camera() {
 // Too slow for 1.5 s windows → one step lighter; fast for 4 windows → one step finer, but a step
 // left right after coming back becomes a floor: the quality never goes back and forth.
 function governor(start: number) {
-  let level = start, acc = 0, frames = 0, fast = 0, warm = true, floor = 0, win = 0, lastDown = -99;
+  let level = start, acc = 0, frames = 0, fast = 0, warm = true, floor = start, win = 0, lastDown = -99; // never finer than it starts
   return {
     get level() { return level; },
     // ms: the time between two images; target: the time wanted between them.
@@ -218,8 +220,8 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
   const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
   if (!def || !gl) return null;
   const phone = Math.min(innerWidth, innerHeight) < 600;
-  const dprCap = phone ? 1.25 : 1.75; // soft points: a phone's full density adds pixels, not beauty
-  const gov = governor(phone ? 1 : 0);
+  const dprCap = phone ? 1 : 1.75; // soft points: a phone's full density adds pixels, not beauty
+  const gov = governor(phone ? 2 : 0); // on a phone: a little lighter from the start (pixels, particles)
   let colors = { a: unit(palette.a), b: unit(palette.b), hi: unit(palette.hi) };
   let light = palette.light;
   let K: GlKit = glKit(gl);
@@ -292,10 +294,11 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
   const frame = (now: number) => {
     raf = 0;
     if (!running) return;
-    const target = now - lastEvent > CALM_AFTER_MS ? CALM_FRAME_MS : FRAME_MS;
+    const quiet = now - lastEvent;
+    const target = quiet < LIVELY_FOR_MS ? LIVELY_FRAME_MS : quiet > CALM_AFTER_MS ? CALM_FRAME_MS : FRAME_MS;
     const step = last ? now - last : target;
     if (step < target - 2) {
-      raf = requestAnimationFrame(frame); // 30 a second at most (20 when calm)
+      raf = requestAnimationFrame(frame); // 30, 20 or 12 a second at most
       return;
     }
     last = now;

@@ -540,7 +540,7 @@
 }
 @keyframes msg-fx-step {
   0% { opacity: 0; }
-  14%, 50% { opacity: 0.9; }
+  14%, 50% { opacity: 0.6; }
   78%, 100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -549,6 +549,6 @@
   }
   .msg-fx-paw {
     animation: none;
-    opacity: 0.7;
+    opacity: 0.5;
   }
 }

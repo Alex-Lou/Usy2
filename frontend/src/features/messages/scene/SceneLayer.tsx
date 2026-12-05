@@ -46,6 +46,9 @@ function SceneCanvas({ scene }: { scene: SceneId }) {
   return <canvas ref={ref} />;
 }
 
+/** How strongly the scene answers what happens: softer than full, never too much. */
+const SOFT = 0.65;
+
 /** From what happens in the conversation to where it happens in the scene (CSS px of its canvas). */
 function router(canvas: HTMLCanvasElement, get: () => SceneHandle | null, timers: Set<number>) {
   // A burst of messages: the first lights up, the next one half, then quietly; full again after 2.5 s of calm.
@@ -54,7 +57,7 @@ function router(canvas: HTMLCanvasElement, get: () => SceneHandle | null, timers
     const now = performance.now();
     recent = recent.filter((t) => now - t < 2500);
     recent.push(now);
-    return recent.length <= 1 ? 1 : recent.length === 2 ? 0.5 : 0.2;
+    return SOFT * (recent.length <= 1 ? 1 : recent.length === 2 ? 0.5 : 0.2);
   };
   // The bubble is on screen once React has drawn it.
   const later = (fn: () => void) => requestAnimationFrame(() => requestAnimationFrame(fn));
@@ -88,19 +91,19 @@ function router(canvas: HTMLCanvasElement, get: () => SceneHandle | null, timers
     scene.on("typing", { side: "her", on: true, ...nearBottom("her") });
     after(1600, () => {
       scene.on("typing", { side: "her", on: false });
-      scene.on("msg", { side: "her", ...hers, k: 1 });
+      scene.on("msg", { side: "her", ...hers, k: SOFT });
     });
     after(3000, () => scene.on("typing", { side: "me", on: true, ...nearBottom("me") }));
     after(3900, () => {
       scene.on("typing", { side: "me", on: false });
-      scene.on("msg", { side: "me", ...mine, k: 1 });
+      scene.on("msg", { side: "me", ...mine, k: SOFT });
     });
-    after(5300, () => scene.on("react", { side: "her", ...mine, k: 1 }));
-    after(6600, () => scene.on("seen", { side: "her", x: 36, y: 40, x2: mine.x + 40, y2: mine.y + 24, k: 1 }));
+    after(5300, () => scene.on("react", { side: "her", ...mine, k: SOFT }));
+    after(6600, () => scene.on("seen", { side: "her", x: 36, y: 40, x2: mine.x + 40, y2: mine.y + 24, k: SOFT }));
     after(8000, () => {
       const reply = { x: w * 0.68, y: h * 0.8 };
-      scene.on("msg", { side: "me", ...reply, k: 1 });
-      scene.on("reply", { side: "me", x: hers.x, y: hers.y, x2: reply.x, y2: reply.y, k: 1 });
+      scene.on("msg", { side: "me", ...reply, k: SOFT });
+      scene.on("reply", { side: "me", x: hers.x, y: hers.y, x2: reply.x, y2: reply.y, k: SOFT });
     });
   };
 
@@ -124,13 +127,13 @@ function router(canvas: HTMLCanvasElement, get: () => SceneHandle | null, timers
       case "react":
         later(() => {
           const p = bubbleAt(e.id);
-          if (p) scene.on("react", { side: e.side, ...p, k: 1 });
+          if (p) scene.on("react", { side: e.side, ...p, k: SOFT });
         });
         break;
       case "seen":
         later(() => {
           const p = bubbleAt(e.id) ?? nearBottom("me");
-          scene.on("seen", { side: "her", x: 36, y: 40, x2: p.x, y2: p.y, k: 1 }); // from their picture, at the top
+          scene.on("seen", { side: "her", x: 36, y: 40, x2: p.x, y2: p.y, k: SOFT }); // from their picture, at the top
         });
         break;
       case "demo":

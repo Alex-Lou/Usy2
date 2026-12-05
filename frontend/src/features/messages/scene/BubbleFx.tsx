@@ -44,6 +44,9 @@ function Paw() {
 
 type Draw = (g: CanvasRenderingContext2D, now: number) => boolean; // false: done
 
+/** How strong the effects are: softer than full, never too much. */
+const SOFT = 0.62;
+
 const easeOut = (u: number) => 1 - Math.pow(1 - u, 3);
 
 function FxCanvas() {
@@ -108,10 +111,10 @@ function FxCanvas() {
       const [sheen, rim] = Array.from(layer.children) as HTMLElement[];
       const from = mine ? 130 : -130; // the light comes from the sender's side
       sheen.animate(
-        [{ transform: `translateX(${from}%) skewX(-12deg)`, opacity: 0 }, { opacity: k, offset: 0.3 }, { transform: `translateX(${-from}%) skewX(-12deg)`, opacity: 0 }],
+        [{ transform: `translateX(${from}%) skewX(-12deg)`, opacity: 0 }, { opacity: SOFT * k, offset: 0.3 }, { transform: `translateX(${-from}%) skewX(-12deg)`, opacity: 0 }],
         { duration: 1150, easing: "cubic-bezier(.35,.1,.25,1)", fill: "both" },
       );
-      rim.animate([{ "--fx-r": "0%", opacity: 0 }, { opacity: 0.9 * k, offset: 0.25 }, { "--fx-r": "170%", opacity: 0 }], {
+      rim.animate([{ "--fx-r": "0%", opacity: 0 }, { opacity: 0.9 * SOFT * k, offset: 0.25 }, { "--fx-r": "170%", opacity: 0 }], {
         duration: 1300,
         easing: "cubic-bezier(.3,.5,.2,1)",
         fill: "both",
@@ -119,7 +122,7 @@ function FxCanvas() {
       if (k >= 1) {
         const origin = mine ? "100% 100%" : "0% 100%";
         bubble.animate(
-          [{ transform: "translateY(6px) scale(.97)", transformOrigin: origin, opacity: 0.35 }, { transform: "none", transformOrigin: origin, opacity: 1 }],
+          [{ transform: "translateY(4px) scale(.98)", transformOrigin: origin, opacity: 0.55 }, { transform: "none", transformOrigin: origin, opacity: 1 }],
           { duration: 380, easing: "cubic-bezier(.2,.85,.25,1)" },
         );
       }
@@ -129,7 +132,7 @@ function FxCanvas() {
     const seen = (bubble: HTMLElement, ticks: SVGElement | null) => {
       const layer = onGlass(bubble, `<span class="msg-fx-glint"><span></span></span>`, 900);
       layer.firstElementChild?.firstElementChild?.animate(
-        [{ transform: "translateX(-100%)", opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: "translateX(260%)", opacity: 0 }],
+        [{ transform: "translateX(-100%)", opacity: 0 }, { opacity: SOFT, offset: 0.3 }, { transform: "translateX(260%)", opacity: 0 }],
         { duration: 760, easing: "cubic-bezier(.4,0,.2,1)", fill: "both" },
       );
       if (!ticks) return;
@@ -137,7 +140,7 @@ function FxCanvas() {
       ticks.animate(
         [
           { transform: "scale(1)", filter: `drop-shadow(0 0 0 ${c})` },
-          { transform: "scale(1.18)", filter: `drop-shadow(0 0 2.5px ${c})`, offset: 0.35 },
+          { transform: "scale(1.1)", filter: `drop-shadow(0 0 1.6px ${c})`, offset: 0.35 },
           { transform: "scale(1)", filter: `drop-shadow(0 0 0 ${c})` },
         ],
         { duration: 700, delay: 480, easing: "ease-out" },
@@ -147,7 +150,7 @@ function FxCanvas() {
     // ── A reaction: it lands, and one ripple spreads round it, as a drop on glass. ──
     const react = (pill: Element, side: Side, pop = true) => {
       const r = pill.getBoundingClientRect(), t0 = performance.now();
-      if (pop) pill.animate([{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1.06)", opacity: 1, offset: 0.6 }, { transform: "scale(1)", opacity: 1 }], {
+      if (pop) pill.animate([{ transform: "scale(.75)", opacity: 0 }, { transform: "scale(1.03)", opacity: 1, offset: 0.6 }, { transform: "scale(1)", opacity: 1 }], {
         duration: 420,
         easing: "cubic-bezier(.2,.8,.3,1)",
       });
@@ -155,9 +158,9 @@ function FxCanvas() {
         const k = (now - t0 - 120) / 700;
         if (k < 0) return true;
         if (k >= 1) return false;
-        const grow = 1 + easeOut(k) * 14;
+        const grow = 1 + easeOut(k) * 10;
         const c = palette.light ? palette.b : side === "me" ? palette.a : palette.hi;
-        g.globalAlpha = (1 - k) * (1 - k) * (palette.light ? 0.55 : 0.7);
+        g.globalAlpha = (1 - k) * (1 - k) * (palette.light ? 0.55 : 0.7) * SOFT;
         g.strokeStyle = palette.css(c, 1);
         g.lineWidth = 1;
         g.beginPath();
@@ -197,13 +200,13 @@ function FxCanvas() {
         g.strokeStyle = grad;
         g.lineCap = "round";
         g.lineWidth = 1;
-        g.globalAlpha = 0.55 * fade;
+        g.globalAlpha = 0.55 * SOFT * fade;
         line(0, grow);
         if (s < 0.9) {
           // Its tip while it draws: a short brighter stroke, fading as it arrives.
           g.strokeStyle = palette.css(palette.light ? palette.b : palette.hi, 1);
           g.lineWidth = 1.4;
-          g.globalAlpha = 0.8 * (1 - Math.max(0, (s - 0.5) / 0.4));
+          g.globalAlpha = 0.8 * SOFT * (1 - Math.max(0, (s - 0.5) / 0.4));
           line(Math.max(0, grow - 0.1), grow);
         }
         return true;
