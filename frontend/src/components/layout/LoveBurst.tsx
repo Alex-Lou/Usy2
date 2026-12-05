@@ -1,21 +1,23 @@
 import { useEffect, useState } from "react";
 import { onCoupleActivity } from "../../features/couple/activity";
 import { useAuth } from "../../features/auth/useAuth";
+import { isMuted, useQuiet } from "../../features/messages/quiet";
 import { feel } from "../../lib/feel";
 
 /**
  * « 💭 Je pense à toi » received while the app is open: hearts float up over
  * the page for a moment, with a soft chime and a buzz (see feel.ts). Taps go
- * through; it only decorates.
+ * through; it only decorates. Not under the guardian's sourdine (messages/quiet.ts).
  */
 export function LoveBurst() {
   const { user } = useAuth();
   const [from, setFrom] = useState<{ name: string; key: number } | null>(null);
+  useQuiet(user?.id);
 
   useEffect(
     () =>
       onCoupleActivity((a) => {
-        if (a.kind !== "thinking" || a.actorId === user?.id) return;
+        if (a.kind !== "thinking" || a.actorId === user?.id || isMuted()) return;
         feel.love();
         setFrom({ name: a.actorName, key: Date.now() });
       }),
