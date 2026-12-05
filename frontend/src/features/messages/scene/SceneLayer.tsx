@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { SceneHandle } from "./engine";
 import type { SceneId } from "./messageScene";
 import { onScene, type SceneEvent, type Side } from "./sceneBus";
-import { lessMotion, readScenePalette } from "./palette";
+import { lessMotion, readScenePalette, watchMyColors } from "./palette";
 
 /**
  * My living scene (Options → Scène vivante), behind the whole screen it is put in (a .msg-app), over
@@ -16,10 +16,6 @@ export function SceneLayer({ scene }: { scene: SceneId | null }) {
     </div>
   );
 }
-
-// My colours as Options sets them on the page (messageColors.applyColors): the scene follows them.
-const COLOR_VARS = ["--msg-hue-stone", "--msg-sat-stone", "--msg-hue-glass", "--msg-sat-glass", "--msg-hue-glow", "--msg-sat-glow"];
-const colorKey = () => COLOR_VARS.map((v) => document.documentElement.style.getPropertyValue(v)).join("|");
 
 function SceneCanvas({ scene }: { scene: SceneId }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -36,21 +32,13 @@ function SceneCanvas({ scene }: { scene: SceneId }) {
       })
       .catch(() => {}); // not loaded (offline, old screens): no scene, nothing else changes
 
-    // The page's style changes often (the glass follows the phone's tilt): only my colours count.
-    let key = colorKey();
-    const recolor = new MutationObserver(() => {
-      const next = colorKey();
-      if (next === key) return;
-      key = next;
-      handle?.setPalette(readScenePalette());
-    });
-    recolor.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+    const stopColors = watchMyColors((p) => handle?.setPalette(p)); // it follows my colours
 
     const off = onScene(router(canvas, () => handle, timers));
     return () => {
       alive = false;
       off();
-      recolor.disconnect();
+      stopColors();
       timers.forEach((t) => window.clearTimeout(t));
       handle?.destroy();
     };

@@ -371,7 +371,7 @@ function ConversationScreen() {
               </div>
             </div>
           ))}
-          {fx.shown && chat.typing && <TypingPaws name={partnerName} />}
+          {fx.shown && <TypingPaws name={partnerName} on={chat.typing} />}
         </div>
       </div>
 

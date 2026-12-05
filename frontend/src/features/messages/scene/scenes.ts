@@ -523,7 +523,7 @@ emit(p, .5 + tw * .4, mix(uHi, uA, aD.w), (.08 + .2 * tw) * (1. - uIdle * .4)); 
 });
 
 /* ══ 6. Résonance — une eau de points ; vos messages y font des ondes qui se rencontrent ══ */
-const RX = 150, RZ = 92;
+const RX = 124, RZ = 80; // the water: dense enough to read as a surface, light enough for a phone
 scene3d({
     id: 'resonance', name: 'Résonance', seed: 19,
     thumb(g, s, p) {

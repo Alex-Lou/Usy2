@@ -361,13 +361,12 @@
   mask-size: 120px;
 }
 /* ✨ My living scene (Options → Scène vivante, scene/SceneLayer): over my background, under the rest.
-   Its black changes nothing (screen), only its light adds up. */
+   Only its light adds up (its canvas keeps a zero alpha, see scene/engine.ts). */
 .msg-scene {
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  mix-blend-mode: screen;
 }
 .msg-scene canvas {
   display: block;
@@ -425,9 +424,8 @@
 }
 .msg-fx-edge .eb {
   stroke: var(--fx);
-  stroke-width: 1.1;
+  stroke-width: 1.2;
   opacity: 0;
-  filter: drop-shadow(0 0 2.5px var(--fx));
   animation: msg-fx-edge 1.6s cubic-bezier(0.45, 0, 0.2, 1) both;
 }
 @keyframes msg-fx-edge {
@@ -442,10 +440,18 @@
   stroke-linecap: round;
   stroke-dasharray: 7 93;
   opacity: 0;
-  filter: drop-shadow(0 0 2px var(--fx)) drop-shadow(0 0 5px var(--fx));
+}
+/* The glow of each light: the same dash, wide and faint (cheaper than a blur filter). */
+.msg-fx-edge .erg {
+  --k: 0.22;
+  stroke: var(--fx);
+  stroke-width: 6;
 }
 .msg-fx-edge--soft .er {
   --k: 0.32;
+}
+.msg-fx-edge--soft .erg {
+  --k: 0.1;
 }
 .msg-fx-edge .er1 {
   animation: msg-fx-run1 1.15s cubic-bezier(0.45, 0, 0.2, 1) both;
@@ -463,11 +469,24 @@
   15%, 75% { opacity: var(--k); }
   100% { stroke-dashoffset: 50; opacity: 0; }
 }
-/* « … écrit »: two neon paws tapping in turn, each tap leaving a ripple. */
+/* « … écrit »: two neon paws tapping in turn. Its place opens and closes smoothly, so the thread
+   glides instead of jumping. */
 .msg-fx-typing {
-  display: flex;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.28s ease, opacity 0.2s ease;
+}
+.msg-fx-typing--on {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.msg-fx-typing > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.msg-fx-typing > div > span {
   margin-top: 10px; /* the gap of a new run in the thread (Thread: mt-2.5) */
-  animation: pop 0.3s ease both;
 }
 .msg-fx-pill {
   position: relative;
@@ -487,8 +506,12 @@
   width: 16px;
   height: 15px;
   fill: color-mix(in srgb, var(--msg-scene-her) 70%, var(--msg-scene-hi));
-  filter: drop-shadow(0 0 2.5px var(--msg-scene-her)) drop-shadow(0 0 6px var(--msg-scene-her));
+  filter: drop-shadow(0 0 3px var(--msg-scene-her));
+  will-change: transform; /* its glow drawn once, then only moved */
   animation: msg-fx-tap 0.42s ease-in-out infinite;
+}
+.msg-fx-typing:not(.msg-fx-typing--on) .msg-fx-paw {
+  animation-play-state: paused;
 }
 .msg-fx-paw + .msg-fx-paw {
   animation-delay: 0.21s;

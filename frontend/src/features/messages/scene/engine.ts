@@ -1,12 +1,13 @@
 /**
  * The living scene's engine (loaded only when a scene is on): a small WebGL runtime for the particle
- * scenes of scenes.ts. Drawn over my own background, never instead of it: the canvas is cleared to
- * black and laid with `mix-blend-mode: screen` (messages.css .msg-scene), so black changes nothing
- * and only the light adds up.
+ * scenes of scenes.ts. Drawn over my own background, never instead of it: the canvas keeps a zero
+ * alpha and only colour, so the page adds its light over what is under it (premultiplied: colour +
+ * background), with no blend mode for the phone to recompose the whole screen with on every image.
  *
- * Kept light on the phone: 30 images a second at most, nothing while the app is hidden, a quality
- * that steps down by itself when frames come late (and never back and forth), a still image when the
- * phone asks for less motion. A lost GPU context stops it quietly and starts again when it is back.
+ * Kept light on the phone: 30 images a second at most and 20 when nothing has happened for a while,
+ * nothing while the app is hidden, its size read only when it changes (never a layout per image), a
+ * quality that steps down by itself when frames come late (and never back and forth), a still image
+ * when the phone asks for less motion. A lost GPU context stops it quietly and starts again after.
  */
 import { SCENES } from "./scenes";
 import type { SceneId } from "./messageScene";
@@ -49,6 +50,8 @@ const LEVELS = [
   { res: 0.7, dens: 0.6 }, { res: 0.6, dens: 0.45 }, { res: 0.5, dens: 0.35 },
 ];
 const FRAME_MS = 1000 / 30;
+const CALM_FRAME_MS = 1000 / 20; // nothing for a while: the scene dozes, fewer images
+const CALM_AFTER_MS = 20_000;
 
 function glKit(gl: WebGLRenderingContext): GlKit {
   const progs: WebGLProgram[] = [];
@@ -174,11 +177,12 @@ function governor(start: number) {
   let level = start, acc = 0, frames = 0, fast = 0, warm = true, floor = 0, win = 0, lastDown = -99;
   return {
     get level() { return level; },
-    sample(ms: number) {
-      acc += ms;
+    // ms: the time between two images; target: the time wanted between them.
+    sample(ms: number, target: number) {
+      acc += ms / target;
       frames++;
-      if (acc < 1500) return false;
-      const avg = acc / frames;
+      if (acc * FRAME_MS < 1500) return false;
+      const avg = (acc / frames) * FRAME_MS;
       acc = 0;
       frames = 0;
       win++;
@@ -210,10 +214,10 @@ const unit = (c: [number, number, number]) => new Float32Array([c[0] / 255, c[1]
 /** Starts a scene on this canvas; null when this phone has no WebGL (then nothing shows). */
 export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: ScenePalette, still: boolean): SceneHandle | null {
   const def = SCENES[id];
-  const gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: "low-power" });
+  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
   if (!def || !gl) return null;
   const phone = Math.min(innerWidth, innerHeight) < 600;
-  const dprCap = phone ? 1.5 : 1.75;
+  const dprCap = phone ? 1.25 : 1.75; // soft points: a phone's full density adds pixels, not beauty
   const gov = governor(phone ? 1 : 0);
   let colors = { a: unit(palette.a), b: unit(palette.b), hi: unit(palette.hi) };
   let K: GlKit = glKit(gl);
@@ -244,20 +248,22 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
     bgParams: (o) => o,
   };
 
+  // Its size on the page: read once, then told by a ResizeObserver (reading it at every image would
+  // make the browser lay the whole page out again each time).
+  let cssW = Math.max(1, canvas.clientWidth), cssH = Math.max(1, canvas.clientHeight);
   const size = () => {
     const L = LEVELS[gov.level];
-    const W = Math.max(1, canvas.clientWidth), H = Math.max(1, canvas.clientHeight);
     const dpr = Math.min(window.devicePixelRatio || 1, dprCap) * L.res;
-    const w = Math.max(2, Math.round(W * dpr)), h = Math.max(2, Math.round(H * dpr));
+    const w = Math.max(2, Math.round(cssW * dpr)), h = Math.max(2, Math.round(cssH * dpr));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
+      gl.viewport(0, 0, w, h);
     }
-    S.W = W;
-    S.H = H;
-    S.dpr = w / W;
+    S.W = cssW;
+    S.H = cssH;
+    S.dpr = w / cssW;
     S.density = L.dens;
-    gl.viewport(0, 0, w, h);
   };
   const build = () => {
     seed = def.seed;
@@ -269,24 +275,28 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
     if (!scene || gl.isContextLost()) return;
     size();
     scene.update();
-    gl.clearColor(0, 0, 0, 1);
+    // Cleared to nothing; then colour only, alpha kept at zero: on the page, light simply adds up.
+    gl.colorMask(true, true, true, true);
+    gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.colorMask(true, true, true, false);
     scene.draw();
   };
 
-  let raf = 0, last = 0, running = true;
+  let raf = 0, last = 0, running = true, lastEvent = performance.now();
   const frame = (now: number) => {
     raf = 0;
     if (!running) return;
-    const step = last ? now - last : FRAME_MS;
-    if (step < FRAME_MS - 2) {
-      raf = requestAnimationFrame(frame); // 30 a second at most
+    const target = now - lastEvent > CALM_AFTER_MS ? CALM_FRAME_MS : FRAME_MS;
+    const step = last ? now - last : target;
+    if (step < target - 2) {
+      raf = requestAnimationFrame(frame); // 30 a second at most (20 when calm)
       return;
     }
     last = now;
-    S.dt = Math.min(0.05, step / 1000);
+    S.dt = Math.min(0.06, step / 1000);
     S.t += S.dt;
-    gov.sample(step);
+    gov.sample(step, target);
     render();
     schedule();
   };
@@ -319,7 +329,14 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
       scene = null;
     }
   };
-  const resize = new ResizeObserver(() => still && render());
+  const resize = new ResizeObserver((entries) => {
+    const box = entries[entries.length - 1]?.contentRect;
+    if (box) {
+      cssW = Math.max(1, box.width);
+      cssH = Math.max(1, box.height);
+    }
+    if (still) render();
+  });
 
   try {
     build();
@@ -339,6 +356,7 @@ export function startScene(canvas: HTMLCanvasElement, id: SceneId, palette: Scen
 
   return {
     on(type, d) {
+      lastEvent = performance.now();
       if (!still && scene?.on) scene.on(type, d);
     },
     setPalette(p) {
