@@ -8,6 +8,7 @@ import com.memocat.domain.Message;
 import com.memocat.domain.User;
 import com.memocat.repository.MessageRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ForbiddenException;
 import com.memocat.web.ResourceNotFoundException;
@@ -85,7 +86,7 @@ public class CallService {
         calm.requireOpen(); // 🕊️ « Calmer le jeu »: nobody calls meanwhile
         User caller = user(username);
         if (!messages.findByCallStateIn(ACTIVE).isEmpty()) {
-            throw new ConflictException("Un appel est déjà en cours");
+            throw new ConflictException(CallError.BUSY);
         }
         Message call = messages.save(Message.call(caller, video));
         events.publishEvent(new CallRinging(caller.getId(), caller.getDisplayName(), call.getId(), video));
@@ -98,7 +99,7 @@ public class CallService {
         Message call = callOf(callId);
         requireCallee(user(username), call);
         if (!Message.RINGING.equals(call.getCallState())) {
-            throw new ConflictException("Cet appel ne sonne plus");
+            throw new ConflictException(CallError.NOT_RINGING);
         }
         Instant now = clock.instant();
         call.pickUp(now);
@@ -146,7 +147,7 @@ public class CallService {
         User sender = user(username);
         Message call = callOf(signal.callId());
         if (!call.isActiveCall()) {
-            throw new ConflictException("Cet appel est terminé");
+            throw new ConflictException(CallError.ENDED);
         }
         CallSignal stamped = signal.withSender(sender.getId());
         boolean fromCaller = call.getSender().getId().equals(sender.getId());
@@ -225,19 +226,19 @@ public class CallService {
 
     private static void requireCallee(User me, Message call) {
         if (call.getSender().getId().equals(me.getId())) {
-            throw new ForbiddenException("Only the one called can answer");
+            throw new ForbiddenException(CallError.ANSWER_NOT_YOURS);
         }
     }
 
     private Message callOf(Long callId) {
-        Message call = messages.findById(callId).orElseThrow(() -> new ResourceNotFoundException("Call not found"));
+        Message call = messages.findById(callId).orElseThrow(() -> new ResourceNotFoundException(CallError.NOT_FOUND));
         if (!Message.CALL.equals(call.getKind())) {
-            throw new ResourceNotFoundException("Call not found");
+            throw new ResourceNotFoundException(CallError.NOT_FOUND);
         }
         return call;
     }
 
     private User user(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

@@ -18,14 +18,14 @@ public final class MessageLooks {
 
     /** Null when absent; the value itself when allowed; refused otherwise. */
     static String style(String value) {
-        return check(value, STYLES, "Style de bulle inconnu");
+        return check(value, STYLES, ChatError.STYLE_UNKNOWN);
     }
 
     static String effect(String value) {
-        return check(value, EFFECTS, "Effet inconnu");
+        return check(value, EFFECTS, ChatError.EFFECT_UNKNOWN);
     }
 
-    private static String check(String value, Set<String> allowed, String error) {
+    private static String check(String value, Set<String> allowed, ChatError error) {
         if (value == null || value.isEmpty()) {
             return null;
         }

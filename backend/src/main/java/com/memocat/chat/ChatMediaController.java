@@ -5,12 +5,13 @@ import com.memocat.chat.dto.MediaPageDto;
 import com.memocat.chat.dto.MediaSelection;
 import com.memocat.chat.dto.MediaSummaryDto;
 import com.memocat.chat.dto.MessageDto;
+import com.memocat.web.CommonError;
+import com.memocat.web.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -21,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -80,7 +80,7 @@ public class ChatMediaController {
     @GetMapping("/download")
     public void download(@RequestParam String token, HttpServletResponse response) throws IOException {
         List<Long> assetIds = tokens.redeem(token)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lien expiré"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.LINK_EXPIRED));
         response.setContentType("application/zip");
         response.setHeader("Content-Disposition", "attachment; filename=\"memochat-medias-" + LocalDate.now() + ".zip\"");
         response.setHeader("Cache-Control", "no-store");
@@ -100,7 +100,7 @@ public class ChatMediaController {
     @GetMapping("/file")
     public ResponseEntity<byte[]> file(@RequestParam String token, HttpServletResponse raw) {
         List<Long> assetIds = tokens.redeem(token).filter(ids -> ids.size() == 1)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Lien expiré"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.LINK_EXPIRED));
         AssetService.ServedFile served = assets.serve(assetIds.get(0));
         raw.addHeader("Content-Security-Policy", "sandbox");
         return ResponseEntity.ok()
