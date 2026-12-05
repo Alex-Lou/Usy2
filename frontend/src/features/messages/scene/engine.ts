@@ -3,6 +3,7 @@
  * scenes of scenes.ts. Drawn over my own background, never instead of it: the canvas keeps a zero
  * alpha and only colour, so the page adds its light over what is under it (premultiplied: colour +
  * background), with no blend mode for the phone to recompose the whole screen with on every image.
+ * MemoChat in light: its alpha too, so it shows as ink over the page.
  *
  * Kept light on the phone: 30 images a second at most and 20 when nothing has happened for a while,
  * nothing while the app is hidden, its size read only when it changes (never a layout per image), a

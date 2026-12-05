@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Avatar } from "../../components/ui/Avatar";
 import type { Profile } from "../profile/types";
 import { MsgIcon } from "../messages/icons";
+import { setCallShown } from "../messages/systemBars";
 import { GlassButton, PawButton } from "./CallButtons";
 import { CallNeon } from "./CallNeon";
 import type { useCall } from "./useCall";
@@ -89,7 +90,14 @@ export function CallScreen({ call, partner }: { call: Call; partner: Profile | n
   useScreenAwake(phase === "active" && (cameraOn || remoteCamera));
   // A call that did not happen: a moment in red, then gone (see useCall).
   const over = phase && call.call ? null : call.over;
-  if ((!phase || !call.call) && !over) return null;
+  const shown = !!(phase && call.call) || !!over;
+  useEffect(() => {
+    // The call screen is always dark: the status bar's icons light over it, then as MemoChat again.
+    if (!shown) return;
+    setCallShown(true);
+    return () => setCallShown(false);
+  }, [shown]);
+  if (!shown) return null;
 
   const name = partner?.displayName ?? "…";
   const status = over ? over.text

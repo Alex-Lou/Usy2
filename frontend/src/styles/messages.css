@@ -327,6 +327,34 @@
   border-radius: 50%;
   background: var(--msg-handle);
 }
+/* Beside the wheel, how clear (LumSlider): light at the top, night at the bottom; its handle in
+   MemoChat's own background, so it shows the tone chosen. */
+.msg-lum {
+  position: relative;
+  width: 28px;
+  height: 166px;
+  border-radius: 999px;
+  background: var(--msg-lum-track);
+  box-shadow: inset 0 0 0 1px var(--msg-glass-line), 0 4px 12px var(--msg-veil);
+  touch-action: none; /* the finger slides the handle, not the page */
+  cursor: pointer;
+}
+.msg-lum:focus-visible {
+  outline: 2px solid var(--msg-accent);
+  outline-offset: 3px;
+}
+.msg-lum-handle {
+  position: absolute;
+  left: 1px;
+  top: calc((1 - var(--v)) * (100% - 26px));
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--msg-bg);
+  border: 2.5px solid var(--msg-text);
+  box-shadow: 0 3px 8px var(--msg-veil);
+  pointer-events: none;
+}
 
 /* 🖼️ My own background (ChatBackdrop): behind everything of MemoChat, over its own
    (.msg-app is its own stacking context for that). */

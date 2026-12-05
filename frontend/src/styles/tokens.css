@@ -165,15 +165,17 @@
   --photo-shine: var(--pal-white);
   --photo-shine-from: rgba(255, 255, 255, 0);
 
-  /* 💬 Messages, the app apart (features/messages): the same slate & turquoise */
-  --msg-bg: var(--pal-slate-950);
-  --msg-surface: var(--pal-slate-900);
-  --msg-elev: var(--pal-slate-850);
-  --msg-line: var(--pal-slate-800);
+  /* 💬 Messages, the app apart (features/messages): the same slate & turquoise. Their lightness
+     follows how clear MemoChat is (--msg-k, set by messageColors.applyColors; 1: these very ones:
+     slate 950, 900, 850, 800, teal 800). */
+  --msg-bg: hsl(210 20% calc(7.84% * var(--msg-k, 1)));
+  --msg-surface: hsl(212.73 20% calc(10.78% * var(--msg-k, 1)));
+  --msg-elev: hsl(212 21.13% calc(13.92% * var(--msg-k, 1)));
+  --msg-line: hsl(211.76 18.68% calc(17.84% * var(--msg-k, 1)));
   --msg-text: var(--pal-fog-50);
   --msg-muted: var(--pal-fog-400);
-  --msg-in: var(--pal-slate-850);
-  --msg-out: var(--pal-teal-800);
+  --msg-in: hsl(212 21.13% calc(13.92% * var(--msg-k, 1)));
+  --msg-out: hsl(190.5 42.55% calc(18.43% * var(--msg-k, 1)));
   --msg-out-text: var(--pal-fog-50);
   --msg-on-accent: var(--pal-teal-950);
   --msg-danger: var(--pal-coral-400);
@@ -258,18 +260,18 @@
       hsl(calc(var(--msg-hue-glow) - 5) calc(55% * var(--msg-sat-glow)) 52% / 0.3), transparent 62%),
     radial-gradient(70% 60% at calc(22% - var(--tilt-x, 0) * 14%) calc(18% - var(--tilt-y, 0) * 12%),
       hsl(calc(var(--msg-hue-glass) - 5) calc(55% * var(--msg-sat-glass)) 26% / 0.26), transparent 70%),
-    linear-gradient(165deg, hsl(calc(var(--msg-hue-glass) - 5) calc(55% * var(--msg-sat-glass)) 14%),
-      hsl(calc(var(--msg-hue-glass) - 5) calc(65% * var(--msg-sat-glass)) 7%) 60%,
-      hsl(calc(var(--msg-hue-glass) - 5) calc(70% * var(--msg-sat-glass)) 3%));
+    linear-gradient(165deg, hsl(calc(var(--msg-hue-glass) - 5) calc(55% * var(--msg-sat-glass)) calc(14% * var(--msg-k, 1))),
+      hsl(calc(var(--msg-hue-glass) - 5) calc(65% * var(--msg-sat-glass)) calc(7% * var(--msg-k, 1))) 60%,
+      hsl(calc(var(--msg-hue-glass) - 5) calc(70% * var(--msg-sat-glass)) calc(3% * var(--msg-k, 1))));
   --msg-out-glass-edge: inset 0 0 0 1px hsl(calc(var(--msg-hue-glass) - 5) calc(90% * var(--msg-sat-glass)) 80% / 0.07),
     inset 0 -2px 6px hsl(calc(var(--msg-hue-glow) - 5) calc(55% * var(--msg-sat-glow)) 52% / 0.14), 0 3px 10px rgba(0, 0, 0, 0.33);
   --msg-in-glass: radial-gradient(140% 110% at calc(35% + var(--tilt-x, 0) * 22%) calc(128% + var(--tilt-y, 0) * 8%),
       hsl(calc(var(--msg-hue-glow) + 5) calc(55% * var(--msg-sat-glow)) 52% / 0.3), transparent 62%),
     radial-gradient(70% 60% at calc(22% - var(--tilt-x, 0) * 14%) calc(18% - var(--tilt-y, 0) * 12%),
       hsl(calc(var(--msg-hue-glass) + 5) calc(55% * var(--msg-sat-glass)) 26% / 0.26), transparent 70%),
-    linear-gradient(165deg, hsl(calc(var(--msg-hue-glass) + 5) calc(55% * var(--msg-sat-glass)) 14%),
-      hsl(calc(var(--msg-hue-glass) + 5) calc(65% * var(--msg-sat-glass)) 7%) 60%,
-      hsl(calc(var(--msg-hue-glass) + 5) calc(70% * var(--msg-sat-glass)) 2%));
+    linear-gradient(165deg, hsl(calc(var(--msg-hue-glass) + 5) calc(55% * var(--msg-sat-glass)) calc(14% * var(--msg-k, 1))),
+      hsl(calc(var(--msg-hue-glass) + 5) calc(65% * var(--msg-sat-glass)) calc(7% * var(--msg-k, 1))) 60%,
+      hsl(calc(var(--msg-hue-glass) + 5) calc(70% * var(--msg-sat-glass)) calc(2% * var(--msg-k, 1))));
   --msg-in-glass-edge: inset 0 0 0 1px hsl(calc(var(--msg-hue-glass) + 5) calc(90% * var(--msg-sat-glass)) 80% / 0.07),
     inset 0 -2px 6px hsl(calc(var(--msg-hue-glow) + 5) calc(55% * var(--msg-sat-glow)) 52% / 0.14), 0 3px 10px rgba(0, 0, 0, 0.33);
   /* The screen behind, very lightly: a mist of the glass at the top left, of the glow at the
@@ -284,9 +286,9 @@
      the screen behind... */
   --msg-glass: radial-gradient(130% 120% at calc(50% + var(--tilt-x, 0) * 22%) calc(135% + var(--tilt-y, 0) * 8%),
       hsl(var(--msg-hue-glow) calc(55% * var(--msg-sat-glow)) 50% / 0.14), transparent 60%),
-    linear-gradient(165deg, hsl(var(--msg-hue-glass) calc(40% * var(--msg-sat-glass)) 18% / 0.5),
-      hsl(var(--msg-hue-glass) calc(50% * var(--msg-sat-glass)) 9% / 0.5) 60%,
-      hsl(var(--msg-hue-glass) calc(55% * var(--msg-sat-glass)) 5% / 0.55));
+    linear-gradient(165deg, hsl(var(--msg-hue-glass) calc(40% * var(--msg-sat-glass)) calc(18% * var(--msg-k, 1)) / 0.5),
+      hsl(var(--msg-hue-glass) calc(50% * var(--msg-sat-glass)) calc(9% * var(--msg-k, 1)) / 0.5) 60%,
+      hsl(var(--msg-hue-glass) calc(55% * var(--msg-sat-glass)) calc(5% * var(--msg-k, 1)) / 0.55));
   --msg-glass-line: hsl(var(--msg-hue-glass) calc(70% * var(--msg-sat-glass)) 75% / 0.09);
   --msg-glass-edge: inset 0 1px 0 hsl(var(--msg-hue-glass) calc(90% * var(--msg-sat-glass)) 85% / 0.07),
     inset 0 -2px 6px hsl(var(--msg-hue-glow) calc(55% * var(--msg-sat-glow)) 52% / 0.1);
@@ -315,25 +317,31 @@
   --msg-sample-glow: hsl(var(--msg-hue-glow) calc(60% * var(--msg-sat-glow)) 45%);
   --msg-sample-bar: linear-gradient(90deg, hsl(var(--msg-hue-stone) calc(70% * var(--msg-sat-stone)) 24%),
     hsl(var(--msg-hue-glass) calc(70% * var(--msg-sat-glass)) 30%), hsl(var(--msg-hue-glow) calc(70% * var(--msg-sat-glow)) 24%));
+  /* Options → beside the wheel, how clear: from the light (top) to the night (bottom), the text
+     turning half-way. */
+  --msg-lum-track: linear-gradient(to bottom, hsl(var(--msg-hue-glass) calc(35% * var(--msg-sat-glass)) 96%),
+    hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) 72%) 49.5%, hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) 30%) 50.5%,
+    hsl(var(--msg-hue-glass) calc(35% * var(--msg-sat-glass)) 4%));
   /* The effects on the bubbles (scene/BubbleFx): the light that runs on a bubble's glass. */
   --msg-fx-glint: var(--msg-scene-hi);
   --msg-fx-sheen: hsl(var(--msg-hue-glow) calc(60% * var(--msg-sat-glow)) 88% / 0.18);
   --msg-fx-paw: color-mix(in srgb, var(--msg-accent) 75%, var(--msg-text));
 }
 
-/* ☀️ MemoChat in light (Options → Couleurs → Clair, or Auto while the phone is light): the same
-   three hues, as pale frosted glass. The stone stays a dark polished stone (send, the call paws):
-   a jewel on the light. The living scene draws ink instead of light (scene/engine.ts). */
+/* ☀️ MemoChat in light (Options → the clarity bar, from half-way up): the same three hues, as pale
+   frosted glass; how far each one is from white times --msg-k (1: as here; more: softer; less:
+   brighter). The stone stays a dark polished stone (send, the call paws): a jewel on the light.
+   The living scene draws ink instead of light (scene/engine.ts). */
 :root.msg-light,
 :root.msg-light .msg-colors {
-  --msg-bg: hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) 95%);
-  --msg-surface: hsl(var(--msg-hue-glass) calc(28% * var(--msg-sat-glass)) 98%);
-  --msg-elev: hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) 99%);
-  --msg-line: hsl(var(--msg-hue-glass) calc(22% * var(--msg-sat-glass)) 86%);
+  --msg-bg: hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) calc(100% - 5% * var(--msg-k, 1)));
+  --msg-surface: hsl(var(--msg-hue-glass) calc(28% * var(--msg-sat-glass)) calc(100% - 2% * var(--msg-k, 1)));
+  --msg-elev: hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) calc(100% - 1% * var(--msg-k, 1)));
+  --msg-line: hsl(var(--msg-hue-glass) calc(22% * var(--msg-sat-glass)) calc(100% - 14% * var(--msg-k, 1)));
   --msg-text: hsl(var(--msg-hue-glass) calc(35% * var(--msg-sat-glass)) 11%);
   --msg-muted: hsl(var(--msg-hue-glass) calc(12% * var(--msg-sat-glass)) 40%);
-  --msg-in: hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) 99%);
-  --msg-out: hsl(calc(var(--msg-hue-glass) - 5) calc(45% * var(--msg-sat-glass)) 88%);
+  --msg-in: hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) calc(100% - 1% * var(--msg-k, 1)));
+  --msg-out: hsl(calc(var(--msg-hue-glass) - 5) calc(45% * var(--msg-sat-glass)) calc(100% - 12% * var(--msg-k, 1)));
   --msg-out-text: var(--msg-text);
   --msg-on-accent: var(--pal-white);
   --msg-danger: var(--pal-coral-600);
@@ -347,18 +355,18 @@
   --msg-out-glass: radial-gradient(140% 110% at calc(65% + var(--tilt-x, 0) * 22%) calc(128% + var(--tilt-y, 0) * 8%),
       hsl(calc(var(--msg-hue-glow) - 5) calc(70% * var(--msg-sat-glow)) 72% / 0.45), transparent 62%),
     radial-gradient(70% 60% at calc(22% - var(--tilt-x, 0) * 14%) calc(18% - var(--tilt-y, 0) * 12%), rgba(255, 255, 255, 0.55), transparent 70%),
-    linear-gradient(165deg, hsl(calc(var(--msg-hue-glass) - 5) calc(50% * var(--msg-sat-glass)) 92%),
-      hsl(calc(var(--msg-hue-glass) - 5) calc(48% * var(--msg-sat-glass)) 86%) 60%,
-      hsl(calc(var(--msg-hue-glass) - 5) calc(45% * var(--msg-sat-glass)) 81%));
+    linear-gradient(165deg, hsl(calc(var(--msg-hue-glass) - 5) calc(50% * var(--msg-sat-glass)) calc(100% - 8% * var(--msg-k, 1))),
+      hsl(calc(var(--msg-hue-glass) - 5) calc(48% * var(--msg-sat-glass)) calc(100% - 14% * var(--msg-k, 1))) 60%,
+      hsl(calc(var(--msg-hue-glass) - 5) calc(45% * var(--msg-sat-glass)) calc(100% - 19% * var(--msg-k, 1))));
   --msg-out-glass-edge: inset 0 0 0 1px hsl(calc(var(--msg-hue-glass) - 5) calc(40% * var(--msg-sat-glass)) 35% / 0.12),
     inset 0 -2px 6px hsl(calc(var(--msg-hue-glow) - 5) calc(60% * var(--msg-sat-glow)) 60% / 0.22),
     0 2px 8px hsl(var(--msg-hue-glass) calc(40% * var(--msg-sat-glass)) 25% / 0.14);
   --msg-in-glass: radial-gradient(140% 110% at calc(35% + var(--tilt-x, 0) * 22%) calc(128% + var(--tilt-y, 0) * 8%),
       hsl(calc(var(--msg-hue-glow) + 5) calc(60% * var(--msg-sat-glow)) 82% / 0.35), transparent 62%),
     radial-gradient(70% 60% at calc(22% - var(--tilt-x, 0) * 14%) calc(18% - var(--tilt-y, 0) * 12%), rgba(255, 255, 255, 0.7), transparent 70%),
-    linear-gradient(165deg, hsl(calc(var(--msg-hue-glass) + 5) calc(30% * var(--msg-sat-glass)) 99.5%),
-      hsl(calc(var(--msg-hue-glass) + 5) calc(30% * var(--msg-sat-glass)) 97%) 60%,
-      hsl(calc(var(--msg-hue-glass) + 5) calc(30% * var(--msg-sat-glass)) 94%));
+    linear-gradient(165deg, hsl(calc(var(--msg-hue-glass) + 5) calc(30% * var(--msg-sat-glass)) calc(100% - 0.5% * var(--msg-k, 1))),
+      hsl(calc(var(--msg-hue-glass) + 5) calc(30% * var(--msg-sat-glass)) calc(100% - 3% * var(--msg-k, 1))) 60%,
+      hsl(calc(var(--msg-hue-glass) + 5) calc(30% * var(--msg-sat-glass)) calc(100% - 6% * var(--msg-k, 1))));
   --msg-in-glass-edge: inset 0 0 0 1px hsl(calc(var(--msg-hue-glass) + 5) calc(30% * var(--msg-sat-glass)) 35% / 0.1),
     inset 0 -2px 6px hsl(calc(var(--msg-hue-glow) + 5) calc(50% * var(--msg-sat-glow)) 70% / 0.18),
     0 2px 8px hsl(var(--msg-hue-glass) calc(40% * var(--msg-sat-glass)) 25% / 0.1);
@@ -370,8 +378,8 @@
       hsl(calc(var(--msg-hue-glow) - 11) calc(60% * var(--msg-sat-glow)) 72% / 0.14), transparent 70%);
   --msg-glass: radial-gradient(130% 120% at calc(50% + var(--tilt-x, 0) * 22%) calc(135% + var(--tilt-y, 0) * 8%),
       hsl(var(--msg-hue-glow) calc(60% * var(--msg-sat-glow)) 75% / 0.18), transparent 60%),
-    linear-gradient(165deg, rgba(255, 255, 255, 0.75), hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) 97% / 0.7) 60%,
-      hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) 94% / 0.75));
+    linear-gradient(165deg, rgba(255, 255, 255, 0.75), hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) calc(100% - 3% * var(--msg-k, 1)) / 0.7) 60%,
+      hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) calc(100% - 6% * var(--msg-k, 1)) / 0.75));
   --msg-glass-line: hsl(var(--msg-hue-glass) calc(30% * var(--msg-sat-glass)) 30% / 0.12);
   --msg-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 6px hsl(var(--msg-hue-glow) calc(55% * var(--msg-sat-glow)) 65% / 0.14);
   --msg-gem-edge: inset 0 0 0 1px color-mix(in srgb, var(--msg-stone-300) 22%, transparent),
@@ -500,15 +508,23 @@
   --msg-bg-sat-1: 1;
   --msg-bg-hue-2: 188;
   --msg-bg-sat-2: 1;
-  --msg-backdrop-1: hsl(var(--msg-bg-hue-1) calc(42% * var(--msg-bg-sat-1)) 15%);
-  --msg-backdrop-2: hsl(var(--msg-bg-hue-2) calc(45% * var(--msg-bg-sat-2)) 9%);
-  --msg-backdrop-plain: hsl(var(--msg-bg-hue-1) calc(32% * var(--msg-bg-sat-1)) 10%);
+  --msg-backdrop-1: hsl(var(--msg-bg-hue-1) calc(42% * var(--msg-bg-sat-1)) calc(15% * var(--msg-k, 1)));
+  --msg-backdrop-2: hsl(var(--msg-bg-hue-2) calc(45% * var(--msg-bg-sat-2)) calc(9% * var(--msg-k, 1)));
+  --msg-backdrop-plain: hsl(var(--msg-bg-hue-1) calc(32% * var(--msg-bg-sat-1)) calc(10% * var(--msg-k, 1)));
   --msg-pattern-ink: var(--pal-white);
 }
-/* In light: the same colours, pale; the patterns in a dark ink. */
+/* The call screen stays dark whatever the clarity (its glass buttons and paws are made for it). */
+:root.msg-light .call-screen {
+  --msg-bg: var(--pal-slate-950);
+  --msg-text: var(--pal-fog-50);
+  --msg-muted: var(--pal-fog-400);
+  --msg-danger: var(--pal-coral-400);
+  --msg-accent: hsl(calc(var(--msg-hue-glass) + 9.4) calc(52.4% * var(--msg-sat-glass)) 50.8%);
+}
+/* In light: the same colours, pale (how pale: --msg-k, as above); the patterns in a dark ink. */
 :root.msg-light .msg-backdrop {
-  --msg-backdrop-1: hsl(var(--msg-bg-hue-1) calc(45% * var(--msg-bg-sat-1)) 91%);
-  --msg-backdrop-2: hsl(var(--msg-bg-hue-2) calc(45% * var(--msg-bg-sat-2)) 85%);
-  --msg-backdrop-plain: hsl(var(--msg-bg-hue-1) calc(35% * var(--msg-bg-sat-1)) 92%);
+  --msg-backdrop-1: hsl(var(--msg-bg-hue-1) calc(45% * var(--msg-bg-sat-1)) calc(100% - 9% * var(--msg-k, 1)));
+  --msg-backdrop-2: hsl(var(--msg-bg-hue-2) calc(45% * var(--msg-bg-sat-2)) calc(100% - 15% * var(--msg-k, 1)));
+  --msg-backdrop-plain: hsl(var(--msg-bg-hue-1) calc(35% * var(--msg-bg-sat-1)) calc(100% - 8% * var(--msg-k, 1)));
   --msg-pattern-ink: var(--pal-slate-950);
 }

@@ -10,8 +10,9 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * One person's MemoChat colours (one row per user, none: the emerald): how many count, and three
- * hues with their strength. Checked by MessageColorsService, and by the table's constraints.
+ * One person's MemoChat colours (one row per user, none: the emerald): how many count, three
+ * hues with their strength, and the clarity (null: MemoChat's own dark). Checked by
+ * MessageColorsService, and by the table's constraints.
  */
 @Entity
 @Table(name = "message_colors")
@@ -42,6 +43,9 @@ public class MessageColors {
     @Column(name = "glow_sat", nullable = false)
     private short glowSat;
 
+    @Column
+    private Short lum;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -60,7 +64,7 @@ public class MessageColors {
     }
 
     /** The values, already checked. */
-    public void set(int colors, int stoneHue, int stoneSat, int glassHue, int glassSat, int glowHue, int glowSat) {
+    public void set(int colors, int stoneHue, int stoneSat, int glassHue, int glassSat, int glowHue, int glowSat, Integer lum) {
         this.colors = (short) colors;
         this.stoneHue = (short) stoneHue;
         this.stoneSat = (short) stoneSat;
@@ -68,6 +72,7 @@ public class MessageColors {
         this.glassSat = (short) glassSat;
         this.glowHue = (short) glowHue;
         this.glowSat = (short) glowSat;
+        this.lum = lum == null ? null : lum.shortValue();
     }
 
     public Long getUserId() {
@@ -100,5 +105,9 @@ public class MessageColors {
 
     public int getGlowSat() {
         return glowSat;
+    }
+
+    public Integer getLum() {
+        return lum == null ? null : lum.intValue();
     }
 }

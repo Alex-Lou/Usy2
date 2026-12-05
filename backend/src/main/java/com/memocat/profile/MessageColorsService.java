@@ -30,7 +30,7 @@ public class MessageColorsService {
         return colors.findById(requireUser(username).getId()).map(MessageColorsService::toDto).orElse(MessageColorsDto.EMERALD);
     }
 
-    /** Saves them; {@code colors} null: back to the emerald. */
+    /** Saves them; {@code colors} null: back to the emerald (in MemoChat's own dark). */
     @Transactional
     public MessageColorsDto save(String username, MessageColorsDto request) {
         Long me = requireUser(username).getId();
@@ -42,7 +42,8 @@ public class MessageColorsService {
         mine.set(within(request.colors(), 1, 3, "colors"),
                 within(request.stoneHue(), 0, 359, "stoneHue"), within(request.stoneSat(), 0, 100, "stoneSat"),
                 within(request.glassHue(), 0, 359, "glassHue"), within(request.glassSat(), 0, 100, "glassSat"),
-                within(request.glowHue(), 0, 359, "glowHue"), within(request.glowSat(), 0, 100, "glowSat"));
+                within(request.glowHue(), 0, 359, "glowHue"), within(request.glowSat(), 0, 100, "glowSat"),
+                request.lum() == null ? null : within(request.lum(), 0, 100, "lum"));
         return toDto(colors.save(mine));
     }
 
@@ -55,7 +56,7 @@ public class MessageColorsService {
 
     private static MessageColorsDto toDto(MessageColors c) {
         return new MessageColorsDto(c.getColors(), c.getStoneHue(), c.getStoneSat(), c.getGlassHue(), c.getGlassSat(),
-                c.getGlowHue(), c.getGlowSat());
+                c.getGlowHue(), c.getGlowSat(), c.getLum());
     }
 
     private User requireUser(String username) {
