@@ -46,6 +46,7 @@ import { useConversation } from "./useConversation";
 import { KaomojiBurst } from "./KaomojiBurst";
 import { askWorkshop } from "./kaomoji";
 import { useOurs } from "./kaomojiOurs";
+import { loadAll, useCatalogue } from "./kaomojiCatalogue";
 
 const SEEK_PAGES = 10; // how far back a search result or a link may send us (10 × 30 messages)
 
@@ -155,6 +156,14 @@ function ConversationScreen() {
   // Nothing of theirs counts as seen from the sandbox's address, even before his account is known.
   const chat = useConversation(user?.id, !wantsSandbox);
   useOurs(user?.id); // (◕ᴗ◕) « ★ Les nôtres »: known to the bubbles, in their colours
+  // (◕ᴗ◕) The big catalogue: once the conversation is drawn and the phone idle, every kaomoji of it
+  // known to the bubbles too (its colour, its life); they are read again when it comes.
+  useCatalogue();
+  useEffect(() => {
+    const idle = (window as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const t = window.setTimeout(() => (idle ? idle(() => void loadAll(), { timeout: 4000 }) : void loadAll()), 1500);
+    return () => window.clearTimeout(t);
+  }, []);
   const sandbox = useSandbox(inSandbox);
   const accepted = useRef<() => void>(() => {});
   const calm = useCalm(user?.id, () => accepted.current()); // 🕊️ « Calmer le jeu »: the conversation paused both ways

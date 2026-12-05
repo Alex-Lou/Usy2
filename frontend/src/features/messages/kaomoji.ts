@@ -5,6 +5,8 @@
  * colour, alive. They stay plain text: copied and shown as such everywhere else.
  */
 
+import { catalogueOf, catalogueSpans, catalogueVersion } from "./kaomojiCatalogue";
+
 /** How a whole kaomoji lives (messages.css: .kao-*). */
 export type Body = "" | "bounce" | "sway" | "beat" | "float" | "shake" | "shake-soft" | "tremble" | "droop" | "wave" | "pop" | "bow" | "peek" | "none";
 
@@ -98,9 +100,49 @@ export function setOurs(list: { kaomoji: string; hue: number; life: string }[]):
   pattern = null;
 }
 
+/** The big catalogue's ways of living, as the whole face moves for now (the parts come with v2·2). */
+const LIFE_BODY: Record<string, Body> = {
+  love: "beat", beat: "beat", kiss: "beat", hug: "beat", pat: "beat", blush: "tremble",
+  run: "bounce", walk: "bounce", cheer: "bounce", hop: "bounce", bunny: "bounce", jolt: "pop", flex: "bounce", clap: "bounce", laugh: "shake-soft",
+  dance: "sway", sway: "sway", bear: "sway", wag: "sway", cat: "bounce", swim: "sway", fly: "float",
+  sleep: "float", float: "float", think: "sway", magic: "float", sparkle: "pop", twinkle: "pop", melt: "droop",
+  cry: "droop", rain: "droop", flop: "droop", rage: "shake", huff: "shake", flip: "shake", tremble: "tremble", sneeze: "tremble",
+  wave: "wave", beckon: "wave", give: "wave", bow: "bow", nod: "bow", peek: "peek", sly: "peek", stare: "peek",
+  pose: "pop", wink: "pop", chew: "bounce", sip: "", type: "", shrug: "none", bounce: "bounce",
+};
+
+/** A catalogue kaomoji's look, from its category's colour and its way of living. */
+export const catalogueLook = (hue: number, life: string, mood: string): Look => ({ hue, body: LIFE_BODY[life] ?? "", mood });
+
 export function lookOf(k: string): Look {
-  return ours.get(k) ?? catalogue.get(k) ?? PLAIN;
+  const mine = ours.get(k) ?? catalogue.get(k);
+  if (mine) return mine;
+  const big = catalogueOf(k);
+  return big ? { hue: big.cat.h, body: LIFE_BODY[big.life] ?? "", mood: big.cat.id } : PLAIN;
 }
+
+/* ── The first 314 (chosen by hand) among the big catalogue's 68 categories: first in theirs ── */
+
+const MOOD_CAT: Record<string, string> = {
+  calins: "calins", amour: "amour", bisous: "bisous", content: "content", rire: "rire", fete: "hourra", chat: "chats", timide: "gene",
+  clin: "clin", surpris: "surpris", triste: "triste", pleure: "triste", boude: "boude", table: "table", peur: "peur", dodo: "dodo",
+  miam: "miam", pense: "pense", bof: "bof", coucou: "coucou", merci: "merci", courage: "force", magie: "magie", musique: "musique",
+  cache: "cache", louche: "malice",
+};
+/** « Animaux » was one mood: each goes to its own (bears, dogs, birds, the sea, rabbits, the zoo). */
+const animalCat = (k: string) =>
+  /ʕ/.test(k) ? "ours" : /ᴥ/.test(k) ? "chiens" : /[θө⊝]/.test(k) ? "oiseaux" : /彡|<コ/.test(k) ? "mer" : /x|🐰/.test(k) ? "lapins" : "zoo";
+const CHOSEN = new Map<string, string[]>();
+for (const m of MOODS) {
+  for (const k of m.list) {
+    const cat = m.id === "animaux" ? animalCat(k) : MOOD_CAT[m.id];
+    if (!cat) continue;
+    if (!CHOSEN.has(cat)) CHOSEN.set(cat, []);
+    if (!CHOSEN.get(cat)!.includes(k)) CHOSEN.get(cat)!.push(k);
+  }
+}
+/** The ones chosen by hand for a category of the big catalogue (shown first there). */
+export const chosenFor = (catId: string): string[] => CHOSEN.get(catId) ?? [];
 
 /* ── Suggestions while writing ── */
 
@@ -202,35 +244,75 @@ const alt = (opts: string[]) => `(?:${opts.filter(Boolean).sort((a, b) => b.leng
 const WORKSHOP = `${alt(SLOTS[0].opts)}${alt(SLOTS[1].opts)}?${alt(SLOTS[2].opts)}${alt(SLOTS[3].opts)}${alt([...SLOTS[2].opts, "≦"])}${alt(SLOTS[1].opts)}?${alt(SLOTS[4].opts)}${alt(SLOTS[5].opts)}?`;
 
 let pattern: RegExp | null = null;
+let patternSerial = 0;
 
 /** Every kaomoji a bubble recognises: ours, the catalogue's, and any the workshop can make (longest first). */
 export function kaomojiPattern(): RegExp {
   if (!pattern) {
     const known = [...new Set([...ours.keys(), ...catalogue.keys()])].sort((a, b) => b.length - a.length).map(escapeRe);
     pattern = new RegExp(`${known.join("|")}|${WORKSHOP}`, "gu");
+    patternSerial++;
   }
   return pattern;
 }
 
-/** Each message read once (the thread draws itself again often), until the pattern changes (ours). */
+/**
+ * What the readings were made with: ours (the pattern) and how far the big catalogue has come.
+ * Another, and every text is read again (the caches below, and KaomojiDrawer's).
+ */
+export function recognition(): string {
+  kaomojiPattern(); // ours changed: made again first
+  return `${patternSerial}:${catalogueVersion()}`;
+}
+
+/**
+ * The kaomoji in a text, as [start, end): ours, the first 314 and any the workshop makes (the
+ * pattern), and the big catalogue's once it is here (the longest where two meet).
+ */
+export function kaomojiSpans(text: string): [number, number][] {
+  const re = kaomojiPattern();
+  re.lastIndex = 0;
+  const spans: [number, number][] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (!m[0]) {
+      re.lastIndex++;
+      continue;
+    }
+    spans.push([m.index, m.index + m[0].length]);
+  }
+  const more = catalogueSpans(text);
+  if (!more.length) return spans;
+  const all = [...spans, ...more].sort((a, b) => a[0] - b[0] || b[1] - b[0] - (a[1] - a[0]));
+  const out: [number, number][] = [];
+  let end = -1;
+  for (const s of all) {
+    if (s[0] >= end) {
+      out.push(s);
+      end = s[1];
+    }
+  }
+  return out;
+}
+
+/** Each message read once (the thread draws itself again often), until the readings change. */
 const alone = new Map<string, string | null>();
-let aloneFor: RegExp | null = null;
+let aloneFor = "";
 
 /** A message that is a kaomoji alone: it comes out of the screen. */
 export function kaomojiAlone(text: string): string | null {
-  const re = kaomojiPattern();
-  if (aloneFor !== re) {
+  const now = recognition();
+  if (aloneFor !== now) {
     alone.clear();
-    aloneFor = re;
+    aloneFor = now;
   }
   const known = alone.get(text);
   if (known !== undefined) return known;
   const t = text.trim();
   let found: string | null = null;
   if (t && t.length <= 64) {
-    re.lastIndex = 0;
-    const m = re.exec(t);
-    found = m && m.index === 0 && m[0].length === t.length ? t : null;
+    const spans = kaomojiSpans(t);
+    found = spans.length === 1 && spans[0][0] === 0 && spans[0][1] === t.length ? t : null;
   }
   if (alone.size >= 500) alone.clear();
   alone.set(text, found);
