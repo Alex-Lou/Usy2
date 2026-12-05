@@ -1,0 +1,682 @@
+[
+{
+"id":"content",
+"group":"Visages",
+"name":"Content",
+"icon":"😊",
+"h":48,
+"life":"bounce",
+"words":"content contente heureux heureuse joie sourire smile cool",
+"n":866
+},
+{
+"id":"rire",
+"group":"Visages",
+"name":"Mort de rire",
+"icon":"😂",
+"h":38,
+"life":"laugh",
+"words":"rire mdr lol ptdr haha drôle marrant",
+"n":543
+},
+{
+"id":"amour",
+"group":"Visages",
+"name":"Amour",
+"icon":"💗",
+"h":340,
+"life":"beat",
+"words":"amour aime love coeur cœur je t'aime amoureux amoureuse",
+"n":356
+},
+{
+"id":"bisous",
+"group":"Visages",
+"name":"Bisous",
+"icon":"💋",
+"h":350,
+"life":"kiss",
+"words":"bisou bisous kiss smack",
+"n":72
+},
+{
+"id":"calins",
+"group":"Visages",
+"name":"Câlins",
+"icon":"🤗",
+"h":325,
+"life":"hug",
+"words":"calin câlin câlins serrer étreinte",
+"n":256
+},
+{
+"id":"mignon",
+"group":"Visages",
+"name":"Tout mignon",
+"icon":"🌸",
+"h":300,
+"life":"float",
+"words":"mignon mignonne kawaii chou",
+"n":891
+},
+{
+"id":"excite",
+"group":"Visages",
+"name":"Trop hâte",
+"icon":"🤩",
+"h":52,
+"life":"bounce",
+"words":"hâte impatient excité",
+"n":230
+},
+{
+"id":"gene",
+"group":"Visages",
+"name":"Gêne",
+"icon":"☺️",
+"h":12,
+"life":"blush",
+"words":"gêne gêné timide rougir oups",
+"n":287
+},
+{
+"id":"clin",
+"group":"Visages",
+"name":"Clin d'œil",
+"icon":"😉",
+"h":58,
+"life":"wink",
+"words":"clin oeil œil",
+"n":66
+},
+{
+"id":"fier",
+"group":"Visages",
+"name":"Fier",
+"icon":"😎",
+"h":205,
+"life":"pose",
+"words":"fier fière cool classe lunettes",
+"n":236
+},
+{
+"id":"surpris",
+"group":"Visages",
+"name":"Surpris",
+"icon":"😮",
+"h":188,
+"life":"jolt",
+"words":"surpris surprise choc quoi wow",
+"n":207
+},
+{
+"id":"emu",
+"group":"Visages",
+"name":"Ému",
+"icon":"🥹",
+"h":222,
+"life":"cry",
+"words":"ému émue émotion larme",
+"n":44
+},
+{
+"id":"triste",
+"group":"Visages",
+"name":"Triste",
+"icon":"😢",
+"h":212,
+"life":"cry",
+"words":"triste pleure pleurer larmes snif",
+"n":488
+},
+{
+"id":"boude",
+"group":"Visages",
+"name":"Boude",
+"icon":"😤",
+"h":22,
+"life":"huff",
+"words":"boude bouder vexé",
+"n":353
+},
+{
+"id":"fache",
+"group":"Visages",
+"name":"Fâché",
+"icon":"😠",
+"h":2,
+"life":"rage",
+"words":"fâché colère énervé grr",
+"n":334
+},
+{
+"id":"peur",
+"group":"Visages",
+"name":"Peur",
+"icon":"😱",
+"h":268,
+"life":"tremble",
+"words":"peur stress angoisse panique",
+"n":567
+},
+{
+"id":"dodo",
+"group":"Visages",
+"name":"Dodo",
+"icon":"😴",
+"h":255,
+"life":"sleep",
+"words":"dodo dormir nuit sommeil fatigué bonne nuit",
+"n":162
+},
+{
+"id":"fatigue",
+"group":"Visages",
+"name":"Épuisé",
+"icon":"🫠",
+"h":245,
+"life":"melt",
+"words":"fatigué épuisé crevé fondre",
+"n":339
+},
+{
+"id":"pense",
+"group":"Visages",
+"name":"Hmm…",
+"icon":"🤔",
+"h":175,
+"life":"think",
+"words":"pense réfléchir hmm question",
+"n":541
+},
+{
+"id":"regard",
+"group":"Visages",
+"name":"Ce regard",
+"icon":"👀",
+"h":160,
+"life":"stare",
+"words":"regard fixer yeux",
+"n":240
+},
+{
+"id":"bof",
+"group":"Visages",
+"name":"Bof",
+"icon":"😑",
+"h":92,
+"life":"shrug",
+"words":"bof blasé pfff soupir",
+"n":336
+},
+{
+"id":"malice",
+"group":"Visages",
+"name":"Malice",
+"icon":"😏",
+"h":285,
+"life":"sly",
+"words":"malice coquin secret chut",
+"n":373
+},
+{
+"id":"miam",
+"group":"Visages",
+"name":"Miam",
+"icon":"😋",
+"h":28,
+"life":"chew",
+"words":"miam manger faim bouffe",
+"n":326
+},
+{
+"id":"boire",
+"group":"Visages",
+"name":"À boire",
+"icon":"☕",
+"h":32,
+"life":"sip",
+"words":"boire café thé verre santé",
+"n":170
+},
+{
+"id":"malade",
+"group":"Visages",
+"name":"Patraque",
+"icon":"🤧",
+"h":120,
+"life":"sneeze",
+"words":"malade atchoum rhume chaud froid",
+"n":73
+},
+{
+"id":"coucou",
+"group":"Gestes",
+"name":"Coucou",
+"icon":"👋",
+"h":155,
+"life":"wave",
+"words":"coucou salut bonjour bonsoir hello au revoir bye",
+"n":387
+},
+{
+"id":"viens",
+"group":"Gestes",
+"name":"Viens par ici",
+"icon":"🫴",
+"h":330,
+"life":"beckon",
+"words":"viens ici appeler",
+"n":174
+},
+{
+"id":"court",
+"group":"Gestes",
+"name":"Ça court",
+"icon":"🏃",
+"h":140,
+"life":"run",
+"words":"court courir cours vite fuir",
+"n":247
+},
+{
+"id":"marche",
+"group":"Gestes",
+"name":"Ça marche",
+"icon":"🚶",
+"h":135,
+"life":"walk",
+"words":"marche marcher promenade",
+"n":90
+},
+{
+"id":"vole",
+"group":"Gestes",
+"name":"Ça vole",
+"icon":"🕊️",
+"h":195,
+"life":"fly",
+"words":"vole voler avion ailes",
+"n":242
+},
+{
+"id":"danse",
+"group":"Gestes",
+"name":"Ça danse",
+"icon":"💃",
+"h":300,
+"life":"dance",
+"words":"danse danser",
+"n":180
+},
+{
+"id":"musique",
+"group":"Gestes",
+"name":"Musique",
+"icon":"🎤",
+"h":280,
+"life":"dance",
+"words":"musique chanter chante karaoké",
+"n":159
+},
+{
+"id":"hourra",
+"group":"Gestes",
+"name":"Hourra",
+"icon":"🙌",
+"h":45,
+"life":"cheer",
+"words":"hourra youpi yes victoire",
+"n":126
+},
+{
+"id":"bravo",
+"group":"Gestes",
+"name":"Bravo",
+"icon":"👏",
+"h":50,
+"life":"clap",
+"words":"bravo applaudir félicitations",
+"n":111
+},
+{
+"id":"top",
+"group":"Gestes",
+"name":"Top",
+"icon":"👍",
+"h":140,
+"life":"pose",
+"words":"top super ok génial pouce",
+"n":370
+},
+{
+"id":"force",
+"group":"Gestes",
+"name":"On y va",
+"icon":"💪",
+"h":25,
+"life":"flex",
+"words":"force courage muscles go allez",
+"n":180
+},
+{
+"id":"merci",
+"group":"Gestes",
+"name":"Merci",
+"icon":"🙏",
+"h":168,
+"life":"bow",
+"words":"merci prière s'il te plaît",
+"n":201
+},
+{
+"id":"pardon",
+"group":"Gestes",
+"name":"Pardon",
+"icon":"🙇",
+"h":210,
+"life":"bow",
+"words":"pardon désolé excuse",
+"n":143
+},
+{
+"id":"cadeau",
+"group":"Gestes",
+"name":"Pour toi",
+"icon":"🎁",
+"h":335,
+"life":"give",
+"words":"cadeau pour toi donner offrir lettre",
+"n":169
+},
+{
+"id":"caresse",
+"group":"Gestes",
+"name":"Caresse",
+"icon":"🫳",
+"h":318,
+"life":"pat",
+"words":"caresse tête gentil",
+"n":59
+},
+{
+"id":"cache",
+"group":"Gestes",
+"name":"Coucou caché",
+"icon":"🙈",
+"h":95,
+"life":"peek",
+"words":"caché cache coucou espion regarde",
+"n":139
+},
+{
+"id":"table",
+"group":"Gestes",
+"name":"Table renversée",
+"icon":"🔄",
+"h":8,
+"life":"flip",
+"words":"table renverser lancer jeter",
+"n":131
+},
+{
+"id":"crise",
+"group":"Gestes",
+"name":"Crise",
+"icon":"🤯",
+"h":6,
+"life":"rage",
+"words":"crise rage tape",
+"n":101
+},
+{
+"id":"affale",
+"group":"Gestes",
+"name":"Affalé",
+"icon":"🫠",
+"h":240,
+"life":"flop",
+"words":"affalé tombe chute rouler",
+"n":135
+},
+{
+"id":"magie",
+"group":"Gestes",
+"name":"Magie",
+"icon":"✨",
+"h":265,
+"life":"magic",
+"words":"magie baguette étoile ange",
+"n":233
+},
+{
+"id":"ouinon",
+"group":"Gestes",
+"name":"Oui / Non",
+"icon":"🙆",
+"h":120,
+"life":"nod",
+"words":"oui non d'accord",
+"n":139
+},
+{
+"id":"boulot",
+"group":"Gestes",
+"name":"Au boulot",
+"icon":"💻",
+"h":205,
+"life":"type",
+"words":"boulot travail ordi étudier",
+"n":139
+},
+{
+"id":"chats",
+"group":"Animaux",
+"name":"Chats",
+"icon":"🐱",
+"h":155,
+"life":"cat",
+"words":"chat chats miaou minou patte",
+"n":96
+},
+{
+"id":"chiens",
+"group":"Animaux",
+"name":"Chiens",
+"icon":"🐶",
+"h":30,
+"life":"wag",
+"words":"chien chiens wouf",
+"n":46
+},
+{
+"id":"ours",
+"group":"Animaux",
+"name":"Ours",
+"icon":"🐻",
+"h":28,
+"life":"sway",
+"words":"ours nounours",
+"n":53
+},
+{
+"id":"lapins",
+"group":"Animaux",
+"name":"Lapins",
+"icon":"🐰",
+"h":330,
+"life":"hop",
+"words":"lapin lapins",
+"n":17
+},
+{
+"id":"oiseaux",
+"group":"Animaux",
+"name":"Oiseaux",
+"icon":"🐤",
+"h":50,
+"life":"hop",
+"words":"oiseau poussin pingouin canard",
+"n":171
+},
+{
+"id":"mer",
+"group":"Animaux",
+"name":"La mer",
+"icon":"🐙",
+"h":195,
+"life":"swim",
+"words":"mer poisson pieuvre crabe phoque",
+"n":359
+},
+{
+"id":"foret",
+"group":"Animaux",
+"name":"La forêt",
+"icon":"🦊",
+"h":25,
+"life":"hop",
+"words":"renard hamster grenouille forêt",
+"n":156
+},
+{
+"id":"zoo",
+"group":"Animaux",
+"name":"Le zoo",
+"icon":"🦁",
+"h":38,
+"life":"sway",
+"words":"lion tigre gorille cheval cochon",
+"n":141
+},
+{
+"id":"fantomes",
+"group":"Animaux",
+"name":"Fantômes & cie",
+"icon":"👻",
+"h":270,
+"life":"float",
+"words":"fantôme démon",
+"n":163
+},
+{
+"id":"anniv",
+"group":"Fêtes",
+"name":"Anniversaire",
+"icon":"🎂",
+"h":330,
+"life":"cheer",
+"words":"anniversaire gâteau fête",
+"n":1
+},
+{
+"id":"valentin",
+"group":"Fêtes",
+"name":"Saint-Valentin",
+"icon":"💝",
+"h":345,
+"life":"beat",
+"words":"valentin saint-valentin rose",
+"n":78
+},
+{
+"id":"noel",
+"group":"Fêtes",
+"name":"Noël",
+"icon":"🎄",
+"h":140,
+"life":"sway",
+"words":"noël sapin cadeau",
+"n":15
+},
+{
+"id":"nouvelan",
+"group":"Fêtes",
+"name":"Nouvel an",
+"icon":"🎍",
+"h":10,
+"life":"cheer",
+"words":"nouvel an bonne année",
+"n":11
+},
+{
+"id":"halloween",
+"group":"Fêtes",
+"name":"Halloween",
+"icon":"🎃",
+"h":28,
+"life":"float",
+"words":"halloween citrouille",
+"n":48
+},
+{
+"id":"ete",
+"group":"Fêtes",
+"name":"L'été",
+"icon":"☀️",
+"h":45,
+"life":"bounce",
+"words":"été soleil plage feu d'artifice",
+"n":167
+},
+{
+"id":"hiver",
+"group":"Fêtes",
+"name":"L'hiver",
+"icon":"❄️",
+"h":200,
+"life":"tremble",
+"words":"hiver neige froid",
+"n":29
+},
+{
+"id":"printemps",
+"group":"Fêtes",
+"name":"Printemps",
+"icon":"🌷",
+"h":120,
+"life":"sway",
+"words":"printemps fleur fleurs",
+"n":103
+},
+{
+"id":"automne",
+"group":"Fêtes",
+"name":"Automne",
+"icon":"🍂",
+"h":25,
+"life":"sway",
+"words":"automne feuilles",
+"n":16
+},
+{
+"id":"pluie",
+"group":"Fêtes",
+"name":"Il pleut",
+"icon":"☔",
+"h":205,
+"life":"rain",
+"words":"pluie pleut parapluie",
+"n":29
+},
+{
+"id":"nuit",
+"group":"Fêtes",
+"name":"La nuit",
+"icon":"🌙",
+"h":250,
+"life":"twinkle",
+"words":"nuit lune étoile",
+"n":75
+},
+{
+"id":"sortie",
+"group":"Fêtes",
+"name":"Sorties",
+"icon":"🎬",
+"h":280,
+"life":"bounce",
+"words":"cinéma ciné camping bus sortie",
+"n":40
+}
+]
