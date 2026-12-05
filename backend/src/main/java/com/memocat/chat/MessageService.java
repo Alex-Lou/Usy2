@@ -171,8 +171,8 @@ public class MessageService {
         }
         User reader = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
-        if (calm.isOn() && userRepository.findFirstByOrderByIdAsc().map(g -> g.getId().equals(reader.getId())).orElse(false)) {
-            return null; // 🕊️ he seems away: nothing of hers counts as seen meanwhile
+        if (calm.isStartedBy(reader.getId())) {
+            return null; // 🕊️ the one who calmed things down seems away: nothing counts as seen meanwhile
         }
         Instant now = Instant.now();
         if (messageRepository.markReadUpTo(reader.getId(), upToId, now) == 0) {

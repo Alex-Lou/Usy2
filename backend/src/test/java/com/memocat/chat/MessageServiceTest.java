@@ -65,14 +65,13 @@ class MessageServiceTest {
     }
 
     @Test
-    void calmingThingsDownHeSeemsAwayNothingOfHersIsSeen() {
-        User lou = new User("lou", "h", "Lou");
-        org.springframework.test.util.ReflectionTestUtils.setField(lou, "id", 1L);
-        when(calm.isOn()).thenReturn(true);
-        when(userRepository.findByUsername("lou")).thenReturn(Optional.of(lou));
-        when(userRepository.findFirstByOrderByIdAsc()).thenReturn(Optional.of(lou));
+    void calmingThingsDownTheOneWhoStartedItSeemsAwayNothingIsSeen() {
+        User sam = new User("sam", "h", "Anya");
+        org.springframework.test.util.ReflectionTestUtils.setField(sam, "id", 2L);
+        when(calm.isStartedBy(2L)).thenReturn(true);
+        when(userRepository.findByUsername("sam")).thenReturn(Optional.of(sam));
 
-        assertThat(messageService.markRead("lou", 40L)).isNull();
+        assertThat(messageService.markRead("sam", 40L)).isNull();
         verify(messageRepository, never()).markReadUpTo(any(), any(), any());
     }
 

@@ -11,8 +11,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.security.Principal;
 
 /**
- * 🕊️ « Calmer le jeu » (see CalmService): what my screen shows (both accounts: « none » unless he
- * started it); start and reopen, his alone (« not found » for anyone else); the answer, hers alone.
+ * 🕊️ « Calmer le jeu » (see CalmService): what my screen shows (« none » unless one of us started
+ * it); start, either of us; reopen, the one who started it; the answer, the other one.
  */
 @RestController
 @RequestMapping("/api/calm")

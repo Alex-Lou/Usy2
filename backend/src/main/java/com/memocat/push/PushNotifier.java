@@ -191,6 +191,17 @@ public class PushNotifier {
                 alert("💚 " + event.name() + " veut bien parler calmement", "/messages", "calm").inChat(), true));
     }
 
+    /**
+     * 🕊️ Anya calmed things down: Ilya hears it, besides his screen (asked for: even under the sourdine,
+     * like her calls). Not the other way round: she sees his on her screen only.
+     */
+    @Async(PushConfig.EXECUTOR)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onCalmStarted(com.memocat.chat.CalmService.CalmStarted event) {
+        String text = event.ask() ? "🕊️ " + event.name() + " voudrait parler calmement" : "🕊️ " + event.name() + " a besoin d'un moment de calme";
+        users.findById(event.guardianId()).ifPresent(g -> notify(g, alert(text, "/messages", "calm").inChat(), true));
+    }
+
     /** « Moi aussi » on my « je pense à toi »: I hear it, and the link opens that cloud. */
     @Async(PushConfig.EXECUTOR)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
