@@ -356,3 +356,91 @@
   outline: 2px dashed color-mix(in srgb, var(--color-primary) 65%, transparent);
   outline-offset: -6px;
 }
+
+/* 🐾 « Enregistrer », the same in every setting (components/ui/SaveButton.tsx): the page gives its
+   look; here only what it shows. All four labels sit in the same place (the button is as wide as
+   the widest), one shown at a time: the label, the paws walking while it saves, ✓ once saved,
+   red « ! Réessayer » when it failed. Saving or saved, it is never dimmed. */
+button.save-btn { /* over the page's inline-flex */
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  transition: filter 0.3s ease, background 0.3s ease, color 0.3s ease;
+}
+.save-btn > span:not(.sr-only) {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  text-align: center; /* a long label goes on two lines, as before */
+  transition: opacity 0.22s ease, transform 0.3s ease;
+}
+.save-btn > .save-btn__paws,
+.save-btn > .save-btn__done,
+.save-btn > .save-btn__error {
+  opacity: 0;
+  transform: translateY(0.35em);
+  pointer-events: none;
+}
+.save-btn:not([data-save="idle"]) > .save-btn__idle {
+  opacity: 0;
+  transform: translateY(-0.35em);
+}
+.save-btn[data-save="saving"] > .save-btn__paws,
+.save-btn[data-save="done"] > .save-btn__done,
+.save-btn[data-save="error"] > .save-btn__error {
+  opacity: 1;
+  transform: none;
+}
+.save-btn[data-save="saving"],
+.save-btn[data-save="done"] {
+  opacity: 1;
+  cursor: default;
+}
+.save-btn[data-save="done"] {
+  filter: saturate(1.15) brightness(1.06);
+}
+.save-btn[data-save="error"] {
+  background: var(--color-danger);
+  color: var(--color-on-accent);
+  border-color: transparent;
+}
+/* The paws walk to the right, one after another, a little up, a little down */
+.save-btn__paws svg {
+  width: 0.95em;
+  height: 0.9em;
+  fill: currentColor;
+  opacity: 0;
+  transform: rotate(90deg);
+}
+.save-btn__paws svg:nth-child(odd) { margin-top: -0.5em; }
+.save-btn__paws svg:nth-child(even) { margin-top: 0.5em; }
+.save-btn[data-save="saving"] .save-btn__paws svg { animation: save-walk 1.1s infinite; }
+.save-btn__paws svg:nth-child(2) { animation-delay: 0.18s; }
+.save-btn__paws svg:nth-child(3) { animation-delay: 0.36s; }
+.save-btn__paws svg:nth-child(4) { animation-delay: 0.54s; }
+@keyframes save-walk {
+  0% { opacity: 0; transform: rotate(90deg) scale(0.6); }
+  25% { opacity: 1; transform: rotate(90deg) scale(1); }
+  70% { opacity: 0.9; }
+  100% { opacity: 0; transform: rotate(90deg) scale(1); }
+}
+.save-btn__done svg,
+.save-btn__error svg {
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.save-btn__done svg { stroke-dasharray: 24; stroke-dashoffset: 24; }
+.save-btn[data-save="done"] .save-btn__done svg { animation: save-tick 0.45s 0.08s ease-out forwards; }
+@keyframes save-tick { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .save-btn[data-save="saving"] .save-btn__paws svg { animation: none; opacity: 1; }
+  .save-btn__done svg { stroke-dashoffset: 0; }
+  .save-btn[data-save="done"] .save-btn__done svg { animation: none; }
+}

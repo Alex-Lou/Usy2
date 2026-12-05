@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
+import { SaveButton, useSaving } from "../../components/ui/SaveButton";
 import { Icon } from "../../components/ui/Icon";
 import { ApiError } from "../../lib/api/client";
 import { FONT_GROUPS, FONTS, useFonts } from "../../lib/fonts";
@@ -37,7 +38,7 @@ export function SharedAppearancePanel() {
   const shared = useSharedAppearance();
   const [draft, setDraft] = useState<Appearance>(shared);
   const [dirty, setDirty] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const saving = useSaving();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Follow the shared copy (e.g. the other person saved) unless I am editing.
@@ -53,18 +54,18 @@ export function SharedAppearancePanel() {
   };
 
   async function save() {
-    setBusy(true);
-    try {
-      const saved = await saveAppearance(draft);
-      setAppearance(saved);
-      setDraft(saved);
-      setDirty(false);
-      setMessage({ ok: true, text: "Enregistré pour nous deux." });
-    } catch (e) {
-      setMessage({ ok: false, text: e instanceof ApiError ? e.message : "Enregistrement impossible." });
-    } finally {
-      setBusy(false);
-    }
+    setMessage(null);
+    await saving.run(async () => {
+      try {
+        const saved = await saveAppearance(draft);
+        setAppearance(saved);
+        setDraft(saved);
+        setDirty(false);
+      } catch (e) {
+        if (e instanceof ApiError) setMessage({ ok: false, text: e.message }); // the server's reason; else the button says it
+        throw e;
+      }
+    });
   }
 
   return (
@@ -113,8 +114,15 @@ export function SharedAppearancePanel() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={save} disabled={!dirty || busy}>{busy ? "…" : "Enregistrer pour nous deux"}</Button>
-        {dirty && (
+        <SaveButton
+          state={saving.state}
+          onClick={() => void save()}
+          disabled={!dirty}
+          label="Enregistrer pour nous deux"
+          done="Enregistré pour nous deux"
+          className="btn-brand press rounded-token px-4 py-2.5 font-semibold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+        />
+        {dirty && saving.state !== "saving" && (
           <Button type="button" variant="ghost" onClick={() => { setDraft(shared); setDirty(false); setMessage(null); }}>
             Annuler
           </Button>

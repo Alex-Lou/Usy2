@@ -2,6 +2,7 @@ import { AppCredit } from "../../components/layout/AppCredit";
 import { useEffect, useRef, useState } from "react";
 import { AssetImage } from "../../components/AssetImage";
 import { Icon } from "../../components/ui/Icon";
+import { SaveButton, useSaving } from "../../components/ui/SaveButton";
 import { uploadImage } from "../../lib/api/assets";
 import { StonePawButton } from "../calls/CallButtons";
 import { ColorWheel } from "./ColorWheel";
@@ -45,6 +46,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
 }) {
   const [draft, setDraft] = useState(saved);
   const [state, setState] = useState<{ busy: boolean; text: string | null; ok?: boolean }>({ busy: false, text: null });
+  const saving = useSaving();
   const keep = useRef(saved);
   keep.current = saved;
   useEffect(() => applyColors(draft), [draft]);
@@ -137,13 +139,12 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
 
   async function save() {
     setState({ busy: true, text: null });
-    try {
-      await Promise.all([colorsDirty && onSave(draft), backgroundDirty && onSaveBackground(background), sceneDirty && onSaveScene(scene), fxDirty && onSaveFx(fxOn)]);
-      const onAccount = colorsDirty || backgroundDirty, onPhone = sceneDirty || fxDirty;
-      setState({ busy: false, ok: true, text: onAccount ? (onPhone ? "Enregistré : couleurs et fond sur tous tes appareils, scène et effets sur ce téléphone." : "Enregistré, sur tous tes appareils.") : "Enregistré sur ce téléphone." });
-    } catch {
-      setState({ busy: false, text: "Pas enregistré : réessaie." });
-    }
+    const onAccount = colorsDirty || backgroundDirty, onPhone = sceneDirty || fxDirty;
+    const ok = await saving.run(() =>
+      Promise.all([colorsDirty && onSave(draft), backgroundDirty && onSaveBackground(background), sceneDirty && onSaveScene(scene), fxDirty && onSaveFx(fxOn)]),
+    );
+    // Failed: the button says it (red, « Réessayer »).
+    setState(ok ? { busy: false, ok: true, text: onAccount ? (onPhone ? "Couleurs et fond sur tous tes appareils, scène et effets sur ce téléphone." : "Sur tous tes appareils.") : "Sur ce téléphone." } : { busy: false, text: null });
   }
 
   return (
@@ -321,9 +322,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
             <button type="button" onClick={() => change(EMERALD)} disabled={sameLook(draft, EMERALD)} className="msg-field flex-1 rounded-[14px] py-3 text-sm font-semibold press disabled:opacity-50">
               Rétablir l'émeraude
             </button>
-            <button type="button" onClick={() => void save()} disabled={!dirty || state.busy} className="msg-cta flex-1 rounded-[14px] py-3 text-sm font-bold press disabled:opacity-60">
-              {state.busy ? "…" : "Enregistrer"}
-            </button>
+            <SaveButton state={saving.state} onClick={() => void save()} disabled={!dirty} className="msg-cta flex-1 rounded-[14px] py-3 text-sm font-bold press disabled:opacity-60" />
           </div>
           {state.text && (
             <p role="status" className="-mt-1 flex items-center justify-center gap-1 text-center text-xs text-text-muted">
