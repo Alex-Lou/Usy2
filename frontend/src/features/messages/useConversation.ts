@@ -34,8 +34,9 @@ function mergeById(prev: Message[], fresh: Message[]): Message[] {
  * The one conversation, live: history by pages, the socket (new messages,
  * reactions, ✓✓, « écrit… », edits), and the actions on it. The same server
  * and the same messages as MemoCat's chat; only the screen differs.
+ * {@code reading}: false while the guardian's sandbox is on screen instead: nothing of theirs counts as seen.
  */
-export function useConversation(myId: number | undefined) {
+export function useConversation(myId: number | undefined, reading = true) {
   const [messages, setMessages] = useState<Message[]>([]);
   // What is on screen now, for telling the living scene only what is new (not in a state updater).
   const messagesRef = useRef(messages);
@@ -194,7 +195,7 @@ export function useConversation(myId: number | undefined) {
   const lastReadSent = useRef(0);
   useEffect(() => {
     const tell = () => {
-      if (!connected || !isLooking()) return;
+      if (!reading || !connected || !isLooking()) return; // (in the guardian's sandbox, nothing of theirs is on screen)
       const theirs = messages.filter((m) => m.sender.id !== myId);
       const newest = theirs[theirs.length - 1];
       if (newest && newest.id > lastReadSent.current && !newest.readAt) {
@@ -215,7 +216,7 @@ export function useConversation(myId: number | undefined) {
       document.removeEventListener("visibilitychange", back);
       for (const type of ACTIVITY) window.removeEventListener(type, back);
     };
-  }, [messages, connected, myId]);
+  }, [messages, connected, myId, reading]);
 
   // Looked at, the conversation shows its « pense à toi » clouds (and their « … aussi ») and its calls
   // (a missed one included): their entries are seen too, so MemoCat's bell and the phones' shades let
@@ -223,7 +224,7 @@ export function useConversation(myId: number | undefined) {
   useEffect(() => {
     const sent = new Set<number>(); // until the bell shows them read (several events in one touch)
     const seen = () => {
-      if (!isLooking()) return;
+      if (!reading || !isLooking()) return;
       const ids = bell.filter((n) => (n.tag === "thinking" || n.tag === "call") && !n.read && !sent.has(n.id)).map((n) => n.id);
       if (!ids.length) return;
       ids.forEach((id) => sent.add(id));
@@ -242,7 +243,7 @@ export function useConversation(myId: number | undefined) {
       document.removeEventListener("visibilitychange", back);
       for (const type of ACTIVITY) window.removeEventListener(type, back);
     };
-  }, [bell, markSeen]);
+  }, [bell, markSeen, reading]);
 
   const loadOlder = useCallback(async () => {
     const next = page + 1;

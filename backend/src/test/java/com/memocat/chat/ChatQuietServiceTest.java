@@ -43,7 +43,7 @@ class ChatQuietServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ChatQuietService(quiet, users);
+        service = new ChatQuietService(quiet, new GuardianOnly(users));
         lenient().when(users.findFirstByOrderByIdAsc()).thenReturn(Optional.of(lou));
     }
 

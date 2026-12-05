@@ -101,6 +101,7 @@ public class ChatMediaQueries {
                     or exists (select 1 from comment where image_asset_id = :id)
                     or exists (select 1 from photo_challenge_entry where asset_id = :id)
                     or exists (select 1 from hidden_note where asset_id = :id)
+                    or exists (select 1 from sandbox_message where asset_id = :id)
                     or exists (select 1 from app_user where avatar_asset_id = :id)
                     or exists (select 1 from profile where banner_asset_id = :id or cover_asset_id = :id
                                or jsonb_path_exists(coalesce(theme_json, '{}'), '$.** ? (@ == $id)', jsonb_build_object('id', :id))
