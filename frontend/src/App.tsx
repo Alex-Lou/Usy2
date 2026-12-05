@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { ErrorBoundary } from "./components/errors/ErrorBoundary";
 import { AppLayout } from "./components/layout/AppLayout";
 import { NeonScreen } from "./components/ui/NeonCat";
 import { LoginPage } from "./features/auth/LoginPage";
@@ -47,9 +48,11 @@ export function App() {
       <Route
         path="/messages"
         element={
-          <Suspense fallback={<NeonScreen app="MemoChat" />}>
-            <MessagesApp />
-          </Suspense>
+          <ErrorBoundary full>
+            <Suspense fallback={<NeonScreen app="MemoChat" />}>
+              <MessagesApp />
+            </Suspense>
+          </ErrorBoundary>
         }
       />
       <Route

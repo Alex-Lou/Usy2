@@ -72,6 +72,21 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Words for an error the server did not explain itself (no JSON: the door in front of it answered,
+ * while it restarts for instance): never a raw « Bad Gateway » on screen.
+ */
+function calmWords(status: number): string {
+  if (status === 401) return "Reconnecte-toi pour continuer.";
+  if (status === 403) return "Ce n'est pas permis.";
+  if (status === 404) return "Ce que tu cherches n'existe pas (ou plus).";
+  if (status === 413) return "Fichier trop lourd.";
+  if (status === 429) return "Doucement : réessaie dans un instant.";
+  if (status === 502 || status === 503 || status === 504) return "Le serveur redémarre ou fait une pause : réessaie dans un instant.";
+  if (status >= 500) return "Quelque chose a coincé de notre côté. Réessaie dans un instant.";
+  return "Ça n'est pas passé. Réessaie.";
+}
+
 interface RequestOptions {
   method?: string;
   body?: unknown;
@@ -111,7 +126,7 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
-    let message = response.statusText;
+    let message = calmWords(response.status);
     let body: Record<string, unknown> | undefined;
     try {
       const data = await response.json();
@@ -120,7 +135,7 @@ export async function apiRequest<T>(
       }
       if (data && typeof data === "object") body = data as Record<string, unknown>;
     } catch {
-      // non-JSON error body — keep statusText
+      // non-JSON error body: the calm words above
     }
     throw new ApiError(response.status, message, body);
   }
@@ -148,14 +163,16 @@ export async function uploadFile<T>(path: string, file: File): Promise<T> {
     body: form,
   });
   if (!response.ok) {
-    let message = response.statusText;
+    let message = calmWords(response.status);
+    let body: Record<string, unknown> | undefined;
     try {
       const data = await response.json();
       if (data && typeof data.message === "string") message = data.message;
+      if (data && typeof data === "object") body = data as Record<string, unknown>;
     } catch {
-      // keep statusText
+      // non-JSON error body: the calm words above
     }
-    throw new ApiError(response.status, message);
+    throw new ApiError(response.status, message, body);
   }
   return (await response.json()) as T;
 }
@@ -173,7 +190,7 @@ export async function fetchBlobUrl(path: string): Promise<string> {
   }
   const response = await fetch(`${API_URL}${path}`, { headers });
   if (!response.ok) {
-    throw new ApiError(response.status, response.statusText);
+    throw new ApiError(response.status, calmWords(response.status));
   }
   const blob = await response.blob();
   return URL.createObjectURL(blob);
