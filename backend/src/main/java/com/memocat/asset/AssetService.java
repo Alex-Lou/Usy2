@@ -8,6 +8,7 @@ import com.memocat.domain.User;
 import com.memocat.repository.AssetContentRepository;
 import com.memocat.repository.AssetRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Value;
@@ -97,7 +98,7 @@ public class AssetService {
     @Transactional
     public AssetDto storeGif(String username, byte[] bytes, String name) {
         if (bytes.length < 6 || bytes[0] != 'G' || bytes[1] != 'I' || bytes[2] != 'F') {
-            throw new ContentValidationException("Ce GIF n'a pas pu être récupéré");
+            throw new ContentValidationException(AssetError.GIF_UNREACHABLE);
         }
         return store(username, bytes, name, "gif", "image/gif", null);
     }
@@ -108,7 +109,7 @@ public class AssetService {
         try {
             bytes = file.getBytes();
         } catch (IOException e) {
-            throw new ContentValidationException("Could not read uploaded file");
+            throw new ContentValidationException(AssetError.FILE_UNREADABLE);
         }
         return store(username, bytes, originalName, extension, contentType, effect);
     }
@@ -118,9 +119,9 @@ public class AssetService {
         // Where a photo was taken stays with us (see ExifGps).
         byte[] bytes = "image/jpeg".equals(contentType) ? ExifGps.scrub(content) : content;
         User uploader = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         if (assetRepository.totalSizeBytes() + bytes.length > quotaBytes) {
-            throw new ContentValidationException("Espace de stockage plein : supprime d'anciens fichiers");
+            throw new ContentValidationException(AssetError.STORAGE_FULL);
         }
 
         // Logical key kept unique for the asset row; no longer a filesystem path.
@@ -143,7 +144,7 @@ public class AssetService {
     @Transactional
     public void fillDimensions(Long assetId) {
         Asset asset = assetRepository.findById(assetId)
-                .orElseThrow(() -> new ResourceNotFoundException("Asset not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(AssetError.NOT_FOUND));
         assetContentRepository.findById(assetId).ifPresent(content -> setDimensions(asset, content.getBytes()));
     }
 
@@ -172,9 +173,9 @@ public class AssetService {
     @Transactional(readOnly = true)
     public ServedFile serve(Long assetId) {
         Asset asset = assetRepository.findById(assetId)
-                .orElseThrow(() -> new ResourceNotFoundException("Asset not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(AssetError.NOT_FOUND));
         AssetContent content = assetContentRepository.findById(assetId)
-                .orElseThrow(() -> new ResourceNotFoundException("Asset content not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(AssetError.CONTENT_NOT_FOUND));
         byte[] bytes = content.getBytes();
         if ("image/gif".equals(asset.getContentType())) {
             bytes = GifLoops.limit(bytes, GifLoops.REPEATS); // a few times, then it rests
@@ -185,7 +186,7 @@ public class AssetService {
     /** Fails fast when the file is gone (before a download link is handed out). */
     public void checkExists(Long assetId) {
         if (!assetRepository.existsById(assetId)) {
-            throw new ResourceNotFoundException("Asset not found");
+            throw new ResourceNotFoundException(AssetError.NOT_FOUND);
         }
     }
 
@@ -196,12 +197,12 @@ public class AssetService {
     @Transactional(readOnly = true)
     public ServedFile thumbnail(Long assetId) {
         Asset asset = assetRepository.findById(assetId)
-                .orElseThrow(() -> new ResourceNotFoundException("Asset not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(AssetError.NOT_FOUND));
         if (!asset.getContentType().startsWith("image/")) {
-            throw new ResourceNotFoundException("No thumbnail for this file");
+            throw new ResourceNotFoundException(AssetError.NO_THUMBNAIL);
         }
         AssetContent content = assetContentRepository.findById(assetId)
-                .orElseThrow(() -> new ResourceNotFoundException("Asset content not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(AssetError.CONTENT_NOT_FOUND));
         byte[] small = Thumbnails.of(content.getBytes());
         return small == null ? new ServedFile(content.getBytes(), asset.getContentType(), asset.getOriginalFilename())
                 : new ServedFile(small, "image/jpeg", asset.getOriginalFilename());

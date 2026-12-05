@@ -50,21 +50,20 @@ public class DocumentUploadValidator {
 
     public DocumentType validate(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new ContentValidationException("Aucun fichier reçu");
+            throw new ContentValidationException(AssetError.NO_FILE);
         }
         if (file.getSize() > MAX_SIZE_BYTES) {
-            throw new ContentValidationException("Fichier trop lourd (max 10 Mo)");
+            throw new ContentValidationException(AssetError.DOCUMENT_TOO_LARGE);
         }
         String extension = extensionOf(file.getOriginalFilename());
         Rule rule = RULES.get(extension);
         if (rule == null) {
-            throw new ContentValidationException(
-                    "Type de document non supporté (PDF, Word, Excel, PowerPoint, OpenDocument, texte, CSV, JSON, Markdown)");
+            throw new ContentValidationException(AssetError.DOCUMENT_TYPE_UNSUPPORTED);
         }
         if (!matches(rule.signature(), head(file))) {
-            throw new ContentValidationException("Le contenu ne correspond pas à un fichier ." + extension + " valide");
+            throw new ContentValidationException(AssetError.DOCUMENT_CONTENT_MISMATCH, extension);
         }
-        String threat = DocumentThreats.find(rule.signature().name(), all(file));
+        AssetError threat = DocumentThreats.find(rule.signature().name(), all(file));
         if (threat != null) {
             throw new ContentValidationException(threat);
         }
@@ -81,7 +80,7 @@ public class DocumentUploadValidator {
         try {
             return file.getBytes();
         } catch (IOException e) {
-            throw new ContentValidationException("Lecture du fichier impossible");
+            throw new ContentValidationException(AssetError.FILE_UNREADABLE);
         }
     }
 
@@ -89,7 +88,7 @@ public class DocumentUploadValidator {
         try (InputStream in = file.getInputStream()) {
             return in.readNBytes(8192);
         } catch (IOException e) {
-            throw new ContentValidationException("Lecture du fichier impossible");
+            throw new ContentValidationException(AssetError.FILE_UNREADABLE);
         }
     }
 

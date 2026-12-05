@@ -5,6 +5,7 @@ import com.memocat.domain.User;
 import com.memocat.profile.dto.MessageColorsDto;
 import com.memocat.repository.MessageColorsRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
@@ -49,7 +50,7 @@ public class MessageColorsService {
 
     private static int within(Integer value, int min, int max, String name) {
         if (value == null || value < min || value > max) {
-            throw new ContentValidationException(name + " must be between " + min + " and " + max);
+            throw new ContentValidationException(ProfileError.VALUE_RANGE, name, min, max);
         }
         return value;
     }
@@ -60,6 +61,6 @@ public class MessageColorsService {
     }
 
     private User requireUser(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

@@ -81,7 +81,7 @@ class PageFetcherTest {
 
     @Test
     void redirectToAPrivateAddressIsRefused() {
-        when(safety.check(contains("169.254"))).thenThrow(new ContentValidationException("Adresse non autorisée"));
+        when(safety.check(contains("169.254"))).thenThrow(new ContentValidationException(LinkError.ADDRESS_FORBIDDEN));
         assertThatThrownBy(() -> fetcher.fetch(URI.create(base + "/evil"), 1000, "text/html"))
                 .isInstanceOf(ContentValidationException.class);
     }

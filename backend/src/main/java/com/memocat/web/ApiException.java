@@ -23,22 +23,10 @@ public abstract class ApiException extends RuntimeException {
         this.args = args == null ? NO_ARGS : args.clone();
     }
 
-    /**
-     * Still written in words, not yet as a code: answered as is (the parts of the server not
-     * moved to codes yet; once they all are, this goes).
-     */
-    protected ApiException(HttpStatus status, String message) {
-        super(message);
-        this.status = status;
-        this.code = null;
-        this.args = NO_ARGS;
-    }
-
     public HttpStatus status() {
         return status;
     }
 
-    /** Null while the error is still written in words. */
     public ErrorCode code() {
         return code;
     }

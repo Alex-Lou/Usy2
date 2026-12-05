@@ -6,6 +6,7 @@ import com.memocat.domain.CoupleEvent;
 import com.memocat.domain.User;
 import com.memocat.repository.CoupleEventRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.context.ApplicationEventPublisher;
@@ -53,7 +54,7 @@ public class CoupleEventService {
     public CoupleEventDto create(String username, EventRequest request) {
         User me = requireUser(username);
         if (events.count() >= MAX_EVENTS) {
-            throw new ContentValidationException("Trop de dates (max " + MAX_EVENTS + ")");
+            throw new ContentValidationException(CoupleError.EVENTS_TOO_MANY, MAX_EVENTS);
         }
         CoupleEvent event = new CoupleEvent(me);
         apply(event, request);
@@ -103,7 +104,7 @@ public class CoupleEventService {
 
     private void apply(CoupleEvent event, EventRequest request) {
         if (request == null || request.date() == null) {
-            throw new ContentValidationException("La date est requise");
+            throw new ContentValidationException(CoupleError.DATE_REQUIRED);
         }
         event.edit(Texts.required(request.title(), MAX_TITLE, "Le titre"),
                 request.date(),
@@ -124,11 +125,11 @@ public class CoupleEventService {
     }
 
     private CoupleEvent requireEvent(Long id) {
-        return events.findById(id).orElseThrow(() -> new ResourceNotFoundException("Event not found"));
+        return events.findById(id).orElseThrow(() -> new ResourceNotFoundException(CoupleError.EVENT_NOT_FOUND));
     }
 
     private User requireUser(String username) {
         return users.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

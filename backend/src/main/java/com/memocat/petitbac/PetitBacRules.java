@@ -1,5 +1,7 @@
 package com.memocat.petitbac;
 
+import com.memocat.web.ContentValidationException;
+
 import java.text.Normalizer;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -94,21 +96,21 @@ public final class PetitBacRules {
 
     /** The categories of a new game, checked: 3 to 12, each 2 to 40 characters, no two alike. */
     static List<String> categories(List<String> raw) {
-        if (raw == null) throw new IllegalArgumentException("Choisis des catégories");
+        if (raw == null) throw new ContentValidationException(PetitBacError.CATEGORIES_REQUIRED);
         List<String> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (String r : raw) {
             String c = r == null ? "" : r.strip().replaceAll("\\s+", " ");
             if (c.length() < 2 || c.length() > MAX_CATEGORY_LENGTH) {
-                throw new IllegalArgumentException("Une catégorie fait de 2 à " + MAX_CATEGORY_LENGTH + " caractères");
+                throw new ContentValidationException(PetitBacError.CATEGORY_LENGTH, MAX_CATEGORY_LENGTH);
             }
             if (!seen.add(Normalizer.normalize(c.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", ""))) {
-                throw new IllegalArgumentException("« " + c + " » est en double");
+                throw new ContentValidationException(PetitBacError.CATEGORY_TWICE, c);
             }
             out.add(c);
         }
         if (out.size() < MIN_CATEGORIES || out.size() > MAX_CATEGORIES) {
-            throw new IllegalArgumentException("De " + MIN_CATEGORIES + " à " + MAX_CATEGORIES + " catégories");
+            throw new ContentValidationException(PetitBacError.CATEGORIES_COUNT, MIN_CATEGORIES, MAX_CATEGORIES);
         }
         return out;
     }

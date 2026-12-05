@@ -8,6 +8,7 @@ import com.memocat.feed.dto.CommentReactionsDto;
 import com.memocat.repository.CommentReactionRepository;
 import com.memocat.repository.CommentRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.context.ApplicationEventPublisher;
@@ -39,12 +40,12 @@ public class CommentReactionService {
     @Transactional
     public CommentReactionsDto react(String username, Long commentId, String emoji) {
         User user = users.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         Comment comment = comments.findById(commentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Comment not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(FeedError.COMMENT_NOT_FOUND));
         String wanted = emoji == null || emoji.isBlank() ? null : emoji;
         if (wanted != null && !ReactionEmojis.ALLOWED.contains(wanted)) {
-            throw new ContentValidationException("Réaction non autorisée");
+            throw new ContentValidationException(FeedError.REACTION_NOT_ALLOWED);
         }
 
         Optional<CommentReaction> mine = reactions.findByCommentIdAndUserId(commentId, user.getId());

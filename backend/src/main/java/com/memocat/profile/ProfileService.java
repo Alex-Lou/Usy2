@@ -20,6 +20,7 @@ import com.memocat.profile.dto.WidgetDto;
 import com.memocat.repository.AssetRepository;
 import com.memocat.repository.ProfileRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.context.ApplicationEventPublisher;
@@ -75,14 +76,14 @@ public class ProfileService {
     @Transactional
     public ProfileDto getMyProfile(String username) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         return toDto(getOrCreate(user));
     }
 
     @Transactional
     public ProfileDto getProfileByUserId(Long userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         return toDto(getOrCreate(user));
     }
 
@@ -96,9 +97,9 @@ public class ProfileService {
 
     private void requireImage(Long assetId, String what) {
         Asset asset = assetRepository.findById(assetId)
-                .orElseThrow(() -> new ContentValidationException(what + " introuvable"));
+                .orElseThrow(() -> new ContentValidationException(ProfileError.IMAGE_NOT_FOUND, what));
         if (!asset.getContentType().startsWith("image/")) {
-            throw new ContentValidationException(what + " : ce fichier n'est pas une image");
+            throw new ContentValidationException(ProfileError.NOT_AN_IMAGE, what);
         }
     }
 
@@ -108,7 +109,7 @@ public class ProfileService {
         widgetValidator.validate(request.widgets());
 
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
 
         // Only a new avatar is checked: the one already set stays valid as it is.
         Long avatar = request.avatarAssetId();
@@ -117,7 +118,7 @@ public class ProfileService {
         }
         String bio = request.bio() == null ? null : request.bio().strip();
         if (bio != null && bio.length() > MAX_BIO) {
-            throw new ContentValidationException("Bio too long (max " + MAX_BIO + ")");
+            throw new ContentValidationException(ProfileError.BIO_TOO_LONG, MAX_BIO);
         }
 
         // Any photo of the app can be the cover (both members see them all).
@@ -130,18 +131,18 @@ public class ProfileService {
         CoupleStyleDto look = StyleCheck.checked(request.theme().style());
         if (look != null && StyleCheck.PHOTO.equals(look.kind())) {
             Asset asset = assetRepository.findById(look.assetId())
-                    .orElseThrow(() -> new ContentValidationException("Photo de fond introuvable"));
+                    .orElseThrow(() -> new ContentValidationException(ProfileError.BACKGROUND_PHOTO_NOT_FOUND));
             if (!asset.getUploader().getId().equals(user.getId()) || !asset.getContentType().startsWith("image/")) {
-                throw new ContentValidationException("La photo de fond doit être une de tes photos");
+                throw new ContentValidationException(ProfileError.BACKGROUND_PHOTO_NOT_YOURS);
             }
         }
 
         Long pagePhoto = pagePhotoOf(request.theme());
         if (pagePhoto != null) {
             Asset asset = assetRepository.findById(pagePhoto)
-                    .orElseThrow(() -> new ContentValidationException("Photo de fond introuvable"));
+                    .orElseThrow(() -> new ContentValidationException(ProfileError.BACKGROUND_PHOTO_NOT_FOUND));
             if (!asset.getUploader().getId().equals(user.getId()) || !asset.getContentType().startsWith("image/")) {
-                throw new ContentValidationException("La photo de fond doit être une de tes photos");
+                throw new ContentValidationException(ProfileError.BACKGROUND_PHOTO_NOT_YOURS);
             }
         }
 
@@ -175,7 +176,7 @@ public class ProfileService {
     public ProfileDto updateGlass(String username, String glass) {
         themeValidator.validateGlass(glass);
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         Profile profile = getOrCreate(user);
         ThemeDto theme = readJson(profile.getThemeJson(), new TypeReference<ThemeDto>() {
         });
@@ -188,7 +189,7 @@ public class ProfileService {
     public ProfileDto updateSidebar(String username, SidebarPrefsDto prefs) {
         themeValidator.validateSidebar(prefs);
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         Profile profile = getOrCreate(user);
         ThemeDto theme = readJson(profile.getThemeJson(), new TypeReference<ThemeDto>() {
         });
@@ -200,7 +201,7 @@ public class ProfileService {
     @Transactional
     public NewsPrefsDto newsPrefs(String username) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         ThemeDto theme = readJson(getOrCreate(user).getThemeJson(), new TypeReference<ThemeDto>() {
         });
         return theme.news();
@@ -210,7 +211,7 @@ public class ProfileService {
     @Transactional
     public void updateNews(String username, NewsPrefsDto prefs) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         Profile profile = getOrCreate(user);
         ThemeDto theme = readJson(profile.getThemeJson(), new TypeReference<ThemeDto>() {
         });
@@ -256,10 +257,10 @@ public class ProfileService {
     @Transactional
     public ProfileDto updateCompanion(String username, String companion) {
         if (companion == null || !COMPANIONS.contains(companion)) {
-            throw new ContentValidationException("Unknown companion: " + companion);
+            throw new ContentValidationException(ProfileError.COMPANION_UNKNOWN, companion);
         }
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         user.setCompanion(companion);
         userRepository.save(user);
         return toDto(getOrCreate(user));

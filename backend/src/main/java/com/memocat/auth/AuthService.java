@@ -14,10 +14,11 @@ import com.memocat.push.PushSubscriptionService;
 import com.memocat.security.JwtService;
 import com.memocat.security.TokenGate;
 import com.memocat.web.ChallengeException;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
 import com.memocat.web.TooSoonException;
-import org.springframework.security.authentication.BadCredentialsException;
+import com.memocat.web.UnauthorizedException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -110,7 +111,7 @@ public class AuthService {
         if (honeytokens.isBait(rawPassword) || honeytokens.isBait(username)) {
             // A fake credential, only ever shown to robots in a fake file: banned a year, told as a failure.
             ipBans.honeytoken(client, "connexion");
-            throw new BadCredentialsException("Invalid username or password");
+            throw new UnauthorizedException(AuthError.BAD_CREDENTIALS);
         }
         username = username == null ? "" : username.strip();
         User user = userRepository.findByUsernameIgnoreCase(username).orElse(null);
@@ -118,7 +119,7 @@ public class AuthService {
         if (held != null) {
             // Let through by the door (auth/Thorns) only for one of ours: her password says whether to ask Ilya.
             if (!devices.helpable(user) || (!trustedDevice && throttle.isLocked(user.getUsername()))) {
-                throw new ForbiddenException("Forbidden"); // and the lock holds for a device not hers
+                throw new ForbiddenException(CommonError.FORBIDDEN); // and the lock holds for a device not hers
             }
             if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
                 throttle.failed(LoginEvent.Kind.LOGIN_FAILED, user.getUsername(), user, client);
@@ -126,7 +127,7 @@ public class AuthService {
                 if (help != null) {
                     return new LoginOutcome(null, help);
                 }
-                throw new ForbiddenException("Forbidden");
+                throw new ForbiddenException(CommonError.FORBIDDEN);
             }
             if (!manyMistakes(user)) {
                 return admitted(user, devices.admit(user, client, app, deviceSecret, held), client);
@@ -145,9 +146,9 @@ public class AuthService {
                 }
             }
             if (trustedDevice) {
-                throw new TooSoonException(LoginThrottle.TOO_MANY);
+                throw new TooSoonException(AuthError.TOO_MANY_TRIES);
             }
-            throw new ChallengeException(LoginThrottle.TOO_MANY);
+            throw new ChallengeException(AuthError.TOO_MANY_TRIES);
         }
         if (user == null) {
             passwordEncoder.matches(rawPassword, dummyHash);
@@ -156,7 +157,7 @@ public class AuthService {
             if (DECOY_NAMES.contains(key)) {
                 ipBans.ban(client, "compte-leurre « " + key + " »", IpBans.TRAP_BAN, 1);
             }
-            throw new BadCredentialsException("Invalid username or password");
+            throw new UnauthorizedException(AuthError.BAD_CREDENTIALS);
         }
 
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
@@ -166,7 +167,7 @@ public class AuthService {
             if (help != null) {
                 return new LoginOutcome(null, help);
             }
-            throw new BadCredentialsException("Invalid username or password");
+            throw new UnauthorizedException(AuthError.BAD_CREDENTIALS);
         }
         if (passwordEncoder.upgradeEncoding(user.getPasswordHash())) {
             user.setPasswordHash(passwordEncoder.encode(rawPassword));
@@ -232,11 +233,11 @@ public class AuthService {
     @Transactional
     public LoginResponse renew(String token, String deviceSecret) {
         JwtService.Verified verified = tokenGate.renewable(token, RENEW_WITHIN)
-                .orElseThrow(() -> new BadCredentialsException("Connexion expirée"));
+                .orElseThrow(() -> new UnauthorizedException(AuthError.SESSION_EXPIRED));
         User user = userRepository.findByUsername(verified.username())
-                .orElseThrow(() -> new BadCredentialsException("Connexion expirée"));
+                .orElseThrow(() -> new UnauthorizedException(AuthError.SESSION_EXPIRED));
         if (!devices.holds(user, verified.deviceId(), deviceSecret)) {
-            throw new BadCredentialsException("Connexion expirée");
+            throw new UnauthorizedException(AuthError.SESSION_EXPIRED);
         }
         JwtService.IssuedToken issued = jwtService.generate(user.getUsername(), verified.deviceId());
         return new LoginResponse(issued.token(), issued.expiresAt(), UserDto.from(user));
@@ -262,7 +263,7 @@ public class AuthService {
     @Transactional
     public AdoptResponse adopt(String username, String authorizationHeader, String app, ClientInfo client) {
         if (!tokenGate.fromBeforeDevices(authorizationHeader)) {
-            throw new ContentValidationException("Cet appareil est déjà de confiance.");
+            throw new ContentValidationException(AuthError.DEVICE_ALREADY_TRUSTED);
         }
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
@@ -293,20 +294,19 @@ public class AuthService {
         // Signed in: one of the account's trusted devices (only they get a token). An address ban
         // (a robot sharing the address) does not stop it; a locked account does.
         if (throttle.refuses(username, client, true)) {
-            throw new TooSoonException(LoginThrottle.TOO_MANY);
+            throw new TooSoonException(AuthError.TOO_MANY_TRIES);
         }
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
         if (newPassword == null || newPassword.codePointCount(0, newPassword.length()) < MIN_PASSWORD_LENGTH) {
-            throw new ContentValidationException("Le nouveau mot de passe doit faire au moins "
-                    + MIN_PASSWORD_LENGTH + " caractères.");
+            throw new ContentValidationException(AuthError.PASSWORD_TOO_SHORT, MIN_PASSWORD_LENGTH);
         }
         if (newPassword.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
-            throw new ContentValidationException("Le nouveau mot de passe est trop long.");
+            throw new ContentValidationException(AuthError.PASSWORD_TOO_LONG);
         }
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
             throttle.failed(LoginEvent.Kind.PASSWORD_CHANGE_FAILED, user.getUsername(), user, client);
-            throw new ContentValidationException("Mot de passe actuel incorrect.");
+            throw new ContentValidationException(AuthError.PASSWORD_WRONG);
         }
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);

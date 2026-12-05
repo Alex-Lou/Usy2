@@ -74,7 +74,7 @@ public class SecurityConsoleController {
     public Map<String, Boolean> report(Principal principal) {
         console.requireGuardian(principal.getName());
         if (!alerts.mailEnabled()) {
-            throw new ConflictException("Le mail n'est pas réglé sur le serveur (MEMOCAT_REPORT_TO).");
+            throw new ConflictException(GuardError.MAIL_NOT_SET);
         }
         return Map.of("sent", alerts.sendReportOnDemand());
     }
@@ -84,7 +84,7 @@ public class SecurityConsoleController {
     public void lift(Principal principal, @PathVariable String ip) {
         console.requireGuardian(principal.getName());
         if (!console.lift(ip)) {
-            throw new ResourceNotFoundException("No ban in force for this address");
+            throw new ResourceNotFoundException(GuardError.NO_BAN);
         }
     }
 }

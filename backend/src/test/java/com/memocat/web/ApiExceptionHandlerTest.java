@@ -45,14 +45,19 @@ class ApiExceptionHandlerTest {
             throw new ContentValidationException(ChatError.MESSAGE_TOO_LONG, 2000);
         }
 
-        @GetMapping("/probe/words")
-        void words() {
-            throw new ConflictException("Encore en mots");
+        @GetMapping("/probe/odd-value")
+        void oddValue() {
+            throw new ContentValidationException(ChatError.MESSAGE_TOO_LONG, "not a number");
+        }
+
+        @GetMapping("/probe/shared")
+        void shared() {
+            throw new ConflictException(CommonError.CONFLICT);
         }
 
         @GetMapping("/probe/challenge")
         void challenge() {
-            throw new ChallengeException("Trop d'essais");
+            throw new ChallengeException(CommonError.TOO_SOON);
         }
 
         @GetMapping("/probe/guardian")
@@ -65,9 +70,9 @@ class ApiExceptionHandlerTest {
             throw new IllegalStateException("kaboom");
         }
 
-        @GetMapping("/probe/link")
-        void link() {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Lien expiré");
+        @GetMapping("/probe/status")
+        void status() {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "a reason only for the logs");
         }
 
         @GetMapping("/probe/heavy")
@@ -111,19 +116,28 @@ class ApiExceptionHandlerTest {
                 .andExpect(jsonPath("$.traceId").doesNotExist());
     }
 
+    /** A value of the wrong kind still gives an answer: its code, and words without the value. */
     @Test
-    void anErrorStillInWordsKeepsThemWithItsStatusCode() throws Exception {
-        mvc.perform(get("/probe/words"))
+    void aValueOfTheWrongKindDoesNotBreakTheAnswer() throws Exception {
+        mvc.perform(get("/probe/odd-value"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("chat.message.tooLong"))
+                .andExpect(jsonPath("$.message").value(containsString("Message trop long")));
+    }
+
+    @Test
+    void aSharedCodeGetsItsCommonWords() throws Exception {
+        mvc.perform(get("/probe/shared"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("common.conflict"))
-                .andExpect(jsonPath("$.message").value("Encore en mots"));
+                .andExpect(jsonPath("$.message").value("Ça a changé entre-temps : recharge, puis réessaie."));
     }
 
     @Test
     void theLoginTrapKeepsItsChallenge() throws Exception {
         mvc.perform(get("/probe/challenge"))
                 .andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.message").value("Trop d'essais"))
+                .andExpect(jsonPath("$.message").value("Doucement : réessaie dans un instant."))
                 .andExpect(jsonPath("$.challenge").value("questions"));
     }
 
@@ -156,12 +170,13 @@ class ApiExceptionHandlerTest {
                 .doesNotContain("secret-token-123");
     }
 
+    /** A status thrown by Spring or a library: the words of its status, never its English reason. */
     @Test
-    void aSpringStatusKeepsItsWordsUntilMoved() throws Exception {
-        mvc.perform(get("/probe/link"))
+    void aSpringStatusGetsTheWordsOfItsStatus() throws Exception {
+        mvc.perform(get("/probe/status"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("common.notFound"))
-                .andExpect(jsonPath("$.message").value("Lien expiré"));
+                .andExpect(jsonPath("$.message").value("Ce que tu cherches n'existe pas (ou plus)."));
     }
 
     @Test

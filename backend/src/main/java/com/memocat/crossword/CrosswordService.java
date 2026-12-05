@@ -14,6 +14,7 @@ import com.memocat.domain.CrosswordGame;
 import com.memocat.domain.User;
 import com.memocat.repository.CrosswordGameRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ForbiddenException;
@@ -259,9 +260,9 @@ public class CrosswordService {
     public PingDto play(String username, Long id, List<Change> changes) {
         User me = requireUser(username);
         CrosswordGame game = visible(games.findForUpdate(id), me);
-        if (game.getFinishedAt() != null) throw new ConflictException("Cette grille est déjà terminée");
+        if (game.getFinishedAt() != null) throw new ConflictException(CrosswordError.GRID_FINISHED);
         if (changes == null || changes.isEmpty()) return new PingDto(id, game.isShared(), me.getId(), List.of(), null);
-        if (changes.size() > MAX_CHANGES) throw new ContentValidationException("Trop de cases à la fois");
+        if (changes.size() > MAX_CHANGES) throw new ContentValidationException(CrosswordError.TOO_MANY_CELLS);
 
         char mark = game.getOwner().getId().equals(me.getId()) ? 'a' : 'b';
         String solution = game.getSolution();
@@ -271,7 +272,7 @@ public class CrosswordService {
         for (Change c : changes) {
             int cell = c.cell();
             if (cell < 0 || cell >= solution.length() || solution.charAt(cell) == ArrowGrid.BLOCK) {
-                throw new ContentValidationException("Case invalide");
+                throw new ContentValidationException(CrosswordError.CELL_INVALID);
             }
             if (authors[cell] == '*') continue; // a revealed letter stays
             if (c.reveal()) {
@@ -300,7 +301,7 @@ public class CrosswordService {
     public PingDto restart(String username, Long id) {
         User me = requireUser(username);
         CrosswordGame game = visible(games.findForUpdate(id), me);
-        if (game.getFinishedAt() != null) throw new ConflictException("Cette grille est déjà terminée");
+        if (game.getFinishedAt() != null) throw new ConflictException(CrosswordError.GRID_FINISHED);
         String solution = game.getSolution();
         StringBuilder empty = new StringBuilder(solution.length());
         List<CellDto> cleared = new ArrayList<>();
@@ -318,7 +319,7 @@ public class CrosswordService {
         User me = requireUser(username);
         CrosswordGame game = visible(games.findById(id), me);
         if (!game.getOwner().getId().equals(me.getId())) {
-            throw new ForbiddenException("Seul celui qui a lancé la grille peut la supprimer");
+            throw new ForbiddenException(CrosswordError.DELETE_NOT_YOURS);
         }
         games.delete(game);
     }
@@ -329,7 +330,7 @@ public class CrosswordService {
         String plain = Normalizer.normalize(raw.strip(), Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .toUpperCase(Locale.ROOT);
         if (plain.length() != 1 || plain.charAt(0) < 'A' || plain.charAt(0) > 'Z') {
-            throw new ContentValidationException("Une seule lettre par case");
+            throw new ContentValidationException(CrosswordError.ONE_LETTER);
         }
         return plain.charAt(0);
     }
@@ -338,13 +339,13 @@ public class CrosswordService {
         try {
             return Size.valueOf((raw == null ? "petite" : raw).toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new ContentValidationException("Taille inconnue");
+            throw new ContentValidationException(CrosswordError.SIZE_UNKNOWN);
         }
     }
 
     static String parseTheme(String raw) {
         String t = raw == null || raw.isBlank() ? "melange" : raw.strip().toLowerCase(Locale.ROOT);
-        if (!ArrowWords.THEMES.contains(t)) throw new ContentValidationException("Thème inconnu");
+        if (!ArrowWords.THEMES.contains(t)) throw new ContentValidationException(CrosswordError.THEME_UNKNOWN);
         return t;
     }
 
@@ -352,7 +353,7 @@ public class CrosswordService {
         try {
             return Level.valueOf((raw == null || raw.isBlank() ? "facile" : raw.strip()).toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new ContentValidationException("Niveau inconnu");
+            throw new ContentValidationException(CrosswordError.LEVEL_UNKNOWN);
         }
     }
 
@@ -370,9 +371,9 @@ public class CrosswordService {
     }
 
     private CrosswordGame visible(java.util.Optional<CrosswordGame> found, User me) {
-        CrosswordGame game = found.orElseThrow(() -> new ResourceNotFoundException("Grille introuvable"));
+        CrosswordGame game = found.orElseThrow(() -> new ResourceNotFoundException(CrosswordError.GRID_NOT_FOUND));
         if (!game.isShared() && !game.getOwner().getId().equals(me.getId())) {
-            throw new ResourceNotFoundException("Grille introuvable");
+            throw new ResourceNotFoundException(CrosswordError.GRID_NOT_FOUND);
         }
         return game;
     }
@@ -428,6 +429,6 @@ public class CrosswordService {
     }
 
     private User requireUser(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

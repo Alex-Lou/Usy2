@@ -48,7 +48,7 @@ class AudioUploadValidatorTest {
         System.arraycopy(bytes(0x1A, 0x45, 0xDF, 0xA3), 0, big, 0, 4);
         assertThatThrownBy(() -> validator.validate(file("audio/webm", big)))
                 .isInstanceOf(ContentValidationException.class)
-                .hasMessageContaining("trop long");
+                .hasMessage(AssetError.VOICE_TOO_LONG.key());
     }
 
     @Test
@@ -74,6 +74,6 @@ class AudioUploadValidatorTest {
         System.arraycopy(bytes('I', 'D', '3'), 0, big, 0, 3);
         assertThatThrownBy(() -> validator.validateFile(file("audio/mpeg", big)))
                 .isInstanceOf(ContentValidationException.class)
-                .hasMessageContaining("10 Mo");
+                .hasMessage(AssetError.AUDIO_TOO_LARGE.key());
     }
 }

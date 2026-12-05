@@ -12,9 +12,4 @@ public class ChallengeException extends ApiException {
     public ChallengeException(ErrorCode code, Object... args) {
         super(HttpStatus.TOO_MANY_REQUESTS, code, args);
     }
-
-    /** Still in words: see {@link ApiException}. */
-    public ChallengeException(String message) {
-        super(HttpStatus.TOO_MANY_REQUESTS, message);
-    }
 }

@@ -23,10 +23,10 @@ public class VideoUploadValidator {
 
     public VideoType validate(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new ContentValidationException("Aucune vidéo reçue");
+            throw new ContentValidationException(AssetError.NO_VIDEO);
         }
         if (file.getSize() > MAX_SIZE_BYTES) {
-            throw new ContentValidationException("Vidéo trop lourde (max 50 Mo)");
+            throw new ContentValidationException(AssetError.VIDEO_TOO_LARGE);
         }
         byte[] h = head(file);
         if (startsWith(h, 0, 0x1A, 0x45, 0xDF, 0xA3)) {
@@ -41,18 +41,18 @@ public class VideoUploadValidator {
                 return new VideoType("3gp", "video/3gpp");
             }
             if (brand.startsWith("M4A") || brand.startsWith("M4B")) {
-                throw new ContentValidationException("C'est un fichier audio : envoie-le avec « Audio »");
+                throw new ContentValidationException(AssetError.VIDEO_IS_AUDIO);
             }
             return new VideoType("mp4", "video/mp4");
         }
-        throw new ContentValidationException("Format vidéo non reconnu (MP4, MOV, WebM, 3GP)");
+        throw new ContentValidationException(AssetError.VIDEO_FORMAT_UNKNOWN);
     }
 
     private static byte[] head(MultipartFile file) {
         try (InputStream in = file.getInputStream()) {
             return in.readNBytes(12);
         } catch (IOException e) {
-            throw new ContentValidationException("Lecture de la vidéo impossible");
+            throw new ContentValidationException(AssetError.VIDEO_UNREADABLE);
         }
     }
 

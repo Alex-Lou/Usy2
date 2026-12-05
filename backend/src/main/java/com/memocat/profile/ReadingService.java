@@ -4,6 +4,7 @@ import com.memocat.domain.User;
 import com.memocat.profile.dto.ColorModeDto;
 import com.memocat.profile.dto.ReadingDto;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
@@ -40,10 +41,10 @@ public class ReadingService {
         String font = request == null ? null : request.font();
         String size = request == null ? null : request.size();
         if (font != null && !ThemeValidator.FONTS.contains(font)) {
-            throw new ContentValidationException("Unsupported font: " + font);
+            throw new ContentValidationException(ProfileError.FONT_UNKNOWN, font);
         }
         if (size != null && !SIZES.contains(size)) {
-            throw new ContentValidationException("Unsupported size: " + size);
+            throw new ContentValidationException(ProfileError.SIZE_UNKNOWN, size);
         }
         me.setReading("app".equals(font) ? null : font, "m".equals(size) ? null : size);
         return new ReadingDto(me.getReadingFont(), me.getReadingSize());
@@ -60,7 +61,7 @@ public class ReadingService {
         User me = requireUser(username);
         String mode = request == null ? null : request.mode();
         if (mode == null || !COLOR_MODES.contains(mode)) {
-            throw new ContentValidationException("Unsupported color mode: " + mode);
+            throw new ContentValidationException(ProfileError.COLOR_MODE_UNKNOWN, mode);
         }
         me.setColorMode(mode);
         return new ColorModeDto(mode);
@@ -68,6 +69,6 @@ public class ReadingService {
 
     private User requireUser(String username) {
         return users.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

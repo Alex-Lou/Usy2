@@ -79,7 +79,7 @@ class AssetServiceTest {
 
         assertThatThrownBy(() -> service.uploadDocument("lou", pdf("a.pdf", 100)))
                 .isInstanceOf(ContentValidationException.class)
-                .hasMessageContaining("stockage plein");
+                .hasMessage(AssetError.STORAGE_FULL.key());
         verify(assets, never()).save(any());
     }
 

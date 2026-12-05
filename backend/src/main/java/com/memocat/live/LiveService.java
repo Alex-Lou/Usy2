@@ -9,6 +9,7 @@ import com.memocat.nous.NousBank;
 import com.memocat.quiz.QuizService;
 import com.memocat.repository.LiveGameRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.CommonError;
 import com.memocat.web.ConflictException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
@@ -116,9 +117,9 @@ public class LiveService {
         synchronized (LOCK) {
             User me = user(username);
             User other = users.findAll().stream().filter(u -> !u.getId().equals(me.getId())).findFirst()
-                    .orElseThrow(() -> new ConflictException("Personne avec qui jouer pour l'instant"));
+                    .orElseThrow(() -> new ConflictException(LiveError.NO_PARTNER));
             if (!games.findByStatusIn(ACTIVE).isEmpty()) {
-                throw new ConflictException("Une partie en direct est déjà en cours");
+                throw new ConflictException(LiveError.ALREADY_PLAYING);
             }
             String kind = request == null ? null : request.kind();
             List<Item> items;
@@ -135,7 +136,7 @@ public class LiveService {
             } else if (NOUS.equals(kind)) {
                 String theme = request.theme() == null || request.theme().isBlank() ? null : request.theme();
                 if (theme != null && NousBank.theme(theme).isEmpty()) {
-                    throw new ContentValidationException("Thème inconnu");
+                    throw new ContentValidationException(LiveError.THEME_UNKNOWN);
                 }
                 List<NousBank.Question> pool = new ArrayList<>(nous.all().stream()
                         .filter(q -> (NousBank.CHOICE.equals(q.kind()) || NousBank.ONE.equals(q.kind()))
@@ -145,10 +146,10 @@ public class LiveService {
                 label = theme == null ? "💞 Même longueur d'onde" : NousBank.theme(theme).map(t -> "💞 " + t.emoji() + " " + t.label()).orElse("");
                 seconds = NOUS_SECONDS;
             } else {
-                throw new ContentValidationException("Jeu inconnu");
+                throw new ContentValidationException(LiveError.GAME_UNKNOWN);
             }
             if (items.isEmpty()) {
-                throw new ConflictException("Pas de questions ici pour l'instant");
+                throw new ConflictException(LiveError.NO_QUESTIONS);
             }
             LiveGame fresh = new LiveGame(kind, label, me, other, write(items), seconds, clock.instant());
             fresh.setAnswers(write(items.stream().map(i -> new Slot(null, null, 0, 0)).toList()));
@@ -165,7 +166,7 @@ public class LiveService {
             User me = user(username);
             LiveGame g = mine(me, id);
             if (!LiveGame.INVITED.equals(g.getStatus()) || !g.getGuest().getId().equals(me.getId())) {
-                throw new ConflictException("Cette invitation n'est plus valable");
+                throw new ConflictException(LiveError.INVITE_EXPIRED);
             }
             Instant now = clock.instant();
             g.ask(0, now.plusSeconds(g.getSeconds()), now);
@@ -180,7 +181,7 @@ public class LiveService {
         synchronized (LOCK) {
             LiveGame g = mine(user(username), id);
             if (!LiveGame.INVITED.equals(g.getStatus())) {
-                throw new ConflictException("Cette invitation n'est plus valable");
+                throw new ConflictException(LiveError.INVITE_EXPIRED);
             }
             g.end(LiveGame.CANCELLED, "declined", clock.instant());
             changed(g);
@@ -197,7 +198,7 @@ public class LiveService {
             Instant now = clock.instant();
             if (!LiveGame.PLAYING.equals(g.getStatus()) || !LiveGame.QUESTION.equals(g.getPhase())
                     || now.isAfter(g.getDeadline().plus(GRACE))) {
-                throw new ConflictException("Trop tard pour cette question");
+                throw new ConflictException(LiveError.TOO_LATE);
             }
             boolean host = g.getHost().getId().equals(me.getId());
             List<Item> items = items(g);
@@ -205,16 +206,16 @@ public class LiveService {
             Item item = items.get(g.getIndex());
             Slot slot = slots.get(g.getIndex());
             if ((host ? slot.h() : slot.g()) != null) {
-                throw new ConflictException("Déjà répondu");
+                throw new ConflictException(LiveError.ALREADY_ANSWERED);
             }
             List<Integer> choices = request == null ? null : request.choices();
             if (choices == null || choices.isEmpty() || (QUIZ.equals(g.getKind()) && choices.size() != 1)) {
-                throw new ContentValidationException(QUIZ.equals(g.getKind()) ? "Une seule réponse" : "Coche au moins une réponse");
+                throw new ContentValidationException(QUIZ.equals(g.getKind()) ? LiveError.ONE_ANSWER_ONLY : LiveError.TICK_ONE);
             }
             int mask = 0;
             for (Integer c : choices) {
                 if (c == null || c < 0 || c >= item.o().size()) {
-                    throw new ContentValidationException("Réponse invalide");
+                    throw new ContentValidationException(LiveError.ANSWER_INVALID);
                 }
                 mask |= 1 << c;
             }
@@ -241,10 +242,10 @@ public class LiveService {
             User me = user(username);
             LiveGame g = mine(me, id);
             if (!LiveGame.PAUSED.equals(g.getStatus())) {
-                throw new ConflictException("La partie n'est pas en pause");
+                throw new ConflictException(LiveError.NOT_PAUSED);
             }
             if (!waiting(g).contains(me.getId())) {
-                throw new ConflictException("C'est l'autre qu'on attend : relance-le·la");
+                throw new ConflictException(LiveError.WAITING_FOR_OTHER);
             }
             Instant now = clock.instant();
             g.ask(g.getIndex(), now.plusSeconds(g.getSeconds()), now);
@@ -259,12 +260,12 @@ public class LiveService {
         User me = user(username);
         LiveGame g = mine(me, id);
         if (!LiveGame.PAUSED.equals(g.getStatus()) && !LiveGame.INVITED.equals(g.getStatus())) {
-            throw new ConflictException("Personne à relancer");
+            throw new ConflictException(LiveError.NOBODY_TO_NUDGE);
         }
         Instant now = clock.instant();
         Instant last = lastNudge.get(g.getId());
         if (last != null && now.isBefore(last.plus(NUDGE_EVERY))) {
-            throw new ConflictException("Déjà relancé·e il y a moins d'une minute");
+            throw new ConflictException(LiveError.NUDGED_RECENTLY);
         }
         lastNudge.put(g.getId(), now);
         User other = g.getHost().getId().equals(me.getId()) ? g.getGuest() : g.getHost();
@@ -276,7 +277,7 @@ public class LiveService {
         synchronized (LOCK) {
             LiveGame g = mine(user(username), id);
             if (!g.isActive()) {
-                throw new ConflictException("La partie est déjà finie");
+                throw new ConflictException(LiveError.GAME_OVER);
             }
             g.end(LiveGame.DONE, "abandon", clock.instant());
             changed(g);
@@ -388,7 +389,7 @@ public class LiveService {
 
     private LiveGame mine(User me, long id) {
         return games.findById(id).filter(g -> g.isPlayer(me.getId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Partie introuvable"));
+                .orElseThrow(() -> new ResourceNotFoundException(LiveError.GAME_NOT_FOUND));
     }
 
     private List<Item> items(LiveGame g) {
@@ -431,6 +432,6 @@ public class LiveService {
     }
 
     private User user(String username) {
-        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 }

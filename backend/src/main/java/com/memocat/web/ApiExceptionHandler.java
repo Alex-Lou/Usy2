@@ -10,7 +10,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -18,7 +17,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.util.DisconnectedClientHelper;
@@ -57,30 +55,22 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** Ours: the status, code and values the exception carries. */
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Object> handleApi(ApiException ex) {
-        ErrorCode code = ex.code() != null ? ex.code() : CommonError.forStatus(ex.status());
-        String message = ex.code() != null ? null : ex.getMessage();
-        Map<String, Object> body = body(ex.status(), code, ex.args(), message, null);
+        Map<String, Object> body = body(ex.status(), ex.code(), ex.args(), null);
         if (ex instanceof ChallengeException) {
             body.put("challenge", "questions"); // the app then shows the trap's questions
         }
         return ResponseEntity.status(ex.status()).body(body);
     }
 
-    /** Login refused or connection run out: its words are the auth's own (not yet codes). */
-    @ExceptionHandler(BadCredentialsException.class)
-    public ResponseEntity<Object> handleBadCredentials(BadCredentialsException ex) {
-        return answer(HttpStatus.UNAUTHORIZED, new HttpHeaders(), CommonError.UNAUTHORIZED, NO_ARGS, ex.getMessage(), null);
-    }
-
     /** Spring Security's, should one reach a controller: the same answers as its filters give. */
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<Object> handleAuthentication(AuthenticationException ex) {
-        return answer(HttpStatus.UNAUTHORIZED, new HttpHeaders(), CommonError.UNAUTHORIZED, NO_ARGS, null, null);
+        return answer(HttpStatus.UNAUTHORIZED, new HttpHeaders(), CommonError.UNAUTHORIZED, NO_ARGS, null);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Object> handleAccessDenied(AccessDeniedException ex) {
-        return answer(HttpStatus.FORBIDDEN, new HttpHeaders(), CommonError.FORBIDDEN, NO_ARGS, null, null);
+        return answer(HttpStatus.FORBIDDEN, new HttpHeaders(), CommonError.FORBIDDEN, NO_ARGS, null);
     }
 
     /** Anything else: a fault of the server. Logged with its id; the app gets calm words and the id. */
@@ -94,7 +84,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         if (response.isCommitted()) {
             return null; // already half-sent (a file): too late for a JSON answer
         }
-        return answer(HttpStatus.INTERNAL_SERVER_ERROR, new HttpHeaders(), CommonError.UNEXPECTED, NO_ARGS, null, traceId);
+        return answer(HttpStatus.INTERNAL_SERVER_ERROR, new HttpHeaders(), CommonError.UNEXPECTED, NO_ARGS, traceId);
     }
 
     /** Spring's own errors, in our shape (keeping their headers, e.g. « Allow » on a 405). */
@@ -103,7 +93,6 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                                                              HttpStatusCode status, WebRequest request) {
         ErrorCode code = CommonError.forStatus(status);
         Object[] args = NO_ARGS;
-        String message = null;
         if (ex instanceof MaxUploadSizeExceededException) {
             status = HttpStatus.BAD_REQUEST; // as the app has always been told
             code = CommonError.FILE_TOO_LARGE;
@@ -111,8 +100,6 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             code = CommonError.INVALID_FIELD;
             args = new Object[] {invalid.getBindingResult().getFieldErrors().stream()
                     .findFirst().map(fe -> fe.getField()).orElse("?")};
-        } else if (ex instanceof ResponseStatusException rse && rse.getReason() != null) {
-            message = rse.getReason(); // still in words (not yet codes)
         }
         String traceId = null;
         if (status.is5xxServerError()) {
@@ -120,31 +107,39 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             HttpServletRequest raw = request instanceof ServletWebRequest swr ? swr.getRequest() : null;
             log.error("Server error [{}] {} {}", traceId, raw == null ? "?" : raw.getMethod(), raw == null ? "?" : route(raw), ex);
         }
-        return super.handleExceptionInternal(ex, body(status, code, args, message, traceId), headers, status, request);
+        return super.handleExceptionInternal(ex, body(status, code, args, traceId), headers, status, request);
     }
 
     private ResponseEntity<Object> answer(HttpStatusCode status, HttpHeaders headers, ErrorCode code, Object[] args,
-                                          String message, String traceId) {
-        return ResponseEntity.status(status).headers(headers).body(body(status, code, args, message, traceId));
+                                          String traceId) {
+        return ResponseEntity.status(status).headers(headers).body(body(status, code, args, traceId));
     }
 
-    /** {@code message}: the words already written (not yet codes); null: the code's own words. */
-    private Map<String, Object> body(HttpStatusCode status, ErrorCode code, Object[] args, String message, String traceId) {
+    private Map<String, Object> body(HttpStatusCode status, ErrorCode code, Object[] args, String traceId) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("timestamp", Instant.now().toString());
         body.put("status", status.value());
         body.put("error", status instanceof HttpStatus known ? known.getReasonPhrase() : String.valueOf(status.value()));
         body.put("code", code.key());
-        body.put("message", message != null ? message : words(code, args));
+        body.put("message", words(code, args));
         if (traceId != null) {
             body.put("traceId", traceId);
         }
         return body;
     }
 
-    /** The words of a code; its key if the file lacks it (ErrorCatalogTest keeps that from happening). */
+    /**
+     * The words of a code; its key if the file lacks it (ErrorCatalogTest keeps that from happening).
+     * A value of the wrong kind ({0,number} given a text) must not break the answer itself: the words
+     * then come without their values, and the log says which code (never the values: they may be typed).
+     */
     private String words(ErrorCode code, Object[] args) {
-        return words.getMessage(code.key(), args.length == 0 ? null : args, code.key(), Locale.FRENCH);
+        try {
+            return words.getMessage(code.key(), args.length == 0 ? null : args, code.key(), Locale.FRENCH);
+        } catch (IllegalArgumentException e) {
+            log.warn("The words of {} do not take these {} value(s)", code.key(), args.length);
+            return words.getMessage(code.key(), null, code.key(), Locale.FRENCH);
+        }
     }
 
     /** The route's pattern (« /api/messages/{id} »), never the address itself: it may carry a token. */

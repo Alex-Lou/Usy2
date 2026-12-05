@@ -39,43 +39,43 @@ public class UrlSafety {
     /** @return the parsed URI when it is safe to fetch; throws otherwise. */
     public URI check(String raw) {
         if (raw == null || raw.isBlank() || raw.length() > MAX_URL) {
-            throw new ContentValidationException("Lien invalide");
+            throw new ContentValidationException(LinkError.INVALID);
         }
         URI uri;
         try {
             uri = URI.create(raw.strip());
         } catch (IllegalArgumentException e) {
-            throw new ContentValidationException("Lien invalide");
+            throw new ContentValidationException(LinkError.INVALID);
         }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if (!scheme.equals("http") && !scheme.equals("https")) {
-            throw new ContentValidationException("Seuls les liens http(s) sont pris en charge");
+            throw new ContentValidationException(LinkError.HTTP_ONLY);
         }
         String host = uri.getHost();
         if (host == null || host.isBlank() || uri.getRawUserInfo() != null) {
-            throw new ContentValidationException("Lien invalide");
+            throw new ContentValidationException(LinkError.INVALID);
         }
         int port = uri.getPort();
         if (port != -1 && port != 80 && port != 443) {
-            throw new ContentValidationException("Port non autorisé");
+            throw new ContentValidationException(LinkError.PORT_FORBIDDEN);
         }
         String lower = host.toLowerCase(Locale.ROOT);
         if (lower.equals("localhost") || lower.endsWith(".localhost") || lower.endsWith(".local")
                 || lower.endsWith(".internal")) {
-            throw new ContentValidationException("Adresse non autorisée");
+            throw new ContentValidationException(LinkError.ADDRESS_FORBIDDEN);
         }
         InetAddress[] addresses;
         try {
             addresses = resolver.resolve(host);
         } catch (UnknownHostException e) {
-            throw new ContentValidationException("Site introuvable");
+            throw new ContentValidationException(LinkError.SITE_NOT_FOUND);
         }
         if (addresses.length == 0) {
-            throw new ContentValidationException("Site introuvable");
+            throw new ContentValidationException(LinkError.SITE_NOT_FOUND);
         }
         for (InetAddress a : addresses) {
             if (!isPublic(a)) {
-                throw new ContentValidationException("Adresse non autorisée");
+                throw new ContentValidationException(LinkError.ADDRESS_FORBIDDEN);
             }
         }
         return uri;
