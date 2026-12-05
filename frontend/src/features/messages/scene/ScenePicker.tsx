@@ -3,7 +3,7 @@ import { Icon } from "../../../components/ui/Icon";
 import { SCENE_LIST, type SceneId } from "./messageScene";
 import { emitScene } from "./sceneBus";
 import { readScenePalette } from "./palette";
-import type { SceneDef } from "./sceneTypes";
+import type { SceneDef, ScenePalette } from "./sceneTypes";
 
 /**
  * Options → « Scène vivante »: none (MemoChat as before) or one of the seven. The one picked shows
@@ -12,6 +12,7 @@ import type { SceneDef } from "./sceneTypes";
  */
 export function ScenePicker({ value, onChange }: { value: SceneId | null; onChange: (id: SceneId | null) => void }) {
   const [defs, setDefs] = useState<Record<SceneId, SceneDef> | null>(null);
+  const [palette] = useState(readScenePalette); // read once for the seven little pictures
   useEffect(() => {
     let alive = true;
     import("./scenes")
@@ -40,7 +41,7 @@ export function ScenePicker({ value, onChange }: { value: SceneId | null; onChan
         {SCENE_LIST.map((s) => (
           <button key={s.id} type="button" role="radio" aria-checked={value === s.id} onClick={() => onChange(s.id)} className="flex flex-col items-center gap-1 text-[11.5px] press">
             <span className={"msg-field msg-count msg-scene-tile " + (value === s.id ? "msg-count--on" : "")}>
-              {defs && <Thumb def={defs[s.id]} />}
+              {defs && <Thumb def={defs[s.id]} palette={palette} />}
             </span>
             <span className={value === s.id ? "font-bold" : "text-text-muted"}>{s.name}</span>
           </button>
@@ -57,7 +58,7 @@ export function ScenePicker({ value, onChange }: { value: SceneId | null; onChan
 }
 
 /** Its little picture, in my colours. */
-function Thumb({ def }: { def: SceneDef }) {
+function Thumb({ def, palette }: { def: SceneDef; palette: ScenePalette }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -67,10 +68,10 @@ function Thumb({ def }: { def: SceneDef }) {
     canvas.width = canvas.height = Math.round(size * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     try {
-      def.thumb(g, size, readScenePalette());
+      def.thumb(g, size, palette);
     } catch {
       // a picture that cannot be drawn stays empty
     }
-  }, [def]);
+  }, [def, palette]);
   return <canvas ref={ref} className="h-full w-full" />;
 }

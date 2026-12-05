@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { lessMotion, readScenePalette } from "./palette";
+import { lessMotion, readScenePalette, watchMyColors } from "./palette";
 import { onScene, type SceneEvent, type Side } from "./sceneBus";
 import type { Rgb } from "./sceneTypes";
 
@@ -15,14 +15,16 @@ export function BubbleFxLayer({ on }: { on: boolean }) {
   return <FxCanvas />;
 }
 
-/** « … écrit » as two neon paws tapping (shown under the last message while they type). */
-export function TypingPaws({ name }: { name: string }) {
+/** « … écrit » as two neon paws tapping, under the last message; its place opens and closes smoothly. */
+export function TypingPaws({ name, on }: { name: string; on: boolean }) {
   return (
-    <div className="msg-fx-typing" role="status" aria-label={`${name} écrit`}>
-      <span className="msg-fx-pill">
-        <Paw />
-        <Paw />
-      </span>
+    <div className={"msg-fx-typing" + (on ? " msg-fx-typing--on" : "")} role="status" aria-label={on ? `${name} écrit` : undefined}>
+      <div>
+        <span className="msg-fx-pill" aria-hidden="true">
+          <Paw />
+          <Paw />
+        </span>
+      </div>
     </div>
   );
 }
@@ -47,14 +49,18 @@ function FxCanvas() {
     const canvas = ref.current;
     const g = canvas?.getContext("2d");
     if (!canvas || !g) return;
-    let palette = readScenePalette();
+    let palette = readScenePalette(); // read once, then only when my colours change
+    const stopColors = watchMyColors((p) => {
+      palette = p;
+      sprites.clear();
+    });
     let items: Draw[] = [];
     let raf = 0;
     const timers = new Set<number>();
     const sprites = new Map<string, HTMLCanvasElement>();
 
     const fit = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(innerWidth * dpr);
       canvas.height = Math.round(innerHeight * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -70,7 +76,6 @@ function FxCanvas() {
       raf = items.length ? requestAnimationFrame(loop) : 0;
     };
     const add = (draw: Draw) => {
-      palette = readScenePalette();
       items.push(draw);
       if (!raf) raf = requestAnimationFrame(loop);
     };
@@ -128,7 +133,9 @@ function FxCanvas() {
       svg.setAttribute("height", String(h));
       svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
       svg.setAttribute("aria-hidden", "true");
-      svg.innerHTML = `<path class="eb" pathLength="100" d="${d}"/><path class="er er1" pathLength="100" d="${d}"/><path class="er er2" pathLength="100" d="${d}"/>`;
+      svg.innerHTML = `<path class="eb" pathLength="100" d="${d}"/>` +
+        `<path class="er erg er1" pathLength="100" d="${d}"/><path class="er erg er2" pathLength="100" d="${d}"/>` +
+        `<path class="er er1" pathLength="100" d="${d}"/><path class="er er2" pathLength="100" d="${d}"/>`;
       bubble.appendChild(svg);
       after(1800, () => svg.remove());
     };
@@ -289,6 +296,7 @@ function FxCanvas() {
     window.addEventListener("resize", fit);
     return () => {
       off();
+      stopColors();
       window.removeEventListener("resize", fit);
       timers.forEach((t) => window.clearTimeout(t));
       if (raf) cancelAnimationFrame(raf);

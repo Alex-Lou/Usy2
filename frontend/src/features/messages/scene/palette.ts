@@ -17,3 +17,21 @@ export function readScenePalette(): ScenePalette {
 
 /** True when the phone asks for less motion: then no movement at all. */
 export const lessMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+// My colours as Options sets them on the page (messageColors.applyColors). The page's style changes
+// often (the glass follows the phone's tilt): only these count.
+const COLOR_VARS = ["--msg-hue-stone", "--msg-sat-stone", "--msg-hue-glass", "--msg-sat-glass", "--msg-hue-glow", "--msg-sat-glow"];
+const colorKey = () => COLOR_VARS.map((v) => document.documentElement.style.getPropertyValue(v)).join("|");
+
+/** Calls back with the new palette when my colours change; returns the way to stop. */
+export function watchMyColors(onChange: (p: ScenePalette) => void): () => void {
+  let key = colorKey();
+  const observer = new MutationObserver(() => {
+    const next = colorKey();
+    if (next === key) return;
+    key = next;
+    onChange(readScenePalette());
+  });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+  return () => observer.disconnect();
+}
