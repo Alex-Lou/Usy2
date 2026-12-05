@@ -20,7 +20,7 @@ import { listenForShares } from "../messages/shareInbox";
 import { openNotification } from "../messages/memoChatApp";
 import { ensureNativePush, onNativeNotificationTap, onNativeOpen } from "./nativePush";
 import { ensurePushSubscription } from "./push";
-import { clearConversationNotifications, clearTaggedNotifications, showSystemNotification } from "./systemNotify";
+import { clearCallNotifications, clearConversationNotifications, clearTaggedNotifications, showSystemNotification } from "./systemNotify";
 
 /**
  * Already seen: the page it points to is the one on screen (a message while
@@ -119,6 +119,7 @@ export function NotificationsListener() {
           refreshUnread(); // the red bubble on the Messages tab
           void clearConversationNotifications();
         }
+        if (r.call) void clearCallNotifications(); // picked up or declined somewhere: « … t'appelle » goes
       },
       onFeed: (a) => a.actorId !== myId && emitFeedActivity(a), // lets the feed show "new post" live
       onCouple: emitCoupleActivity, // open views re-fetch (also my other devices)

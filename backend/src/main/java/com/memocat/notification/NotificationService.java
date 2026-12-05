@@ -52,8 +52,11 @@ public class NotificationService {
     private final SimpMessagingTemplate messaging;
     private final ApplicationEventPublisher events;
 
-    /** Something in {@code username}'s bell was read or cleared; {@code conversation}: the conversation itself was read. */
-    public record BellRead(String username, boolean conversation) {
+    /**
+     * Something in {@code username}'s bell was read or cleared; {@code conversation}: the conversation itself
+     * was read; {@code call}: a call stopped ringing without being missed (its banners go too).
+     */
+    public record BellRead(String username, boolean conversation, boolean call) {
     }
 
     public NotificationService(NotificationRepository notifications, UserRepository users, SimpMessagingTemplate messaging,
@@ -95,7 +98,7 @@ public class NotificationService {
     @Transactional
     public void markAllRead(String username) {
         if (notifications.markAllRead(requireUser(username).getId()) > 0) {
-            events.publishEvent(new BellRead(username, false));
+            events.publishEvent(new BellRead(username, false, false));
         }
     }
 
@@ -105,7 +108,7 @@ public class NotificationService {
         Long me = requireUser(username).getId();
         notifications.findById(id).filter(n -> n.getRecipientId().equals(me) && !n.isRead()).ifPresent(n -> {
             n.markRead();
-            events.publishEvent(new BellRead(username, false));
+            events.publishEvent(new BellRead(username, false, false));
         });
     }
 
@@ -113,20 +116,31 @@ public class NotificationService {
     @EventListener
     public void onConversationRead(ConversationRead event) {
         notifications.markConversationRead(event.readerId());
-        users.findById(event.readerId()).ifPresent(reader -> events.publishEvent(new BellRead(reader.getUsername(), true)));
+        users.findById(event.readerId()).ifPresent(reader -> events.publishEvent(new BellRead(reader.getUsername(), true, false)));
     }
 
     @Transactional
     public void clear(String username) {
         if (notifications.deleteAllFor(requireUser(username).getId()) > 0) {
-            events.publishEvent(new BellRead(username, false));
+            events.publishEvent(new BellRead(username, false, false));
+        }
+    }
+
+    /**
+     * News no longer true (a call that stopped ringing): its entry leaves the bell, read or not, on
+     * every device. {@code callOver}: a call picked up or declined, whose banners still shown go too.
+     */
+    @Transactional
+    public void withdraw(User recipient, String tag, String url, boolean callOver) {
+        if (notifications.deleteEntry(recipient.getId(), tag, url) > 0 || callOver) {
+            events.publishEvent(new BellRead(recipient.getUsername(), false, callOver));
         }
     }
 
     /** Once it is saved (a reload then sees it), the reader's open apps hear it: only theirs. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void tellMyApps(BellRead read) {
-        messaging.convertAndSendToUser(read.username(), READ_QUEUE, Map.of("conversation", read.conversation()));
+        messaging.convertAndSendToUser(read.username(), READ_QUEUE, Map.of("conversation", read.conversation(), "call", read.call()));
     }
 
     private static String cut(String s) {

@@ -11,8 +11,11 @@ import type { NotificationEntry } from "./api";
 
 interface Handlers {
   onNotification: (n: NotificationEntry) => void;
-  /** Something of mine was read or cleared, here or elsewhere; `conversation`: the conversation itself. */
-  onRead: (r: { conversation: boolean }) => void;
+  /**
+   * Something of mine was read or cleared, here or elsewhere; `conversation`: the conversation itself;
+   * `call`: a call stopped ringing, picked up or declined (missing before this server version).
+   */
+  onRead: (r: { conversation: boolean; call?: boolean }) => void;
   onFeed: (a: FeedActivity) => void;
   onCouple: (a: CoupleActivity) => void;
   onCommentReactions: (c: CommentReactionsChange) => void;
