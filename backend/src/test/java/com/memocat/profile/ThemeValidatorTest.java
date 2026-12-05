@@ -1,5 +1,6 @@
 package com.memocat.profile;
 
+import com.memocat.couple.dto.CoupleStyleDto;
 import com.memocat.profile.dto.ThemeDto;
 import com.memocat.web.ContentValidationException;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,22 @@ class ThemeValidatorTest {
     void acceptsValidTheme() {
         ThemeDto theme = new ThemeDto(validColors(), "trebuchet", "classic", "custom");
         assertThatCode(() -> validator.validate(theme)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void aLookWithTheToolsOfStyleDeMemoCatFollowsTheirRules() {
+        ThemeDto base = new ThemeDto(validColors(), "trebuchet", "classic", "app");
+        ThemeDto ok = base.withStyle(new CoupleStyleDto(3, 318, 100, 250, 100, 196, 100,
+                "plain", null, 215, 40, null, null, "stars", "pebble", 30));
+        assertThatCode(() -> validator.validate(ok)).doesNotThrowAnyException();
+        for (CoupleStyleDto wrong : new CoupleStyleDto[] {
+                new CoupleStyleDto(2, 400, 100, 250, 100, 196, 100, null, null, null, null, null, null, null, null, null),
+                new CoupleStyleDto(2, 318, 100, 250, 100, 196, 100, null, null, null, null, null, null, null, null, 101),
+                new CoupleStyleDto(null, null, null, null, null, null, null, "gradient", null, 10, 50, null, null, null, null, null),
+                new CoupleStyleDto(null, null, null, null, null, null, null, "url(x)", null, null, null, null, null, null, null, null),
+        }) {
+            assertThatThrownBy(() -> validator.validate(base.withStyle(wrong))).isInstanceOf(ContentValidationException.class);
+        }
     }
 
     @Test

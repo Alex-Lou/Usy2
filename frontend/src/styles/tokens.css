@@ -456,8 +456,10 @@
 
 /* 🎨 MemoCat's style, for both (Style de MemoCat, see features/couple/coupleStyle.ts): the same three
    colours as « Mes couleurs », the same way, a layer under them (no !important: each person's own
-   colours above win on their screens). */
-:root {
+   colours above win on their screens). A profile's own look (profile/LookScope, .mc-look) the same
+   way, on its page only: its hues set on it, these colours worked out there. */
+:root,
+.mc-look[data-style-colors] {
   --style-hue-accent: 187;
   --style-sat-accent: 1;
   --style-hue-tint: 215;
@@ -475,14 +477,17 @@
   --style-tint-surface-2: hsl(var(--style-hue-tint) calc(22% * var(--style-sat-tint)) 14.5%);
   --style-tint-border: hsl(var(--style-hue-tint) calc(20% * var(--style-sat-tint)) 20%);
 }
-:root[data-style-colors] {
+:root[data-style-colors],
+.mc-look[data-style-colors] {
   --color-primary: var(--style-accent);
   --color-accent: var(--style-accent);
   --color-primary-foreground: var(--style-accent-ink);
   --grad: linear-gradient(var(--style-accent), var(--style-accent));
 }
 :root[data-style-colors="2"],
-:root[data-style-colors="3"] {
+:root[data-style-colors="3"],
+.mc-look[data-style-colors="2"],
+.mc-look[data-style-colors="3"] {
   --color-bg: var(--style-tint-bg);
   --app-bg: var(--style-tint-bg);
   --color-bg-2: var(--style-tint-bg-2);
@@ -490,7 +495,8 @@
   --color-surface-2: var(--style-tint-surface-2);
   --color-border: var(--style-tint-border);
 }
-:root[data-style-colors="3"] {
+:root[data-style-colors="3"],
+.mc-look[data-style-colors="3"] {
   --color-accent-2: var(--style-glint);
   --grad: linear-gradient(135deg, var(--style-accent), var(--style-glint));
 }

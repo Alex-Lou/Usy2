@@ -2,6 +2,7 @@ package com.memocat.couple;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
+import com.memocat.couple.dto.CoupleStyleDto;
 import com.memocat.couple.dto.NousThemeDto;
 import com.memocat.domain.Asset;
 import com.memocat.domain.CoupleSettings;
@@ -29,7 +30,7 @@ import java.util.Set;
 public class NousThemeService {
 
     static final Set<String> PARTS = Set.of("page", "cards");
-    private static final NousThemeDto EMPTY = new NousThemeDto(null);
+    private static final NousThemeDto EMPTY = new NousThemeDto(null, null);
 
     private final CoupleSettingsRepository settings;
     private final AssetRepository assets;
@@ -70,9 +71,21 @@ public class NousThemeService {
                 }
             }
         }
+        // Its look (the tools of Style de MemoCat): kept checked; its photo, an image sent in the app.
+        CoupleStyleDto look = StyleCheck.checked(request == null ? null : request.style());
+        if (look != null && StyleCheck.PHOTO.equals(look.kind())) {
+            Asset asset = assets.findById(look.assetId()).orElse(null);
+            if (asset == null || asset.getContentType() == null || !asset.getContentType().startsWith("image/")) {
+                throw new ContentValidationException("Le fond photo doit être une image envoyée dans l'app");
+            }
+        }
+        if (StyleCheck.isEmpty(look)) {
+            look = null;
+        }
         CoupleSettings s = settings.findForUpdate(CoupleSettings.SINGLETON_ID)
                 .orElseGet(() -> settings.saveAndFlush(CoupleSettings.create()));
-        NousThemeDto clean = parts == null || parts.isEmpty() ? EMPTY : new NousThemeDto(parts);
+        boolean noParts = parts == null || parts.isEmpty();
+        NousThemeDto clean = noParts && look == null ? EMPTY : new NousThemeDto(noParts ? null : parts, look);
         s.setNousThemeJson(clean == EMPTY ? null : write(clean));
         events.publishEvent(CoupleActivity.of(CoupleActivity.APPEARANCE, me, null, null));
         return clean;

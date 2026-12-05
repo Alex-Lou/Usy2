@@ -231,10 +231,13 @@
 
 /* 🧱 MemoCat's material for both (Style de MemoCat › Matière, see coupleStyle.ts): how thick and warm
    the cards, the main buttons and the tags are, on MemoCat's pages. None: glass, fine and light.
-   Static: nothing shines nor moves. A card with its own rounding keeps it. */
+   Static: nothing shines nor moves. A card with its own rounding keeps it.
+   A profile's own look (.mc-look, profile/LookScope) dresses its cards and its blocks the same way,
+   over MemoCat's (hence .mc-look twice). */
 
 /* Coussin: thick and soft, lit from inside, the main buttons bulging (they sink a little when pressed). */
-:root[data-material="cushion"] main .card {
+:root[data-material="cushion"] main .card,
+.mc-look.mc-look[data-material="cushion"] :is(.card, .mc-block > *) {
   border-width: 2.5px;
   border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
   background-image: linear-gradient(180deg, color-mix(in srgb, var(--color-text) 5%, transparent), transparent 45%);
@@ -244,7 +247,8 @@
     0 16px 30px -14px color-mix(in srgb, var(--color-primary) 40%, transparent),
     0 4px 10px color-mix(in srgb, var(--color-bg) 45%, transparent);
 }
-:root[data-material="cushion"] main .card:not([class*="rounded-"]) {
+:root[data-material="cushion"] main .card:not([class*="rounded-"]),
+.mc-look.mc-look[data-material="cushion"] :is(.card, .mc-block > *):not([class*="rounded-"]) {
   border-radius: 1.6rem;
 }
 :root[data-material="cushion"] main .btn-brand {
@@ -260,7 +264,8 @@
 }
 
 /* Galet: MemoChat's stone, bevelled, lit from below; the main buttons in that stone. */
-:root[data-material="pebble"] main .card {
+:root[data-material="pebble"] main .card,
+.mc-look.mc-look[data-material="pebble"] :is(.card, .mc-block > *) {
   border-color: transparent;
   background-image:
     radial-gradient(130% 90% at 50% 120%, color-mix(in srgb, var(--color-primary) 14%, transparent), transparent 60%),
@@ -271,7 +276,8 @@
     inset 0 -4px 0 color-mix(in srgb, var(--color-bg) 60%, transparent),
     0 10px 26px -8px color-mix(in srgb, var(--color-bg) 75%, transparent);
 }
-:root[data-material="pebble"] main .card:not([class*="rounded-"]) {
+:root[data-material="pebble"] main .card:not([class*="rounded-"]),
+.mc-look.mc-look[data-material="pebble"] :is(.card, .mc-block > *):not([class*="rounded-"]) {
   border-radius: 1.4rem;
 }
 :root[data-material="pebble"] main .btn-brand {
@@ -289,17 +295,20 @@
 }
 
 /* Cousu: warm fabric with a fine grain, a stitched seam inside each card, the tags stitched too. */
-:root[data-material="sewn"] main .card {
+:root[data-material="sewn"] main .card,
+.mc-look.mc-look[data-material="sewn"] :is(.card, .mc-block > *) {
   border-width: 2px;
   border-color: color-mix(in srgb, var(--color-primary) 25%, var(--color-border));
   background-image: var(--mc-grain);
   box-shadow: inset 0 2px 0 color-mix(in srgb, var(--color-text) 7%, transparent), 0 12px 26px -12px color-mix(in srgb, var(--color-bg) 75%, transparent);
 }
-:root[data-material="sewn"] main .card:not(:focus-visible) {
+:root[data-material="sewn"] main .card:not(:focus-visible),
+.mc-look.mc-look[data-material="sewn"] :is(.card, .mc-block > *):not(:focus-visible) {
   outline: 1.6px dashed color-mix(in srgb, var(--color-primary) 42%, transparent);
   outline-offset: -7px;
 }
-:root[data-material="sewn"] main .card:not([class*="rounded-"]) {
+:root[data-material="sewn"] main .card:not([class*="rounded-"]),
+.mc-look.mc-look[data-material="sewn"] :is(.card, .mc-block > *):not([class*="rounded-"]) {
   border-radius: 1.3rem;
 }
 :root[data-material="sewn"] main .btn-brand {

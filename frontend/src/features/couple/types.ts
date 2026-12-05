@@ -1,4 +1,5 @@
 import type { PartStyle, Widget } from "../profile/types";
+import type { StyleDto } from "./coupleStyle";
 import type { User } from "../auth/api";
 
 export interface Mood {
@@ -60,6 +61,8 @@ export interface SharedWidgets {
 /** The look of "Notre profil", for both: its page background and its cards. */
 export interface NousTheme {
   parts?: { page?: PartStyle; cards?: PartStyle } | null;
+  /** Its look with the tools of Style de MemoCat (see profile/LookScope). */
+  style?: Partial<StyleDto> | null;
 }
 
 export interface LinkedWidget {

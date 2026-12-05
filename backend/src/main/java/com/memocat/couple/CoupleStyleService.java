@@ -4,7 +4,6 @@ import com.memocat.couple.dto.CoupleStyleDto;
 import com.memocat.domain.CoupleSettings;
 import com.memocat.domain.CoupleStyle;
 import com.memocat.domain.User;
-import com.memocat.profile.BackgroundPatterns;
 import com.memocat.repository.AssetRepository;
 import com.memocat.repository.CoupleSettingsRepository;
 import com.memocat.repository.CoupleStyleRepository;
@@ -16,7 +15,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
-import java.util.Set;
 
 /**
  * MemoCat's look, for both (Notre profil › Réglages communs › Style de MemoCat): colours, a
@@ -27,11 +25,7 @@ import java.util.Set;
 @Service
 public class CoupleStyleService {
 
-    static final Set<String> PATTERNS = BackgroundPatterns.ALL;
-    static final Set<String> MATERIALS = Set.of("cushion", "pebble", "sewn");
-    static final String PHOTO = "photo";
-    static final String GRADIENT = "gradient";
-    static final String PLAIN = "plain";
+    static final String PHOTO = StyleCheck.PHOTO;
     /** The old background presets' two ends (see couple/appearance.ts BACKGROUNDS). */
     private static final Map<String, String[]> OLD_BACKGROUNDS = Map.of(
             "sunset", new String[] {"#ff9a8b", "#ff99ac"},
@@ -69,45 +63,14 @@ public class CoupleStyleService {
     @Transactional
     public CoupleStyleDto save(String username, CoupleStyleDto request) {
         User me = users.findByUsername(username).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        CoupleStyleDto r = request == null ? CoupleStyleDto.NONE : request;
-
-        Integer[] colors = r.colors() == null ? new Integer[7] : new Integer[] {
-                within(r.colors(), 1, 3, "colors"),
-                hue(r.accentHue(), "accentHue"), strength(r.accentSat(), "accentSat"),
-                hue(r.tintHue(), "tintHue"), strength(r.tintSat(), "tintSat"),
-                hue(r.glintHue(), "glintHue"), strength(r.glintSat(), "glintSat")};
-        Integer lum = r.colors() == null || r.lum() == null ? null : within(r.lum(), 0, 100, "lum"); // with colours only
-        String pattern = r.pattern();
-        if (pattern != null && !PATTERNS.contains(pattern)) {
-            throw new ContentValidationException("pattern must be one of " + PATTERNS);
-        }
-        if (r.material() != null && !MATERIALS.contains(r.material())) {
-            throw new ContentValidationException("material must be one of " + MATERIALS);
-        }
-        Long assetId = null;
-        Integer hue1 = null, sat1 = null, hue2 = null, sat2 = null;
-        if (r.kind() != null) {
-            switch (r.kind()) {
-                case PHOTO -> assetId = picture(r.assetId());
-                case GRADIENT -> {
-                    hue1 = hue(r.hue1(), "hue1");
-                    sat1 = strength(r.sat1(), "sat1");
-                    hue2 = hue(r.hue2(), "hue2");
-                    sat2 = strength(r.sat2(), "sat2");
-                }
-                case PLAIN -> {
-                    hue1 = hue(r.hue1(), "hue1");
-                    sat1 = strength(r.sat1(), "sat1");
-                }
-                default -> throw new ContentValidationException("kind must be photo, gradient or plain");
-            }
-        }
+        CoupleStyleDto r = StyleCheck.checked(request == null ? CoupleStyleDto.NONE : request);
+        Long assetId = PHOTO.equals(r.kind()) ? picture(r.assetId()) : null;
 
         CoupleStyle style = styles.findById(CoupleStyle.SINGLETON_ID).orElseGet(CoupleStyle::create);
-        style.setColors(colors[0], colors[1], colors[2], colors[3], colors[4], colors[5], colors[6]);
-        style.setBackground(r.kind(), assetId, hue1, sat1, hue2, sat2, pattern);
+        style.setColors(r.colors(), r.accentHue(), r.accentSat(), r.tintHue(), r.tintSat(), r.glintHue(), r.glintSat());
+        style.setBackground(r.kind(), assetId, r.hue1(), r.sat1(), r.hue2(), r.sat2(), r.pattern());
         style.setMaterial(r.material());
-        style.setLum(lum);
+        style.setLum(r.lum());
         CoupleStyleDto saved = toDto(styles.save(style));
         events.publishEvent(CoupleActivity.of(CoupleActivity.STYLE, me, null, null));
         return saved;
@@ -123,21 +86,6 @@ public class CoupleStyleService {
             throw new ContentValidationException("The background must be a photo");
         }
         return assetId;
-    }
-
-    private static int hue(Integer value, String name) {
-        return within(value, 0, 359, name);
-    }
-
-    private static int strength(Integer value, String name) {
-        return within(value, 0, 100, name);
-    }
-
-    private static int within(Integer value, int min, int max, String name) {
-        if (value == null || value < min || value > max) {
-            throw new ContentValidationException(name + " must be between " + min + " and " + max);
-        }
-        return value;
     }
 
     /** Its photo deleted since (the column emptied): no base, the patterns kept. */
@@ -169,7 +117,7 @@ public class CoupleStyleService {
         if (ends != null) {
             int[] top = hueSat(ends[0]);
             int[] bottom = hueSat(ends[1]);
-            kind = GRADIENT;
+            kind = StyleCheck.GRADIENT;
             hue1 = top[0];
             sat1 = top[1];
             hue2 = bottom[0];

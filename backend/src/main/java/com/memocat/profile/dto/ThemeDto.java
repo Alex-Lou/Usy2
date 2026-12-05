@@ -1,5 +1,7 @@
 package com.memocat.profile.dto;
 
+import com.memocat.couple.dto.CoupleStyleDto;
+
 import java.util.Map;
 
 /**
@@ -24,11 +26,20 @@ import java.util.Map;
  *       see SidebarPrefsDto. Like glass, only changed through its own endpoint.
  * news: the owner's own "Actus" tab (sources and followed accounts); see
  *       NewsPrefsDto. Only changed through its own endpoint too.
+ * style: the profile's look with the tools of Style de MemoCat (its colours and how
+ *       light, a background with its patterns, a material), the same rules (see
+ *       StyleCheck). Null: none, the parts as they are.
  */
 public record ThemeDto(Map<String, String> colors, String font, String layout, String mode,
                        String headingFont, String fontScope, String widgetGap,
                        Map<String, PartStyleDto> parts, String glass, SidebarPrefsDto sidebar,
-                       NewsPrefsDto news) {
+                       NewsPrefsDto news, CoupleStyleDto style) {
+
+    public ThemeDto(Map<String, String> colors, String font, String layout, String mode,
+                    String headingFont, String fontScope, String widgetGap,
+                    Map<String, PartStyleDto> parts, String glass, SidebarPrefsDto sidebar, NewsPrefsDto news) {
+        this(colors, font, layout, mode, headingFont, fontScope, widgetGap, parts, glass, sidebar, news, null);
+    }
 
     public ThemeDto(Map<String, String> colors, String font, String layout, String mode) {
         this(colors, font, layout, mode, null, null, null, null, null, null, null);
@@ -51,16 +62,21 @@ public record ThemeDto(Map<String, String> colors, String font, String layout, S
 
     /** The same theme with another glass choice. */
     public ThemeDto withGlass(String value) {
-        return new ThemeDto(colors, font, layout, mode, headingFont, fontScope, widgetGap, parts, value, sidebar, news);
+        return new ThemeDto(colors, font, layout, mode, headingFont, fontScope, widgetGap, parts, value, sidebar, news, style);
     }
 
     /** The same theme with other side menu choices. */
     public ThemeDto withSidebar(SidebarPrefsDto value) {
-        return new ThemeDto(colors, font, layout, mode, headingFont, fontScope, widgetGap, parts, glass, value, news);
+        return new ThemeDto(colors, font, layout, mode, headingFont, fontScope, widgetGap, parts, glass, value, news, style);
     }
 
     /** The same theme with other "Actus" choices. */
     public ThemeDto withNews(NewsPrefsDto value) {
-        return new ThemeDto(colors, font, layout, mode, headingFont, fontScope, widgetGap, parts, glass, sidebar, value);
+        return new ThemeDto(colors, font, layout, mode, headingFont, fontScope, widgetGap, parts, glass, sidebar, value, style);
+    }
+
+    /** The same theme with another look (see StyleCheck). */
+    public ThemeDto withStyle(CoupleStyleDto value) {
+        return new ThemeDto(colors, font, layout, mode, headingFont, fontScope, widgetGap, parts, glass, sidebar, news, value);
     }
 }
