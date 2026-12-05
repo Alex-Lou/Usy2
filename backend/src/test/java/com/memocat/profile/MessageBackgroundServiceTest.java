@@ -68,33 +68,44 @@ class MessageBackgroundServiceTest {
     @Test
     void eachBaseKeepsOnlyWhatItNeedsWithItsPatterns() {
         stored(7L, "image/jpeg");
-        assertThat(service.save("lou", new MessageBackgroundDto("photo", 7L, 1, 2, 3, 4, "paws")))
-                .isEqualTo(new MessageBackgroundDto("photo", 7L, null, null, null, null, "paws"));
-        assertThat(service.save("lou", new MessageBackgroundDto("gradient", 7L, 268, 90, 188, 100, "hearts")))
-                .isEqualTo(new MessageBackgroundDto("gradient", null, 268, 90, 188, 100, "hearts"));
-        assertThat(service.save("lou", new MessageBackgroundDto("plain", null, 338, 80, 1, 1, null)))
-                .isEqualTo(new MessageBackgroundDto("plain", null, 338, 80, null, null, null));
-        assertThat(service.get("lou")).isEqualTo(new MessageBackgroundDto("plain", null, 338, 80, null, null, null));
+        assertThat(service.save("lou", new MessageBackgroundDto("photo", 7L, 1, 2, 3, 4, "paws", null)))
+                .isEqualTo(new MessageBackgroundDto("photo", 7L, null, null, null, null, "paws", null));
+        assertThat(service.save("lou", new MessageBackgroundDto("gradient", 7L, 268, 90, 188, 100, "hearts", null)))
+                .isEqualTo(new MessageBackgroundDto("gradient", null, 268, 90, 188, 100, "hearts", null));
+        assertThat(service.save("lou", new MessageBackgroundDto("plain", null, 338, 80, 1, 1, null, null)))
+                .isEqualTo(new MessageBackgroundDto("plain", null, 338, 80, null, null, null, null));
+        assertThat(service.get("lou")).isEqualTo(new MessageBackgroundDto("plain", null, 338, 80, null, null, null, null));
         assertThat(rows).hasSize(1);
+    }
+
+    @Test
+    void aGradientOrAPlainColourKeepsItsOwnClarityAPhotoNone() {
+        stored(7L, "image/jpeg");
+        assertThat(service.save("lou", new MessageBackgroundDto("gradient", null, 268, 90, 188, 100, null, 22)).lum()).isEqualTo(22);
+        assertThat(service.get("lou").lum()).isEqualTo(22);
+        assertThat(service.save("lou", new MessageBackgroundDto("plain", null, 338, 80, null, null, null, 100)).lum()).isEqualTo(100);
+        assertThat(service.save("lou", new MessageBackgroundDto("plain", null, 338, 80, null, null, null, null)).lum()).isNull();
+        assertThat(service.save("lou", new MessageBackgroundDto("photo", 7L, null, null, null, null, null, 40)).lum()).isNull();
+        assertThat(service.save("lou", new MessageBackgroundDto(null, null, null, null, null, null, "paws", 40)).lum()).isNull();
     }
 
     @Test
     void theSamePatternsAsMemoCat() {
         for (String pattern : new String[] {"moons", "flowers", "clouds", "shells", "duckfeet", "henfeet", "feathers", "fishbones", "starfish", "leaves"}) {
-            assertThat(service.save("lou", new MessageBackgroundDto(null, null, null, null, null, null, pattern)).pattern()).isEqualTo(pattern);
+            assertThat(service.save("lou", new MessageBackgroundDto(null, null, null, null, null, null, pattern, null)).pattern()).isEqualTo(pattern);
         }
     }
 
     @Test
     void patternsAloneOverMemoChatsOwn() {
-        assertThat(service.save("lou", new MessageBackgroundDto(null, 7L, 1, 1, 1, 1, "mix")))
-                .isEqualTo(new MessageBackgroundDto(null, null, null, null, null, null, "mix"));
-        assertThat(service.get("lou")).isEqualTo(new MessageBackgroundDto(null, null, null, null, null, null, "mix"));
+        assertThat(service.save("lou", new MessageBackgroundDto(null, 7L, 1, 1, 1, 1, "mix", null)))
+                .isEqualTo(new MessageBackgroundDto(null, null, null, null, null, null, "mix", null));
+        assertThat(service.get("lou")).isEqualTo(new MessageBackgroundDto(null, null, null, null, null, null, "mix", null));
     }
 
     @Test
     void neitherBaseNorPatternsPutsMemoChatsOwnBack() {
-        service.save("lou", new MessageBackgroundDto("plain", null, 338, 80, null, null, "stars"));
+        service.save("lou", new MessageBackgroundDto("plain", null, 338, 80, null, null, "stars", null));
         assertThat(service.save("lou", MessageBackgroundDto.NONE)).isEqualTo(MessageBackgroundDto.NONE);
         assertThat(service.save("lou", null)).isEqualTo(MessageBackgroundDto.NONE);
         assertThat(rows).isEmpty();
@@ -103,35 +114,37 @@ class MessageBackgroundServiceTest {
     @Test
     void aPhotoDeletedSinceIsMemoChatsOwnAgainItsPatternsKept() {
         stored(7L, "image/jpeg");
-        service.save("lou", new MessageBackgroundDto("photo", 7L, null, null, null, null, null));
+        service.save("lou", new MessageBackgroundDto("photo", 7L, null, null, null, null, null, null));
         ReflectionTestUtils.setField(rows.get(1L), "assetId", null); // what « on delete set null » does
         assertThat(service.get("lou")).isEqualTo(MessageBackgroundDto.NONE);
 
-        service.save("lou", new MessageBackgroundDto("photo", 7L, null, null, null, null, "paws"));
+        service.save("lou", new MessageBackgroundDto("photo", 7L, null, null, null, null, "paws", null));
         ReflectionTestUtils.setField(rows.get(1L), "assetId", null);
-        assertThat(service.get("lou")).isEqualTo(new MessageBackgroundDto(null, null, null, null, null, null, "paws"));
+        assertThat(service.get("lou")).isEqualTo(new MessageBackgroundDto(null, null, null, null, null, null, "paws", null));
     }
 
     @Test
     void wrongOnesAreRefusedAndNothingChanges() {
         stored(8L, "application/pdf");
-        MessageBackgroundDto mine = new MessageBackgroundDto("plain", null, 338, 80, null, null, null);
+        MessageBackgroundDto mine = new MessageBackgroundDto("plain", null, 338, 80, null, null, null, null);
         service.save("lou", mine);
         for (MessageBackgroundDto wrong : new MessageBackgroundDto[] {
-                new MessageBackgroundDto("video", null, null, null, null, null, null),
-                new MessageBackgroundDto("photo", null, null, null, null, null, null),
-                new MessageBackgroundDto("photo", 8L, null, null, null, null, null), // not a picture
-                new MessageBackgroundDto("gradient", null, 268, 90, 360, 100, null),
-                new MessageBackgroundDto("gradient", null, 268, 90, 188, null, null),
-                new MessageBackgroundDto("plain", null, 338, 101, null, null, null),
-                new MessageBackgroundDto("pattern", null, null, null, null, null, "paws"), // patterns are not a base
-                new MessageBackgroundDto(null, null, null, null, null, null, "dots"),
-                new MessageBackgroundDto("plain", null, 338, 80, null, null, "dots"),
+                new MessageBackgroundDto("video", null, null, null, null, null, null, null),
+                new MessageBackgroundDto("photo", null, null, null, null, null, null, null),
+                new MessageBackgroundDto("photo", 8L, null, null, null, null, null, null), // not a picture
+                new MessageBackgroundDto("gradient", null, 268, 90, 360, 100, null, null),
+                new MessageBackgroundDto("gradient", null, 268, 90, 188, null, null, null),
+                new MessageBackgroundDto("plain", null, 338, 101, null, null, null, null),
+                new MessageBackgroundDto("pattern", null, null, null, null, null, "paws", null), // patterns are not a base
+                new MessageBackgroundDto(null, null, null, null, null, null, "dots", null),
+                new MessageBackgroundDto("plain", null, 338, 80, null, null, "dots", null),
+                new MessageBackgroundDto("gradient", null, 268, 90, 188, 100, null, 101),
+                new MessageBackgroundDto("plain", null, 338, 80, null, null, null, -1),
         }) {
             assertThatThrownBy(() -> service.save("lou", wrong)).isInstanceOf(ContentValidationException.class);
         }
         lenient().when(assets.findById(99L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.save("lou", new MessageBackgroundDto("photo", 99L, null, null, null, null, null)))
+        assertThatThrownBy(() -> service.save("lou", new MessageBackgroundDto("photo", 99L, null, null, null, null, null, null)))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThat(service.get("lou")).isEqualTo(mine);
     }
