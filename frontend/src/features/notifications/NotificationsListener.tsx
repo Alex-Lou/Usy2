@@ -13,9 +13,9 @@ import type { NotificationEntry } from "./api";
 import { emitToast } from "./liveToast";
 import { refreshUnread } from "../chat/unread";
 import { DEVICES_CHANGED } from "../devices/api";
-import { createNotifClient, isLooking, markActive, reportPresence } from "./notifClient";
+import { isLooking, listenToNotifications, markActive, reportPresence } from "./notifClient";
 import { isCapacitorApp } from "../../lib/native";
-import { closeWhenLongHidden } from "../../lib/api/ws";
+import { joinLive } from "../../lib/api/live";
 import { handToChat } from "../feed/sharedContent";
 import { listenForShares } from "../messages/shareInbox";
 import { openNotification } from "../messages/memoChatApp";
@@ -111,7 +111,11 @@ export function NotificationsListener() {
       void showSystemNotification(n.excerpt ? `${n.text}\n${n.excerpt}` : n.text, n.url);
     };
 
-    const client = createNotifClient({
+    // The app's one live connection (lib/api/live): shared with the conversation and the games. It
+    // closes when the app stays out of sight (the push takes over) and reopens on its return (the
+    // bell and the red bubble reload on their own then).
+    const leave = joinLive();
+    const stopListening = listenToNotifications({
       onNotification,
       // Read elsewhere (MemoChat, MemoCat, another device): this app catches up at once.
       onRead: (r) => {
@@ -131,32 +135,26 @@ export function NotificationsListener() {
       onPetitBac: emitPetitBac,
       onDevices: () => window.dispatchEvent(new Event(DEVICES_CHANGED)), // DeviceRequests, DevicesSetting
     });
-    // Out of sight for a while, the connection closes (the push takes over); back, it reopens
-    // (the bell and the red bubble reload on their own when the app comes back).
-    const stopClosing = closeWhenLongHidden(() => void client.deactivate());
     const onVisibility = () => {
-      if (document.visibilityState === "visible") {
-        markActive();
-        if (!client.active) client.activate();
-      }
-      reportPresence(client);
+      if (document.visibilityState === "visible") markActive();
+      reportPresence();
     };
     const onActivity = () => {
       markActive();
-      reportPresence(client, true); // back from idle
+      reportPresence(true); // back from idle
     };
     const ACTIVITY = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
     document.addEventListener("visibilitychange", onVisibility);
     for (const type of ACTIVITY) window.addEventListener(type, onActivity, { passive: true });
     // Every 20 s: still looked at → said again (the server forgets a "visible" after 45 s,
     // in case the phone froze this page before it could say it was hidden); gone idle → said once.
-    const idleCheck = window.setInterval(() => reportPresence(client, !isLooking()), 20_000);
+    const idleCheck = window.setInterval(() => reportPresence(!isLooking()), 20_000);
     return () => {
-      stopClosing();
       document.removeEventListener("visibilitychange", onVisibility);
       for (const type of ACTIVITY) window.removeEventListener(type, onActivity);
       window.clearInterval(idleCheck);
-      void client.deactivate();
+      stopListening();
+      leave();
     };
   }, [myId, reload, markRead]);
 
