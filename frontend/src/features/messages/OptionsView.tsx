@@ -8,6 +8,8 @@ import { ColorWheel } from "./ColorWheel";
 import { MsgIcon } from "./icons";
 import { backgroundOf, PATTERNS, sameBackground, START, tryMessageBackground, type BackgroundBase, type MessageBackground, type PatternId } from "./messageBackground";
 import { applyColors, EMERALD, inUse, PALETTES, sameColors, sampleStyle, type MessageColors, type Tint } from "./messageColors";
+import { tryMessageScene, type SceneId } from "./scene/messageScene";
+import { ScenePicker } from "./scene/ScenePicker";
 
 const COUNTS = [
   { count: 1, label: "1 couleur", hint: "tout pareil" },
@@ -25,13 +27,15 @@ const KINDS = [
 /**
  * ⋮ → Options: my MemoChat colours (theirs stay theirs). Whatever is tried shows at once on the
  * whole screen, a preview on top; « Enregistrer » keeps it on my account, leaving without it
- * goes back to the saved ones.
+ * goes back to the saved ones. The living scene is tried the same way, and kept on this phone.
  */
-export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, onBack, partnerName }: {
+export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, onBack, partnerName }: {
   saved: MessageColors;
   onSave: (colors: MessageColors) => Promise<void>;
   savedBackground: MessageBackground | null;
   onSaveBackground: (background: MessageBackground | null) => Promise<void>;
+  savedScene: SceneId | null;
+  onSaveScene: (scene: SceneId | null) => Promise<void>;
   onBack: () => void;
   partnerName: string;
 }) {
@@ -50,6 +54,14 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   }, [savedBackground]);
   useEffect(() => tryMessageBackground(background), [background]);
   useEffect(() => () => tryMessageBackground(undefined), []);
+  // The living scene, tried the same way.
+  const [scene, setScene] = useState(savedScene);
+  useEffect(() => tryMessageScene(scene), [scene]);
+  useEffect(() => () => tryMessageScene(undefined), []);
+  const changeScene = (next: SceneId | null) => {
+    setScene(next);
+    setState({ busy: false, text: null });
+  };
   const [uploading, setUploading] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const changeBackground = (next: MessageBackground | null) => {
@@ -102,14 +114,16 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   const palette = PALETTES.find((p) => sameColors(p.colors, draft));
   const colorsDirty = !sameColors(draft, saved);
   const backgroundDirty = !sameBackground(background, savedBackground);
-  const dirty = colorsDirty || backgroundDirty;
+  const sceneDirty = scene !== savedScene;
+  const dirty = colorsDirty || backgroundDirty || sceneDirty;
   const labels = draft.count === 1 ? ["Tout"] : ["Boutons", "Verre", "Reflet"];
 
   async function save() {
     setState({ busy: true, text: null });
     try {
-      await Promise.all([colorsDirty && onSave(draft), backgroundDirty && onSaveBackground(background)]);
-      setState({ busy: false, text: "Enregistré, sur tous tes appareils.", ok: true });
+      await Promise.all([colorsDirty && onSave(draft), backgroundDirty && onSaveBackground(background), sceneDirty && onSaveScene(scene)]);
+      const onAccount = colorsDirty || backgroundDirty;
+      setState({ busy: false, ok: true, text: onAccount ? (sceneDirty ? "Enregistré : couleurs et fond sur tous tes appareils, la scène sur ce téléphone." : "Enregistré, sur tous tes appareils.") : "Enregistré sur ce téléphone." });
     } catch {
       setState({ busy: false, text: "Pas enregistré : réessaie." });
     }
@@ -251,6 +265,8 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
               ))}
             </div>
           </section>
+
+          <ScenePicker value={scene} onChange={changeScene} />
 
           <div className="flex gap-2.5">
             <button type="button" onClick={() => change(EMERALD)} disabled={sameColors(draft, EMERALD)} className="msg-field flex-1 rounded-[14px] py-3 text-sm font-semibold press disabled:opacity-50">

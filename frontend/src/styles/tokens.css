@@ -245,6 +245,11 @@
   --msg-stone-990: hsl(var(--msg-hue-stone) calc(71.4% * var(--msg-sat-stone)) 1.4%);
   /* Links, ticks, highlights: the glass, brighter (the emerald's: #3fb6c4). */
   --msg-accent: hsl(calc(var(--msg-hue-glass) + 9.4) calc(52.4% * var(--msg-sat-glass)) 50.8%);
+  /* The living scene (Options → Scène vivante), in my colours: my side (the stone), theirs (the
+     glass, brighter) and its light (the glow, almost white). */
+  --msg-scene-me: var(--msg-stone-400);
+  --msg-scene-her: var(--msg-accent);
+  --msg-scene-hi: hsl(var(--msg-hue-glow) calc(70% * var(--msg-sat-glow)) 84%);
   /* The bubbles, in glass, one shared tint barely apart to tell who wrote what: mine a hair
      towards green (glass - 5), the other one's a hair towards blue (glass + 5); dark at the
      bottom, the glow rising from it. The lights slide a little as the phone leans (--tilt-x /

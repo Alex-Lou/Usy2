@@ -360,3 +360,25 @@
   -webkit-mask-size: 120px;
   mask-size: 120px;
 }
+/* ✨ My living scene (Options → Scène vivante, scene/SceneLayer): over my background, under the rest.
+   Its black changes nothing (screen), only its light adds up. */
+.msg-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.msg-scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Its choice in Options: a little picture of each. */
+.msg-scene-tile {
+  display: block;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 16px;
+}

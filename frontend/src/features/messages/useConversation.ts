@@ -9,10 +9,12 @@ import type { CallSignal, Message, MessageReaction } from "../chat/types";
 import { refreshUnread } from "../chat/unread";
 import { isLooking, markActive } from "../notifications/notifClient";
 import { clearConversationNotifications } from "../notifications/systemNotify";
+import { emitScene } from "./scene/sceneBus";
 
 const PAGE = 30;
 const STALE_AFTER_MS = 20_000; // back after longer than this: the old socket may be dead without knowing it
 const SLOW_AFTER_MS = 2500; // « Connexion… » only shows when it takes longer than this
+const MY_TYPING_MS = 3000; // for the living scene: I stopped typing after this long without a key
 
 /** A message written while the connection was not there yet: it leaves as soon as it is. */
 export interface Outgoing {
@@ -35,6 +37,9 @@ function mergeById(prev: Message[], fresh: Message[]): Message[] {
  */
 export function useConversation(myId: number | undefined) {
   const [messages, setMessages] = useState<Message[]>([]);
+  // What is on screen now, for telling the living scene only what is new (not in a state updater).
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -49,6 +54,7 @@ export function useConversation(myId: number | undefined) {
   const myIdRef = useRef(myId);
   myIdRef.current = myId;
   const typingTimer = useRef<number | null>(null);
+  const myTypingTimer = useRef<number | null>(null);
   const everConnected = useRef(false);
   const { reload } = useNotifications();
   const reloadBell = useRef(reload);
@@ -83,20 +89,31 @@ export function useConversation(myId: number | undefined) {
 
   useEffect(() => {
     const stopTyping = () => {
-      if (typingTimer.current !== null) window.clearTimeout(typingTimer.current);
+      if (typingTimer.current !== null) {
+        window.clearTimeout(typingTimer.current);
+        emitScene({ type: "typing", side: "her", on: false });
+      }
       typingTimer.current = null;
       setTyping(false);
     };
     const client = createChatClient(
       (m) => {
-        if (m.sender.id !== myIdRef.current) {
+        const mine = m.sender.id === myIdRef.current;
+        if (!mine) {
           stopTyping();
           if (document.visibilityState === "visible") feel.message();
         }
+        if (!messagesRef.current.some((x) => x.id === m.id)) emitScene({ type: "msg", side: mine ? "me" : "her", id: m.id, replyToId: m.replyTo?.id ?? null });
         setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
       },
       setConnected,
-      (r) => setReactions(r.messageId, r.reactions),
+      (r) => {
+        // Theirs only: mine was told when I chose it (react, below).
+        const before = messagesRef.current.find((m) => m.id === r.messageId)?.reactions ?? [];
+        const added = r.reactions.some((n) => n.userId !== myIdRef.current && !before.some((b) => b.userId === n.userId && b.emoji === n.emoji));
+        if (added) emitScene({ type: "react", side: "her", id: r.messageId });
+        setReactions(r.messageId, r.reactions);
+      },
       (r) => {
         if (r.readerId === myIdRef.current) {
           refreshUnread();
@@ -104,6 +121,8 @@ export function useConversation(myId: number | undefined) {
           void clearConversationNotifications(); // and the phone's shade lets them go too
           return;
         }
+        const newlyRead = messagesRef.current.filter((m) => m.sender.id !== r.readerId && m.id <= r.upToId && !m.readAt);
+        if (newlyRead.length) emitScene({ type: "seen", id: newlyRead[newlyRead.length - 1].id });
         setMessages((prev) =>
           prev.map((m) => (m.sender.id !== r.readerId && m.id <= r.upToId && !m.readAt ? { ...m, readAt: r.readAt, deliveredAt: m.deliveredAt ?? r.readAt } : m)),
         );
@@ -112,6 +131,7 @@ export function useConversation(myId: number | undefined) {
         if (t.userId === myIdRef.current) return;
         setTyping(true);
         if (typingTimer.current !== null) window.clearTimeout(typingTimer.current);
+        else emitScene({ type: "typing", side: "her", on: true });
         typingTimer.current = window.setTimeout(stopTyping, 5000);
       },
       (d) => {
@@ -234,9 +254,19 @@ export function useConversation(myId: number | undefined) {
     setHasOlder(next + 1 < p.totalPages);
   }, [page]);
 
+  // I stopped typing (sent, or no key for a while): my living scene calms down.
+  const stopMyTyping = useCallback(() => {
+    if (myTypingTimer.current === null) return;
+    window.clearTimeout(myTypingTimer.current);
+    myTypingTimer.current = null;
+    emitScene({ type: "typing", side: "me", on: false });
+  }, []);
+  useEffect(() => stopMyTyping, [stopMyTyping]);
+
   const send = useCallback((text: string, attachments: Asset[], replyToId: number | null) => {
     const client = clientRef.current;
     feel.tap();
+    stopMyTyping();
     if (client?.connected) {
       try {
         sendMessage(client, text, attachments.map((a) => a.id), replyToId);
@@ -246,7 +276,7 @@ export function useConversation(myId: number | undefined) {
       }
     }
     setOutbox((list) => [...list, { key: ++outboxKey.current, text, attachments, replyToId }]);
-  }, []);
+  }, [stopMyTyping]);
 
   // Optimistic: my emoji shows at once, and goes back if the server refuses.
   const react = useCallback(
@@ -254,6 +284,7 @@ export function useConversation(myId: number | undefined) {
       if (myId == null) return;
       const before = messages.find((m) => m.id === messageId)?.reactions ?? [];
       const others = before.filter((r) => r.userId !== myId);
+      if (emoji) emitScene({ type: "react", side: "me", id: messageId });
       setReactions(messageId, emoji ? [...others, { userId: myId, emoji }] : others);
       reactToMessage(messageId, emoji)
         .then((r) => setReactions(r.messageId, r.reactions))
@@ -272,14 +303,17 @@ export function useConversation(myId: number | undefined) {
     [replace],
   );
 
-  // While I type: tell the other one, every few seconds at most.
+  // While I type: tell the other one, every few seconds at most (and my living scene, while it lasts).
   const lastTypingSent = useRef(0);
   const notifyTyping = useCallback(() => {
+    if (myTypingTimer.current === null) emitScene({ type: "typing", side: "me", on: true });
+    else window.clearTimeout(myTypingTimer.current);
+    myTypingTimer.current = window.setTimeout(stopMyTyping, MY_TYPING_MS);
     const client = clientRef.current;
     if (!client || Date.now() - lastTypingSent.current < 2500) return;
     lastTypingSent.current = Date.now();
     sendTyping(client);
-  }, []);
+  }, [stopMyTyping]);
 
   // « Moi aussi » on their cloud: shown at once, taken back if the server refuses.
   const meToo = useCallback(
