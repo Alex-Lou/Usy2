@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
@@ -69,6 +70,17 @@ public class TokenGate {
         return jwt.verify(token)
                 .filter(v -> validAfter(v.username()).map(after -> !v.issuedAt().isBefore(after)).orElse(true))
                 .filter(v -> v.deviceId() == null || deviceTrusted.computeIfAbsent(v.deviceId(), devices::existsById));
+    }
+
+    /**
+     * A token that may be renewed (see JwtService#verifyRenewable, run out less than {@code within}
+     * ago), issued after the account's last "log out all" (a password change included), its device
+     * still trusted.
+     */
+    public Optional<JwtService.Verified> renewable(String token, Duration within) {
+        return jwt.verifyRenewable(token, within)
+                .filter(v -> validAfter(v.username()).map(after -> !v.issuedAt().isBefore(after)).orElse(true))
+                .filter(v -> deviceTrusted.computeIfAbsent(v.deviceId(), devices::existsById));
     }
 
     /** This device was removed: its tokens open nothing from now on. */

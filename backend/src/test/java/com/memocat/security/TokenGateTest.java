@@ -130,4 +130,21 @@ class TokenGateTest {
     void aBadTokenNeverOpens() {
         assertThat(gateAt(Instant.now()).authenticate("not-a-token")).isEmpty();
     }
+
+    @Test
+    void aTokenIsRenewableUntilTheAccountLogsOutEverywhereOrItsDeviceIsRemoved() {
+        when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
+        String token = jwt.generate("lou", 1L).token();
+        TokenGate gate = gateAt(Instant.now());
+        java.time.Duration within = java.time.Duration.ofDays(90);
+
+        assertThat(gate.renewable(token, within)).hasValueSatisfying(v -> assertThat(v.deviceId()).isEqualTo(1L));
+        gate.forgetDevice(1L);
+        assertThat(gate.renewable(token, within)).as("device removed").isEmpty();
+
+        TokenGate other = gateAt(Instant.now());
+        assertThat(other.renewable(token, within)).isPresent();
+        other.revokeAll("lou"); // « Tout déconnecter », or a new password
+        assertThat(other.renewable(token, within)).as("logged out everywhere").isEmpty();
+    }
 }
