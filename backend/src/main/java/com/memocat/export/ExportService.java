@@ -26,14 +26,26 @@ import java.util.zip.ZipOutputStream;
  * picked up by themselves) and {@code fichiers/} every uploaded file (photos,
  * voice messages, documents) under its original name. Secrets never leave:
  * password hashes, notification keys and devices; the link-preview cache is
- * skipped too. Written straight to the response, one row and one file at a time.
+ * skipped too, and so are the guardian's own tools (the sourdine, the sandbox and
+ * its GIFs), which exist for him alone. Written straight to the response, one row
+ * and one file at a time.
  */
 @Service
 public class ExportService {
 
-    /** Not our memories: keys, devices, the migration log, a cache; file bytes go to fichiers/. */
+    /**
+     * Not our memories: keys, devices, the migration log, a cache, the guardian's own tools (his
+     * alone: never in the other one's download, see chat/GuardianOnly); file bytes go to fichiers/.
+     */
     static final Set<String> SKIPPED_TABLES = Set.of("vapid_key", "push_subscription", "flyway_schema_history",
-            "link_preview", "asset_content");
+            "link_preview", "asset_content", "chat_quiet", "sandbox_message");
+    /**
+     * A file of the guardian's alone (a GIF of his sandbox), unless the conversation uses it too:
+     * neither its row nor its bytes leave. {@code %1$s}: the asset table's alias.
+     */
+    static final String OWN_FILE = "exists (select 1 from sandbox_message s where s.asset_id = %1$s.id)"
+            + " and not exists (select 1 from message m where m.attachment_asset_id = %1$s.id)"
+            + " and not exists (select 1 from message_extra_attachment e where e.asset_id = %1$s.id)";
     /** Columns left out of a table's rows. */
     static final Map<String, Set<String>> SKIPPED_COLUMNS = Map.of(
             "app_user", Set.of("password_hash", "tokens_valid_after"));
@@ -73,7 +85,7 @@ public class ExportService {
         JsonGenerator gen = json.createGenerator(new NonClosing(out));
         gen.writeStartArray();
         try {
-            jdbc.query("select * from " + table, rs -> {
+            jdbc.query(rowsOf(table), rs -> {
                 try {
                     writeRow(rs, skipped, gen);
                 } catch (IOException e) {
@@ -85,6 +97,13 @@ public class ExportService {
         }
         gen.writeEndArray();
         gen.close(); // flushes; the zip stays open (NonClosing)
+    }
+
+    /** Every row of the table (the asset table without the guardian's own files). */
+    static String rowsOf(String table) {
+        return "asset".equals(table)
+                ? "select * from asset a where not (" + OWN_FILE.formatted("a") + ") order by a.id"
+                : "select * from " + table;
     }
 
     private static void writeRow(ResultSet rs, Set<String> skipped, JsonGenerator gen) throws SQLException, IOException {
@@ -115,7 +134,8 @@ public class ExportService {
     }
 
     private void writeFiles(ZipOutputStream zip) throws IOException {
-        List<Map<String, Object>> assets = jdbc.queryForList("select id, original_filename from asset order by id");
+        List<Map<String, Object>> assets = jdbc.queryForList(
+                "select a.id, a.original_filename from asset a where not (" + OWN_FILE.formatted("a") + ") order by a.id");
         for (Map<String, Object> a : assets) {
             long id = ((Number) a.get("id")).longValue();
             byte[] bytes = jdbc.query("select bytes from asset_content where asset_id = ?",
