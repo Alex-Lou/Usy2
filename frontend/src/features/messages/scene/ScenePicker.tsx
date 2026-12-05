@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../../components/ui/Icon";
 import { SCENE_LIST, type SceneId } from "./messageScene";
 import { emitScene } from "./sceneBus";
-import { readScenePalette } from "./SceneLayer";
+import { readScenePalette } from "./palette";
 import type { SceneDef } from "./sceneTypes";
 
 /**

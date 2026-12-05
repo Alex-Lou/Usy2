@@ -25,7 +25,8 @@ import { InfoView } from "./InfoView";
 import { useMessageColors } from "./messageColors";
 import { ChatBackdrop } from "./ChatBackdrop";
 import { useMessageBackground } from "./messageBackground";
-import { useMessageScene } from "./scene/messageScene";
+import { BubbleFxLayer, TypingPaws } from "./scene/BubbleFx";
+import { useMessageFx, useMessageScene } from "./scene/messageScene";
 import { SceneLayer } from "./scene/SceneLayer";
 import { setSharePartner } from "./shareInbox";
 import { MessagesLogin } from "./MessagesLogin";
@@ -145,6 +146,7 @@ function ConversationScreen() {
   const colors = useMessageColors(user?.id); // my own colours, chosen in Options
   const background = useMessageBackground(user?.id); // and my own background
   const scene = useMessageScene(user?.id); // and my living scene, on this phone (off unless chosen)
+  const fx = useMessageFx(user?.id); // and the effects on the bubbles, on this phone (off unless chosen)
   useNativeCalls(call, chat.loaded, params.get("answer") === "1" ? Number(params.get("call")) || null : null,
     () => setParams((p) => {
       p.delete("call");
@@ -239,6 +241,7 @@ function ConversationScreen() {
     <>
       <ChatBackdrop background={background.shown} />
       <SceneLayer scene={call.call ? null : scene.shown} /> {/* never during a call: all the phone for it */}
+      <BubbleFxLayer on={fx.shown} />
     </>
   );
   const viewer = viewing && (
@@ -262,7 +265,7 @@ function ConversationScreen() {
     return (
       <div className="msg-app">
         {backdrop}
-        <OptionsView saved={colors.colors} onSave={colors.save} savedBackground={background.background} onSaveBackground={background.save} savedScene={scene.scene} onSaveScene={scene.save} onBack={closeView} partnerName={partnerName} />
+        <OptionsView saved={colors.colors} onSave={colors.save} savedBackground={background.background} onSaveBackground={background.save} savedScene={scene.scene} onSaveScene={scene.save} savedFx={fx.fx} onSaveFx={fx.save} onBack={closeView} partnerName={partnerName} />
         {callLayer}
       </div>
     );
@@ -368,6 +371,7 @@ function ConversationScreen() {
               </div>
             </div>
           ))}
+          {fx.shown && chat.typing && <TypingPaws name={partnerName} />}
         </div>
       </div>
 

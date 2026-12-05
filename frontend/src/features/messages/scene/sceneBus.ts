@@ -9,7 +9,8 @@ export type SceneEvent =
   | { type: "typing"; side: Side; on: boolean }
   | { type: "seen"; id: number }
   | { type: "react"; side: Side; id: number }
-  | { type: "demo" };
+  | { type: "demo" } // Options: the scene's moments, without a real message
+  | { type: "fxdemo" }; // Options: the bubbles' effects, on the preview
 
 const listeners = new Set<(e: SceneEvent) => void>();
 

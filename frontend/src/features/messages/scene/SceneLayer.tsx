@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { SceneHandle } from "./engine";
 import type { SceneId } from "./messageScene";
 import { onScene, type SceneEvent, type Side } from "./sceneBus";
-import type { Rgb, ScenePalette } from "./sceneTypes";
+import { lessMotion, readScenePalette } from "./palette";
 
 /**
  * My living scene (Options → Scène vivante), behind the whole screen it is put in (a .msg-app), over
@@ -17,21 +17,6 @@ export function SceneLayer({ scene }: { scene: SceneId | null }) {
   );
 }
 
-/** The scene's colours, from my MemoChat colours (tokens.css --msg-scene-*), as the browser resolves them. */
-export function readScenePalette(): ScenePalette {
-  const probe = document.createElement("span");
-  probe.style.display = "none";
-  document.body.appendChild(probe);
-  const read = (token: string): Rgb => {
-    probe.style.color = `var(${token})`;
-    const n = getComputedStyle(probe).color.match(/[\d.]+/g)?.map(Number) ?? [];
-    return n.length >= 3 ? [n[0], n[1], n[2]] : [128, 128, 128];
-  };
-  const palette = { a: read("--msg-scene-me"), b: read("--msg-scene-her"), hi: read("--msg-scene-hi") };
-  probe.remove();
-  return { ...palette, css: (c, alpha = 1) => `rgba(${c[0]},${c[1]},${c[2]},${alpha})` };
-}
-
 // My colours as Options sets them on the page (messageColors.applyColors): the scene follows them.
 const COLOR_VARS = ["--msg-hue-stone", "--msg-sat-stone", "--msg-hue-glass", "--msg-sat-glass", "--msg-hue-glow", "--msg-sat-glow"];
 const colorKey = () => COLOR_VARS.map((v) => document.documentElement.style.getPropertyValue(v)).join("|");
@@ -44,7 +29,7 @@ function SceneCanvas({ scene }: { scene: SceneId }) {
     let handle: SceneHandle | null = null;
     let alive = true;
     const timers = new Set<number>();
-    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const still = lessMotion();
     import("./engine")
       .then(({ startScene }) => {
         if (alive) handle = startScene(canvas, scene, readScenePalette(), still);

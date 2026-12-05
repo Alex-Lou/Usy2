@@ -15,57 +15,69 @@ export type SceneId = (typeof SCENE_LIST)[number]["id"];
 const isSceneId = (v: unknown): v is SceneId => SCENE_LIST.some((s) => s.id === v);
 
 /**
- * My living scene: on this phone only (a strong phone may run one while a weaker one keeps it off),
- * null when off, which is how MemoChat starts: nothing changes until it is chosen.
+ * A setting of this phone only (a strong phone may run a scene while a weaker one keeps it off),
+ * tried in Options before it is kept, like the colours and the background: `shown` is the one
+ * being tried, else the kept one; `save` keeps it.
  */
-const storageKey = (userId: number | undefined) => `memocat.messageScene.${userId ?? "anon"}`;
+function phoneSetting<T>(name: string, parse: (raw: string | null) => T, write: (value: T) => string | null) {
+  const storageKey = (userId: number | undefined) => `memocat.${name}.${userId ?? "anon"}`;
+  const stored = (userId: number | undefined): T => {
+    try {
+      return parse(localStorage.getItem(storageKey(userId)));
+    } catch {
+      return parse(null); // private browsing: as MemoChat starts
+    }
+  };
+  let trying: T | undefined; // being tried in Options, not kept yet (undefined: none)
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((l) => l());
 
-function stored(userId: number | undefined): SceneId | null {
-  try {
-    const v = localStorage.getItem(storageKey(userId));
-    return isSceneId(v) ? v : null;
-  } catch {
-    return null; // private browsing: off
+  const tryIt = (value: T | undefined) => {
+    trying = value;
+    notify();
+  };
+  function useIt(userId: number | undefined) {
+    const [value, setValue] = useState<T>(() => stored(userId));
+    const [tried, setTried] = useState(trying);
+    useEffect(() => {
+      const listener = () => {
+        setValue(stored(userId));
+        setTried(trying);
+      };
+      listeners.add(listener);
+      listener();
+      return () => void listeners.delete(listener);
+    }, [userId]);
+    const save = useCallback(
+      async (next: T) => {
+        const raw = write(next);
+        try {
+          if (raw === null) localStorage.removeItem(storageKey(userId));
+          else localStorage.setItem(storageKey(userId), raw);
+        } catch {
+          throw new Error("Ce téléphone ne garde pas les réglages (navigation privée ?).");
+        }
+        notify();
+      },
+      [userId],
+    );
+    return { value, shown: tried !== undefined ? tried : value, save };
   }
+  return { tryIt, useIt };
 }
 
-/** Being tried in Options, not saved yet (undefined: none). */
-let trying: SceneId | null | undefined;
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((l) => l());
-
-export function tryMessageScene(id: SceneId | null | undefined): void {
-  trying = id;
-  notify();
-}
-
-/** `shown`: the one being tried, else mine. `save` keeps it on this phone (null: off). */
+// My living scene: null (off) unless chosen, which is how MemoChat starts.
+const sceneSetting = phoneSetting<SceneId | null>("messageScene", (raw) => (isSceneId(raw) ? raw : null), (v) => v);
+export const tryMessageScene = sceneSetting.tryIt;
 export function useMessageScene(userId: number | undefined) {
-  const [scene, setScene] = useState<SceneId | null>(() => stored(userId));
-  const [tried, setTried] = useState(trying);
+  const { value, shown, save } = sceneSetting.useIt(userId);
+  return { scene: value, shown, save };
+}
 
-  useEffect(() => {
-    const listener = () => {
-      setScene(stored(userId));
-      setTried(trying);
-    };
-    listeners.add(listener);
-    listener();
-    return () => void listeners.delete(listener);
-  }, [userId]);
-
-  const save = useCallback(
-    async (next: SceneId | null) => {
-      try {
-        if (next) localStorage.setItem(storageKey(userId), next);
-        else localStorage.removeItem(storageKey(userId));
-      } catch {
-        throw new Error("Ce téléphone ne garde pas les réglages (navigation privée ?).");
-      }
-      notify();
-    },
-    [userId],
-  );
-
-  return { scene, shown: tried !== undefined ? tried : scene, save };
+// The effects on the bubbles (a light around a new one, the typing paws, the read orb…): off unless chosen.
+const fxSetting = phoneSetting<boolean>("messageFx", (raw) => raw === "1", (v) => (v ? "1" : null));
+export const tryMessageFx = fxSetting.tryIt;
+export function useMessageFx(userId: number | undefined) {
+  const { value, shown, save } = fxSetting.useIt(userId);
+  return { fx: value, shown, save };
 }

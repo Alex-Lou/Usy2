@@ -8,7 +8,8 @@ import { ColorWheel } from "./ColorWheel";
 import { MsgIcon } from "./icons";
 import { backgroundOf, PATTERNS, sameBackground, START, tryMessageBackground, type BackgroundBase, type MessageBackground, type PatternId } from "./messageBackground";
 import { applyColors, EMERALD, inUse, PALETTES, sameColors, sampleStyle, type MessageColors, type Tint } from "./messageColors";
-import { tryMessageScene, type SceneId } from "./scene/messageScene";
+import { tryMessageFx, tryMessageScene, type SceneId } from "./scene/messageScene";
+import { emitScene } from "./scene/sceneBus";
 import { ScenePicker } from "./scene/ScenePicker";
 
 const COUNTS = [
@@ -29,13 +30,15 @@ const KINDS = [
  * whole screen, a preview on top; « Enregistrer » keeps it on my account, leaving without it
  * goes back to the saved ones. The living scene is tried the same way, and kept on this phone.
  */
-export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, onBack, partnerName }: {
+export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, savedFx, onSaveFx, onBack, partnerName }: {
   saved: MessageColors;
   onSave: (colors: MessageColors) => Promise<void>;
   savedBackground: MessageBackground | null;
   onSaveBackground: (background: MessageBackground | null) => Promise<void>;
   savedScene: SceneId | null;
   onSaveScene: (scene: SceneId | null) => Promise<void>;
+  savedFx: boolean;
+  onSaveFx: (on: boolean) => Promise<void>;
   onBack: () => void;
   partnerName: string;
 }) {
@@ -61,6 +64,18 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   const changeScene = (next: SceneId | null) => {
     setScene(next);
     setState({ busy: false, text: null });
+  };
+  // The effects on the bubbles, tried the same way; « Voir » plays them on the preview above.
+  const [fxOn, setFxOn] = useState(savedFx);
+  useEffect(() => tryMessageFx(fxOn), [fxOn]);
+  useEffect(() => () => tryMessageFx(undefined), []);
+  const changeFx = (on: boolean) => {
+    setFxOn(on);
+    setState({ busy: false, text: null });
+  };
+  const showFx = () => {
+    preview.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    window.setTimeout(() => emitScene({ type: "fxdemo" }), 450);
   };
   const [uploading, setUploading] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
@@ -115,15 +130,16 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   const colorsDirty = !sameColors(draft, saved);
   const backgroundDirty = !sameBackground(background, savedBackground);
   const sceneDirty = scene !== savedScene;
-  const dirty = colorsDirty || backgroundDirty || sceneDirty;
+  const fxDirty = fxOn !== savedFx;
+  const dirty = colorsDirty || backgroundDirty || sceneDirty || fxDirty;
   const labels = draft.count === 1 ? ["Tout"] : ["Boutons", "Verre", "Reflet"];
 
   async function save() {
     setState({ busy: true, text: null });
     try {
-      await Promise.all([colorsDirty && onSave(draft), backgroundDirty && onSaveBackground(background), sceneDirty && onSaveScene(scene)]);
-      const onAccount = colorsDirty || backgroundDirty;
-      setState({ busy: false, ok: true, text: onAccount ? (sceneDirty ? "Enregistré : couleurs et fond sur tous tes appareils, la scène sur ce téléphone." : "Enregistré, sur tous tes appareils.") : "Enregistré sur ce téléphone." });
+      await Promise.all([colorsDirty && onSave(draft), backgroundDirty && onSaveBackground(background), sceneDirty && onSaveScene(scene), fxDirty && onSaveFx(fxOn)]);
+      const onAccount = colorsDirty || backgroundDirty, onPhone = sceneDirty || fxDirty;
+      setState({ busy: false, ok: true, text: onAccount ? (onPhone ? "Enregistré : couleurs et fond sur tous tes appareils, scène et effets sur ce téléphone." : "Enregistré, sur tous tes appareils.") : "Enregistré sur ce téléphone." });
     } catch {
       setState({ busy: false, text: "Pas enregistré : réessaie." });
     }
@@ -149,8 +165,8 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
               <StonePawButton label="Appel vocal" onClick={() => {}}><MsgIcon name="phone" size={15} /></StonePawButton>
               <StonePawButton label="Appel vidéo" onClick={() => {}}><MsgIcon name="video" size={15} /></StonePawButton>
             </div>
-            <div className="msg-in mt-1 flex"><div className="msg-bubble text-[14px]">Coucou toi 🌙 <span className="msg-meta">21:05</span></div></div>
-            <div className="msg-out mt-1.5 flex justify-end"><div className="msg-bubble text-[14px]">J'essaie mes couleurs ✨ <span className="msg-meta">21:06</span></div></div>
+            <div className="msg-in mt-1 flex" data-fx-preview="in"><div className="msg-bubble text-[14px]">Coucou toi 🌙 <span className="msg-meta">21:05</span></div></div>
+            <div className="msg-out mt-1.5 flex justify-end" data-fx-preview="out"><div className="msg-bubble text-[14px]">J'essaie mes couleurs ✨ <span className="msg-meta">21:06</span></div></div>
             <div className="mt-2.5 flex items-center gap-2">
               <span className="msg-field flex h-10 flex-1 items-center rounded-full px-4 text-[13px] text-text-muted">Message</span>
               <span className="msg-cta grid h-10 w-10 place-items-center rounded-full"><Icon name="mic" size={19} /></span>
@@ -267,6 +283,35 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
           </section>
 
           <ScenePicker value={scene} onChange={changeScene} />
+
+          <section aria-labelledby="msg-fx" className="flex flex-col gap-2.5">
+            <div>
+              <h2 id="msg-fx" className="text-[17px] font-bold">Effets sur les bulles</h2>
+              <p className="mt-0.5 text-xs text-text-muted">
+                Au moment seulement : une lumière autour d'un nouveau message, les pattes quand {partnerName} écrit, une bulle de lumière quand c'est lu, un éclat pour une réaction, un fil vers le message auquel on répond. Au repos, les bulles restent les mêmes. Rien que sur ce téléphone.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-labelledby="msg-fx">
+              {[{ on: false, label: "Désactivés" }, { on: true, label: "Activés" }].map((o) => (
+                <button
+                  key={o.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={fxOn === o.on}
+                  onClick={() => changeFx(o.on)}
+                  className={"msg-field msg-count rounded-full px-3.5 py-1.5 text-[13px] font-semibold press " + (fxOn === o.on ? "msg-count--on" : "")}
+                >
+                  {o.label}
+                </button>
+              ))}
+              {fxOn && (
+                <button type="button" onClick={showFx} className="msg-field ml-auto flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold press">
+                  <Icon name="play" size={13} />
+                  Voir
+                </button>
+              )}
+            </div>
+          </section>
 
           <div className="flex gap-2.5">
             <button type="button" onClick={() => change(EMERALD)} disabled={sameColors(draft, EMERALD)} className="msg-field flex-1 rounded-[14px] py-3 text-sm font-semibold press disabled:opacity-50">
