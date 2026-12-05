@@ -123,4 +123,8 @@ export const feel = {
   },
   /** A game: something is wrong. */
   miss: () => buzz([40, 50, 40]),
+  /** A setting saved (« Enregistrer », see SaveButton): one short tap. */
+  saved: () => buzz(18),
+  /** A setting not saved: a longer, double buzz. */
+  failed: () => buzz([45, 70, 45]),
 };

@@ -18,7 +18,7 @@ export const MODES: { id: Mode; label: string; hint: string }[] = [
   {
     id: "rythme",
     label: "À son rythme 🕰️",
-    hint: "Chacun joue quand il veut, 3 minutes chrono. Les réponses se comparent quand vous avez joué tous les deux.",
+    hint: "Chacun joue quand il veut, 3 minutes chrono. Les réponses se comparent quand on a joué tous les deux.",
   },
 ];
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
+import { SaveButton, useSaving } from "../../components/ui/SaveButton";
 import { ApiError } from "../../lib/api/client";
 import { useAuth } from "../auth/useAuth";
 import { SpaceSwitcher } from "../profile/SpaceSwitcher";
@@ -32,7 +33,7 @@ export function SharedWidgetsPage() {
   const [widgets, setWidgets] = useState<Widget[] | null>(null); // the common widgets being edited
   const [version, setVersion] = useState(0);
   const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const saving = useSaving();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [changedBy, setChangedBy] = useState<string | null>(null); // the other person saved meanwhile
@@ -122,7 +123,7 @@ export function SharedWidgetsPage() {
       setError("Enregistre ou annule d'abord tes modifications des widgets communs.");
       return;
     }
-    if (!window.confirm(`Supprimer les ${saved.widgets.length} widgets communs ? Pour vous deux, sans retour.`)) return;
+    if (!window.confirm(`Supprimer les ${saved.widgets.length} widgets communs ? Pour nous deux, sans retour.`)) return;
     void saveCommon([]);
   }
 
@@ -144,19 +145,19 @@ export function SharedWidgetsPage() {
       setError("Un widget Image n'a pas encore de photo. Ajoute une image ou supprime le widget.");
       return;
     }
-    setSaving(true);
     setError(null);
-    try {
-      apply(await saveSharedWidgets(widgets.map(cleanWidget), version));
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) setChangedBy((who) => who ?? "L'autre");
-      else setError(err instanceof ApiError ? err.message : "Enregistrement impossible.");
-    } finally {
-      setSaving(false);
-    }
+    await saving.run(async () => {
+      try {
+        apply(await saveSharedWidgets(widgets.map(cleanWidget), version));
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) setChangedBy((who) => who ?? "L'autre");
+        else if (err instanceof ApiError) setError(err.message); // the server's reason; else the button says it
+        throw err;
+      }
+    });
   }
 
-  const source = (it: SidebarItem) => (it.source === "common" ? "Commun · vous deux" : it.source === "mine" ? "De mon profil" : `De ${it.ownerName}`);
+  const source = (it: SidebarItem) => (it.source === "common" ? "Commun · nous deux" : it.source === "mine" ? "De mon profil" : `De ${it.ownerName}`);
   const small = "chip press text-xs disabled:opacity-40";
   const off = !!prefs?.off;
 
@@ -194,7 +195,7 @@ export function SharedWidgetsPage() {
           </button>
         </section>
 
-        <Section title={`Dans ma barre (${shown.length})`} hint="Monte, descends ou masque chaque widget. Supprimer un widget commun le retire pour vous deux.">
+        <Section title={`Dans ma barre (${shown.length})`} hint="Monte, descends ou masque chaque widget. Supprimer un widget commun le retire pour nous deux.">
           {!saved ? (
             <div className="h-20 animate-pulse rounded-token bg-border/50" />
           ) : shown.length === 0 ? (
@@ -240,7 +241,7 @@ export function SharedWidgetsPage() {
           </Section>
         )}
 
-        <Section title="Widgets communs" hint="Les mêmes pour vous deux, et chacun peut les modifier. Pour ceux de ton profil : case « Aussi dans la barre latérale » sur la page Contenu.">
+        <Section title="Widgets communs" hint="Les mêmes pour nous deux, et chacun peut les modifier. Pour ceux de ton profil : case « Aussi dans la barre latérale » sur la page Contenu.">
           {widgets ? (
             <WidgetListEditor
               widgets={widgets}
@@ -259,8 +260,13 @@ export function SharedWidgetsPage() {
             <div className="h-24 animate-pulse rounded-token bg-border/50" />
           )}
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button onClick={save} disabled={saving || !dirty || !!changedBy}>{saving ? "Enregistrement…" : "Enregistrer"}</Button>
-            {dirty && (
+            <SaveButton
+              state={saving.state}
+              onClick={() => void save()}
+              disabled={!dirty || !!changedBy}
+              className="btn-brand press rounded-token px-4 py-2.5 font-semibold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            />
+            {dirty && saving.state !== "saving" && (
               <Button variant="ghost" onClick={() => saved && apply(saved)}>Annuler</Button>
             )}
             <Button variant="surface" onClick={emptyCommon} disabled={busy || !saved || saved.widgets.length === 0} className="ml-auto">

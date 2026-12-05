@@ -331,7 +331,7 @@ public class PushNotifier {
             case CoupleActivity.NOUS_RESET -> "accepted".equals(a.detail())
                     ? alert(a.actorName() + " a dit oui : on repart de zéro dans 💞 Nous deux ✨", "/jeux/nous", "nous-reset")
                     : "refused".equals(a.detail())
-                    ? alert(a.actorName() + " préfère garder vos réponses de 💞 Nous deux", "/jeux/nous", "nous-reset")
+                    ? alert(a.actorName() + " préfère garder nos réponses de 💞 Nous deux", "/jeux/nous", "nous-reset")
                     : null;
             default -> null; // sync-only changes
         };

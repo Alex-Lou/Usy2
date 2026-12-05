@@ -45,3 +45,33 @@
 .app-count-bar > .accent { background: var(--app-accent); }
 .app-count-bar > .tint { background: var(--app-tint-swatch); }
 .app-count-bar > .glint { background: var(--app-glint); }
+
+/* A little darker or lighter (LumSlider, tone "app"), under the palettes: the accent from its
+   darkest to its lightest; the handle wears the shade chosen. */
+.app-lum {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--app-lum-track);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  touch-action: none; /* the finger slides the handle, not the page */
+  cursor: pointer;
+}
+.app-lum:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+.app-lum-handle {
+  position: absolute;
+  top: 1px;
+  left: calc(var(--v) * (100% - 26px));
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--app-accent);
+  border: 2.5px solid var(--color-text);
+  box-shadow: 0 3px 8px var(--color-bg);
+  pointer-events: none;
+}

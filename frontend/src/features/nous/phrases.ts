@@ -16,7 +16,7 @@ const RIGHT = [
   "{n} n'a plus aucun secret pour toi 🗝️",
   "Ça, c'est de l'écoute 👂✨",
   "Pile poil, comme toujours 🎯",
-  "Vous êtes raccord, c'est beau 🎶",
+  "On est raccord, c'est beau 🎶",
 ];
 
 const CLOSE = [

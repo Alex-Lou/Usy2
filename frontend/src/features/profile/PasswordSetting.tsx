@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/Button";
+import { SaveButton, useSaving } from "../../components/ui/SaveButton";
 import { Input } from "../../components/ui/Input";
 import { ApiError, apiRequest } from "../../lib/api/client";
 import { rememberInWuos } from "../../lib/wuos";
@@ -21,7 +22,8 @@ export function PasswordSetting() {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [busy, setBusy] = useState(false);
+  const saving = useSaving();
+  const busy = saving.state === "saving" || saving.state === "done";
   const [error, setError] = useState<string | null>(null);
 
   const length = [...next].length;
@@ -40,16 +42,17 @@ export function PasswordSetting() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!valid) return;
-    setBusy(true);
     setError(null);
-    try {
-      await apiRequest("/api/auth/password", { method: "PUT", body: { currentPassword: current, newPassword: next } });
-      if (user) await rememberInWuos(user.username, next); // WuOS keeps the new one, if it kept the old
-      logout();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Impossible pour l'instant. Réessaie.");
-      setBusy(false);
-    }
+    const ok = await saving.run(async () => {
+      try {
+        await apiRequest("/api/auth/password", { method: "PUT", body: { currentPassword: current, newPassword: next } });
+        if (user) await rememberInWuos(user.username, next); // WuOS keeps the new one, if it kept the old
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : "Impossible pour l'instant. Réessaie.");
+        throw err;
+      }
+    });
+    if (ok) window.setTimeout(logout, 900); // its ✓ seen, then back to the login, with the new one
   }
 
   return (
@@ -84,9 +87,14 @@ export function PasswordSetting() {
           </label>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" disabled={!valid || busy}>
-              {busy ? "…" : "Changer"}
-            </Button>
+            <SaveButton
+              type="submit"
+              state={saving.state}
+              disabled={!valid}
+              label="Changer"
+              done="Changé"
+              className="btn-brand press rounded-token px-4 py-2.5 font-semibold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            />
             <button type="button" onClick={close} disabled={busy} className="chip press text-sm">
               Annuler
             </button>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
+import { SaveButton, useSaving } from "../../components/ui/SaveButton";
 import { ApiError } from "../../lib/api/client";
 import { useAuth } from "../auth/useAuth";
 import { compact, pageVars, PRESETS, skin } from "../profile/partStyle";
@@ -53,7 +54,7 @@ export function OurProfilePage() {
   const [saved, setSaved] = useState<NousParts>({});
   const [draft, setDraft] = useState<NousParts | null>(null); // the look being edited
   const [target, setTarget] = useState<Target>("presets");
-  const [saving, setSaving] = useState(false);
+  const saving = useSaving();
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -80,24 +81,24 @@ export function OurProfilePage() {
 
   async function save() {
     if (!draft) return;
-    setSaving(true);
     setError(null);
-    try {
-      const clean = Object.fromEntries(Object.entries(draft).flatMap(([k, v]) => (compact(v) ? [[k, compact(v)]] : [])));
-      const t = await saveNousTheme({ parts: clean });
-      setSaved(t.parts ?? {});
-      setDraft(null);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Enregistrement impossible.");
-    } finally {
-      setSaving(false);
-    }
+    await saving.run(async () => {
+      try {
+        const clean = Object.fromEntries(Object.entries(draft).flatMap(([k, v]) => (compact(v) ? [[k, compact(v)]] : [])));
+        const t = await saveNousTheme({ parts: clean });
+        setSaved(t.parts ?? {});
+        setDraft(null);
+      } catch (err) {
+        if (err instanceof ApiError) setError(err.message); // the server's reason; else the button says it
+        throw err;
+      }
+    });
   }
 
   return (
     <div className="flex flex-col gap-4">
       <SpaceSwitcher />
-      <PageHeader title="Notre profil" subtitle="À vous deux : ce que vous partagez, son allure, et celle de l'app." />
+      <PageHeader title="Notre profil" subtitle="À nous deux : ce qu'on partage, son allure, et celle de l'app." />
       <div role="tablist" aria-label="Rubriques" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 no-scrollbar">
         {TABS.map((t) => (
           <button
@@ -128,7 +129,7 @@ export function OurProfilePage() {
             </div>
           </div>
           <div className="flex min-w-0 flex-col gap-3 lg:order-1">
-            <p className="text-xs text-text-muted">L'allure de cet espace seulement, choisie à deux. Vos profils et l'app gardent la leur.</p>
+            <p className="text-xs text-text-muted">L'allure de cet espace seulement, choisie à deux. Nos profils et l'app gardent la leur.</p>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Morceau à régler">
               {TARGETS.map((t) => (
                 <button
@@ -179,12 +180,16 @@ export function OurProfilePage() {
 
       {tab === "reglages" && <SharedAppearancePanel />}
 
-      {draft && (
+      {(draft || saving.state === "done") && ( // saved: the bar stays for its ✓
         <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-20 flex flex-wrap items-center gap-2 rounded-token border border-primary/40 bg-surface/95 p-2 shadow-card backdrop-blur lg:bottom-4">
-          <span className="px-1 text-sm text-text-muted">Allure modifiée (pour vous deux)</span>
+          <span className="px-1 text-sm text-text-muted">{draft ? "Allure modifiée (pour nous deux)" : "Allure enregistrée pour nous deux"}</span>
           <span className="ml-auto flex gap-2">
-            <Button variant="ghost" onClick={() => setDraft(null)} className="!px-3 !py-1.5 text-sm">Annuler</Button>
-            <Button onClick={save} disabled={saving} className="!px-3 !py-1.5 text-sm">{saving ? "…" : "Enregistrer"}</Button>
+            {draft && saving.state !== "saving" && <Button variant="ghost" onClick={() => setDraft(null)} className="!px-3 !py-1.5 text-sm">Annuler</Button>}
+            <SaveButton
+              state={saving.state}
+              onClick={() => void save()}
+              className="btn-brand press rounded-token px-3 py-1.5 text-sm font-semibold transition hover:brightness-110"
+            />
           </span>
         </div>
       )}

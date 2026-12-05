@@ -45,7 +45,7 @@ export function DailyView({ daily, theirs, guessed, themes, partnerName, onChang
   return (
     <div className="flex flex-col gap-3" data-nous-daily={step}>
       <section className="nd-daily card flex flex-col gap-1 p-5">
-        <p className="text-xs font-semibold uppercase tracking-wide opacity-90">✨ La question du jour · la même pour vous deux</p>
+        <p className="text-xs font-semibold uppercase tracking-wide opacity-90">✨ La question du jour · la même pour nous deux</p>
         <h2 className="font-display text-2xl font-bold leading-snug">{daily.text}</h2>
       </section>
 

@@ -11,6 +11,7 @@ import { useAppColors, type AppColors } from "../profile/appColors";
 import { GlassSetting } from "../profile/GlassSetting";
 import { MATERIALS, NO_STYLE, sameStyle, STYLE_PATTERNS, tryCoupleStyle, useCoupleStyle, type CoupleStyle, type StylePattern } from "./coupleStyle";
 import { Icon } from "../../components/ui/Icon";
+import { SaveButton, useSaving } from "../../components/ui/SaveButton";
 
 const BASES = [
   { kind: null, label: "Aucun" },
@@ -30,6 +31,7 @@ export function StylePage() {
   const mine = useAppColors(user?.id).colors; // my own colours win on my screen
   const [draft, setDraft] = useState<CoupleStyle>(saved);
   const [state, setState] = useState<{ busy: boolean; text: string | null; ok?: boolean }>({ busy: false, text: null });
+  const saving = useSaving();
   const [uploading, setUploading] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   // The saved one may come from the server (or the other person) after the page opened: followed until something is tried.
@@ -73,28 +75,14 @@ export function StylePage() {
   const dirty = !sameStyle(draft, saved);
   async function submit() {
     setState({ busy: true, text: null });
-    try {
-      await save(draft);
-      touched.current = false; // follow the saved copy again
-      setState({ busy: false, text: "Enregistré pour vous deux.", ok: true });
-    } catch {
-      setState({ busy: false, text: "Pas enregistré : réessaie." });
-    }
+    const ok = await saving.run(() => save(draft));
+    if (ok) touched.current = false; // follow the saved copy again
+    setState({ busy: false, text: null }); // the button says it: ✓, or red « Réessayer »
   }
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-10">
-      <PageHeader title="Style de MemoCat" subtitle="Pour vous deux : vous voyez le même MemoCat. Ce que tu essaies s'affiche tout de suite." />
-
-      {/* The page itself shows it; this card, what the colours change. */}
-      <section className="card flex flex-col gap-3 p-4" aria-hidden="true">
-        <span className="font-display text-2xl font-bold text-grad">MemoCat</span>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="btn-brand rounded-token px-4 py-2 text-sm font-semibold">Publier</span>
-          <span className="chip border-primary text-sm font-semibold text-primary">Nous deux</span>
-          <span className="text-sm text-primary underline">un lien</span>
-        </div>
-      </section>
+      <PageHeader title="Style de MemoCat" subtitle="Pour nous deux : on voit le même MemoCat. Ce que tu essaies s'affiche tout de suite." />
 
       <h2 className="-mb-1 mt-1 text-lg font-bold">Couleurs</h2>
       {mine && (
@@ -202,9 +190,7 @@ export function StylePage() {
         <button type="button" onClick={() => change(NO_STYLE)} disabled={sameStyle(draft, NO_STYLE)} className="card press flex-1 rounded-token py-3 text-sm font-semibold disabled:opacity-50">
           Look d'origine
         </button>
-        <button type="button" onClick={() => void submit()} disabled={!dirty || state.busy} className="btn-brand press flex-1 rounded-token py-3 text-sm font-bold disabled:opacity-60">
-          {state.busy ? "…" : "Enregistrer pour nous deux"}
-        </button>
+        <SaveButton state={saving.state} onClick={() => void submit()} disabled={!dirty} label="Enregistrer pour nous deux" done="Enregistré pour nous deux" className="btn-brand press flex-1 rounded-token py-3 text-sm font-bold disabled:opacity-60" />
       </div>
       {state.text && (
         <p role="status" className="-mt-1 flex items-center justify-center gap-1 text-center text-xs text-text-muted">

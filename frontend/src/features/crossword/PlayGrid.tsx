@@ -331,7 +331,7 @@ export function PlayGrid({ id }: { id: number }) {
 
   // Starting over: whatever was waiting to be sent goes, the empty grid comes back from the server.
   const restart = useCallback(() => {
-    const ask = game?.shared ? "Recommencer la grille ? Toutes les lettres seront effacées, pour vous deux." : "Recommencer la grille ? Toutes les lettres seront effacées.";
+    const ask = game?.shared ? "Recommencer la grille ? Toutes les lettres seront effacées, pour nous deux." : "Recommencer la grille ? Toutes les lettres seront effacées.";
     if (!window.confirm(ask)) return;
     window.clearTimeout(timer.current);
     pending.current.clear();

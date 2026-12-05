@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../../lib/api/client";
 import { isPattern, PATTERNS, type PatternId } from "../../lib/patterns";
 import type { BackgroundBase } from "../messages/messageBackground";
-import type { AppColors } from "../profile/appColors";
+import { lumOf, withLum, type AppColors } from "../profile/appColors";
 import { onCoupleActivity } from "./activity";
 
 /**
@@ -46,6 +46,7 @@ export function applyStyleColors(c: AppColors | null): () => void {
     vars[`--style-hue-${part}`] = String(c[part].hue);
     vars[`--style-sat-${part}`] = String(c[part].sat / 100);
   }
+  vars["--style-lum"] = String(lumOf(c));
   for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
   return () => {
     delete root.dataset.styleColors;
@@ -74,16 +75,18 @@ interface StyleDto {
   sat2: number | null;
   pattern: string | null;
   material: string | null;
+  lum?: number | null; // (not from a server older than the lightness)
 }
 
 const tint = (hue: number | null, sat: number | null) => ({ hue: hue ?? 0, sat: sat ?? 100 });
 const isMaterial = (m: unknown): m is StyleMaterial => MATERIALS.some((x) => x.id !== null && x.id === m);
 
 function fromDto(d: StyleDto): CoupleStyle {
-  const colors: AppColors | null =
+  const hues: AppColors | null =
     d.colors === 1 || d.colors === 2 || d.colors === 3
       ? { count: d.colors, accent: tint(d.accentHue, d.accentSat), tint: tint(d.tintHue, d.tintSat), glint: tint(d.glintHue, d.glintSat) }
       : null;
+  const colors = hues && typeof d.lum === "number" ? withLum(hues, d.lum) : hues;
   const base: BackgroundBase | null =
     d.kind === "photo" && d.assetId ? { kind: "photo", assetId: d.assetId }
       : d.kind === "gradient" ? { kind: "gradient", from: tint(d.hue1, d.sat1), to: tint(d.hue2, d.sat2) }
@@ -97,7 +100,7 @@ function toDto(s: CoupleStyle): Partial<StyleDto> {
   const c = s.colors;
   const b = s.background?.base ?? null;
   return {
-    ...(c && { colors: c.count, accentHue: c.accent.hue, accentSat: c.accent.sat, tintHue: c.tint.hue, tintSat: c.tint.sat, glintHue: c.glint.hue, glintSat: c.glint.sat }),
+    ...(c && { colors: c.count, accentHue: c.accent.hue, accentSat: c.accent.sat, tintHue: c.tint.hue, tintSat: c.tint.sat, glintHue: c.glint.hue, glintSat: c.glint.sat, lum: c.lum ?? null }),
     ...(b?.kind === "photo" && { kind: "photo", assetId: b.assetId }),
     ...(b?.kind === "gradient" && { kind: "gradient", hue1: b.from.hue, sat1: b.from.sat, hue2: b.to.hue, sat2: b.to.sat }),
     ...(b?.kind === "plain" && { kind: "plain", hue1: b.color.hue, sat1: b.color.sat }),

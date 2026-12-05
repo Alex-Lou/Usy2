@@ -91,4 +91,18 @@ class AppColorsServiceTest {
         }
         assertThat(service.get("lou")).isEqualTo(mine);
     }
+
+    @Test
+    void aLittleDarkerOrLighterKeptWithTheColours() {
+        AppColorsDto darker = new AppColorsDto(2, 262, 100, 255, 100, 262, 100, 20);
+        assertThat(service.save("lou", darker)).isEqualTo(darker);
+        assertThat(service.get("lou").lum()).isEqualTo(20);
+        AppColorsDto asAlways = new AppColorsDto(2, 262, 100, 255, 100, 262, 100);
+        assertThat(service.save("lou", asAlways).lum()).isNull();
+        for (int wrong : new int[] {-1, 101}) {
+            assertThatThrownBy(() -> service.save("lou", new AppColorsDto(2, 262, 100, 255, 100, 262, 100, wrong)))
+                    .isInstanceOf(ContentValidationException.class);
+        }
+        assertThat(service.get("lou")).isEqualTo(asAlways);
+    }
 }

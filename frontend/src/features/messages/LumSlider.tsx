@@ -3,8 +3,8 @@ import { Icon } from "../../components/ui/Icon";
 
 const HANDLE = 26; // px: the handle stays inside the bar
 
-/** In words, for a screen reader. */
-function words(v: number): string {
+/** MemoChat's clarity in words, for a screen reader. */
+function chatWords(v: number): string {
   if (v < 12) return "nuit profonde";
   if (v < 38) return "foncé";
   if (v < 50) return "foncé doux";
@@ -13,18 +13,39 @@ function words(v: number): string {
   return "lumineux";
 }
 
+/** MemoCat's colours in words (50: as they always were). */
+function appWords(v: number): string {
+  if (v < 20) return "bien plus foncées";
+  if (v < 45) return "plus foncées";
+  if (v <= 55) return "comme d'origine";
+  if (v <= 80) return "plus claires";
+  return "bien plus claires";
+}
+
 /**
- * How clear MemoChat is (Options, beside the colour wheel): a bar from the brightest light (top)
- * to the deepest night (bottom); the text turns dark half-way. A finger on it brings the handle
- * there and slides it; focused, ↑ ↓ move it a little, Page ↑ ↓ more, Début / Fin to the ends.
+ * How dark or light, under the palettes: « Plus foncé » on the left, « Plus clair » on the right.
+ * `tone` "chat": all of MemoChat, from the deepest night to the brightest light (the text turns
+ * dark half-way); "app": MemoCat's colours (`sample`: their variables, for the bar's own shades).
+ * A finger on it brings the handle there and slides it; focused, ← → move it a little, Page ↑ ↓
+ * more, Début / Fin to the ends.
  */
-export function LumSlider({ value, onChange }: { value: number; onChange: (lum: number) => void }) {
+export function LumSlider({
+  value,
+  onChange,
+  tone = "chat",
+  sample,
+}: {
+  value: number;
+  onChange: (lum: number) => void;
+  tone?: "chat" | "app";
+  sample?: CSSProperties;
+}) {
   const bar = useRef<HTMLDivElement>(null);
   const sliding = useRef(false);
 
   const at = (e: PointerEvent) => {
     const box = bar.current!.getBoundingClientRect();
-    const u = 1 - (e.clientY - box.top - HANDLE / 2) / Math.max(1, box.height - HANDLE);
+    const u = (e.clientX - box.left - HANDLE / 2) / Math.max(1, box.width - HANDLE);
     return Math.round(Math.max(0, Math.min(1, u)) * 100);
   };
   const down = (e: PointerEvent<HTMLDivElement>) => {
@@ -39,36 +60,41 @@ export function LumSlider({ value, onChange }: { value: number; onChange: (lum: 
     sliding.current = false;
   };
   const keys = (e: KeyboardEvent) => {
-    const to = { ArrowUp: value + 2, ArrowDown: value - 2, PageUp: value + 10, PageDown: value - 10, Home: 0, End: 100 }[e.key];
+    const to = { ArrowRight: value + 2, ArrowUp: value + 2, ArrowLeft: value - 2, ArrowDown: value - 2, PageUp: value + 10, PageDown: value - 10, Home: 0, End: 100 }[e.key];
     if (to === undefined) return;
     e.preventDefault();
     onChange(Math.max(0, Math.min(100, to)));
   };
+  const chat = tone === "chat";
 
   return (
-    <div className="flex flex-col items-center gap-1.5">
-      <Icon name="sun" size={15} className="text-text-muted" />
+    <div className="flex items-center gap-2.5">
+      <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-text-muted" aria-hidden="true">
+        <Icon name="moon" size={14} /> Plus foncé
+      </span>
       <div
         ref={bar}
-        className="msg-lum"
+        className={chat ? "msg-lum" : "app-colors app-lum"}
         role="slider"
         tabIndex={0}
-        aria-label="Clarté"
-        aria-orientation="vertical"
+        aria-label={chat ? "Clarté" : "Couleurs plus foncées ou plus claires"}
+        aria-orientation="horizontal"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={value}
-        aria-valuetext={words(value)}
+        aria-valuetext={chat ? chatWords(value) : appWords(value)}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
         onKeyDown={keys}
-        style={{ "--v": String(value / 100) } as CSSProperties}
+        style={{ ...sample, "--v": String(value / 100) } as CSSProperties}
       >
-        <span className="msg-lum-handle" aria-hidden="true" />
+        <span className={chat ? "msg-lum-handle" : "app-lum-handle"} aria-hidden="true" />
       </div>
-      <Icon name="moon" size={15} className="text-text-muted" />
+      <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-text-muted" aria-hidden="true">
+        Plus clair <Icon name="sun" size={14} />
+      </span>
     </div>
   );
 }
