@@ -17,6 +17,7 @@ import { SearchButton } from "./SearchButton";
 import { SharedLook } from "./SharedLook";
 import { Sidebar } from "./Sidebar";
 import { Loader } from "../ui/states";
+import { ErrorBoundary } from "../errors/ErrorBoundary";
 import { primeSound } from "../../lib/feel";
 import { emitRefresh, useRefreshOnReturn, useTabNonce } from "../../lib/refresh";
 import { useNotifications } from "../../app/notifications";
@@ -71,9 +72,12 @@ export function AppLayout() {
         {/* Clears the top bar (burger + bell, below the status bar) and whatever covers the
             bottom: the tab bar, or the emoji sheet while it is open (--picker-h). */}
         <div className="mx-auto w-full max-w-content px-4 lg:px-6 pb-[calc(max(var(--tabbar-h),var(--picker-h,0px))+1rem)] pt-[calc(var(--topbar-h)+1rem)] lg:pb-[calc(max(2rem,var(--picker-h,0px))+1rem)] lg:pt-8">
-          <Suspense key={tab} fallback={<Loader />}>
-            <Outlet />
-          </Suspense>
+          {/* A page that crashes: calm words in its place, the bars still there (another page: gone). */}
+          <ErrorBoundary resetKey={pathname}>
+            <Suspense key={tab} fallback={<Loader />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </div>
       </main>
 

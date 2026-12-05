@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { NotificationsProvider } from "./app/notifications";
+import { ErrorBoundary } from "./components/errors/ErrorBoundary";
 import { BootSplash } from "./components/layout/BootSplash";
 import { UpdatingScreen } from "./components/layout/UpdatingScreen";
 import { AuthProvider } from "./features/auth/AuthContext";
@@ -16,7 +17,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <BrowserRouter>
       <AuthProvider>
         <NotificationsProvider>
-          <App />
+          <ErrorBoundary full>
+            <App />
+          </ErrorBoundary>
           <UpdatingScreen />
           <BootSplash />
         </NotificationsProvider>
