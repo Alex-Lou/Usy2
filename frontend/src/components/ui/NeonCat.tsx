@@ -26,15 +26,17 @@ export function NeonCat({ size = 150 }: { size?: number }) {
  * The whole screen while the app gets ready: the cat, the app's name, what is happening
  * (« Chargement… », « Mise à jour… »). `over`: above everything else.
  */
-export function NeonScreen({ app, what = "Chargement", over = false }: {
+export function NeonScreen({ app, what = "Chargement", over = false, leaving = false }: {
   app: "MemoCat" | "MemoChat";
   what?: string;
   over?: boolean;
+  /** Fading out (the start-up screen, see BootSplash). */
+  leaving?: boolean;
 }) {
   // On the page's clock: one screen taking over from another (index.html's, then the ones here)
   // carries the drawing on where it was, instead of starting it over.
   const [at] = useState(() => `${-Math.round(performance.now() % CYCLE_MS)}ms`);
-  const className = "neon-screen" + (app === "MemoChat" ? " neon-chat" : "") + (over ? " neon-over" : "");
+  const className = "neon-screen" + (app === "MemoChat" ? " neon-chat" : "") + (over ? " neon-over" : "") + (leaving ? " neon-leaving" : "");
   return (
     <div className={className} style={{ "--neon-at": at } as CSSProperties} role="status" aria-label={`${what}…`}>
       <NeonCat />
