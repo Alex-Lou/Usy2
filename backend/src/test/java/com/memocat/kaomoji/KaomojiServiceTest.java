@@ -55,7 +55,7 @@ class KaomojiServiceTest {
 
     @Test
     void oneMadeByAnyaIsSeenByIlyaToo() {
-        KaomojiOurs hers = new KaomojiOurs("(=^･ω･^=)ノ♡", 285, "beat", sam, Instant.parse("2026-12-04T20:00:00Z"));
+        KaomojiOurs hers = new KaomojiOurs("(=^･ω･^=)ノ♡", 285, "beat", null, false, sam, Instant.parse("2026-12-04T20:00:00Z"));
         when(ours.findAllByOrderByCreatedAtDescIdDesc()).thenReturn(List.of(hers));
 
         assertThat(service.list("lou")).singleElement().satisfies(k -> {
@@ -77,6 +77,19 @@ class KaomojiServiceTest {
     }
 
     @Test
+    void theWorkshopV2KeepsItsWayOfLivingItsWayOutAndTheRainbow() {
+        var k = service.add("lou", "ʕ•ᴥ•ʔっ♡", 330, "kiss", "kiss", true);
+
+        assertThat(k.life()).isEqualTo("kiss");
+        assertThat(k.exit()).isEqualTo("kiss");
+        assertThat(k.rainbow()).isTrue();
+        var plain = service.add("lou", "(◕‿◕)", 155, "");
+        assertThat(plain.exit()).isNull();
+        assertThat(plain.rainbow()).isFalse();
+        assertThat(service.add("lou", "(•‿•)", 10, "auto", "none", false).exit()).isEqualTo("none");
+    }
+
+    @Test
     void refusedWhenEmptyTooLongOnTwoLinesOrOddlyDressed() {
         assertThatThrownBy(() -> service.add("lou", "  ", 10, "")).isInstanceOf(ContentValidationException.class);
         assertThatThrownBy(() -> service.add("lou", "(◕‿◕)".repeat(10), 10, "")).isInstanceOf(ContentValidationException.class);
@@ -84,6 +97,7 @@ class KaomojiServiceTest {
         assertThatThrownBy(() -> service.add("lou", "(◕‿◕)", 360, "")).isInstanceOf(ContentValidationException.class);
         assertThatThrownBy(() -> service.add("lou", "(◕‿◕)", null, "")).isInstanceOf(ContentValidationException.class);
         assertThatThrownBy(() -> service.add("lou", "(◕‿◕)", 10, "explose")).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> service.add("lou", "(◕‿◕)", 10, "dance", "explosion", false)).isInstanceOf(ContentValidationException.class);
         verify(ours, never()).save(any());
     }
 
@@ -99,7 +113,7 @@ class KaomojiServiceTest {
 
     @Test
     void eachRemovesTheirOwnOnly() {
-        KaomojiOurs his = new KaomojiOurs("ฅ(＾◕ᴥ◕＾)ฅ✧", 165, "bounce", lou, Instant.now());
+        KaomojiOurs his = new KaomojiOurs("ฅ(＾◕ᴥ◕＾)ฅ✧", 165, "bounce", null, false, lou, Instant.now());
         when(ours.findById(7L)).thenReturn(Optional.of(his));
 
         assertThatThrownBy(() -> service.remove("sam", 7L)).isInstanceOf(ForbiddenException.class);

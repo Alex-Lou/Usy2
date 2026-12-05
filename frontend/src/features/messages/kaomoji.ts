@@ -85,6 +85,10 @@ export interface Look {
   hue: number;
   body: Body;
   mood: string | null;
+  /** One of ours: its own way out of the screen (none: the one that goes with how it lives; "none": none). */
+  exit?: string | null;
+  /** One of ours: in all colours. */
+  rainbow?: boolean;
 }
 
 /** Any kaomoji not from the catalogue nor ours (one made in the workshop and sent as is): mint. */
@@ -103,8 +107,8 @@ for (const m of MOODS) {
 /** « ★ Les nôtres », as known on this phone (kaomojiOurs.ts keeps it up to date). */
 let ours = new Map<string, Look>();
 
-export function setOurs(list: { kaomoji: string; hue: number; life: string }[]): void {
-  ours = new Map(list.map((o) => [o.kaomoji, { hue: o.hue, body: fromOld(o.life), mood: "nous" }]));
+export function setOurs(list: { kaomoji: string; hue: number; life: string; exit?: string | null; rainbow?: boolean }[]): void {
+  ours = new Map(list.map((o) => [o.kaomoji, { hue: o.hue, body: o.life === "auto" ? guessLife(o.kaomoji) : fromOld(o.life), mood: "nous", exit: o.exit ?? null, rainbow: !!o.rainbow }]));
   pattern = null;
 }
 
@@ -205,6 +209,36 @@ export const LIVES: { name: string; body: Body }[] = [
   { name: "Bat ♡", body: "beat" }, { name: "Flotte", body: "float" }, { name: "Tremble", body: "tremble" },
 ];
 
+/* ── The workshop v2: a form, arms, cheeks, eyes, a mouth, something more; its way of living, its way out, its colour ── */
+
+export const FORMS: [string, string, string][] = [["( )", "(", ")"], ["ʕ ʔ", "ʕ", "ʔ"], ["(= =)", "(=", "=)"], ["૮ ა", "૮", "ა"], ["꒰ ꒱", "꒰", "꒱"], ["༼ ༽", "༼", "༽"], ["[ ]", "[", "]"], ["ฅ( )ฅ", "ฅ(", ")ฅ"]];
+export const ARMS_L = ["", "ヽ", "٩", "ᕦ", "⊂", "ヾ", "\\", "ლ", "┌", "o", "σ", "ʚ", "ε=ε=┌", "|"];
+export const ARMS_R = ["", "ノ", "۶", "ᕤ", "⊃", "っ", "づ", "/", "ლ", "┘", "o", "ɞ", "و", "ゞ", "b", "ﾉｼ"];
+export const CHEEKS = ["", "｡", "*", "๑", "˶", "⁄", "✿", "〃", "灬"];
+export const EYES: [string, string][] = [["◕", "◕"], ["•", "•"], ["^", "^"], ["˘", "˘"], ["≧", "≦"], ["･", "･"], ["ᵔ", "ᵔ"], ["ಥ", "ಥ"], ["ʘ", "ʘ"], ["⊙", "⊙"],
+  ["♥", "♥"], ["✧", "✧"], ["¬", "¬"], [">", "<"], ["´", "`"], ["￣", "￣"], ["T", "T"], ["°", "°"], ["ˆ", "ˆ"], ["◉", "◉"], ["⇀", "↼"], ["ò", "ó"], ["ಠ", "ಠ"],
+  ["◔", "◔"], ["≖", "≖"], ["•̀", "•́"], ["×", "×"], ["@", "@"], ["Ф", "Ф"], ["ꈍ", "ꈍ"], ["◠", "◠"], ["❛", "❛"], ["⁰", "⁰"], ["-", "-"], ["^", "-"], ["◕", "-"],
+  ["ᴗ", "ᴗ"], ["≗", "≗"], ["⌒", "⌒"], ["◡", "◡"]];
+export const MOUTHS = ["ᴗ", "ᴥ", "ω", "‿", "▽", "ε", "ㅅ", "ﻌ", "◡", "ڡ", "﹏", "Д", "□", "ᗜ", "꒳", "_", "∀", "◇", "o", "³", "з", "⌓", "‸", "ヮ", "益", "ᆺ", "ㅂ", "‿‿", "﹃", "ө"];
+export const EXTRAS = ["", "♡", "✧", "zzZ", "♪", "💢", "☆", "✿", "💧", "≡", "━☆ﾟ.*･｡ﾟ", "︵ ┻━┻", "⌒♡", "✉", "?"];
+/** The pieces in order: [form, left arm, cheeks, eyes, mouth, right arm, more]. */
+export const PIECES: { name: string; opts: string[] }[] = [
+  { name: "Forme", opts: FORMS.map((f) => f[0]) }, { name: "Bras", opts: ARMS_L }, { name: "Joues", opts: CHEEKS },
+  { name: "Yeux", opts: EYES.map(([a, b]) => a + b) }, { name: "Bouche", opts: MOUTHS }, { name: "Bras", opts: ARMS_R }, { name: "En plus", opts: EXTRAS },
+];
+export function buildKao(sel: number[]): string {
+  const [f, al, ch, e, m, ar, x] = sel;
+  const [, open, close] = FORMS[f];
+  const [el, er] = EYES[e];
+  return `${ARMS_L[al]}${open}${CHEEKS[ch]}${el}${MOUTHS[m]}${er}${CHEEKS[ch]}${close}${ARMS_R[ar]}${EXTRAS[x]}`;
+}
+/** Its ways of living to choose (Auto: read from what it shows). */
+export const LIVES2: [string, string][] = [["Auto", "auto"], ["Cligne", "blink"], ["Clin d'œil", "wink"], ["Sautille", "bounce"], ["Danse", "dance"],
+  ["Bat ♡", "beat"], ["Flotte", "float"], ["Tremble", "tremble"], ["Tourne", "spin"], ["Rebondit", "hop"], ["Court", "run"], ["Salue", "wave"],
+  ["Pleure", "cry"], ["Brille", "sparkle"], ["Dort", "sleep"], ["Rougit", "blush"], ["Mâche", "chew"], ["Rit", "laugh"], ["Câline", "hug"],
+  ["Bisou", "kiss"], ["Fond", "melt"], ["Muscle", "flex"], ["Réfléchit", "think"], ["Coucou caché", "peek"]];
+export const HUES2 = [155, 330, 48, 262, 200, 15, 0, 285, 120, 180, 30, 345];
+
 /* ── Favourites and the last ones used, on this phone ── */
 
 const FAVS = "memocat.kaomoji.favs";
@@ -239,6 +273,8 @@ export function rememberUsed(k: string): void {
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const alt = (opts: string[]) => `(?:${opts.filter(Boolean).sort((a, b) => b.length - a.length).map(escapeRe).join("|")})`;
 const WORKSHOP = `${alt(SLOTS[0].opts)}${alt(SLOTS[1].opts)}?${alt(SLOTS[2].opts)}${alt(SLOTS[3].opts)}${alt([...SLOTS[2].opts, "≦"])}${alt(SLOTS[1].opts)}?${alt(SLOTS[4].opts)}${alt(SLOTS[5].opts)}?`;
+/** Any the workshop v2 makes (a form, eyes and a mouth at least). */
+const WORKSHOP2 = `${alt(ARMS_L)}?${alt(FORMS.map((f) => f[1]))}${alt(CHEEKS)}?${alt(EYES.map((e) => e[0]))}${alt(MOUTHS)}${alt(EYES.map((e) => e[1]))}${alt(CHEEKS)}?${alt(FORMS.map((f) => f[2]))}${alt(ARMS_R)}?${alt(EXTRAS)}?`;
 
 let pattern: RegExp | null = null;
 let patternSerial = 0;
@@ -247,7 +283,7 @@ let patternSerial = 0;
 export function kaomojiPattern(): RegExp {
   if (!pattern) {
     const known = [...new Set([...ours.keys(), ...catalogue.keys()])].sort((a, b) => b.length - a.length).map(escapeRe);
-    pattern = new RegExp(`${known.join("|")}|${WORKSHOP}`, "gu");
+    pattern = new RegExp(`${known.join("|")}|${WORKSHOP2}|${WORKSHOP}`, "gu");
     patternSerial++;
   }
   return pattern;

@@ -3,14 +3,15 @@ import { createPortal } from "react-dom";
 import { linkify } from "../../components/rich/links";
 import { ApiError } from "../../lib/api/client";
 import {
-  build, catalogueLook, chosenFor, HUES, kaomojiSpans, LIVES, lookOf, readFavourites, readRecent, recognition, SLOTS,
-  type Body, type Look,
+  buildKao, catalogueLook, chosenFor, HUES2, kaomojiSpans, LIVES2, lookOf, PIECES, readFavourites, readRecent, recognition,
+  type Look,
 } from "./kaomoji";
 import {
   CATEGORIES, catalogueVersion, FAMILIES, livingAs, listOf, loadAll, loadCategory, search, TOTAL, useCatalogue,
   type Category, type Entry, type Family,
 } from "./kaomojiCatalogue";
-import { anatomy, fromOld } from "./kaomojiAnatomy";
+import { anatomy, lifeOf } from "./kaomojiAnatomy";
+import { EXITS, exitOf, isExit } from "./kaomojiExits";
 import { addOurs, refreshOurs, removeOurs, useOurs } from "./kaomojiOurs";
 
 /**
@@ -29,14 +30,15 @@ function watchAlive(el: Element): () => void {
   return () => watcher.unobserve(el);
 }
 
-/** Its signs, each in its part (the first mouth sign marked: a kiss leaves from it). */
-function partsOf(k: string): { sign: string; cls: string | null }[] {
+/** Its signs, each in its part (the first mouth sign marked: a kiss leaves from it); in all colours, each its hue. */
+function partsOf(k: string, rainbow = false, hue = 0): { sign: string; cls: string | null; h?: number }[] {
   const { signs, roles } = anatomy(k);
   let eyes = 0;
   let mouth = false;
   return signs.map((sign, i) => {
     const r = roles[i];
     if (r === "s") return { sign, cls: null };
+    const h = rainbow ? (hue + i * 37) % 360 : undefined;
     let cls = `kao-p kao-p-${r}`;
     if (r === "e" && ++eyes === 2) cls += " kao-p-e2";
     if (r === "al" || r === "ar") cls += " kao-p-a";
@@ -44,12 +46,13 @@ function partsOf(k: string): { sign: string; cls: string | null }[] {
       mouth = true;
       cls += " kao-p-m1";
     }
-    return { sign, cls };
+    return { sign, cls, h };
   });
 }
 
 /** Its classes: the way it lives (the old ways read as the new), and no right arm (the left one waves). */
-const kaoClass = (k: string, look: Look) => `kao kao-l-${fromOld(look.body)}${anatomy(k).roles.includes("ar") ? "" : " kao-noar"}`;
+const kaoClass = (k: string, look: Look) =>
+  `kao kao-l-${lifeOf(k, look.body)}${anatomy(k).roles.includes("ar") ? "" : " kao-noar"}${look.rainbow ? " kao-rainbow" : ""}`;
 
 /**
  * A kaomoji in its colour, alive its way while on the screen, part by part (its arms, eyes, mouth,
@@ -59,10 +62,10 @@ export function Kao({ k, look, className = "" }: { k: string; look?: Look; class
   const l = look ?? lookOf(k);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => (ref.current ? watchAlive(ref.current) : undefined), []);
-  const parts = useMemo(() => partsOf(k), [k]);
+  const parts = useMemo(() => partsOf(k, l.rainbow, l.hue), [k, l.rainbow, l.hue]);
   return (
     <span ref={ref} className={`${kaoClass(k, l)} ${className}`} style={{ "--h": l.hue } as CSSProperties} data-kao={k}>
-      {parts.map((p, i) => (p.cls ? <i key={i} className={p.cls}>{p.sign}</i> : p.sign))}
+      {parts.map((p, i) => (p.cls ? <i key={i} className={p.cls} style={p.h === undefined ? undefined : ({ "--h": p.h } as CSSProperties)}>{p.sign}</i> : p.sign))}
     </span>
   );
 }
@@ -71,8 +74,8 @@ const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "
 
 /** The same, as markup (KaomojiBurst draws it big, alive at once); `wrap` puts each part in its own box. */
 export function kaoHtml(k: string, look: Look, wrap?: (inner: string, i: number) => string): string {
-  const inner = partsOf(k).map((p, i) => {
-    const sign = p.cls ? `<i class="${p.cls}">${escapeHtml(p.sign)}</i>` : escapeHtml(p.sign);
+  const inner = partsOf(k, look.rainbow, look.hue).map((p, i) => {
+    const sign = p.cls ? `<i class="${p.cls}"${p.h === undefined ? "" : ` style="--h:${p.h}"`}>${escapeHtml(p.sign)}</i>` : escapeHtml(p.sign);
     return wrap ? wrap(sign, i) : sign;
   });
   return `<span class="${kaoClass(k, look)}" data-live style="--h:${look.hue}">${inner.join("")}</span>`;
@@ -205,6 +208,7 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
   // Tall, on the sections: a tab touched goes to its category; scrolling lights the one in view.
   const choose = (id: string) => {
     setTab(id);
+    if (id === ATELIER) setTall(true); // the workshop needs the room
     setOne(null);
     setShown(FIRST_PAGE);
     if (tall && !SPECIAL.has(id)) {
@@ -393,7 +397,7 @@ function OursList({ onPick }: { onPick: (k: string) => void }) {
       {ours.map((o) => (
         <div key={o.id} className="kao-our flex items-center gap-2 rounded-[14px] py-1 pl-1 pr-2" style={{ "--h": o.hue } as CSSProperties}>
           <button type="button" onClick={() => onPick(o.kaomoji)} className="min-w-0 flex-1 overflow-hidden rounded-[12px] px-2.5 py-2 text-left text-[16px] press">
-            <Kao k={o.kaomoji} look={{ hue: o.hue, body: o.life as Body, mood: "nous" }} />
+            <Kao k={o.kaomoji} look={lookOf(o.kaomoji)} />
           </button>
           <span className="shrink-0 text-right text-[11px] text-text-muted">par {o.mine ? "toi" : o.by}</span>
           {o.mine && (
@@ -417,22 +421,29 @@ function OursList({ onPick }: { onPick: (k: string) => void }) {
   );
 }
 
-/** ✎ The workshop: piece by piece (or by hand), its colour, its way of living; kept for both. */
+/** ✎ The workshop: piece by piece (or by hand), its way of living, its way out, its colour; kept for both. */
 function Workshop({ onPick, partnerName, onKept }: { onPick: (k: string) => void; partnerName: string; onKept: () => void }) {
-  const [sel, setSel] = useState([0, 0, 0, 0, 0, 0]);
-  const [hue, setHue] = useState(HUES[0]);
-  const [body, setBody] = useState<Body>("");
+  const [sel, setSel] = useState([0, 0, 0, 0, 0, 0, 0]);
+  const [hue, setHue] = useState(HUES2[0]);
+  const [rainbow, setRainbow] = useState(false);
+  const [life, setLife] = useState("auto");
+  /** Its way out: null, the one that goes with how it lives; "none": none. */
+  const [exit, setExit] = useState<string | null>(null);
   const [hand, setHand] = useState<string | null>(null);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const made = (hand ?? build(sel)).trim();
-  const look: Look = { hue, body, mood: null };
+  const preview = useRef<HTMLDivElement>(null);
+  const made = (hand ?? buildKao(sel)).trim();
+  const look: Look = { hue, body: life, mood: null, exit, rainbow };
+  const lifeNow = made ? lifeOf(made, life) : "blink";
+  const exitNow = exit === "none" ? null : exit && isExit(exit) ? exit : exitOf(lifeNow);
+  const lifeName = (l: string) => LIVES2.find(([, v]) => v === l)?.[0] ?? l;
 
   const keep = () => {
     if (!made) return;
     setBusy(true);
     setSaid(null);
-    addOurs(made, hue, body)
+    addOurs(made, hue, life, exit, rainbow)
       .then(() => {
         setSaid({ ok: true, text: `Ajouté à ★ Les nôtres : chez toi et chez ${partnerName}.` });
         window.setTimeout(onKept, 1100);
@@ -440,14 +451,36 @@ function Workshop({ onPick, partnerName, onKept }: { onPick: (k: string) => void
       .catch((e) => setSaid({ ok: false, text: e instanceof ApiError ? e.message : "Pas gardé, réessaie." }))
       .finally(() => setBusy(false));
   };
+  // ▶ Its way out, tried (KaomojiBurst plays it over everything).
+  const tryOut = () => {
+    const el = preview.current?.querySelector<HTMLElement>(".kao");
+    if (el && made) window.dispatchEvent(new CustomEvent("kao-try", { detail: { el, k: made, look } }));
+  };
+  // 🎲 Something made up: pieces, a way of living, a way out, a colour.
+  const surprise = () => {
+    setHand(null);
+    setSel(PIECES.map((p, i) => (i === 6 && Math.random() < 0.5) || (i === 1 && Math.random() < 0.5) ? 0 : Math.floor(Math.random() * p.opts.length)));
+    setLife(LIVES2[1 + Math.floor(Math.random() * (LIVES2.length - 1))][1]);
+    const ways = Object.keys(EXITS);
+    setExit(ways[Math.floor(Math.random() * ways.length)]);
+    setHue(HUES2[Math.floor(Math.random() * HUES2.length)]);
+    setRainbow(false);
+  };
+  const chip = (on: boolean) => "msg-field shrink-0 rounded-full px-3 py-1.5 text-[12.5px] font-bold press " + (on ? "msg-count--on" : "text-text-muted");
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="kao-preview flex min-h-[64px] items-center justify-center py-2 text-[30px]" aria-live="polite">
-        {made ? <Kao key={`${made}-${hue}-${body}`} k={made} look={look} /> : <span className="text-[14px] text-text-muted">Écris-le ci-dessous</span>}
-      </p>
+      <div ref={preview} className="kao-workshop-stage sticky top-0 z-10 flex min-h-[96px] items-center justify-center rounded-[18px] px-3 py-3 text-[34px]" style={{ "--h": hue } as CSSProperties} aria-live="polite">
+        <button type="button" onClick={tryOut} disabled={!made || !exitNow} className="msg-field absolute left-2 top-2 rounded-full px-2.5 py-1 text-[11.5px] font-bold press disabled:opacity-40">
+          ▶ Sa sortie
+        </button>
+        <button type="button" onClick={surprise} className="msg-field absolute right-2 top-2 rounded-full px-2.5 py-1 text-[11.5px] font-bold press">
+          🎲 Surprise
+        </button>
+        {made ? <Kao key={`${made}-${hue}-${life}-${rainbow}`} k={made} look={look} className="mt-4 max-w-full" /> : <span className="text-[14px] text-text-muted">Écris-le ci-dessous</span>}
+      </div>
       {hand === null &&
-        SLOTS.map((s, i) => (
+        PIECES.map((s, i) => (
           <div key={i} className="flex flex-col gap-1">
             <small className="pl-0.5 text-[11px] font-bold text-text-muted">{s.name}</small>
             <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
@@ -458,7 +491,7 @@ function Workshop({ onPick, partnerName, onKept }: { onPick: (k: string) => void
                   aria-label={`${s.name} : ${o || "rien"}`}
                   aria-pressed={sel[i] === j}
                   onClick={() => setSel((v) => v.map((x, k) => (k === i ? j : x)))}
-                  className={"msg-field h-9 min-w-[38px] shrink-0 rounded-xl px-2 text-[16px] press " + (sel[i] === j ? "msg-count--on" : "")}
+                  className={"msg-field h-9 min-w-[38px] shrink-0 whitespace-nowrap rounded-xl px-2 text-[16px] press " + (sel[i] === j ? "msg-count--on" : "")}
                 >
                   {o || "·"}
                 </button>
@@ -466,42 +499,8 @@ function Workshop({ onPick, partnerName, onKept }: { onPick: (k: string) => void
             </div>
           </div>
         ))}
-      <div className="flex flex-col gap-1">
-        <small className="pl-0.5 text-[11px] font-bold text-text-muted">Couleur</small>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Couleur">
-          {HUES.map((h) => (
-            <button
-              key={h}
-              type="button"
-              role="radio"
-              aria-checked={hue === h}
-              aria-label={`Couleur ${HUES.indexOf(h) + 1}`}
-              onClick={() => setHue(h)}
-              style={{ "--h": h } as CSSProperties}
-              className={"kao-swatch h-8 w-8 rounded-full press " + (hue === h ? "kao-swatch--on" : "")}
-            />
-          ))}
-        </div>
-      </div>
-      <div className="flex flex-col gap-1">
-        <small className="pl-0.5 text-[11px] font-bold text-text-muted">Il vit…</small>
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Façon de vivre">
-          {LIVES.map((l) => (
-            <button
-              key={l.name}
-              type="button"
-              role="radio"
-              aria-checked={body === l.body}
-              onClick={() => setBody(l.body)}
-              className={"msg-field rounded-full px-3 py-1.5 text-[12.5px] font-bold press " + (body === l.body ? "msg-count--on" : "text-text-muted")}
-            >
-              {l.name}
-            </button>
-          ))}
-        </div>
-      </div>
       {hand === null ? (
-        <button type="button" onClick={() => setHand(build(sel))} className="msg-field rounded-[12px] border-dashed px-3 py-2 text-left text-[13px] text-text-muted press">
+        <button type="button" onClick={() => setHand(buildKao(sel))} className="msg-field rounded-[12px] border-dashed px-3 py-2 text-left text-[13px] text-text-muted press">
           ✎ ou écris-le à la main…
         </button>
       ) : (
@@ -517,6 +516,50 @@ function Workshop({ onPick, partnerName, onKept }: { onPick: (k: string) => void
           <button type="button" onClick={() => setHand(null)} className="shrink-0 text-[12.5px] text-text-muted press">Pièces</button>
         </div>
       )}
+      <div className="flex flex-col gap-1">
+        <small className="pl-0.5 text-[11px] font-bold text-text-muted">Il vit…</small>
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto" role="radiogroup" aria-label="Façon de vivre">
+          {LIVES2.map(([name, value]) => (
+            <button key={value} type="button" role="radio" aria-checked={life === value} onClick={() => setLife(value)} className={chip(life === value)}>
+              {value === "auto" && life === "auto" && made ? `Auto · ${lifeName(lifeNow)}` : name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <small className="pl-0.5 text-[11px] font-bold text-text-muted">Sa sortie de l'écran</small>
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto" role="radiogroup" aria-label="Sortie de l'écran">
+          <button type="button" role="radio" aria-checked={exit === null} onClick={() => setExit(null)} className={chip(exit === null)}>
+            {exit === null && exitNow ? `Auto · ${EXITS[exitNow]}` : "Auto"}
+          </button>
+          {(Object.keys(EXITS) as (keyof typeof EXITS)[]).map((id) => (
+            <button key={id} type="button" role="radio" aria-checked={exit === id} onClick={() => setExit(id)} className={chip(exit === id)}>
+              {EXITS[id]}
+            </button>
+          ))}
+          <button type="button" role="radio" aria-checked={exit === "none"} onClick={() => setExit("none")} className={chip(exit === "none")}>
+            Aucune
+          </button>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <small className="pl-0.5 text-[11px] font-bold text-text-muted">Couleur</small>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Couleur">
+          {HUES2.map((h) => (
+            <button
+              key={h}
+              type="button"
+              role="radio"
+              aria-checked={!rainbow && hue === h}
+              aria-label={`Couleur ${HUES2.indexOf(h) + 1}`}
+              onClick={() => { setHue(h); setRainbow(false); }}
+              style={{ "--h": h } as CSSProperties}
+              className={"kao-swatch h-8 w-8 rounded-full press " + (!rainbow && hue === h ? "kao-swatch--on" : "")}
+            />
+          ))}
+          <button type="button" role="radio" aria-checked={rainbow} aria-label="Arc-en-ciel" onClick={() => setRainbow(true)} className={"kao-swatch kao-swatch--rainbow h-8 w-8 rounded-full press " + (rainbow ? "kao-swatch--on" : "")} />
+        </div>
+      </div>
       <div className="flex gap-2">
         <button type="button" disabled={!made || busy} onClick={keep} className="msg-field flex-1 rounded-[14px] py-2.5 text-[13.5px] font-semibold press disabled:opacity-50">
           ☆ Garder pour nous deux
