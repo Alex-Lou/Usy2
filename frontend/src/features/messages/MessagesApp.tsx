@@ -25,6 +25,9 @@ import { InfoView } from "./InfoView";
 import { useMessageColors } from "./messageColors";
 import { ChatBackdrop } from "./ChatBackdrop";
 import { useMessageBackground } from "./messageBackground";
+import { BubbleFxLayer, TypingPaws } from "./scene/BubbleFx";
+import { useMessageFx, useMessageScene } from "./scene/messageScene";
+import { SceneLayer } from "./scene/SceneLayer";
 import { setSharePartner } from "./shareInbox";
 import { MessagesLogin } from "./MessagesLogin";
 import { NotifPrompt } from "./NotifPrompt";
@@ -142,6 +145,8 @@ function ConversationScreen() {
   const newVersion = useNewVersion();
   const colors = useMessageColors(user?.id); // my own colours, chosen in Options
   const background = useMessageBackground(user?.id); // and my own background
+  const scene = useMessageScene(user?.id); // and my living scene, on this phone (off unless chosen)
+  const fx = useMessageFx(user?.id); // and the effects on the bubbles, on this phone (off unless chosen)
   useNativeCalls(call, chat.loaded, params.get("answer") === "1" ? Number(params.get("call")) || null : null,
     () => setParams((p) => {
       p.delete("call");
@@ -231,7 +236,14 @@ function ConversationScreen() {
 
   const partnerName = partner?.displayName ?? "…";
   const callLayer = <CallScreen call={call} partner={partner} />; // over every view
-  const backdrop = <ChatBackdrop background={background.shown} />; // behind every view
+  // Behind every view: my background, then my living scene over it (nothing when it is off).
+  const backdrop = (
+    <>
+      <ChatBackdrop background={background.shown} />
+      <SceneLayer scene={call.call ? null : scene.shown} /> {/* never during a call: all the phone for it */}
+      <BubbleFxLayer on={fx.shown} />
+    </>
+  );
   const viewer = viewing && (
     <ImageViewer
       asset={viewing.photos[viewing.index]}
@@ -253,7 +265,7 @@ function ConversationScreen() {
     return (
       <div className="msg-app">
         {backdrop}
-        <OptionsView saved={colors.colors} onSave={colors.save} savedBackground={background.background} onSaveBackground={background.save} onBack={closeView} partnerName={partnerName} />
+        <OptionsView saved={colors.colors} onSave={colors.save} savedBackground={background.background} onSaveBackground={background.save} savedScene={scene.scene} onSaveScene={scene.save} savedFx={fx.fx} onSaveFx={fx.save} onBack={closeView} partnerName={partnerName} />
         {callLayer}
       </div>
     );
@@ -359,6 +371,7 @@ function ConversationScreen() {
               </div>
             </div>
           ))}
+          {fx.shown && chat.typing && <TypingPaws name={partnerName} />}
         </div>
       </div>
 

@@ -360,3 +360,146 @@
   -webkit-mask-size: 120px;
   mask-size: 120px;
 }
+/* ✨ My living scene (Options → Scène vivante, scene/SceneLayer): over my background, under the rest.
+   Its black changes nothing (screen), only its light adds up. */
+.msg-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.msg-scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Its choice in Options: a little picture of each. */
+.msg-scene-tile {
+  display: block;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+/* ✨ The effects on the bubbles (Options → Effets sur les bulles, scene/BubbleFx): each only at its
+   moment and gone after; at rest the bubbles are exactly as without. Colours: my side, theirs. */
+.msg-fx-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* A new bubble: its ink spreads from its corner on the sender's side (the clip is gone after). */
+.msg-fx-ink-l {
+  animation: msg-fx-ink-l 0.8s cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+.msg-fx-ink-r {
+  animation: msg-fx-ink-r 0.8s cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+@keyframes msg-fx-ink-l {
+  from { clip-path: circle(0% at 0% 100%); }
+  to { clip-path: circle(150% at 0% 100%); }
+}
+@keyframes msg-fx-ink-r {
+  from { clip-path: circle(0% at 100% 100%); }
+  to { clip-path: circle(150% at 100% 100%); }
+}
+/* …and two lights leave that corner, run round the edge, meet, and the edge fades again. */
+.msg-fx-edge {
+  --fx: var(--msg-scene-her);
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.msg-fx-edge--me {
+  --fx: var(--msg-scene-me);
+}
+.msg-fx-edge path {
+  fill: none;
+}
+.msg-fx-edge .eb {
+  stroke: var(--fx);
+  stroke-width: 1.1;
+  opacity: 0;
+  filter: drop-shadow(0 0 2.5px var(--fx));
+  animation: msg-fx-edge 1.6s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+@keyframes msg-fx-edge {
+  0% { stroke-dasharray: 0 100 0 0; opacity: 0.55; }
+  70% { stroke-dasharray: 50 0 50 0; opacity: 0.55; }
+  100% { stroke-dasharray: 50 0 50 0; opacity: 0; }
+}
+.msg-fx-edge .er {
+  --k: 0.75;
+  stroke: color-mix(in srgb, var(--fx) 45%, var(--msg-scene-hi));
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 7 93;
+  opacity: 0;
+  filter: drop-shadow(0 0 2px var(--fx)) drop-shadow(0 0 5px var(--fx));
+}
+.msg-fx-edge--soft .er {
+  --k: 0.32;
+}
+.msg-fx-edge .er1 {
+  animation: msg-fx-run1 1.15s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+.msg-fx-edge .er2 {
+  animation: msg-fx-run2 1.15s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+@keyframes msg-fx-run1 {
+  0% { stroke-dashoffset: 0; opacity: 0; }
+  15%, 75% { opacity: var(--k); }
+  100% { stroke-dashoffset: -43; opacity: 0; }
+}
+@keyframes msg-fx-run2 {
+  0% { stroke-dashoffset: 7; opacity: 0; }
+  15%, 75% { opacity: var(--k); }
+  100% { stroke-dashoffset: 50; opacity: 0; }
+}
+/* « … écrit »: two neon paws tapping in turn, each tap leaving a ripple. */
+.msg-fx-typing {
+  display: flex;
+  margin-top: 10px; /* the gap of a new run in the thread (Thread: mt-2.5) */
+  animation: pop 0.3s ease both;
+}
+.msg-fx-pill {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  width: 78px;
+  height: 36px;
+  padding-bottom: 8px;
+  border-radius: 18px 18px 18px 5px;
+  background: var(--msg-in-glass), var(--msg-in);
+  box-shadow: var(--msg-in-glass-edge);
+}
+.msg-fx-paw {
+  position: relative;
+  width: 16px;
+  height: 15px;
+  fill: color-mix(in srgb, var(--msg-scene-her) 70%, var(--msg-scene-hi));
+  filter: drop-shadow(0 0 2.5px var(--msg-scene-her)) drop-shadow(0 0 6px var(--msg-scene-her));
+  animation: msg-fx-tap 0.42s ease-in-out infinite;
+}
+.msg-fx-paw + .msg-fx-paw {
+  animation-delay: 0.21s;
+}
+@keyframes msg-fx-tap {
+  0%, 100% { transform: translateY(-5px); }
+  50% { transform: translateY(1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg-fx-paw,
+  .msg-fx-typing {
+    animation: none;
+  }
+}
