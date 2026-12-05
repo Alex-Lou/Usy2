@@ -9,11 +9,19 @@ import com.memocat.push.Previews;
  * {@code attachmentId} is that picture (the first, when several went together), shown small.
  */
 public record ReplyPreviewDto(Long id, Long senderId, String senderName, String excerpt, String attachment,
-                              Long attachmentId) {
+                              Long attachmentId, boolean deleted) {
 
     static final int MAX_EXCERPT = 140;
 
+    public ReplyPreviewDto(Long id, Long senderId, String senderName, String excerpt, String attachment, Long attachmentId) {
+        this(id, senderId, senderName, excerpt, attachment, attachmentId, false);
+    }
+
     public static ReplyPreviewDto from(Message m) {
+        if (m.getDeletedAt() != null) {
+            // 🗑️ The quoted message was deleted: « Message supprimé », nothing of what it said.
+            return new ReplyPreviewDto(m.getId(), m.getSender().getId(), m.getSender().getDisplayName(), "", null, null, true);
+        }
         // One line, never cut inside an emoji, a sticker in words (as in a notification).
         String shortened = Previews.shorten(m.getContent(), MAX_EXCERPT);
         String excerpt = shortened == null ? "" : shortened;

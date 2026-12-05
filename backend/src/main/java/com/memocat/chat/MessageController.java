@@ -4,6 +4,7 @@ import com.memocat.chat.dto.MessageDto;
 import com.memocat.chat.dto.ReactRequest;
 import com.memocat.web.PageResponse;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,6 +42,22 @@ public class MessageController {
         MessageDto edited = messageService.edit(principal.getName(), id, request.content());
         messaging.convertAndSend(EDITED_TOPIC, edited); // the change is committed by now
         return edited;
+    }
+
+    /** 🗑️ My own message, deleted: « Message supprimé » on both screens, live. */
+    @DeleteMapping("/{id}")
+    public MessageDto delete(Principal principal, @PathVariable Long id) {
+        MessageDto deleted = messageService.delete(principal.getName(), id);
+        messaging.convertAndSend(EDITED_TOPIC, deleted); // the change is committed by now
+        return deleted;
+    }
+
+    /** 🗑️ Taken back in time: as it was, on both screens, live. */
+    @PostMapping("/{id}/restore")
+    public MessageDto restore(Principal principal, @PathVariable Long id) {
+        MessageDto restored = messageService.restore(principal.getName(), id);
+        messaging.convertAndSend(EDITED_TOPIC, restored); // the change is committed by now
+        return restored;
     }
 
     /** « Moi aussi » on their « je pense à toi » cloud; both screens see it live. */

@@ -120,6 +120,7 @@ export function ReactionBar({
   onPick,
   onReply,
   onEdit,
+  onDelete,
   onClose,
   recents,
   onMore,
@@ -137,6 +138,8 @@ export function ReactionBar({
   onReply?: () => void;
   /** My own text message: rewrite it. */
   onEdit?: () => void;
+  /** 🗑️ My own message: delete it (30 s to take it back). */
+  onDelete?: () => void;
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -149,10 +152,10 @@ export function ReactionBar({
 
   // Emojis on one row (they are what one says); the actions (Répondre, Modifier, Copier) on a
   // second one, our icons in glass over their word, so they always fit on a phone.
-  const extras = (copyText ? 1 : 0) + (onReply ? 1 : 0) + (onEdit ? 1 : 0);
+  const extras = (copyText ? 1 : 0) + (onReply ? 1 : 0) + (onEdit ? 1 : 0) + (onDelete ? 1 : 0);
   const barH = 52 + (extras ? 56 : 0);
   const shown = emojis.length + Math.min(recents?.length ?? 0, 3) + (onMore ? 1 : 0);
-  const width = Math.min(window.innerWidth - 16, Math.max(shown * 44 + 16, extras * 84));
+  const width = Math.min(window.innerWidth - 16, Math.max(shown * 44 + 16, extras * 76));
   const emojiButton = (e: string) => (
     <button
       key={e}
@@ -226,6 +229,16 @@ export function ReactionBar({
                 onClick={() => {
                   void navigator.clipboard?.writeText(copyText).then(() => setCopied(true)).catch(() => {});
                   window.setTimeout(onClose, 500);
+                }}
+              />
+            )}
+            {onDelete && (
+              <BarAction
+                icon="trash"
+                label="Supprimer"
+                onClick={() => {
+                  onDelete();
+                  onClose();
                 }}
               />
             )}

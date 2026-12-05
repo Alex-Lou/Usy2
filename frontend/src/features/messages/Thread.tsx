@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { AssetImage } from "../../components/AssetImage";
 import { isBare, RichBody } from "../../components/rich/RichBody";
 import { LinkPreview } from "../../components/rich/LinkPreview";
@@ -71,7 +71,50 @@ function Ticks({ m }: { m: Message }) {
  * A long press opens the reactions and the actions; a swipe answers. The
  * bubble styles and screen effects sent from MemoCat show as plain messages.
  */
-export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onReply, onEdit, onMeToo, onCall, actions = true }: {
+/** 🗑️ How long a deleted message may be taken back (the server says the same, MessageService.UNDO). */
+const UNDO_MS = 30_000;
+
+/**
+ * 🗑️ On my « Message supprimé », for its 30 s: a little ↶ in a ring that empties as they pass; a
+ * touch takes the message back for both. Gone once the time is over.
+ */
+function UndoDelete({ m, onRestore }: { m: Message; onRestore: (m: Message) => Promise<boolean> }) {
+  const until = new Date(m.deletedAt!).getTime() + UNDO_MS;
+  const [left, setLeft] = useState(() => until - Date.now());
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (left <= 0) return;
+    const t = window.setTimeout(() => setLeft(until - Date.now()), Math.min(left, 1000));
+    return () => window.clearTimeout(t);
+  }, [left, until]);
+  if (left <= 0) return null;
+  const ring = 2 * Math.PI * 10;
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        void onRestore(m).finally(() => setBusy(false));
+      }}
+      aria-label={`Annuler la suppression (encore ${Math.ceil(left / 1000)} s)`}
+      className="relative -my-1 grid h-7 w-7 shrink-0 place-items-center rounded-full not-italic text-primary press disabled:opacity-50"
+    >
+      <svg viewBox="0 0 24 24" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeOpacity="0.18" strokeWidth="2" />
+        <circle
+          cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+          strokeDasharray={ring}
+          className="msg-undo-ring"
+          style={{ strokeDashoffset: ring * (1 - left / UNDO_MS), animationDuration: `${left}ms`, ["--ring" as string]: `${ring}` }}
+        />
+      </svg>
+      <Icon name="undo" size={13} />
+    </button>
+  );
+}
+
+export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onReply, onEdit, onMeToo, onCall, actions = true, onDelete, onRestore }: {
   messages: Message[];
   myId: number | undefined;
   partnerName: string;
@@ -86,6 +129,9 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
   onCall: (video: boolean) => void;
   /** false: no reactions or actions on a bubble (the guardian's sandbox: nothing there is a real message). */
   actions?: boolean;
+  /** 🗑️ My own message: deleted (« Supprimer » after « Copier »), then taken back within 30 s. */
+  onDelete?: (m: Message) => void;
+  onRestore?: (m: Message) => Promise<boolean>;
 }) {
   const [menu, setMenu] = useState<{ message: Message; anchor: DOMRect } | null>(null);
   const [more, setMore] = useState<Message | null>(null); // every emoji, for this message
@@ -117,6 +163,22 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
             <span className="msg-day rounded-full px-3 py-1 text-[11px] font-semibold first-letter:uppercase">{dayLabel(m.createdAt)}</span>
           </div>
         );
+        if (m.deletedAt && !m.kind) {
+          // 🗑️ « Message supprimé », for both; mine keeps its ↶ for 30 s.
+          return (
+            <Fragment key={m.id}>
+              {day}
+              <div id={`msg-${m.id}`} className={`flex flex-col ${mine ? "msg-out items-end" : "msg-in items-start"} ${lastOfRun ? "msg-tail" : ""} ${firstOfRun ? "mt-2.5" : "mt-0.5"}`}>
+                <div className="msg-bubble msg-deleted flex max-w-[82%] items-center gap-2 text-[13.5px] italic">
+                  <Icon name="trash" size={14} className="shrink-0 opacity-80" />
+                  Message supprimé
+                  {mine && onRestore && <UndoDelete key={m.deletedAt} m={m} onRestore={onRestore} />}
+                  <span className="msg-meta ml-1 not-italic leading-none">{time(m.createdAt)}</span>
+                </div>
+              </div>
+            </Fragment>
+          );
+        }
         if (m.kind === "call") {
           return (
             <Fragment key={m.id}>
@@ -254,6 +316,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
           copyText={menu.message.content.trim() ? menu.message.content : null}
           onReply={() => onReply(menu.message)}
           onEdit={menu.message.sender.id === myId && menu.message.content.trim() ? () => onEdit(menu.message) : undefined}
+          onDelete={onDelete && menu.message.sender.id === myId && !menu.message.kind ? () => onDelete(menu.message) : undefined}
           onPick={(emoji) => {
             react(menu.message, emoji);
             setMenu(null);

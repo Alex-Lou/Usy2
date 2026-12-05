@@ -42,7 +42,7 @@ public class SearchService {
         if (q.length() < MIN_LENGTH) return List.of();
         Optional<DateQuery> date = DateQuery.parse(q, clock.today(), clock.zone());
         List<SearchHit> hits = new ArrayList<>();
-        hits.addAll(find(Message.class, "e.content", date, q, SearchService::fromMessage));
+        hits.addAll(find(Message.class, "e.content", date, q, SearchService::fromMessage)); // (deleted ones: never, see find)
         hits.addAll(find(Post.class, "e.text", date, q, SearchService::fromPost));
         hits.addAll(find(Comment.class, "e.text", date, q, SearchService::fromComment));
         hits.addAll(find(Photo.class, "e.caption", date, q, SearchService::fromPhoto));
@@ -54,14 +54,16 @@ public class SearchService {
     private <T> List<SearchHit> find(Class<T> type, String textExpr, Optional<DateQuery> date, String q,
                                      Function<T, SearchHit> toHit) {
         String entity = type.getSimpleName();
+        // 🗑️ A message its sender deleted is found nowhere.
+        String kept = type == Message.class ? " and e.deletedAt is null" : "";
         TypedQuery<T> query;
         if (date.isPresent()) {
-            query = em.createQuery("select e from " + entity + " e where e.createdAt >= :from and e.createdAt < :to"
+            query = em.createQuery("select e from " + entity + " e where e.createdAt >= :from and e.createdAt < :to" + kept
                     + " order by e.createdAt desc", type)
                     .setParameter("from", date.get().from().toInstant())
                     .setParameter("to", date.get().to().toInstant());
         } else {
-            query = em.createQuery("select e from " + entity + " e where lower(" + textExpr + ") like :p escape '\\'"
+            query = em.createQuery("select e from " + entity + " e where lower(" + textExpr + ") like :p escape '\\'" + kept
                     + " order by e.createdAt desc", type)
                     .setParameter("p", likePattern(q));
         }

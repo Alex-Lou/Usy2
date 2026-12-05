@@ -445,6 +445,12 @@ function ConversationScreen() {
             onCall={startCall}
             onMeToo={chat.meToo}
             actions={!calm.on} // 🕊️ paused: no reaction, reply or « moi aussi »
+            onDelete={(m) => {
+              if (editing?.id === m.id) setEditing(null);
+              if (replyTo?.id === m.id) setReplyTo(null);
+              chat.remove(m);
+            }}
+            onRestore={chat.restore}
             onReply={(m) => {
               setEditing(null);
               setReplyTo(m);
