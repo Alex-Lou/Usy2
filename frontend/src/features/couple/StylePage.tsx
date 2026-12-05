@@ -86,16 +86,6 @@ export function StylePage() {
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 pb-10">
       <PageHeader title="Style de MemoCat" subtitle="Pour vous deux : vous voyez le même MemoCat. Ce que tu essaies s'affiche tout de suite." />
 
-      {/* The page itself shows it; this card, what the colours change. */}
-      <section className="card flex flex-col gap-3 p-4" aria-hidden="true">
-        <span className="font-display text-2xl font-bold text-grad">MemoCat</span>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="btn-brand rounded-token px-4 py-2 text-sm font-semibold">Publier</span>
-          <span className="chip border-primary text-sm font-semibold text-primary">Nous deux</span>
-          <span className="text-sm text-primary underline">un lien</span>
-        </div>
-      </section>
-
       <h2 className="-mb-1 mt-1 text-lg font-bold">Couleurs</h2>
       {mine && (
         <p className="-mt-2 text-xs text-text-muted">
