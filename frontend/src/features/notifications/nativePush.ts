@@ -14,6 +14,24 @@ import { forgetCallSession, hasNativeCalls, shareCallSession } from "../calls/ca
 // a promise resolving to it would call PushNotifications.then() (not implemented).
 const load = () => import("@capacitor/push-notifications");
 
+/** WuOS's bands (MemoChat, docs/bandes-wuos.md): its native side, when this version has it. */
+interface BandsPlugin {
+  dismiss(options: { ids: string[] }): Promise<void>;
+}
+
+let bandsPlugin: Promise<{ plugin: BandsPlugin } | null> | null = null;
+
+/** Wrapped: a plugin cannot be a promise's value (it would be taken for a promise itself). */
+function bands(): Promise<{ plugin: BandsPlugin } | null> {
+  bandsPlugin ??= import("@capacitor/core")
+    .then(({ Capacitor, registerPlugin }) => (Capacitor.isPluginAvailable("Bands") ? { plugin: registerPlugin<BandsPlugin>("Bands") } : null))
+    .catch(() => null);
+  return bandsPlugin;
+}
+
+/** This MemoChat shows messages itself, for WuOS's bands (told to the server when the phone registers). */
+const hasNativeMessages = async () => (await bands()) !== null;
+
 /** Where the server's notifications land (FcmSender.CHANNEL): pops up, with sound. */
 const CHANNEL = { id: "memochat", name: "Messages et activité", importance: 4 as const, vibration: true };
 
@@ -62,10 +80,10 @@ export function ensureNativePush(): Promise<boolean> {
       if ((await push.checkPermissions()).receive !== "granted") return false;
       await push.createChannel(CHANNEL);
       // Which app, so the server rings the right one (messages: MemoChat, the rest: MemoCat), and
-      // whether it shows calls itself (then it gets them as data, see PushNotifier).
+      // whether it shows calls and messages itself (then it gets them as data, see PushNotifier).
       await apiRequest("/api/push/app-devices", {
         method: "POST",
-        body: { token: await fcmToken(push), app: await phoneApp(), nativeCalls: await hasNativeCalls() },
+        body: { token: await fcmToken(push), app: await phoneApp(), nativeCalls: await hasNativeCalls(), nativeMessages: await hasNativeMessages() },
       });
       await shareCallSession();
       return true;
@@ -140,13 +158,15 @@ export function onNativeOpen(open: (path: string) => void): () => void {
   };
 }
 
-/** Removes the notifications still shown whose tag matches (e.g. the conversation's, once read). */
+/** Removes the notifications still shown whose tag matches (e.g. the conversation's, once read), and their bands in WuOS. */
 export async function clearNativeNotifications(matches: (tag: string) => boolean): Promise<void> {
   try {
     const { PushNotifications } = await load();
     const { notifications } = await PushNotifications.getDeliveredNotifications();
     const done = notifications.filter((n) => n.tag && matches(n.tag));
     if (done.length) await PushNotifications.removeDeliveredNotifications({ notifications: done });
+    const ids = done.map((n) => n.tag).filter((tag): tag is string => !!tag);
+    if (ids.length) await (await bands())?.plugin.dismiss({ ids });
   } catch {
     /* best-effort */
   }

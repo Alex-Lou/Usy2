@@ -36,6 +36,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -65,6 +66,8 @@ public class PushNotifier {
      * rings, see CallService): later, it would ring for a call already over.
      */
     static final Duration CALL_TTL = Duration.ofSeconds(45);
+    /** A message sent to MemoChat as data (WuOS's bands) waits as long as a notification would: a day. */
+    static final Duration MESSAGE_TTL = Duration.ofDays(1);
 
     private static final Logger log = LoggerFactory.getLogger(PushNotifier.class);
 
@@ -512,6 +515,8 @@ public class PushNotifier {
                 for (AppDevice app : place.apps()) {
                     WebPushSender.Outcome outcome = alert.appData() != null && app.hasNativeCalls()
                             ? fcm.sendData(app.getFcmToken(), alert.appData(), CALL_TTL)
+                            : showsMessages(app)
+                            ? fcm.sendData(app.getFcmToken(), messageData(payload), MESSAGE_TTL, urgent)
                             : fcm.send(app.getFcmToken(), payload, urgent);
                     count(here, outcome, () -> appDevices.delete(app));
                 }
@@ -527,6 +532,22 @@ public class PushNotifier {
         log.info("push tag={} to={} where={} delivered={} gone={} failed={}", alert.tag(), recipient.getUsername(),
                 where, tally[0], tally[1], tally[2]);
         return tally[0] > 0;
+    }
+
+    /** A MemoChat that shows messages itself (for WuOS's bands): they go to it as data. */
+    private static boolean showsMessages(AppDevice app) {
+        return AppDevice.MEMOCHAT.equals(app.getApp()) && app.hasNativeMessages();
+    }
+
+    /** What a notification says, as data for MemoChat's own code (see docs/bandes-wuos.md). */
+    static Map<String, String> messageData(PushPayload payload) {
+        Map<String, String> data = new HashMap<>();
+        data.put("type", "message");
+        data.put("title", payload.title() == null ? "" : payload.title());
+        data.put("body", payload.body() == null ? "" : payload.body());
+        if (payload.url() != null) data.put("url", payload.url());
+        if (payload.tag() != null) data.put("tag", payload.tag());
+        return data;
     }
 
     private static void count(int[] tally, WebPushSender.Outcome outcome, Runnable drop) {

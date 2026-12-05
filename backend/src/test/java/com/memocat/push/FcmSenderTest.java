@@ -144,6 +144,18 @@ class FcmSenderTest {
     }
 
     @Test
+    void aMessageForWuOSBandsIsDataOnlyAndUrgentOnlyWhenAsked() {
+        assertThat(sender().sendData("phone-1", java.util.Map.of("type", "message", "title", "Lou"), java.time.Duration.ofDays(1), false))
+                .isEqualTo(WebPushSender.Outcome.DELIVERED);
+
+        JsonNode message = sent.get(0).path("message");
+        assertThat(message.has("notification")).isFalse(); // MemoChat shows it (or WuOS), not Android
+        assertThat(message.path("data").path("type").asText()).isEqualTo("message");
+        assertThat(message.path("android").path("priority").asText()).isEqualTo("NORMAL");
+        assertThat(message.path("android").path("ttl").asText()).isEqualTo("86400s");
+    }
+
+    @Test
     void anIncomingCallIsDataOnlyUrgentAndShortLived() {
         assertThat(sender().sendData("phone-1", java.util.Map.of("type", "call", "callId", "7"), java.time.Duration.ofSeconds(45)))
                 .isEqualTo(WebPushSender.Outcome.DELIVERED);

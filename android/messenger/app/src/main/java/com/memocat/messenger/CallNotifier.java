@@ -28,6 +28,10 @@ final class CallNotifier {
     static final String TAG = "call-ring";
     static final int ID = 1;
     static final String CHANNEL = "calls";
+    /** While WuOS shows the call in its band: the ringtone, no full screen, no pop-up. */
+    static final String CHANNEL_WUOS = "calls-wuos";
+    /** The band of the call ringing in WuOS (docs/bandes-wuos.md), taken away when it stops. */
+    private static volatile String band;
     /** As long as a call rings on the server (CallService.RING). */
     private static final long RINGS_FOR_MS = 45_000;
 
@@ -59,12 +63,31 @@ final class CallNotifier {
         Intent declineIntent = new Intent(context, CallActionReceiver.class).setAction(CallActionReceiver.DECLINE).putExtra("callId", callId);
         PendingIntent decline = PendingIntent.getBroadcast(context, 3, declineIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String text = video ? "Appel vidéo entrant…" : "Appel vocal entrant…";
 
+        // On WuOS, its band shows the call (Répondre / Refuser); Android only rings. Without WuOS's
+        // « shown » in time: as before, full screen and all.
+        if (Bands.available(context)) {
+            String id = "ring:" + callId;
+            Intent shown = Bands.band("call-ringing", id, caller, text)
+                    .putExtra("video", video).putExtra("open", open).putExtra("answer", answer).putExtra("decline", decline);
+            Bands.show(context, shown, () -> {
+                band = id;
+                ringQuietly(context, manager, caller, text, open, answer, decline);
+            }, () -> ringAsBefore(context, manager, caller, video, text, open, answer, decline));
+            return;
+        }
+        ringAsBefore(context, manager, caller, video, text, open, answer, decline);
+    }
+
+    /** Android's own incoming call: full screen when locked, the call's look, its buttons. */
+    private static void ringAsBefore(Context context, NotificationManager manager, String caller, boolean video, String text,
+                                     PendingIntent open, PendingIntent answer, PendingIntent decline) {
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_memochat)
                 .setColor(ContextCompat.getColor(context, R.color.amber))
                 .setContentTitle(caller)
-                .setContentText(video ? "Appel vidéo entrant…" : "Appel vocal entrant…")
+                .setContentText(text)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -92,7 +115,7 @@ final class CallNotifier {
                     .setSmallIcon(R.drawable.ic_stat_memochat)
                     .setColor(ContextCompat.getColor(context, R.color.amber))
                     .setContentTitle(caller)
-                    .setContentText(video ? "Appel vidéo entrant…" : "Appel vocal entrant…")
+                    .setContentText(text)
                     .setCategory(NotificationCompat.CATEGORY_CALL)
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -107,9 +130,52 @@ final class CallNotifier {
         }
     }
 
+    /** The call rings, shown by WuOS's band: Android only rings (no full screen, no pop-up), in the shade. */
+    private static void ringQuietly(Context context, NotificationManager manager, String caller, String text,
+                                    PendingIntent open, PendingIntent answer, PendingIntent decline) {
+        ensureWuosChannel(manager);
+        Notification quiet = new NotificationCompat.Builder(context, CHANNEL_WUOS)
+                .setSmallIcon(R.drawable.ic_stat_memochat)
+                .setColor(ContextCompat.getColor(context, R.color.amber))
+                .setContentTitle(caller)
+                .setContentText(text)
+                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setTimeoutAfter(RINGS_FOR_MS)
+                .setContentIntent(open)
+                .addAction(0, "Refuser", decline)
+                .addAction(0, "Répondre", answer)
+                .build();
+        quiet.flags |= Notification.FLAG_INSISTENT; // the ringtone goes on until it is answered, declined or over
+        manager.notify(TAG, ID, quiet);
+    }
+
     /** The call no longer rings here (answered, declined, over, or shown by the open app). */
     static void stop(Context context) {
         context.getSystemService(NotificationManager.class).cancel(TAG, ID);
+        String shown = band;
+        band = null;
+        Bands.dismiss(context, shown);
+    }
+
+    /** « Appels (avec WuOS) »: the same ringtone, without Android's pop-up (WuOS's band shows the call). */
+    private static void ensureWuosChannel(NotificationManager manager) {
+        if (manager.getNotificationChannel(CHANNEL_WUOS) != null) {
+            return;
+        }
+        NotificationChannel channel = new NotificationChannel(CHANNEL_WUOS, "Appels (avec WuOS)", NotificationManager.IMPORTANCE_DEFAULT);
+        channel.setDescription("Quand WuOS montre l'appel dans sa bande : la sonnerie, sans bandeau d'Android");
+        AudioAttributes ringing = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), ringing);
+        channel.enableVibration(true);
+        channel.setVibrationPattern(new long[] {0, 800, 600, 800, 600});
+        channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        manager.createNotificationChannel(channel);
     }
 
     /** « Appels »: the phone's ringtone, as a call (the person can change it in Android's settings). */
