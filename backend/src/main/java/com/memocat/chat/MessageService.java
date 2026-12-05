@@ -34,6 +34,8 @@ import java.util.stream.Collectors;
 public class MessageService {
 
     private static final int MAX_CONTENT = 2000;
+    /** 🗑️ How long its sender may take a deleted message back (then it is wiped, see MessageWiper). */
+    public static final java.time.Duration UNDO = java.time.Duration.ofSeconds(30);
     private static final int MAX_PAGE_SIZE = 100;
     /** Photos or files sent together in one message, shown as a grid. */
     public static final int MAX_FILES = 10;
@@ -193,13 +195,63 @@ public class MessageService {
         if (!message.getSender().getId().equals(me.getId())) {
             throw new ForbiddenException("You can only edit your own messages");
         }
-        if (message.getKind() != null) {
+        if (message.getKind() != null || message.getDeletedAt() != null) {
             throw new ContentValidationException("Ce message ne se modifie pas");
         }
         message.edit(validateContent(content, message.getAttachment() != null), Instant.now());
         List<MessageReactionDto> reactions = reactionRepository.findByMessageIdInOrderByCreatedAtAsc(List.of(messageId))
                 .stream().map(MessageReactionDto::from).toList();
         return MessageDto.from(message, reactions, extrasOf(List.of(messageId)).getOrDefault(messageId, List.of()));
+    }
+
+    /**
+     * 🗑️ Its sender deletes it (any of his, however old; a call or a « pense à toi » cloud stays):
+     * « Message supprimé » at once for both, its words and files shown nowhere any more (even its
+     * notification goes); he may take it back for {@link #UNDO}, then it is wiped for good.
+     * The new version goes out live on /topic/message-edited (see MessageController).
+     */
+    @Transactional
+    public MessageDto delete(String username, Long messageId) {
+        calm.requireOpen();
+        Message message = ownMessage(username, messageId);
+        if (message.getKind() != null) {
+            throw new ContentValidationException("Ce message ne se supprime pas");
+        }
+        if (message.getDeletedAt() == null) {
+            message.delete(Instant.now());
+            events.publishEvent(new MessageDeleted(message.getId(), message.getSender().getId(), message.getReadAt() == null));
+        }
+        return MessageDto.from(message);
+    }
+
+    /** 🗑️ Taken back within {@link #UNDO}: as it was, for both; later, it is too late. */
+    @Transactional
+    public MessageDto restore(String username, Long messageId) {
+        calm.requireOpen();
+        Message message = ownMessage(username, messageId);
+        if (message.getDeletedAt() == null) {
+            return view(messageId);
+        }
+        if (message.isWiped() || !Instant.now().isBefore(message.getDeletedAt().plus(UNDO))) {
+            throw new com.memocat.web.ConflictException("Trop tard : il est effacé");
+        }
+        message.restore();
+        return view(messageId);
+    }
+
+    /** A message deleted by its sender: the other one's notification of it goes (push/PushNotifier). */
+    public record MessageDeleted(Long messageId, Long senderId, boolean unread) {
+    }
+
+    private Message ownMessage(String username, Long messageId) {
+        User me = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        Message message = messageRepository.findById(messageId)
+                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+        if (!message.getSender().getId().equals(me.getId())) {
+            throw new ForbiddenException("You can only delete your own messages");
+        }
+        return message;
     }
 
     /** A message as both screens show it (its reactions and all its files), e.g. to send it again live. */

@@ -221,6 +221,14 @@ class PushNotifierTest {
                 "call", List.of(), null, List.of(), false, state, null);
     }
 
+    @Test
+    void aDeletedMessagesNotificationGoesOnlyForTheOtherOne() {
+        notifier.onMessageDeleted(new com.memocat.chat.MessageService.MessageDeleted(40L, 1L, true));
+
+        verify(notifications).withdrawMessage(sam, 40L, true);
+        verify(notifications, never()).withdrawMessage(eq(lou), any(), anyBoolean());
+    }
+
     // 🔕 The sourdine (whoever has it on here; the service keeps it for the guardian alone).
 
     @Test

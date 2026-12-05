@@ -10,8 +10,11 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
 
     /** The other one's messages that {@code readerId} has not seen yet (the red bubble on the chat tab). */
     @org.springframework.data.jpa.repository.Query("select count(m) from Message m "
-            + "where m.sender.id <> :readerId and m.readAt is null")
+            + "where m.sender.id <> :readerId and m.readAt is null and m.deletedAt is null")
     long countUnreadFor(Long readerId);
+
+    /** 🗑️ Deleted before {@code before} and not wiped yet: their few seconds to take them back are over. */
+    java.util.List<Message> findByDeletedAtBeforeAndWipedFalse(java.time.Instant before);
 
     /** The other one's messages up to {@code upToId} are now seen by {@code readerId} (so received too). */
     @org.springframework.data.jpa.repository.Modifying

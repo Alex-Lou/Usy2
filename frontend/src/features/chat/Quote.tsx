@@ -21,6 +21,7 @@ const CARRIES: Record<string, { icon: IconName; word: string }> = {
 
 /** One line for a quoted message: its text, or what it carries (our icon, then its word). */
 export function QuoteText({ m }: { m: Pick<Message, "content" | "attachment"> | ReplyPreview }) {
+  if ("excerpt" in m && m.deleted) return <span className="italic">Message supprimé</span>;
   const raw = "excerpt" in m ? m.excerpt : m.content;
   if (/^\[\[s:[a-z0-9-]+\]\]$/.test(raw.trim())) {
     return (

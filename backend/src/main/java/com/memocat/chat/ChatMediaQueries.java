@@ -23,10 +23,11 @@ public class ChatMediaQueries {
     /** The files of the conversation: one row per (message, file). */
     private static final String FILES = """
             select m.id as message_id, m.sender_id, m.created_at, m.attachment_asset_id as asset_id, 0 as position
-              from message m where m.attachment_asset_id is not null
+              from message m where m.attachment_asset_id is not null and m.deleted_at is null
             union all
             select x.message_id, m.sender_id, m.created_at, x.asset_id, x.position
               from message_extra_attachment x join message m on m.id = x.message_id
+             where m.deleted_at is null
             """;
 
     /** Photos and videos (a grid), audio, everything else (lists). */
