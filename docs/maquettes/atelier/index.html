@@ -1,0 +1,1108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Atelier de création</title>
+<!-- Maquette (ne pas fusionner) : l'appli sœur de MemoChat pour créer kaomoji et stickers.
+     Tout tient dans ce fichier : interface, moteur de matières (Canvas2D + WebGL), animations. -->
+<style>
+:root {
+  --bg: hsl(210 20% 7.8%);
+  --surface: hsl(213 20% 10.8%);
+  --elev: hsl(212 21% 13.9%);
+  --line: hsl(212 19% 17.8%);
+  --text: #e6ebef;
+  --muted: #8b97a3;
+  --accent: hsl(164.4 52% 51%);
+  --accent-glow: hsl(164 95% 58% / .45);
+  --pink: hsl(330 90% 70%);
+  --danger: #e5666d;
+  --r: 14px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: #07090b; color: var(--text); font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+.stage { min-height: 100vh; display: flex; gap: 40px; align-items: flex-start; justify-content: center; padding: 28px 16px; }
+.phone {
+  position: relative; width: 390px; height: 844px; flex: none; overflow: hidden;
+  border-radius: 46px; background: radial-gradient(120% 60% at 50% -10%, hsl(170 40% 14% / .55), transparent 60%), var(--bg);
+  box-shadow: 0 0 0 10px #15191e, 0 0 0 11px #2a3139, 0 30px 80px #000c;
+  display: flex; flex-direction: column;
+}
+@media (max-width: 860px) { .stage { padding: 0; } .notes { display: none; } }
+@media (max-width: 430px) { .phone { width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; box-shadow: none; } }
+
+/* ── chrome ── */
+.status { height: 30px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px 0 30px; font-size: 13px; font-weight: 700; }
+.status i { font-style: normal; letter-spacing: 2px; font-size: 11px; opacity: .85; }
+.top { height: 50px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+.top .logo { width: 30px; height: 30px; border-radius: 9px; flex: none; }
+.top h1 { font-size: 17px; margin: 0; font-weight: 800; letter-spacing: .2px; flex: 1; }
+.top h1 small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: 0; }
+.me { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px;
+  background: var(--elev); box-shadow: inset 0 0 0 1px var(--line), 0 0 12px var(--accent-glow); color: var(--accent); }
+.screen { flex: 1; min-height: 0; display: none; flex-direction: column; }
+.screen.on { display: flex; }
+.tabbar { height: 66px; flex: none; display: flex; border-top: 1px solid var(--line); background: hsl(213 20% 9% / .96); padding-bottom: 6px; }
+.tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.tabbar button b { font-size: 17px; font-weight: 600; line-height: 1; }
+.tabbar button.on { color: var(--accent); text-shadow: 0 0 10px var(--accent-glow); }
+
+/* ── common pieces ── */
+.chip { flex: none; height: 34px; padding: 0 13px; border-radius: 999px; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 12.5px; font-weight: 700; color: var(--muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; transition: box-shadow .15s, color .15s; }
+.chip.on { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 14px var(--accent-glow); }
+.row { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 2px 16px 4px; }
+.row::-webkit-scrollbar { display: none; }
+.lbl { font-size: 11px; font-weight: 800; color: var(--muted); padding: 10px 18px 5px; text-transform: none; letter-spacing: .2px; }
+.btn { height: 44px; border-radius: 14px; font-weight: 800; font-size: 14.5px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; }
+.btn.main { background: var(--accent); color: #05201a; box-shadow: 0 0 22px var(--accent-glow); }
+.btn.ghost { background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); }
+.press:active, .chip:active, .btn:active { transform: scale(.96); }
+.hue { flex: none; width: 30px; height: 30px; border-radius: 50%; background: hsl(var(--h) 85% 60%); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px transparent; }
+.hue.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px hsl(var(--h) 90% 70%), 0 0 14px hsl(var(--h) 90% 60% / .7); }
+.hue.rainbow { background: conic-gradient(red, orange, yellow, lime, cyan, blue, magenta, red); }
+.actions { flex: none; display: flex; gap: 10px; padding: 10px 16px 12px; border-top: 1px solid var(--line); background: var(--bg); }
+.actions .btn { flex: 1; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+
+/* ── Kaomoji ── */
+.kstage { position: sticky; top: 0; z-index: 2; margin: 4px 16px 4px; height: 148px; border-radius: 22px; display: grid; place-items: center;
+  background: radial-gradient(80% 90% at 50% 100%, hsl(var(--h) 60% 30% / .35), transparent 70%), var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.kstage .mini { position: absolute; top: 9px; height: 28px; padding: 0 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); }
+.kstage .mini.l { left: 9px; } .kstage .mini.r { right: 9px; }
+.kstage .size { position: absolute; bottom: 8px; right: 12px; font-size: 11px; color: var(--muted); }
+.kao { font-size: 38px; white-space: nowrap; display: inline-block; font-weight: 600; letter-spacing: .5px; margin-top: 14px; }
+.kao span { display: inline-block; }
+.piece { height: 38px; min-width: 40px; padding: 0 9px; border-radius: 12px; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); font-size: 17px; flex: none; }
+.piece.on { box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 12px var(--accent-glow); color: var(--accent); }
+/* its looks (« Rendu ») */
+.k-neon { color: hsl(var(--h) 95% 74%); text-shadow: 0 0 4px hsl(var(--h) 95% 60% / .9), 0 0 14px hsl(var(--h) 95% 55% / .7), 0 0 30px hsl(var(--h) 95% 50% / .45); }
+.k-plain { color: hsl(var(--h) 80% 72%); }
+.k-chrome span { background: linear-gradient(180deg, #fff 0%, #d9e0e8 30%, #59616e 48%, #1b2029 52%, #8c97a6 70%, #f4f7fa 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.k-chrome { filter: drop-shadow(0 1px 0 #fff4) drop-shadow(0 3px 4px #000a); }
+.k-gummy span { background: linear-gradient(170deg, hsl(var(--h) 100% 88%) 0%, hsl(var(--h) 95% 62%) 38%, hsl(var(--h) 90% 38%) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.k-gummy { filter: drop-shadow(0 0 1px hsl(var(--h) 90% 30%)) drop-shadow(0 4px 5px #0009); font-weight: 900; }
+.k-holo span { background: linear-gradient(110deg, #ff8ad8, #ffe27a, #7dffb2, #7ad6ff, #c08bff, #ff8ad8); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 4s linear infinite; }
+.k-holo { filter: drop-shadow(0 0 6px #fff3); }
+.k-chalk { color: hsl(var(--h) 60% 86%); filter: url(#chalk); text-shadow: 0 0 1px #fff6; }
+@keyframes holo { to { background-position: 300% 0; } }
+
+/* its lives (per part: arms, eyes, cheeks, extras) */
+.life-blink .kp-e { animation: blink 3.2s infinite; transform-origin: 50% 60%; }
+.life-bounce { animation: bounce .9s cubic-bezier(.3,.7,.4,1) infinite; }
+.life-dance { animation: dance 1s ease-in-out infinite; }
+.life-dance .kp-al { animation: armL .5s ease-in-out infinite alternate; }
+.life-dance .kp-ar { animation: armR .5s ease-in-out infinite alternate; }
+.life-beat { animation: beat 1.1s infinite; }
+.life-beat .kp-x { animation: beat 1.1s infinite; color: var(--pink); }
+.life-float { animation: float 2.6s ease-in-out infinite; }
+.life-tremble { animation: tremble .18s linear infinite; }
+.life-wave .kp-ar { animation: wave .55s ease-in-out infinite alternate; transform-origin: 0 80%; }
+.life-wave .kp-e { animation: blink 3.2s infinite; }
+.life-blush .kp-c { animation: blush 1.8s ease-in-out infinite; }
+.life-blush .kp-e { animation: blink 3.2s infinite; }
+.life-sparkle .kp-x, .life-sparkle .kp-e { animation: twinkle 1.2s ease-in-out infinite; }
+.life-sleep { animation: doze 3.4s ease-in-out infinite; }
+.life-sleep .kp-x { animation: zz 2.2s ease-in infinite; }
+@keyframes blink { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.1); } }
+@keyframes bounce { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.08, .9); } 50% { transform: translateY(-16px) scale(.97, 1.04); } }
+@keyframes dance { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg) translateY(-4px); } }
+@keyframes armL { to { transform: translateY(-7px) rotate(-14deg); } }
+@keyframes armR { to { transform: translateY(-7px) rotate(14deg); } }
+@keyframes beat { 0%, 40%, 100% { transform: scale(1); } 10% { transform: scale(1.14); } 25% { transform: scale(1.06); } }
+@keyframes float { 0%, 100% { transform: translateY(3px) rotate(-2deg); } 50% { transform: translateY(-7px) rotate(2deg); } }
+@keyframes tremble { 0% { transform: translate(0, 0); } 25% { transform: translate(-1.5px, .5px); } 50% { transform: translate(1px, -.5px); } 75% { transform: translate(1.5px, .5px); } }
+@keyframes wave { from { transform: rotate(-12deg); } to { transform: rotate(26deg); } }
+@keyframes blush { 50% { color: #ff8fb8; text-shadow: 0 0 10px #ff5d9e; transform: scale(1.25); } }
+@keyframes twinkle { 50% { transform: scale(1.3) rotate(12deg); filter: brightness(1.8); } }
+@keyframes doze { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(3deg) translateY(2px); } }
+@keyframes zz { 0% { transform: translate(0, 0); opacity: 1; } 100% { transform: translate(8px, -14px) scale(1.2); opacity: 0; } }
+
+/* ── Dessin ── */
+.dtop { flex: none; position: relative; display: flex; justify-content: center; align-items: center; gap: 8px; padding: 2px 10px 6px; }
+.tools { display: flex; flex-direction: column; gap: 7px; }
+.tool { width: 42px; height: 42px; border-radius: 13px; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; font-size: 16px; position: relative; }
+.tool.on { box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 12px var(--accent-glow); color: var(--accent); }
+.tool small { position: absolute; bottom: -1px; font-size: 7.5px; font-weight: 800; color: var(--muted); }
+.tool.on small { color: var(--accent); }
+.thick { width: 42px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); }
+.thick i { display: block; border-radius: 50%; background: var(--muted); }
+.thick.on { box-shadow: inset 0 0 0 1.5px var(--accent); } .thick.on i { background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+.board { width: 282px; height: 282px; border-radius: 24px; position: relative; flex: none; overflow: hidden;
+  background: radial-gradient(70% 70% at 50% 40%, hsl(212 22% 15%), hsl(212 22% 9%)); box-shadow: inset 0 0 0 1px var(--line); touch-action: none; }
+.board::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(circle, #ffffff10 1px, transparent 1.2px); background-size: 14px 14px; }
+.board canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.board .hint { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.5; pointer-events: none; }
+.inkrow { position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; display: none; gap: 6px; padding: 5px; border-radius: 999px; background: #0b0f13d9; box-shadow: inset 0 0 0 1px var(--line); }
+.inkrow.on { display: flex; }
+.inkrow button { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px #fff3; }
+.inkrow button.on { box-shadow: 0 0 0 2px var(--accent); }
+.seg { flex: none; display: flex; gap: 4px; margin: 2px 16px 0; padding: 4px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.seg button { flex: 1; height: 32px; border-radius: 10px; font-size: 12.5px; font-weight: 800; color: var(--muted); }
+.seg button.on { background: var(--elev); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), 0 0 10px var(--accent-glow); }
+.pane { display: none; } .pane.on { display: block; }
+.mats { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 8px 16px 2px; }
+.mats::-webkit-scrollbar { display: none; }
+.mat { flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.mat img { width: 62px; height: 62px; border-radius: 16px; background: radial-gradient(circle at 50% 40%, hsl(212 22% 17%), hsl(212 22% 10%)); box-shadow: inset 0 0 0 1px var(--line); }
+.mat.on { color: var(--accent); } .mat.on img { box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 14px var(--accent-glow); }
+.anims { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; padding: 8px 16px; }
+.anims .chip { justify-content: center; height: 38px; }
+.parts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; padding: 8px 16px; }
+.part { aspect-ratio: 1; border-radius: 13px; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; }
+.part canvas { width: 80%; height: 80%; }
+.ideas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; padding: 8px 16px 12px; }
+.idea { border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); padding: 6px 4px 7px; display: flex; flex-direction: column; align-items: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+.idea img { width: 82px; height: 82px; }
+
+/* ── Mes créations ── */
+.libhead { padding: 4px 18px 2px; font-size: 12px; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; padding: 10px 16px 16px; }
+.card { position: relative; aspect-ratio: 1; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; overflow: hidden; }
+.card img { width: 86%; height: 86%; object-fit: contain; }
+.card .kao { font-size: 17px; margin: 0; }
+.card .badges { position: absolute; left: 6px; bottom: 5px; display: flex; gap: 3px; }
+.card .badges i { font-style: normal; font-size: 9px; font-weight: 800; padding: 2px 5px; border-radius: 6px; background: #0b0f13cc; color: var(--muted); }
+.card .badges i.b-mc { color: var(--accent); }
+.card .badges i.wu { color: hsl(48 95% 65%); }
+.card.new { animation: pop .45s cubic-bezier(.3,1.6,.5,1); }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } }
+.empty { padding: 30px; text-align: center; color: var(--muted); font-size: 13px; }
+
+/* ── Feuille d'envoi ── */
+.veil { position: absolute; inset: 0; z-index: 20; background: #000a; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.veil.on { opacity: 1; pointer-events: auto; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 21; background: var(--surface); border-radius: 26px 26px 0 0; box-shadow: 0 -1px 0 var(--line), 0 -20px 60px #000a;
+  padding: 8px 16px 22px; transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+.sheet.on { transform: none; }
+.sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 10px; }
+.sheet .prev { height: 130px; border-radius: 18px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; margin-bottom: 12px; }
+.sheet .prev canvas, .sheet .prev img { width: 120px; height: 120px; }
+.opt { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 14px; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); margin-top: 8px; text-align: left; }
+.opt b { display: block; font-size: 14.5px; }
+.opt small { color: var(--muted); font-size: 12px; }
+.opt .ic { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-size: 18px; background: var(--surface); flex: none; }
+.sub { display: none; gap: 8px; padding: 8px 0 0 50px; } .sub.on { display: flex; }
+.sub .chip { height: 32px; }
+.private { margin-top: 12px; font-size: 11.5px; color: var(--muted); text-align: center; }
+.bar { height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; margin-top: 8px; display: none; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); box-shadow: 0 0 10px var(--accent-glow); }
+
+/* ── MemoChat (aperçu) ── */
+.mc { position: absolute; inset: 0; z-index: 30; background: radial-gradient(140% 60% at 50% 110%, hsl(170 45% 14% / .7), transparent 60%), var(--bg); display: flex; flex-direction: column; transform: translateX(100%); transition: transform .32s cubic-bezier(.2,.8,.2,1); }
+.mc.on { transform: none; }
+.mctop { height: 56px; margin-top: 30px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.mctop .av { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, hsl(300 60% 55%), hsl(200 70% 55%)); display: grid; place-items: center; font-weight: 800; }
+.mctop b { font-size: 15.5px; } .mctop small { display: block; font-size: 11px; color: var(--accent); }
+.thread { flex: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 14px 12px; }
+.bub { max-width: 74%; padding: 9px 13px; border-radius: 19px; font-size: 14.5px; line-height: 1.35; position: relative; }
+.bub.in { align-self: flex-start; background: hsl(212 21% 13.9%); box-shadow: inset 0 0 0 1px hsl(200 90% 80% / .07); border-bottom-left-radius: 6px; }
+.bub.out { align-self: flex-end; background: radial-gradient(140% 110% at 65% 128%, hsl(170 70% 30% / .6), transparent 60%), hsl(190.5 42.5% 18.4%); border-bottom-right-radius: 6px; }
+.bub .when { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; text-align: right; }
+.react { position: absolute; right: -8px; bottom: -16px; height: 30px; min-width: 30px; padding: 0 3px; border-radius: 999px; background: var(--surface); box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1px var(--line); display: grid; place-items: center; }
+.react canvas, .react img { width: 26px; height: 26px; }
+.react.pop { animation: pop .5s cubic-bezier(.3,1.6,.5,1); }
+.stk { align-self: flex-end; position: relative; width: 150px; height: 150px; animation: arrive .6s cubic-bezier(.3,1.5,.5,1); }
+.stk canvas { width: 100%; height: 100%; }
+.stk .when { position: absolute; right: 6px; bottom: -4px; font-size: 10px; color: var(--muted); }
+.stk.kaos { width: auto; height: auto; padding: 8px 14px; }
+@keyframes arrive { from { transform: translateY(40px) scale(.3); opacity: 0; } }
+.composer { flex: none; display: flex; gap: 8px; align-items: center; padding: 8px 12px 20px; border-top: 1px solid var(--line); }
+.composer .field { flex: 1; height: 40px; border-radius: 20px; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; padding: 0 14px; color: var(--muted); font-size: 14px; }
+.composer .r { width: 40px; height: 40px; border-radius: 50%; background: var(--elev); display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--line); }
+
+/* ── Sorties d'écran (kaomoji) & toast ── */
+.fx { position: absolute; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
+.fx span { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; }
+.toast { position: absolute; left: 50%; bottom: 84px; z-index: 50; transform: translate(-50%, 20px); opacity: 0; background: #0b0f13f0; box-shadow: inset 0 0 0 1px var(--accent), 0 0 18px var(--accent-glow);
+  padding: 10px 16px; border-radius: 14px; font-size: 13px; font-weight: 700; transition: .25s; white-space: nowrap; pointer-events: none; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ── Notes (bureau seulement) ── */
+.notes { width: 440px; flex: none; font-size: 14px; line-height: 1.5; color: #c7d0d8; }
+.notes h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin: 26px 0 10px; }
+.notes h2:first-child { margin-top: 4px; }
+.names { display: grid; gap: 12px; }
+.name { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.name svg { width: 72px; height: 72px; flex: none; }
+.name b { font-size: 17px; color: var(--text); } .name p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.notes ol { padding-left: 20px; margin: 0; } .notes li { margin-bottom: 8px; }
+.acc { display: flex; gap: 8px; }
+.notes .tiny { font-size: 12.5px; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="chalk"><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2.2"/></filter>
+</svg>
+
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="status"><span>9:41</span><i>●●●● ▮</i></div>
+    <header class="top">
+      <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><use href="#ic1"/></svg>
+      <h1 id="appName">MemoMoji<small id="topSub">Ton atelier · privé</small></h1>
+      <div class="me" id="me" title="Compte">I</div>
+    </header>
+
+    <!-- 1. Kaomoji -->
+    <section class="screen" id="s-kao">
+      <div class="scroll" id="kscroll">
+        <div class="kstage" id="kstage" style="--h:155">
+          <button class="mini l press" id="kExit">▶ Sa sortie</button>
+          <button class="mini r press" id="kRand">🎲 Surprise</button>
+          <span class="kao" id="kprev"></span>
+          <span class="size" id="ksize"></span>
+        </div>
+        <div class="lbl">Rendu</div>
+        <div class="row" id="kLooks"></div>
+        <div id="kPieces"></div>
+        <div class="lbl">Il vit…</div>
+        <div class="row" id="kLives"></div>
+        <div class="lbl">Sa sortie de l'écran</div>
+        <div class="row" id="kExits"></div>
+        <div class="lbl">Couleur</div>
+        <div class="row" id="kHues"></div>
+        <div style="height:14px"></div>
+      </div>
+      <div class="actions"><button class="btn ghost press" id="kKeep">＋ Garder</button><button class="btn main press" id="kSend">Envoyer…</button></div>
+    </section>
+
+    <!-- 2. Dessin -->
+    <section class="screen" id="s-draw">
+      <div class="dtop">
+        <div class="tools" id="tools">
+          <button class="tool on" data-tool="line" aria-label="Trait">✎<small>trait</small></button>
+          <button class="tool" data-tool="fill" aria-label="Forme pleine">⬤<small>forme</small></button>
+          <button class="tool" data-tool="ink" aria-label="Encre">✒<small>encre</small></button>
+          <button class="tool" data-tool="erase" aria-label="Gomme">⌫<small>gomme</small></button>
+        </div>
+        <div class="board" id="board">
+          <canvas id="draw" width="512" height="512"></canvas>
+          <div class="hint" id="hint">Dessine au doigt ✎<br><small>ou pioche dans Morceaux / Idées</small></div>
+          <div class="inkrow" id="inkrow">
+            <button class="on" data-ink="#1a1022" style="background:#1a1022" aria-label="Encre noire"></button>
+            <button data-ink="#ffffff" style="background:#fff" aria-label="Encre blanche"></button>
+            <button data-ink="#ff7aa8" style="background:#ff7aa8" aria-label="Encre rose"></button>
+          </div>
+        </div>
+        <div class="tools" id="thicks">
+          <button class="thick" data-w="0" aria-label="Fin"><i style="width:4px;height:4px"></i></button>
+          <button class="thick on" data-w="1" aria-label="Moyen"><i style="width:8px;height:8px"></i></button>
+          <button class="thick" data-w="2" aria-label="Épais"><i style="width:13px;height:13px"></i></button>
+          <button class="thick" data-w="3" aria-label="Très épais"><i style="width:19px;height:19px"></i></button>
+          <button class="tool" id="undo" aria-label="Annuler" style="height:34px">↶</button>
+          <button class="tool" id="clear" aria-label="Tout effacer" style="height:34px;font-size:13px">✕</button>
+        </div>
+      </div>
+      <div class="seg" id="seg">
+        <button class="on" data-p="mat">Matière</button><button data-p="anim">Animation</button><button data-p="parts">Morceaux</button><button data-p="ideas">Idées</button>
+      </div>
+      <div class="scroll">
+        <div class="pane on" id="p-mat">
+          <div class="mats" id="mats"></div>
+          <div class="lbl">Couleur</div>
+          <div class="row" id="dHues"></div>
+          <div class="lbl">Effets</div>
+          <div class="row">
+            <button class="chip" id="tGlow">✺ Glow</button>
+            <button class="chip" id="tNeon">◯ Néon (contour)</button>
+            <button class="chip" id="tShadow">▁ Ombre portée</button>
+          </div>
+        </div>
+        <div class="pane" id="p-anim"><div class="anims" id="anims"></div></div>
+        <div class="pane" id="p-parts"><div class="row" id="partCats" style="padding-top:8px"></div><div class="parts" id="parts"></div></div>
+        <div class="pane" id="p-ideas"><div class="ideas" id="ideas"></div></div>
+      </div>
+      <div class="actions"><button class="btn ghost press" id="dKeep">＋ Garder</button><button class="btn main press" id="dSend">Envoyer…</button></div>
+    </section>
+
+    <!-- 3. Mes créations -->
+    <section class="screen" id="s-lib">
+      <div class="libhead">Privé : visible seulement sur ton compte, tant que tu ne l'envoies pas.</div>
+      <div class="row" id="libFilter" style="padding-top:8px"></div>
+      <div class="scroll"><div class="grid" id="grid"></div></div>
+    </section>
+
+    <nav class="tabbar" id="tabbar">
+      <button data-s="kao"><b>(◕ᴗ◕)</b>Kaomoji</button>
+      <button data-s="draw"><b>✎</b>Emoji dessiné</button>
+      <button data-s="lib"><b>▦</b>Mes créations</button>
+    </nav>
+
+    <!-- Feuille Envoyer / Exporter -->
+    <div class="veil" id="veil"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-label="Envoyer ou exporter">
+      <div class="grab"></div>
+      <div class="prev" id="sPrev"></div>
+      <button class="opt press" id="oMC"><span class="ic">💬</span><span><b>Envoyer dans MemoChat</b><small id="oMCsub">Sticker ou réaction</small></span></button>
+      <div class="sub" id="subMC"><button class="chip" id="asSticker">Comme sticker</button><button class="chip" id="asReact">Comme réaction</button></div>
+      <button class="opt press" id="oExp"><span class="ic">🖼</span><span><b>Exporter</b><small>Image PNG ou GIF animé</small></span></button>
+      <div class="sub" id="subExp"><button class="chip" id="exPng">Image PNG</button><button class="chip" id="exGif">GIF animé</button></div>
+      <div class="bar" id="gifBar"><i></i></div>
+      <button class="opt press" id="oWu"><span class="ic">⌨</span><span><b>Dans le clavier WuOS</b><small>Disponible en tapant, partout</small></span></button>
+      <div class="private" id="sPriv">Rien ne part sans ce geste.</div>
+    </div>
+
+    <!-- MemoChat -->
+    <div class="mc" id="mc">
+      <div class="mctop"><button id="mcBack" style="font-size:22px;padding:0 6px">‹</button><div class="av" id="mcAv">A</div><div><b id="mcName">Anya</b><small>en ligne</small></div></div>
+      <div class="thread" id="thread"></div>
+      <div class="composer"><div class="r">＋</div><div class="field">Message</div><div class="r">☺</div></div>
+    </div>
+
+    <div class="fx" id="fx"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <aside class="notes">
+    <h2>Compte simulé</h2>
+    <div class="acc"><button class="chip on" data-acc="Ilya">Ilya</button><button class="chip" data-acc="Anya">Anya</button></div>
+    <p class="tiny">Sur le compte d'Anya, le geste « Dans le clavier WuOS » et le badge ⌨ n'existent pas.</p>
+    <h2>3 noms possibles</h2>
+    <div class="names">
+      <div class="name"><svg viewBox="0 0 100 100"><use href="#ic1"/></svg><div><b>MemoMoji</b><p>La petite sœur évidente de MemoChat et MemoCat : on comprend tout de suite à quoi elle sert.</p></div></div>
+      <div class="name"><svg viewBox="0 0 100 100"><use href="#ic2"/></svg><div><b>Mojilab</b><p>Le laboratoire : on mélange des pièces et des matières, on teste, on garde.</p></div></div>
+      <div class="name"><svg viewBox="0 0 100 100"><use href="#ic3"/></svg><div><b>Glimmo</b><p>De « glimmer », la lueur : le côté verre, néon et reflets ; court et doux à dire.</p></div></div>
+    </div>
+    <h2>Questions ouvertes</h2>
+    <ol id="questions">
+      <li>Nom et icône : MemoMoji, Mojilab, Glimmo, ou autre ?</li>
+      <li>Un sticker envoyé arrive-t-il aussi dans les stickers de l'autre (réutilisable), ou seulement dans la conversation ?</li>
+      <li>« Comme réaction » : il rejoint la liste des réactions rapides, ou on le choisit à chaque fois ?</li>
+      <li>Les kaomoji créés ici remplacent-ils l'atelier « ✎ Créer » de MemoChat (qui deviendrait un lien vers l'appli), ou les deux restent ?</li>
+      <li>GIF : taille fixe (512 px, 2–3 s en boucle) suffit-elle ? Fond transparent ou couleur ?</li>
+      <li>Sauvegarde : sur le serveur (on retrouve tout sur un nouveau téléphone), ou seulement dans le téléphone ?</li>
+    </ol>
+  </aside>
+</div>
+
+<!-- Icônes des 3 noms -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="bgA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17262b"/><stop offset="1" stop-color="#0a1013"/></linearGradient>
+    <radialGradient id="gum" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#b7fff0"/><stop offset=".35" stop-color="#3fe0c0"/><stop offset="1" stop-color="#0d6f66"/></radialGradient>
+    <radialGradient id="liq" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#ffc2ec"/><stop offset=".45" stop-color="#ff5fbf"/><stop offset="1" stop-color="#7a1b6a"/></radialGradient>
+    <linearGradient id="holo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ad5"/><stop offset=".3" stop-color="#ffe58a"/><stop offset=".55" stop-color="#8affc4"/><stop offset=".8" stop-color="#8ad8ff"/><stop offset="1" stop-color="#c79bff"/></linearGradient>
+    <radialGradient id="glass" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset=".5" stop-color="#a9e7ff" stop-opacity=".18"/><stop offset="1" stop-color="#3a8fd0" stop-opacity=".55"/></radialGradient>
+    <filter id="nglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <symbol id="ic1" viewBox="0 0 100 100">
+      <rect width="100" height="100" rx="24" fill="url(#bgA)"/>
+      <path d="M50 20c19 0 31 12 31 30 0 19-12 31-31 31S19 69 19 50c0-18 12-30 31-30z" fill="url(#gum)" stroke="#7fffe6" stroke-width="2.5" filter="url(#nglow)"/>
+      <ellipse cx="40" cy="31" rx="10" ry="5" fill="#fff" opacity=".55" transform="rotate(-20 40 31)"/>
+      <ellipse cx="40" cy="50" rx="4" ry="5.3" fill="#052522"/><ellipse cx="60" cy="50" rx="4" ry="5.3" fill="#052522"/>
+      <circle cx="41.3" cy="48.3" r="1.4" fill="#fff"/><circle cx="61.3" cy="48.3" r="1.4" fill="#fff"/>
+      <path d="M44 60q6 6 12 0" fill="none" stroke="#052522" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="31" cy="58" rx="5" ry="3" fill="#ff7aa8" opacity=".6"/><ellipse cx="69" cy="58" rx="5" ry="3" fill="#ff7aa8" opacity=".6"/>
+      <path d="M80 17l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff" filter="url(#nglow)"/>
+    </symbol>
+    <symbol id="ic2" viewBox="0 0 100 100">
+      <rect width="100" height="100" rx="24" fill="#120b1a"/>
+      <path d="M41 18h18M44 18v20L24 72c-3 6 1 12 8 12h36c7 0 11-6 8-12L56 38V18" fill="none" stroke="#ff7ad0" stroke-width="3.2" stroke-linejoin="round" filter="url(#nglow)"/>
+      <path d="M31 62h38l7 11c2 5-1 9-7 9H31c-6 0-9-4-7-9z" fill="url(#liq)"/>
+      <text x="50" y="76" text-anchor="middle" font-size="11" font-weight="800" fill="#3b0733">◕ᴗ◕</text>
+      <circle cx="44" cy="50" r="3" fill="none" stroke="#ffb3e6" stroke-width="1.6"/><circle cx="53" cy="44" r="2" fill="none" stroke="#ffb3e6" stroke-width="1.4"/>
+    </symbol>
+    <symbol id="ic3" viewBox="0 0 100 100">
+      <rect width="100" height="100" rx="24" fill="#0b1220"/>
+      <path d="M50 14C50 14 24 46 24 62a26 26 0 0 0 52 0C76 46 50 14 50 14z" fill="url(#holo)" opacity=".9"/>
+      <path d="M50 14C50 14 24 46 24 62a26 26 0 0 0 52 0C76 46 50 14 50 14z" fill="url(#glass)" stroke="#e6f7ff" stroke-width="1.6"/>
+      <path d="M37 56c0-8 6-17 9-21" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".8"/>
+      <path d="M41 66l4-4 4 4M53 66l4-4 4 4" fill="none" stroke="#1b2140" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M78 24l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" fill="#fff"/>
+    </symbol>
+  </defs>
+</svg>
+
+<script>
+"use strict";
+/* ═══════════════════ Données ═══════════════════ */
+const qs = new URLSearchParams(location.search);
+const $ = (s) => document.querySelector(s);
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const HUES = [155, 330, 48, 262, 200, 15, 345, 285, 120, 185, 30, 0];
+const S = 512;
+
+const state = {
+  account: qs.get("compte") === "anya" ? "Anya" : "Ilya",
+  screen: "kao",
+  // kaomoji
+  k: { sel: [0, 1, 0, 0, 0, 1, 0], hue: 155, life: "auto", exit: null, look: "neon" },
+  // sticker being drawn
+  d: { items: [], mat: 3, hue: 330, glow: false, neon: false, shadow: true, anim: "none", ink: "#1a1022" },
+  tool: "line", w: 1,
+  lib: [], libFilter: "all",
+  sending: null, // the creation in the sheet
+};
+const partner = () => (state.account === "Ilya" ? "Anya" : "Ilya");
+
+/* Pieces of the existing workshop (kaomoji.ts), a choice of them. */
+const FORMS = [["(", ")"], ["ʕ", "ʔ"], ["(=", "=)"], ["૮", "ა"], ["꒰", "꒱"], ["༼", "༽"], ["[", "]"], ["ฅ(", ")ฅ"]];
+const ARMS_L = ["", "ヽ", "٩", "ᕦ", "⊂", "ヾ", "\\", "ლ", "┌", "σ", "ʚ"];
+const ARMS_R = ["", "ノ", "۶", "ᕤ", "⊃", "っ", "づ", "/", "ლ", "┘", "ɞ", "و", "ﾉｼ"];
+const CHEEKS = ["", "｡", "*", "๑", "˶", "⁄", "✿", "〃"];
+const EYES = [["◕", "◕"], ["•", "•"], ["^", "^"], ["˘", "˘"], ["≧", "≦"], ["ᵔ", "ᵔ"], ["♥", "♥"], ["✧", "✧"], [">", "<"], ["ʘ", "ʘ"], ["T", "T"], ["◉", "◉"], ["ò", "ó"], ["-", "-"], ["^", "-"], ["ꈍ", "ꈍ"], ["❛", "❛"]];
+const MOUTHS = ["ᴗ", "ᴥ", "ω", "‿", "▽", "ε", "ㅅ", "ﻌ", "◡", "ڡ", "﹏", "Д", "□", "ᗜ", "꒳", "∀", "³", "ヮ"];
+const EXTRAS = ["", "♡", "✧", "zzZ", "♪", "☆", "✿", "💧", "━☆ﾟ.*･｡ﾟ", "?"];
+const PIECES = [["Forme", FORMS.map((f) => f[0] + " " + f[1])], ["Bras gauche", ARMS_L], ["Joues", CHEEKS], ["Yeux", EYES.map((e) => e[0] + e[1])], ["Bouche", MOUTHS], ["Bras droit", ARMS_R], ["En plus", EXTRAS]];
+const LIVES = [["Auto", "auto"], ["Cligne", "blink"], ["Sautille", "bounce"], ["Danse", "dance"], ["Bat ♡", "beat"], ["Flotte", "float"], ["Tremble", "tremble"], ["Salue", "wave"], ["Rougit", "blush"], ["Brille", "sparkle"], ["Dort", "sleep"]];
+const EXITS = [["Auto", null], ["Traversée", "traverse"], ["Cœurs qui montent", "hearts"], ["Confettis", "confetti"], ["Envol", "fly"], ["Bisou volant", "kiss"], ["Aucune", "none"]];
+const KLOOKS = [["Néon", "neon"], ["Gelée", "gummy"], ["Chrome", "chrome"], ["Holo", "holo"], ["Craie", "chalk"], ["Simple", "plain"]];
+
+/** The kaomoji as signs, each with its part (arm, eye, mouth…), so each part lives its way. */
+function kaoParts(sel) {
+  const [f, al, ch, e, m, ar, x] = sel;
+  return [[ARMS_L[al], "al"], [FORMS[f][0], "b"], [CHEEKS[ch], "c"], [EYES[e][0], "e"], [MOUTHS[m], "m"], [EYES[e][1], "e"], [CHEEKS[ch], "c"], [FORMS[f][1], "b"], [ARMS_R[ar], "ar"], [EXTRAS[x], "x"]].filter((p) => p[0]);
+}
+const kaoText = (sel) => kaoParts(sel).map((p) => p[0]).join("");
+function guessLife(sel) {
+  const t = kaoText(sel);
+  if (/[♡♥]/.test(t)) return "beat";
+  if (/zzZ/.test(t)) return "sleep";
+  if (/[✧☆]/.test(t)) return "sparkle";
+  if (/ﾉｼ|ヾ/.test(t)) return "wave";
+  if (/^[ヽ٩\\]/.test(t)) return "dance";
+  if (/[⁄〃]/.test(t)) return "blush";
+  return "blink";
+}
+const EXIT_OF = { beat: "hearts", dance: "confetti", sparkle: "fly", wave: "traverse", blush: "kiss", sleep: "fly", bounce: "traverse", float: "fly", tremble: "confetti", blink: "traverse" };
+function kaoHtml(k, cls = "") {
+  const life = k.life === "auto" ? guessLife(k.sel) : k.life;
+  return `<span class="kao k-${k.look} life-${life} ${cls}" style="--h:${k.hue}">${kaoParts(k.sel).map(([s, r]) => `<span class="kp-${r}">${esc(s)}</span>`).join("")}</span>`;
+}
+function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+
+/* ═══════════════════ Moteur de matières ═══════════════════
+   1. The drawing is rasterised in two layers: « matière » (white mask) and « encre » (its colours, on top).
+   2. The mask is blurred twice into a height map (a soft, inflated volume).
+   3. A WebGL shader reads the height's slope as a normal and lights it as glass, chrome, jelly…
+   4. Glow (or a drop shadow) and the animation's transform are composed in Canvas2D.  */
+const MATS = [
+  ["Verre", 0], ["Chrome", 1], ["Métal brossé", 2], ["Gelée", 3], ["Nacre", 4], ["Velours", 5], ["Holo", 6], ["Craie", 7], ["Néon", 8],
+];
+const mk = (w = S, h = S) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+const R = { mat: mk(), ink: mk(), h: mk(), tint: mk(), gl: mk(), sm: mk(256, 256) };
+const cSm = R.sm.getContext("2d");
+const cMat = R.mat.getContext("2d"), cInk = R.ink.getContext("2d"), cH = R.h.getContext("2d"), cTint = R.tint.getContext("2d");
+const gl = R.gl.getContext("webgl", { premultipliedAlpha: false, preserveDrawingBuffer: true, alpha: true, antialias: false });
+
+const VS = `attribute vec2 p; varying vec2 v; void main(){ v = p*.5+.5; v.y = 1.-v.y; gl_Position = vec4(p,0.,1.); }`;
+const FS = `precision highp float;
+varying vec2 v;
+uniform sampler2D tM, tH, tI;
+uniform vec3 col; uniform int mat; uniform float t, wave, px; uniform vec2 lp;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+float hgt(vec2 u){ vec4 ink = texture2D(tI, u); float dark = 1. - dot(ink.rgb, vec3(.33));
+  return texture2D(tH, u).a - ink.a * dark * .1; }
+vec3 env(vec3 r){
+  float y = r.y * 1.35 + .2;
+  vec3 sky = mix(vec3(.42,.47,.55), vec3(.97,.98,1.), smoothstep(-.05, .8, y));
+  vec3 gnd = mix(vec3(.05,.055,.07), vec3(.22,.23,.27), smoothstep(-1., -.1, y));
+  vec3 c = y > 0. ? sky : gnd;
+  c *= 1. - .55*exp(-abs(y)*16.);
+  float box = smoothstep(.16, .1, abs(r.x + .42)) * smoothstep(.15, .3, y) * smoothstep(.98, .85, y);
+  float box2 = smoothstep(.07, .04, abs(r.x - .5)) * smoothstep(.0, .25, y);
+  return c + vec3(1.8)*box + vec3(1.)*box2;
+}
+void main(){
+  vec2 u = v;
+  if (wave > 0.) u += vec2(sin(u.y*13. + t*5.), cos(u.x*11. + t*4.)) * .011 * wave;
+  float m = texture2D(tM, u).a;
+  vec4 ink = texture2D(tI, u);
+  if (m < .003 && ink.a < .003) { gl_FragColor = vec4(0.); return; }
+  float h = hgt(u);
+  float e = px * 3.;
+  float dx = hgt(u + vec2(e, 0.)) - hgt(u - vec2(e, 0.));
+  float dy = hgt(u + vec2(0., e)) - hgt(u - vec2(0., e));
+  float k = mat == 0 ? 5.5 : 4.;
+  vec3 N = normalize(vec3(-dx*k, dy*k, 1.));
+  vec3 V = vec3(0., 0., 1.);
+  vec3 L = normalize(vec3(lp, .9));
+  vec3 Hh = normalize(L + V);
+  vec3 Rr = reflect(-V, N);
+  float ndv = clamp(N.z, 0., 1.);
+  float fres = pow(1. - ndv, 3.);
+  float dif = max(dot(N, L), 0.);
+  float sp = pow(max(dot(N, Hh), 0.), 90.);
+  vec3 c; float a = m;
+  if (mat == 0) { // verre
+    vec3 tint = mix(col, vec3(1.), .3) * .7;
+    float back = pow(max(dot(normalize(N.xy + 1e-4), -normalize(lp)), 0.), 1.5) * (1. - ndv) * 1.6;
+    c = mix(tint, env(Rr), .25 + fres*.75) + mix(col, vec3(1.), .3) * back + vec3(sp * 2.5);
+    float edge = 1. - smoothstep(.0, .14, h);
+    c = mix(c, col * .5, edge * .45);
+    a = m * clamp(.5 + fres * .6 + edge * .4 + back * .3 + sp * 2., 0., 1.);
+  } else if (mat == 1) { // chrome
+    c = env(Rr);
+    c = pow(c, vec3(1.25)) * mix(vec3(1.), .55 + col, .22) + vec3(sp * 1.5);
+  } else if (mat == 2) { // métal brossé
+    float st = noise(vec2(u.x*5., u.y*520.))*.6 + noise(vec2(u.x*30., u.y*1400.))*.4;
+    vec3 base = mix(vec3(.62,.64,.67), col, .28);
+    vec3 T = normalize(vec3(1., 0., 0.) - N * N.x);
+    float th = dot(T, Hh);
+    float an = pow(sqrt(max(1. - th*th, 0.)), 70.);
+    c = base * (.3 + .6*dif) * (.82 + .36*st) + vec3(an) * (.55 + .7*st) + env(Rr) * .18 + fres * .25;
+  } else if (mat == 3) { // gelée
+    float th = smoothstep(.0, .85, h);
+    vec3 deep = col * col * .75, lite = mix(col, vec3(1.), .3);
+    c = mix(lite, deep, th * .75) * (.72 + .38*dif);
+    c += col * .55 * pow(1. - th, 2.) * .7;
+    float s2 = pow(max(dot(N, Hh), 0.), 9.);
+    c += vec3(sp * 1.6 + s2 * .14) + fres * .2;
+    float sug = step(.992, hash(floor(u * 260.))) * th;
+    c += sug * .4;
+    a = m * clamp(.86 + .14*th + sp, 0., 1.);
+  } else if (mat == 4) { // nacre
+    vec3 film = .5 + .5*cos(6.2831*(vec3(0., .33, .67) + (1. - ndv)*1.3 + h*.7 + u.x*.35));
+    vec3 base = mix(vec3(.95,.94,.97), film, .42);
+    base = mix(base, col, .14);
+    c = base * (.6 + .45*dif) + vec3(pow(max(dot(N, Hh), 0.), 35.) * .7) + env(Rr) * .08;
+  } else if (mat == 5) { // velours
+    float fib = noise(u * 470.), fib2 = noise(u * 170. + 3.);
+    float sheen = pow(1. - ndv, 2.2);
+    c = col * .6 * (.5 + .6*dif) * (.8 + .4*fib) + mix(col, vec3(1.), .45) * sheen * (.7 + .5*fib2) * 1.2;
+    vec2 j = (vec2(noise(u*330.), noise(u*330. + 7.)) - .5) * px * 7.;
+    a = texture2D(tM, u + j).a;
+  } else if (mat == 6) { // holo
+    float ang = N.x*1.6 + N.y*1.1 + (u.x + u.y)*2.2 + t*.25;
+    vec3 rb = .5 + .5*cos(6.2831*(vec3(0., .33, .67) + ang));
+    vec2 cell = floor(u * 150.);
+    float gli = step(.982, hash(cell)) * (.5 + .5*sin(t*6. + hash(cell + 3.)*40.));
+    c = mix(env(Rr) * .7, rb, .55) * (.75 + .35*dif) + vec3(sp * 1.4) + gli * 1.3;
+  } else if (mat == 7) { // craie
+    float g = noise(u * 380.)*.55 + noise(u * 110.)*.45;
+    c = mix(col, vec3(1.), .38) * mix(.72, 1.06, g) * (.88 + .14*dif);
+    a = m * smoothstep(.3, .62, g + h * 1.1 + .12);
+  } else { // néon (tube)
+    float core = smoothstep(.25, .8, h);
+    c = mix(col * 1.15, vec3(1.), core * .85) + vec3(pow(max(dot(N, Hh), 0.), 40.) * .6);
+  }
+  // ink on top: varnished a little (catches the light), engraved by its darkness (hgt)
+  vec3 inkc = ink.rgb * (.75 + .3*dif) + vec3(pow(max(dot(N, Hh), 0.), 60.)) * (mat == 7 ? 0. : .5);
+  c = mix(c, inkc, ink.a);
+  a = max(a, ink.a);
+  gl_FragColor = vec4(clamp(c, 0., 1.), a);
+}`;
+let prog, uni = {}, texs = [];
+(function initGL() {
+  if (!gl) return;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  ["tM", "tH", "tI", "col", "mat", "t", "wave", "px", "lp"].forEach((n) => (uni[n] = gl.getUniformLocation(prog, n)));
+  ["tM", "tH", "tI"].forEach((n, i) => {
+    const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(uni[n], i); texs.push(tx);
+  });
+})();
+
+function hsl2rgb(h, s, l) { s /= 100; l /= 100; const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return [0, 8, 4].map((n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))); }
+
+/* the drawing's items: {kind: "line"|"fill", layer: "mat"|"ink"|"erase", pts: [[x,y]] in 0..1, w, color, part, blur} */
+function bbox(pts) { let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; }
+function trace(ctx, pts, closed) {
+  ctx.beginPath();
+  if (pts.length === 1) { ctx.arc(pts[0][0] * S, pts[0][1] * S, .5, 0, 7); return; }
+  ctx.moveTo(pts[0][0] * S, pts[0][1] * S);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+    ctx.quadraticCurveTo(pts[i][0] * S, pts[i][1] * S, mx * S, my * S);
+  }
+  const l = pts[pts.length - 1]; ctx.lineTo(l[0] * S, l[1] * S);
+  if (closed) ctx.closePath();
+}
+function drawItem(ctx, it, st, frac, blink) {
+  ctx.save();
+  if (it.part === "eye" && blink > 0) { const b = bbox(it.pts), cy = (b[1] + b[3]) / 2 * S; ctx.translate(0, cy); ctx.scale(1, 1 - .92 * blink); ctx.translate(0, -cy); }
+  const pts = frac < 1 ? it.pts.slice(0, Math.max(1, Math.ceil(it.pts.length * frac))) : it.pts;
+  const col = it.layer === "ink" ? it.color : "#fff";
+  ctx.strokeStyle = ctx.fillStyle = col; ctx.lineCap = ctx.lineJoin = "round";
+  if (it.blur) ctx.filter = `blur(${it.blur}px)`;
+  if (it.alpha) ctx.globalAlpha = it.alpha;
+  if (it.kind === "fill" && frac >= 1 && !(st.neon && it.layer === "mat")) { trace(ctx, pts, true); ctx.fill(); }
+  else { trace(ctx, pts, it.kind === "fill" && frac >= 1); ctx.lineWidth = (it.kind === "fill" ? (st.neon ? .032 : .012) : it.w) * S; ctx.stroke(); }
+  ctx.restore();
+}
+function rasterize(st, opt = {}) {
+  const prog = opt.progress ?? 1, blink = opt.blink ?? 0;
+  cMat.clearRect(0, 0, S, S); cInk.clearRect(0, 0, S, S);
+  const n = st.items.length, f = prog * n;
+  st.items.forEach((it, i) => {
+    if (i > f) return;
+    const frac = Math.min(1, f - i);
+    if (it.layer === "erase") {
+      [cMat, cInk].forEach((c) => { c.save(); c.globalCompositeOperation = "destination-out"; drawItem(c, { ...it, layer: "mat" }, st, frac, 0); c.restore(); });
+    } else drawItem(it.layer === "ink" ? cInk : cMat, it, st, frac, blink);
+  });
+  // height: two blurs of the mask, a soft pillow
+  cH.clearRect(0, 0, S, S);
+  const [b1, b2] = st.neon ? [7, 2.5] : [17, 5];
+  if (!st.neon) { // a broad dome (blurred small, cheap), so big shapes round off too
+    cSm.clearRect(0, 0, 256, 256); cSm.filter = "blur(22px)"; cSm.drawImage(R.mat, 0, 0, 256, 256); cSm.filter = "none";
+    cH.globalAlpha = .4; cH.drawImage(R.sm, 0, 0, S, S); cH.globalCompositeOperation = "lighter";
+  }
+  cH.filter = `blur(${b1}px)`; cH.globalAlpha = st.neon ? .6 : .35; cH.drawImage(R.mat, 0, 0);
+  cH.filter = `blur(${b2}px)`; cH.globalAlpha = st.neon ? .5 : .3; cH.globalCompositeOperation = "lighter"; cH.drawImage(R.mat, 0, 0);
+  cH.filter = "none"; cH.globalAlpha = 1; cH.globalCompositeOperation = "source-over";
+  if (!gl) return;
+  [R.mat, R.h, R.ink].forEach((c, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, texs[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); });
+}
+function shade(st, t, light, wave) {
+  if (!gl) return;
+  gl.viewport(0, 0, S, S); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform3fv(uni.col, hsl2rgb(st.hue, st.mat === 1 || st.mat === 2 ? 55 : 88, st.mat === 3 ? 55 : 58));
+  gl.uniform1i(uni.mat, st.mat); gl.uniform1f(uni.t, t); gl.uniform1f(uni.wave, wave); gl.uniform1f(uni.px, 1 / S); gl.uniform2fv(uni.lp, light);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+/** One frame of the creation into ctx (size × size). */
+function compose(ctx, size, st, t, anim) {
+  let s = 1, dy = 0, rot = 0, sx = 1, sy = 1, wave = 0, blink = 0, progress = 1, light = [-.45, .55];
+  if (anim && !REDUCED) {
+    if (anim === "breathe") s = 1 + .045 * Math.sin(t * 2.2);
+    if (anim === "bounce") { const p = Math.abs(Math.sin(t * 3.3)); dy = -p * 34; sy = p < .2 ? 1 - (.2 - p) * .5 : 1 + .03 * p; sx = 2 - sy; }
+    if (anim === "float") { dy = Math.sin(t * 1.7) * 11; rot = Math.sin(t * 1.1) * .05; }
+    if (anim === "beat") { const p = t % 1.15; s = 1 + .1 * Math.exp(-(((p - .1) / .055) ** 2)) + .065 * Math.exp(-(((p - .32) / .055) ** 2)); }
+    if (anim === "blink") { const p = t % 3.2; blink = p > 2.9 ? Math.sin((p - 2.9) / .3 * Math.PI) : 0; }
+    if (anim === "wave") wave = 1;
+    if (anim === "sparkle") light = [-.45 + .55 * Math.sin(t * 1.3), .55 + .35 * Math.cos(t * 1.1)];
+    if (anim === "draw") progress = Math.min(1, (t % 3.4) / 2.2);
+    if (anim !== "sparkle") light = [light[0] + .08 * Math.sin(t * .6), light[1]];
+  }
+  rasterize(st, { blink, progress });
+  shade(st, t, light, wave);
+  ctx.clearRect(0, 0, size, size);
+  ctx.save();
+  const k = size / S;
+  ctx.translate(size / 2, size / 2 + dy * k); ctx.rotate(rot); ctx.scale(s * sx, s * sy);
+  ctx.translate(-size / 2, -size / 2 + (sy < 1 ? (1 - sy) * size * .3 : 0));
+  if (st.glow || st.mat === 8 || st.shadow) {
+    cTint.clearRect(0, 0, S, S); cTint.globalCompositeOperation = "source-over"; cTint.drawImage(R.mat, 0, 0);
+    cTint.globalCompositeOperation = "source-in";
+    if (st.glow || st.mat === 8) {
+      cTint.fillStyle = `hsl(${st.hue} 95% 60%)`; cTint.fillRect(0, 0, S, S);
+      ctx.filter = `blur(${22 * k}px)`; ctx.globalAlpha = .85; ctx.drawImage(R.tint, 0, 0, size, size);
+      ctx.filter = `blur(${7 * k}px)`; ctx.globalAlpha = .7; ctx.drawImage(R.tint, 0, 0, size, size);
+    } else {
+      cTint.fillStyle = "#000"; cTint.fillRect(0, 0, S, S);
+      ctx.filter = `blur(${9 * k}px)`; ctx.globalAlpha = .5; ctx.drawImage(R.tint, 0, 10 * k, size, size);
+    }
+    ctx.filter = "none"; ctx.globalAlpha = 1;
+  }
+  ctx.drawImage(R.gl, 0, 0, size, size);
+  if (anim === "sparkle" && !REDUCED) glints(ctx, size, t, st);
+  ctx.restore();
+}
+/** Little four-point stars that come and go on the shape. */
+let glintPts = [], glintKey = "";
+function glints(ctx, size, t, st) {
+  const key = JSON.stringify(st.items.length) + st.items.map((i) => i.pts.length).join();
+  if (key !== glintKey) {
+    glintKey = key; glintPts = [];
+    const d = cMat.getImageData(0, 0, S, S).data;
+    for (let n = 0; n < 400 && glintPts.length < 7; n++) { const x = Math.random() * S | 0, y = Math.random() * S | 0; if (d[(y * S + x) * 4 + 3] > 200) glintPts.push([x / S, y / S, Math.random() * 6]); }
+  }
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  for (const [x, y, ph] of glintPts) {
+    const a = Math.max(0, Math.sin(t * 2.4 + ph * 3)) ** 3; if (a < .02) continue;
+    const r = size * .05 * a, cx = x * size, cy = y * size;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, "#fff"); g.addColorStop(1, "#fff0");
+    ctx.fillStyle = g; ctx.beginPath();
+    ctx.moveTo(cx, cy - r); ctx.quadraticCurveTo(cx, cy, cx + r, cy); ctx.quadraticCurveTo(cx, cy, cx, cy + r); ctx.quadraticCurveTo(cx, cy, cx - r, cy); ctx.quadraticCurveTo(cx, cy, cx, cy - r); ctx.fill();
+  }
+  ctx.restore();
+}
+function snapshot(st, px = 160) { const c = mk(px, px); compose(c.getContext("2d"), px, st, 0, null); return c.toDataURL(); }
+
+/* ═══════════════════ Formes & morceaux ═══════════════════ */
+const P = Math.PI * 2;
+const circ = (cx, cy, rx, ry = rx, n = 40) => Array.from({ length: n }, (_, i) => [cx + rx * Math.cos(i / n * P), cy + ry * Math.sin(i / n * P)]);
+const heart = (cx, cy, s, n = 60) => Array.from({ length: n }, (_, i) => { const a = i / n * P, x = 16 * Math.sin(a) ** 3, y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a); return [cx + x * s / 17, cy - y * s / 17]; });
+const star = (cx, cy, r, ri = r * .47, n = 5) => { const o = []; for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * P - Math.PI / 2, rr = i % 2 ? ri : r; o.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]); } return o.flatMap((p, i) => [p, p]); };
+const drop = (cx, cy, s) => Array.from({ length: 60 }, (_, i) => { const a = i / 60 * P; return [cx + s * Math.sin(a) * Math.sin(a / 2) ** 1.3, cy - s * 1.25 * Math.cos(a)]; });
+const rrect = (x, y, w, h, r) => { const o = []; const c = [[x + w - r, y + r, -90], [x + w - r, y + h - r, 0], [x + r, y + h - r, 90], [x + r, y + r, 180]]; c.forEach(([cx, cy, a0]) => { for (let i = 0; i <= 8; i++) { const a = (a0 + i * 90 / 8) * Math.PI / 180; o.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } }); return o; };
+const arc = (cx, cy, r, a0, a1, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+const F = (pts, extra = {}) => ({ kind: "fill", layer: "mat", pts, ...extra });
+const Ink = (kind, pts, color = "#1a1022", extra = {}) => ({ kind, layer: "ink", pts, color, w: .022, ...extra });
+
+const EYE_L = .405, EYE_R = .595, EYE_Y = .49;
+const PARTS = {
+  "Formes": [
+    ["Rond", () => [F(circ(.5, .53, .3))]],
+    ["Cœur", () => [F(heart(.5, .52, .34))]],
+    ["Étoile", () => [F(star(.5, .54, .36))]],
+    ["Goutte", () => [F(drop(.5, .58, .27))]],
+    ["Nuage", () => [F(circ(.36, .58, .15)), F(circ(.52, .47, .19)), F(circ(.67, .58, .15)), F(rrect(.24, .55, .55, .17, .08))]],
+    ["Mochi", () => [F(rrect(.2, .3, .6, .48, .22))]],
+    ["Bulle", () => [F(rrect(.18, .25, .64, .44, .14)), F([[.34, .62], [.48, .62], [.3, .8]])]],
+    ["Lune", () => [F(circ(.5, .52, .3)), { kind: "fill", layer: "erase", pts: circ(.66, .42, .24) }]],
+    ["Éclair", () => [F([[.56, .14], [.28, .55], [.47, .55], [.38, .88], [.72, .42], [.53, .42], [.64, .14]].flatMap((p) => [p, p]))]],
+    ["Fleur", () => [...[0, 1, 2, 3, 4].map((i) => F(circ(.5 + .17 * Math.cos(i / 5 * P - 1.57), .53 + .17 * Math.sin(i / 5 * P - 1.57), .13))), F(circ(.5, .53, .14))]],
+  ],
+  "Yeux": [
+    ["Ronds", () => [Ink("fill", circ(EYE_L, EYE_Y, .03, .042), undefined, { part: "eye" }), Ink("fill", circ(EYE_R, EYE_Y, .03, .042), undefined, { part: "eye" })]],
+    ["Brillants", () => [Ink("fill", circ(EYE_L, EYE_Y, .04, .05), undefined, { part: "eye" }), Ink("fill", circ(EYE_R, EYE_Y, .04, .05), undefined, { part: "eye" }), Ink("fill", circ(EYE_L + .012, EYE_Y - .018, .012), "#fff", { part: "eye" }), Ink("fill", circ(EYE_R + .012, EYE_Y - .018, .012), "#fff", { part: "eye" })]],
+    ["^ ^", () => [Ink("line", [[EYE_L - .035, EYE_Y + .015], [EYE_L, EYE_Y - .025], [EYE_L + .035, EYE_Y + .015]]), Ink("line", [[EYE_R - .035, EYE_Y + .015], [EYE_R, EYE_Y - .025], [EYE_R + .035, EYE_Y + .015]])]],
+    ["Fermés", () => [Ink("line", arc(EYE_L, EYE_Y - .015, .035, .3, 2.84)), Ink("line", arc(EYE_R, EYE_Y - .015, .035, .3, 2.84))]],
+    ["Cœurs", () => [Ink("fill", heart(EYE_L, EYE_Y, .045), "#e0245e", { part: "eye" }), Ink("fill", heart(EYE_R, EYE_Y, .045), "#e0245e", { part: "eye" })]],
+    ["Étoiles", () => [Ink("fill", star(EYE_L, EYE_Y, .045), "#1a1022", { part: "eye" }), Ink("fill", star(EYE_R, EYE_Y, .045), "#1a1022", { part: "eye" })]],
+    ["> <", () => [Ink("line", [[EYE_L - .03, EYE_Y - .03], [EYE_L + .03, EYE_Y], [EYE_L - .03, EYE_Y + .03]]), Ink("line", [[EYE_R + .03, EYE_Y - .03], [EYE_R - .03, EYE_Y], [EYE_R + .03, EYE_Y + .03]])]],
+  ],
+  "Bouches": [
+    ["Sourire", () => [Ink("line", arc(.5, .55, .055, .5, 2.64))]],
+    ["ω", () => [Ink("line", [...arc(.47, .585, .03, 0, Math.PI), ...arc(.53, .585, .03, 0, Math.PI)].reverse().map(([x, y]) => [x, y]))]],
+    ["O", () => [Ink("fill", circ(.5, .6, .028, .036))]],
+    ["Rire", () => [Ink("fill", [...arc(.5, .57, .06, 0, Math.PI)]), Ink("fill", circ(.5, .61, .025, .015), "#ff6b8e")]],
+    ["Langue", () => [Ink("line", arc(.5, .56, .05, .4, 2.74)), Ink("fill", circ(.52, .61, .018, .024), "#ff6b8e")]],
+    ["Chat", () => [Ink("line", [...arc(.475, .575, .025, 0, Math.PI), ...arc(.525, .575, .025, 0, Math.PI)].reverse())]],
+  ],
+  "Joues": [
+    ["Rosées", () => [Ink("fill", circ(.34, .57, .05, .03), "#ff6f9f", { blur: 6, alpha: .75 }), Ink("fill", circ(.66, .57, .05, .03), "#ff6f9f", { blur: 6, alpha: .75 })]],
+    ["Traits", () => [0, 1, 2].flatMap((i) => [Ink("line", [[.31 + i * .025, .58], [.325 + i * .025, .555]], "#ff6f9f", { w: .01 }), Ink("line", [[.645 + i * .025, .58], [.66 + i * .025, .555]], "#ff6f9f", { w: .01 })])],
+    ["Spirales", () => [Ink("line", Array.from({ length: 30 }, (_, i) => [.34 + Math.cos(i / 4) * i * .0012, .57 + Math.sin(i / 4) * i * .0012]), "#ff6f9f", { w: .008 }), Ink("line", Array.from({ length: 30 }, (_, i) => [.66 + Math.cos(i / 4) * i * .0012, .57 + Math.sin(i / 4) * i * .0012]), "#ff6f9f", { w: .008 })]],
+  ],
+  "Cœurs, étoiles": [
+    ["Petit cœur", () => [F(heart(.8 - Math.random() * .05, .2 + Math.random() * .05, .08))]],
+    ["Étoile", () => [F(star(.2 + Math.random() * .05, .2 + Math.random() * .05, .07))]],
+    ["Étincelle", () => [F(star(.82, .78, .06, .015, 4))]],
+    ["Cœurs ×3", () => [F(heart(.82, .2, .06)), F(heart(.9, .32, .04)), F(heart(.74, .12, .035))]],
+  ],
+  "Oreilles": [
+    ["Chat", () => [F([[.26, .36], [.29, .12], [.46, .26]].flatMap((p) => [p, p, p])), F([[.74, .36], [.71, .12], [.54, .26]].flatMap((p) => [p, p, p]))]],
+    ["Ours", () => [F(circ(.27, .27, .09)), F(circ(.73, .27, .09))]],
+    ["Lapin", () => [F(circ(.4, .17, .05, .15)), F(circ(.6, .17, .05, .15))]],
+    ["Antennes", () => [{ kind: "line", layer: "mat", pts: [[.42, .26], [.37, .14], [.32, .08]], w: .02 }, F(circ(.31, .07, .03)), { kind: "line", layer: "mat", pts: [[.58, .26], [.63, .14], [.68, .08]], w: .02 }, F(circ(.69, .07, .03))]],
+  ],
+};
+const IDEAS = [
+  ["Cœur gelée", { mat: 3, hue: 345, anim: "beat", glow: false, items: () => [...PARTS["Formes"][1][1](), ...PARTS["Yeux"][1][1](), ...PARTS["Bouches"][0][1](), ...PARTS["Joues"][0][1]()] }],
+  ["Étoile chrome", { mat: 1, hue: 210, anim: "sparkle", items: () => [...PARTS["Formes"][2][1](), ...PARTS["Yeux"][2][1]().map((i) => ({ ...i, pts: i.pts.map(([x, y]) => [x, y + .04]) })), ...PARTS["Bouches"][0][1]().map((i) => ({ ...i, pts: i.pts.map(([x, y]) => [x, y + .04]) }))] }],
+  ["Chat néon", { mat: 8, hue: 300, anim: "blink", glow: true, neon: true, items: () => [...PARTS["Formes"][0][1](), ...PARTS["Oreilles"][0][1](), { kind: "fill", layer: "mat", part: "eye", pts: circ(EYE_L, EYE_Y, .025, .035) }, { kind: "fill", layer: "mat", part: "eye", pts: circ(EYE_R, EYE_Y, .025, .035) }, { kind: "line", layer: "mat", w: .018, pts: [...arc(.475, .575, .025, 0, Math.PI), ...arc(.525, .575, .025, 0, Math.PI)].reverse() }, { kind: "line", layer: "mat", w: .012, pts: [[.12, .55], [.28, .57]] }, { kind: "line", layer: "mat", w: .012, pts: [[.88, .55], [.72, .57]] }] }],
+  ["Goutte de verre", { mat: 0, hue: 195, anim: "float", glow: false, items: () => [...PARTS["Formes"][3][1](), ...PARTS["Yeux"][0][1]().map((i) => ({ ...i, pts: i.pts.map(([x, y]) => [x, y + .1]) })), ...PARTS["Bouches"][0][1]().map((i) => ({ ...i, pts: i.pts.map(([x, y]) => [x, y + .1]) }))] }],
+  ["Mochi velours", { mat: 5, hue: 25, anim: "breathe", items: () => [...PARTS["Oreilles"][1][1](), ...PARTS["Formes"][5][1](), ...PARTS["Yeux"][0][1](), ...PARTS["Bouches"][5][1](), ...PARTS["Joues"][0][1]()] }],
+  ["Lune nacre", { mat: 4, hue: 262, anim: "float", items: () => [...PARTS["Formes"][7][1](), Ink("line", arc(.33, .5, .03, .3, 2.84)), Ink("line", arc(.43, .56, .03, .3, 2.84)), Ink("line", arc(.37, .63, .03, .5, 2.64))] }],
+  ["Éclair holo", { mat: 6, hue: 50, anim: "wave", items: () => PARTS["Formes"][8][1]() }],
+  ["Fleur craie", { mat: 7, hue: 48, anim: "bounce", items: () => [...PARTS["Formes"][9][1](), ...PARTS["Yeux"][2][1]().map((i) => ({ ...i, pts: i.pts.map(([x, y]) => [x, y + .03]) })), ...PARTS["Bouches"][0][1]().map((i) => ({ ...i, pts: i.pts.map(([x, y]) => [x, y + .01]) }))] }],
+  ["Bulle métal", { mat: 2, hue: 200, anim: "bounce", items: () => [...PARTS["Formes"][6][1](), Ink("line", [[.36, .4], [.36, .52]], "#1a1022", { w: .03 }), Ink("fill", circ(.36, .59, .018)), Ink("line", [[.46, .4], [.46, .52]], "#1a1022", { w: .03 }), Ink("fill", circ(.46, .59, .018)), ...PARTS["Cœurs, étoiles"][0][1]().map((i) => ({ ...i, pts: i.pts.map(([x, y]) => [x - .1, y + .3]) }))] }],
+];
+const ideaState = ([, p]) => ({ items: p.items(), mat: p.mat, hue: p.hue, glow: !!p.glow, neon: !!p.neon, shadow: true, anim: p.anim, ink: "#1a1022" });
+const ANIMS = [["Aucune", "none"], ["Respire", "breathe"], ["Rebondit", "bounce"], ["Cligne", "blink"], ["Onde", "wave"], ["Scintille", "sparkle"], ["Se dessine", "draw"], ["Flotte", "float"], ["Bat ♡", "beat"]];
+
+/* ═══════════════════ Boucle d'animation (30 i/s max, seulement à l'écran) ═══════════════════ */
+const draw = $("#draw"), dctx = draw.getContext("2d");
+let dirty = true, lastFrame = 0, t0 = performance.now();
+const mirrors = new Set(); // canvases showing the same creation (MemoChat, sheet)
+function needsLoop() { return !document.hidden && !REDUCED && state.d.anim !== "none" && (state.screen === "draw" || mirrors.size > 0); }
+function frame(now) {
+  requestAnimationFrame(frame);
+  const visible = state.screen === "draw" || mirrors.size > 0;
+  if (!visible || document.hidden) return;
+  if (!dirty && !needsLoop()) return;
+  if (now - lastFrame < 33) return;
+  lastFrame = now; dirty = false;
+  const t = (now - t0) / 1000;
+  compose(dctx, S, state.d, t, state.d.anim === "none" ? null : state.d.anim);
+  for (const c of mirrors) { const x = c.getContext("2d"); x.clearRect(0, 0, c.width, c.height); x.drawImage(draw, 0, 0, c.width, c.height); }
+  $("#hint").style.display = state.d.items.length ? "none" : "";
+}
+requestAnimationFrame(frame);
+const redraw = () => (dirty = true);
+
+/* ═══════════════════ Écran Dessin ═══════════════════ */
+const WIDTHS = [.012, .026, .048, .08];
+let stroke = null;
+const ptOf = (e) => { const r = draw.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+draw.addEventListener("pointerdown", (e) => {
+  draw.setPointerCapture(e.pointerId);
+  const tool = state.tool;
+  stroke = { kind: tool === "fill" ? "fill" : "line", layer: tool === "ink" ? "ink" : tool === "erase" ? "erase" : "mat", pts: [ptOf(e)], w: WIDTHS[state.w], color: state.d.ink };
+  if (tool === "ink") stroke.w = WIDTHS[Math.min(state.w, 1)];
+  state.d.items.push(stroke); redraw();
+});
+draw.addEventListener("pointermove", (e) => {
+  if (!stroke) return;
+  const p = ptOf(e), l = stroke.pts[stroke.pts.length - 1];
+  if (Math.hypot(p[0] - l[0], p[1] - l[1]) > .006) { stroke.pts.push(p); redraw(); }
+});
+const end = () => { if (stroke) { if (stroke.kind === "fill" && stroke.pts.length < 3) stroke.kind = "line"; stroke = null; redraw(); } };
+draw.addEventListener("pointerup", end); draw.addEventListener("pointercancel", end);
+
+document.querySelectorAll("#tools .tool").forEach((b) => b.addEventListener("click", () => {
+  state.tool = b.dataset.tool;
+  document.querySelectorAll("#tools .tool").forEach((x) => x.classList.toggle("on", x === b));
+  $("#inkrow").classList.toggle("on", state.tool === "ink");
+}));
+document.querySelectorAll("#inkrow button").forEach((b) => b.addEventListener("click", () => { state.d.ink = b.dataset.ink; document.querySelectorAll("#inkrow button").forEach((x) => x.classList.toggle("on", x === b)); }));
+document.querySelectorAll("#thicks .thick").forEach((b) => b.addEventListener("click", () => { state.w = +b.dataset.w; document.querySelectorAll("#thicks .thick").forEach((x) => x.classList.toggle("on", x === b)); }));
+$("#undo").onclick = () => { state.d.items.pop(); redraw(); };
+$("#clear").onclick = () => { state.d.items = []; redraw(); };
+document.querySelectorAll("#seg button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("#seg button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === "p-" + b.dataset.p));
+}));
+
+function hueRow(el, get, set) {
+  el.innerHTML = HUES.map((h) => `<button class="hue" style="--h:${h}" data-h="${h}" aria-label="Teinte ${h}"></button>`).join("");
+  const sync = () => el.querySelectorAll(".hue").forEach((b) => b.classList.toggle("on", +b.dataset.h === get()));
+  el.querySelectorAll(".hue").forEach((b) => b.addEventListener("click", () => { set(+b.dataset.h); sync(); }));
+  sync();
+  return sync;
+}
+let swatchTimer = 0;
+function renderSwatches() {
+  const ball = { items: [F(circ(.5, .5, .34, .34, 60))], hue: state.d.hue, glow: false, neon: false, shadow: true };
+  $("#mats").innerHTML = MATS.map(([n, i]) => `<button class="mat${state.d.mat === i ? " on" : ""}" data-m="${i}"><img alt="" src="${snapshot({ ...ball, mat: i, glow: i === 8 }, 124)}">${n}</button>`).join("");
+  $("#mats").querySelectorAll(".mat").forEach((b) => b.addEventListener("click", () => { state.d.mat = +b.dataset.m; $("#mats").querySelectorAll(".mat").forEach((x) => x.classList.toggle("on", x === b)); redraw(); }));
+  redraw();
+}
+const syncDHue = hueRow($("#dHues"), () => state.d.hue, (h) => { state.d.hue = h; redraw(); clearTimeout(swatchTimer); swatchTimer = setTimeout(renderSwatches, 150); });
+function syncToggles() {
+  $("#tGlow").classList.toggle("on", state.d.glow); $("#tNeon").classList.toggle("on", state.d.neon); $("#tShadow").classList.toggle("on", state.d.shadow);
+}
+$("#tGlow").onclick = () => { state.d.glow = !state.d.glow; syncToggles(); redraw(); };
+$("#tNeon").onclick = () => { state.d.neon = !state.d.neon; syncToggles(); redraw(); };
+$("#tShadow").onclick = () => { state.d.shadow = !state.d.shadow; syncToggles(); redraw(); };
+function renderAnims() {
+  $("#anims").innerHTML = ANIMS.map(([n, v]) => `<button class="chip${state.d.anim === v ? " on" : ""}" data-a="${v}">${n}</button>`).join("");
+  $("#anims").querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => { state.d.anim = b.dataset.a; t0 = performance.now(); renderAnims(); redraw(); }));
+}
+/** Flat little previews of the parts (no material: just their shapes). */
+function flatPreview(items, px = 54) {
+  const c = mk(px, px), x = c.getContext("2d");
+  x.scale(px, px); x.lineCap = x.lineJoin = "round";
+  for (const it of items) {
+    x.save();
+    x.fillStyle = x.strokeStyle = it.layer === "ink" ? (it.color === "#1a1022" ? "#e6ebef" : it.color) : it.layer === "erase" ? "#0000" : `hsl(${state.d.hue} 80% 62%)`;
+    if (it.layer === "erase") x.globalCompositeOperation = "destination-out", (x.fillStyle = "#000");
+    x.beginPath(); it.pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b)));
+    if (it.kind === "fill") { x.closePath(); x.fill(); } else { x.lineWidth = Math.max(it.w, .02); x.stroke(); }
+    x.restore();
+  }
+  return c;
+}
+let partCat = "Formes";
+function renderParts() {
+  $("#partCats").innerHTML = Object.keys(PARTS).map((k) => `<button class="chip${k === partCat ? " on" : ""}" data-c="${k}">${k}</button>`).join("");
+  $("#partCats").querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => { partCat = b.dataset.c; renderParts(); }));
+  const box = $("#parts"); box.innerHTML = "";
+  for (const [name, fn] of PARTS[partCat]) {
+    const b = document.createElement("button"); b.className = "part press"; b.setAttribute("aria-label", name); b.title = name;
+    let its = fn();
+    if (partCat !== "Formes" && partCat !== "Oreilles") { // zoomed on the part
+      const bb = bbox(its.flatMap((i) => i.pts)), cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, sc = .7 / Math.max(bb[2] - bb[0], bb[3] - bb[1], .15);
+      its = its.map((i) => ({ ...i, w: (i.w || .02) * sc, pts: i.pts.map(([x, y]) => [.5 + (x - cx) * sc, .5 + (y - cy) * sc]) }));
+    }
+    b.appendChild(flatPreview(its));
+    b.onclick = () => { state.d.items.push(...fn()); redraw(); };
+    box.appendChild(b);
+  }
+}
+function renderIdeas() {
+  $("#ideas").innerHTML = "";
+  for (const idea of IDEAS) {
+    const b = document.createElement("button"); b.className = "idea press";
+    b.innerHTML = `<img alt="" src="${snapshot(ideaState(idea), 164)}">${idea[0]}`;
+    b.onclick = () => loadSticker(ideaState(idea));
+    $("#ideas").appendChild(b);
+  }
+}
+function loadSticker(st) {
+  Object.assign(state.d, JSON.parse(JSON.stringify(st)));
+  syncDHue(); syncToggles(); renderAnims(); t0 = performance.now(); renderSwatches();
+}
+
+/* ═══════════════════ Écran Kaomoji ═══════════════════ */
+function renderKao() {
+  const k = state.k;
+  $("#kstage").style.setProperty("--h", k.hue);
+  $("#kprev").outerHTML = kaoHtml(k).replace('class="kao', 'id="kprev" class="kao');
+  const life = k.life === "auto" ? guessLife(k.sel) : k.life;
+  $("#ksize").textContent = kaoText(k.sel).length + " signes";
+  $("#kLives").querySelectorAll(".chip").forEach((b) => { b.classList.toggle("on", b.dataset.v === k.life); if (b.dataset.v === "auto") b.textContent = k.life === "auto" ? "Auto · " + LIVES.find((l) => l[1] === life)[0] : "Auto"; });
+  $("#kExits").querySelectorAll(".chip").forEach((b) => { const v = b.dataset.v === "null" ? null : b.dataset.v; b.classList.toggle("on", v === k.exit); if (v === null) b.textContent = k.exit === null ? "Auto · " + EXITS.find((e) => e[1] === EXIT_OF[life])[0] : "Auto"; });
+  $("#kLooks").querySelectorAll(".chip").forEach((b) => b.classList.toggle("on", b.dataset.v === k.look));
+  document.querySelectorAll("#kPieces .piece").forEach((b) => b.classList.toggle("on", k.sel[+b.dataset.i] === +b.dataset.j));
+}
+function buildKaoUI() {
+  $("#kLooks").innerHTML = KLOOKS.map(([n, v]) => `<button class="chip" data-v="${v}">${n}</button>`).join("");
+  $("#kLooks").querySelectorAll(".chip").forEach((b) => (b.onclick = () => { state.k.look = b.dataset.v; renderKao(); }));
+  $("#kPieces").innerHTML = PIECES.map(([name, opts], i) => `<div class="lbl">${name}</div><div class="row" data-row="${i}">${opts.map((o, j) => `<button class="piece press" data-i="${i}" data-j="${j}" aria-label="${name} : ${esc(o) || "rien"}">${esc(o) || "·"}</button>`).join("")}</div>`).join("");
+  $("#kPieces").querySelectorAll(".piece").forEach((b) => (b.onclick = () => { state.k.sel[+b.dataset.i] = +b.dataset.j; renderKao(); }));
+  $("#kLives").innerHTML = LIVES.map(([n, v]) => `<button class="chip" data-v="${v}">${n}</button>`).join("");
+  $("#kLives").querySelectorAll(".chip").forEach((b) => (b.onclick = () => { state.k.life = b.dataset.v; renderKao(); }));
+  $("#kExits").innerHTML = EXITS.map(([n, v]) => `<button class="chip" data-v="${v}">${n}</button>`).join("");
+  $("#kExits").querySelectorAll(".chip").forEach((b) => (b.onclick = () => { state.k.exit = b.dataset.v === "null" ? null : b.dataset.v; renderKao(); }));
+  hueRow($("#kHues"), () => state.k.hue, (h) => { state.k.hue = h; renderKao(); });
+  $("#kRand").onclick = () => {
+    state.k.sel = PIECES.map(([, o], i) => ((i === 6 || i === 2) && Math.random() < .5 ? 0 : Math.floor(Math.random() * o.length)));
+    state.k.hue = HUES[Math.floor(Math.random() * HUES.length)];
+    state.k.life = LIVES[1 + Math.floor(Math.random() * (LIVES.length - 1))][1];
+    renderKao();
+  };
+  $("#kExit").onclick = () => playExit($("#kprev"));
+  renderKao();
+}
+
+/* Ways out of the screen (Web Animations; none when the phone asks for less motion). */
+function playExit(el) {
+  if (REDUCED || !el) return;
+  const k = state.k, life = k.life === "auto" ? guessLife(k.sel) : k.life;
+  const way = k.exit === "none" ? null : k.exit || EXIT_OF[life];
+  if (!way) return;
+  const fx = $("#fx"), ph = $("#phone").getBoundingClientRect(), r = el.getBoundingClientRect();
+  const x0 = r.left - ph.left + r.width / 2, y0 = r.top - ph.top + r.height / 2;
+  const spawn = (html, style = "") => { const s = document.createElement("span"); s.innerHTML = html; s.style.cssText = style; fx.appendChild(s); return s; };
+  const clone = () => spawn(kaoHtml(k), "font-size:38px");
+  const at = (x, y, sc = 1, rot = 0) => `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${rot}deg) scale(${sc})`;
+  const done = (a, s) => a.finished.then(() => s.remove());
+  el.style.visibility = "hidden";
+  let main;
+  if (way === "traverse") { const s = clone(); main = s.animate([{ transform: at(x0, y0) }, { transform: at(x0 - 40, y0 + 10, 1, -8), offset: .15 }, { transform: at(ph.width + 200, y0 + 260, 1.3, 6) }], { duration: 1300, easing: "cubic-bezier(.5,0,.6,1)" }); done(main, s); }
+  if (way === "fly") { const s = clone(); main = s.animate([{ transform: at(x0, y0) }, { transform: at(x0, y0 + 20, .9), offset: .2 }, { transform: at(x0 + 30, -120, 2.4, 10), opacity: 0 }], { duration: 1300, easing: "cubic-bezier(.5,0,.3,1)" }); done(main, s); }
+  if (way === "kiss") {
+    const s = clone(); main = s.animate([{ transform: at(x0, y0) }, { transform: at(x0, y0, 1.25), offset: .2 }, { transform: at(ph.width - 40, 60, .3), opacity: 0 }], { duration: 1200, easing: "ease-in" }); done(main, s);
+    for (let i = 0; i < 6; i++) { const h = spawn("♡", `color:#ff7ab0;font-size:${16 + i * 3}px;text-shadow:0 0 10px #ff4f9a`); done(h.animate([{ transform: at(x0, y0), opacity: 0 }, { opacity: 1, offset: .2 }, { transform: at(x0 + (ph.width - 40 - x0) * (.4 + i * .1), y0 + (60 - y0) * (.4 + i * .1), 1.2), opacity: 0 }], { duration: 1200, delay: i * 90, easing: "ease-out" }), h); }
+  }
+  if (way === "hearts") {
+    const s = clone(); main = s.animate([{ transform: at(x0, y0) }, { transform: at(x0, y0, 1.25), offset: .3 }, { transform: at(x0, y0, 1.1), offset: .6 }, { transform: at(x0, y0) }], { duration: 1500 }); done(main, s);
+    for (let i = 0; i < 16; i++) { const h = spawn("♥", `color:hsl(${330 + Math.random() * 30} 95% 68%);font-size:${14 + Math.random() * 22}px;text-shadow:0 0 12px #ff4f9a`); const dx = (Math.random() - .5) * 260; done(h.animate([{ transform: at(x0, y0, .3), opacity: 0 }, { opacity: 1, offset: .15 }, { transform: at(x0 + dx, y0 - 300 - Math.random() * 300, 1, dx / 8), opacity: 0 }], { duration: 1500 + Math.random() * 900, delay: i * 60, easing: "cubic-bezier(.2,.6,.4,1)" }), h); }
+  }
+  if (way === "confetti") {
+    const s = clone(); main = s.animate([{ transform: at(x0, y0) }, { transform: at(x0, y0 - 24, 1.2, -8), offset: .25 }, { transform: at(x0, y0, 1, 0) }], { duration: 1400, easing: "ease-out" }); done(main, s);
+    for (let i = 0; i < 40; i++) { const c = spawn("", `width:${6 + Math.random() * 5}px;height:${10 + Math.random() * 6}px;border-radius:2px;background:hsl(${Math.random() * 360} 95% 65%)`); const a = Math.random() * P, v = 120 + Math.random() * 220; done(c.animate([{ transform: at(x0, y0, 1, 0) }, { transform: at(x0 + Math.cos(a) * v, y0 + Math.sin(a) * v * .6 - 80, 1, 360), offset: .45 }, { transform: at(x0 + Math.cos(a) * v * 1.2, y0 + 520, 1, 720), opacity: 0 }], { duration: 1900 + Math.random() * 600, easing: "cubic-bezier(.2,.7,.6,1)" }), c); }
+  }
+  main?.finished.then(() => (el.style.visibility = ""));
+  if (!main) el.style.visibility = "";
+}
+
+/* ═══════════════════ Mes créations ═══════════════════ */
+const FILTERS = [["Tout", "all"], ["Kaomoji", "kao"], ["Stickers", "sticker"], ["Envoyés", "sent"]];
+function renderLib(highlight) {
+  $("#libFilter").innerHTML = FILTERS.map(([n, v]) => `<button class="chip${state.libFilter === v ? " on" : ""}" data-v="${v}">${n}</button>`).join("");
+  $("#libFilter").querySelectorAll(".chip").forEach((b) => (b.onclick = () => { state.libFilter = b.dataset.v; renderLib(); }));
+  const list = state.lib.filter((c) => state.libFilter === "all" || c.type === state.libFilter || (state.libFilter === "sent" && c.sent));
+  const g = $("#grid");
+  g.innerHTML = list.length ? "" : `<div class="empty" style="grid-column:1/-1">Rien ici pour l'instant.</div>`;
+  for (const c of list) {
+    const b = document.createElement("button"); b.className = "card press" + (c === highlight ? " new" : "");
+    b.innerHTML = (c.type === "kao" ? kaoHtml(c.k).replace('class="kao', `style="font-size:${Math.min(20, Math.floor(190 / kaoText(c.k.sel).length))}px" class="kao`) : `<img alt="" src="${c.thumb}">`) +
+      `<span class="badges">${c.sent ? '<i class="b-mc">MemoChat ✓</i>' : ""}${c.wu && state.account === "Ilya" ? '<i class="wu">⌨</i>' : ""}</span>`;
+    b.onclick = () => openSheet(c);
+    g.appendChild(b);
+  }
+}
+function keepKao() { const c = { type: "kao", k: JSON.parse(JSON.stringify(state.k)) }; state.lib.unshift(c); toast("Gardé dans Mes créations"); return c; }
+function keepSticker() {
+  if (!state.d.items.length) { toast("Dessine d'abord quelque chose ✎"); return null; }
+  const c = { type: "sticker", st: JSON.parse(JSON.stringify(state.d)), thumb: snapshot(state.d, 200) };
+  redraw(); state.lib.unshift(c); toast("Gardé dans Mes créations"); return c;
+}
+
+/* ═══════════════════ Feuille d'envoi, export, MemoChat ═══════════════════ */
+function openSheet(c) {
+  if (!c) return;
+  state.sending = c;
+  const prev = $("#sPrev"); prev.innerHTML = "";
+  mirrors.clear();
+  if (c.type === "kao") prev.innerHTML = kaoHtml(c.k);
+  else { loadSticker(c.st); const cv = mk(240, 240); prev.appendChild(cv); mirrors.add(cv); redraw(); }
+  $("#oWu").style.display = state.account === "Ilya" ? "" : "none";
+  $("#oMCsub").textContent = c.type === "kao" ? `Dans la conversation avec ${partner()}` : "Sticker ou réaction";
+  ["#subMC", "#subExp"].forEach((s) => $(s).classList.remove("on"));
+  $("#gifBar").style.display = "none";
+  $("#veil").classList.add("on"); $("#sheet").classList.add("on");
+}
+function closeSheet() { $("#veil").classList.remove("on"); $("#sheet").classList.remove("on"); if (!$("#mc").classList.contains("on")) mirrors.clear(); }
+$("#veil").onclick = closeSheet;
+$("#oMC").onclick = () => { if (state.sending.type === "kao") sendToMemoChat("sticker"); else $("#subMC").classList.toggle("on"); };
+$("#asSticker").onclick = () => sendToMemoChat("sticker");
+$("#asReact").onclick = () => sendToMemoChat("react");
+$("#oExp").onclick = () => $("#subExp").classList.toggle("on");
+$("#exPng").onclick = () => {
+  const c = state.sending; if (!c) return;
+  const cv = mk(512, 512);
+  if (c.type === "sticker") compose(cv.getContext("2d"), 512, c.st, 0, null); else { const x = cv.getContext("2d"); x.font = "600 64px system-ui"; x.textAlign = "center"; x.fillStyle = `hsl(${c.k.hue} 90% 72%)`; x.shadowColor = `hsl(${c.k.hue} 90% 60%)`; x.shadowBlur = 20; x.fillText(kaoText(c.k.sel), 256, 280); }
+  redraw();
+  const a = document.createElement("a"); a.download = "creation.png"; a.href = cv.toDataURL(); a.click();
+  toast("Image PNG enregistrée");
+};
+$("#exGif").onclick = () => {
+  const bar = $("#gifBar"), i = bar.querySelector("i"); bar.style.display = "block"; i.style.width = "0";
+  let p = 0; const id = setInterval(() => { p += 7; i.style.width = Math.min(p, 100) + "%"; if (p >= 100) { clearInterval(id); toast("GIF animé prêt (simulé dans la maquette)"); } }, 60);
+};
+$("#oWu").onclick = () => { if (state.account !== "Ilya") return; state.sending.wu = true; toast("Ajouté au clavier WuOS ⌨"); renderLib(); };
+
+function sendToMemoChat(how) {
+  const c = state.sending; c.sent = true;
+  $("#mcName").textContent = partner(); $("#mcAv").textContent = partner()[0];
+  const th = $("#thread");
+  th.innerHTML = `<div class="bub in">Tu fais quoi ? 👀<span class="when">21:02</span></div>
+    <div class="bub out">Je te prépare un truc…<span class="when">21:03</span></div>
+    <div class="bub in" id="lastIn">Montre !!<span class="when">21:03</span></div>`;
+  closeSheet();
+  mirrors.clear();
+  $("#mc").classList.add("on");
+  setTimeout(() => {
+    if (c.type === "kao") {
+      const d = document.createElement("div"); d.className = "bub out stk kaos"; d.innerHTML = kaoHtml(c.k).replace('class="kao', 'style="font-size:24px;margin:0" class="kao') + '<span class="when">21:04</span>'; th.appendChild(d);
+    } else if (how === "react") {
+      const r = document.createElement("span"); r.className = "react pop"; const cv = mk(80, 80); r.appendChild(cv); mirrors.add(cv); $("#lastIn").appendChild(r);
+    } else {
+      const d = document.createElement("div"); d.className = "stk"; const cv = mk(300, 300); d.appendChild(cv); d.insertAdjacentHTML("beforeend", '<span class="when">21:04 ✓✓</span>'); th.appendChild(d); mirrors.add(cv);
+    }
+    redraw();
+  }, 450);
+  renderLib();
+}
+$("#mcBack").onclick = () => { $("#mc").classList.remove("on"); mirrors.clear(); };
+
+/* ═══════════════════ Navigation, compte, toast ═══════════════════ */
+function show(s) {
+  state.screen = s;
+  document.querySelectorAll(".screen").forEach((x) => x.classList.toggle("on", x.id === "s-" + s));
+  document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.s === s));
+  if (s === "lib") renderLib();
+  redraw();
+}
+document.querySelectorAll("#tabbar button").forEach((b) => (b.onclick = () => show(b.dataset.s)));
+$("#kKeep").onclick = () => { const c = keepKao(); };
+$("#kSend").onclick = () => openSheet(keepKao());
+$("#dKeep").onclick = () => keepSticker();
+$("#dSend").onclick = () => openSheet(keepSticker());
+function setAccount(a) {
+  state.account = a; $("#me").textContent = a[0];
+  document.querySelectorAll("[data-acc]").forEach((b) => b.classList.toggle("on", b.dataset.acc === a));
+  renderLib();
+}
+document.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => setAccount(b.dataset.acc)));
+let toastId = 0;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastId); toastId = setTimeout(() => t.classList.remove("on"), 1900); }
+
+/* ═══════════════════ Départ ═══════════════════ */
+buildKaoUI();
+renderAnims(); renderParts(); renderIdeas(); syncToggles(); renderSwatches();
+// a few creations already there (examples)
+[[2, {}], [0, {}], [4, {}], [1, {}]].forEach(([i]) => { const st = ideaState(IDEAS[i]); state.lib.push({ type: "sticker", st, thumb: snapshot(st, 200), sent: i === 0, wu: i === 2 }); });
+state.lib.splice(1, 0, { type: "kao", k: { sel: [1, 0, 0, 0, 1, 0, 1], hue: 330, life: "beat", exit: null, look: "gummy" }, sent: true });
+state.lib.splice(3, 0, { type: "kao", k: { sel: [0, 1, 2, 2, 4, 1, 2], hue: 155, life: "dance", exit: null, look: "neon" }, wu: true });
+state.lib.push({ type: "kao", k: { sel: [4, 0, 4, 3, 8, 0, 3], hue: 262, life: "sleep", exit: null, look: "holo" } });
+setAccount(state.account);
+const start = qs.get("ecran"); show(["kao", "draw", "lib"].includes(start) ? start : "kao");
+if (qs.get("idee")) loadSticker(ideaState(IDEAS[+qs.get("idee")]));
+</script>
+</body>
+</html>
