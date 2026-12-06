@@ -27,6 +27,7 @@ import { FIXED_REACTIONS, readReactionRecents, rememberReaction } from "./reacti
 import { cybwujiWords, isCybwuji, parseCybwuji } from "./cybwuji/codes";
 import { CybwujiFace } from "./cybwuji/Cybwuji";
 import { CybwujiMark } from "./cybwuji/Mark";
+import { OwnEmoji } from "./ownEmoji/OwnEmoji";
 import { CybwujiArrow, CybwujiRow } from "./cybwuji/Pickers";
 import { CybwujiSticker } from "./cybwuji/Stickers";
 import { rowStartsOpen, useCybwuji, writeRowOpen } from "./cybwuji/settings";
@@ -195,7 +196,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
   const drawReaction = (e: string) => {
     if (isMojilabCode(e)) return <MojiMark code={e} />;
     const c = parseCybwuji(e);
-    return c ? <CybwujiFace who={c.who} gesture={c.gesture} size={22} plays={3} theme={theme} className="-my-1" /> : e;
+    return c ? <CybwujiFace who={c.who} gesture={c.gesture} size={22} plays={3} theme={theme} className="-my-1" /> : <OwnEmoji emoji={e} />; // (☺) ours, where we have one
   };
 
   /** (⚗) A received Mojilab sticker, once drawn here: « Enregistrer » keeps it among mine. */
@@ -377,7 +378,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
           mine={menu.message.sender.id === myId}
           emojis={[...FIXED_REACTIONS]}
           recents={readReactionRecents()}
-          draw={(e) => (isMojilabCode(e) ? <MojiMark code={e} /> : e)}
+          draw={(e) => (isMojilabCode(e) ? <MojiMark code={e} /> : <OwnEmoji emoji={e} />)}
           onMore={() => {
             setMore(menu.message);
             setMenu(null);

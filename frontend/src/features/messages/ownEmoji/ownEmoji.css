@@ -1,0 +1,57 @@
+/* ══ (☺) Our own emojis (OwnEmoji.tsx): a neon line in their hue (--h), a soft tint, one glow.
+   Light: :root.msg-light. ══ */
+.own-emoji {
+  display: inline-block;
+  vertical-align: -0.18em;
+  overflow: visible;
+  filter: drop-shadow(0 0 2.5px hsl(var(--h) 95% 55% / 0.7));
+}
+.own-emoji .ln {
+  fill: none;
+  stroke: hsl(var(--h) 95% 66%);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.own-emoji .ln.thin {
+  stroke-width: 4;
+}
+.own-emoji .gl,
+.own-emoji .tint {
+  fill: hsl(var(--h) 95% 60% / 0.2);
+}
+.own-emoji .fl,
+.own-emoji .line {
+  fill: hsl(var(--h) 95% 66%);
+}
+.own-emoji .ey {
+  fill: hsl(var(--h) 100% 92%);
+}
+.own-emoji .pupil {
+  fill: var(--emo-pupil);
+}
+.own-emoji .tear {
+  fill: var(--cyb-drop);
+}
+.own-emoji .blush {
+  fill: var(--cyb-cheek);
+}
+.own-emoji .ln.spark {
+  stroke: var(--cyb-spark);
+}
+:root.msg-light .own-emoji {
+  filter: none;
+}
+:root.msg-light .own-emoji .ln {
+  stroke: hsl(var(--h) 78% 44%);
+}
+:root.msg-light .own-emoji .fl,
+:root.msg-light .own-emoji .line {
+  fill: hsl(var(--h) 78% 44%);
+}
+:root.msg-light .own-emoji .ey {
+  fill: hsl(var(--h) 70% 26%);
+}
+:root.msg-light .own-emoji .pupil {
+  fill: var(--emo-pupil-light);
+}

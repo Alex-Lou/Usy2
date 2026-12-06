@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { EMOJI_GROUPS } from "../../components/rich/emojiData";
 import { CybwujiFace } from "./cybwuji/Cybwuji";
 import { CybwujiPane } from "./cybwuji/Pickers";
+import { OwnEmoji } from "./ownEmoji/OwnEmoji";
 
 /**
  * Every emoji, by family, to react with one that is not in the bar. {@code cybwuji} (offered): on
@@ -66,7 +67,7 @@ export function EmojiSheet({ onPick, onClose, cybwuji }: { onPick: (emoji: strin
         <div className="grid min-h-0 grid-cols-8 gap-0.5 overflow-y-auto p-2">
           {emojis.map((e) => (
             <button key={e} type="button" onClick={() => onPick(e)} aria-label={`Réagir ${e}`} className="grid aspect-square place-items-center rounded-xl text-[26px] leading-none press hover:bg-surface-2">
-              {e}
+              <OwnEmoji emoji={e} />
             </button>
           ))}
         </div>
