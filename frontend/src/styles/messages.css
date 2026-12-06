@@ -216,6 +216,70 @@
   border: 1px solid color-mix(in srgb, var(--msg-accent) 55%, transparent);
   color: var(--msg-accent);
 }
+/* Mojilab, the first time only (features/mojilab/hint.ts): ⋮ pulses softly, then its entry in Options
+   breathes and gives off a few sparks. Transform and opacity only; a still ring when the phone asks
+   for less motion. */
+.mojilab-hint {
+  position: relative;
+  color: var(--msg-accent);
+}
+.mojilab-hint::after {
+  content: "";
+  position: absolute;
+  inset: 4px 0;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--msg-accent) 70%, transparent), 0 0 14px color-mix(in srgb, var(--msg-accent) 55%, transparent);
+  animation: mojilab-pulse 1.8s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes mojilab-pulse {
+  0% { transform: scale(0.8); opacity: 0.9; }
+  70%, 100% { transform: scale(1.35); opacity: 0; }
+}
+.mojilab-entry {
+  min-height: 68px;
+}
+.mojilab-entry--fresh {
+  border-color: color-mix(in srgb, var(--msg-accent) 65%, transparent);
+  animation: mojilab-breathe 2.6s ease-in-out infinite;
+}
+@keyframes mojilab-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--msg-accent) 0%, transparent); }
+  50% { box-shadow: 0 0 22px 0 color-mix(in srgb, var(--msg-accent) 38%, transparent); }
+}
+.mojilab-new {
+  background: color-mix(in srgb, var(--msg-accent) 18%, transparent);
+  color: var(--msg-accent);
+  border: 1px solid color-mix(in srgb, var(--msg-accent) 55%, transparent);
+}
+.mojilab-sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mojilab-sparks i {
+  position: absolute;
+  left: calc(14px + var(--i) * 15%);
+  bottom: -6px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--msg-accent);
+  box-shadow: 0 0 6px var(--msg-accent);
+  opacity: 0;
+  animation: mojilab-spark 2.8s ease-out infinite;
+  animation-delay: calc(var(--i) * 0.45s);
+}
+@keyframes mojilab-spark {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  20% { opacity: 0.9; }
+  100% { transform: translateY(-62px) scale(1.1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mojilab-hint::after { animation: none; transform: scale(1.1); opacity: 0.8; }
+  .mojilab-entry--fresh { animation: none; box-shadow: 0 0 16px 0 color-mix(in srgb, var(--msg-accent) 30%, transparent); }
+  .mojilab-sparks { display: none; }
+}
 /* Options: « Annuler · Enregistrer », under the page while something tried is not kept. */
 .msg-savebar {
   border-bottom: 0;
