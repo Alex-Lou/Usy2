@@ -22,16 +22,19 @@ class MessageEmojiTest {
 
     @Test
     void theCybwujiAreAccepted() {
-        for (String c : new String[] {"✦miko.bisou", "✦mochi.rire", "✦pip.surprise", "✦nuage.pluie", "✦bulle.coucou", "✦luna.dodo", "✦nuage.surprise"}) {
+        for (String c : new String[] {"✦miko.bisou", "✦mochi.rire", "✦pip.surprise", "✦nuage.pluie", "✦bulle.coucou", "✦luna.dodo", "✦nuage.surprise",
+                "✦miko.chasse", "✦bulle.ecrit", "✦mochi.ecrase", "✦pip.etoile", "✦luna.brille",
+                "✦miko.ronronne", "✦bulle.crie", "✦mochi.calin", "✦pip.artifice", "✦luna.nuit", "✦nuage.orage"}) {
             assertThat(MessageEmoji.isValid(c)).as(c).isTrue();
             assertThat(c.codePointCount(0, c.length())).as(c).isLessThanOrEqualTo(MessageEmoji.MAX_CODE_POINTS);
         }
-        assertThat(Cybwuji.count()).isEqualTo(6 * 7);
+        // 6 shared each, and their own: Miko 3, Bulle 2 (+ coucou), Mochi 3, Pip 3, Luna 3, Nuage 4.
+        assertThat(Cybwuji.count()).isEqualTo(6 * 6 + 18);
     }
 
     @Test
     void onlyTheirCodesNeverTextStartingWithTheMark() {
-        for (String c : new String[] {"✦miko", "✦miko.", "✦miko.chante", "✦zorro.bisou", "✦miko.bisou ", "✦MIKO.BISOU", "miko.bisou", "✦miko.bisou✦"}) {
+        for (String c : new String[] {"✦miko", "✦miko.", "✦miko.chante", "✦miko.orage", "✦zorro.bisou", "✦miko.bisou ", "✦MIKO.BISOU", "miko.bisou", "✦miko.bisou✦"}) {
             assertThat(MessageEmoji.isValid(c)).as(c).isFalse();
         }
     }
@@ -40,6 +43,7 @@ class MessageEmojiTest {
     void aCybwujiIsSaidInWords() {
         assertThat(Cybwuji.words("✦miko.bisou")).isEqualTo("Miko (bisou)");
         assertThat(Cybwuji.words("✦mochi.ecrase")).isEqualTo("Mochi (écrasé)");
+        assertThat(Cybwuji.words("✦pip.artifice")).isEqualTo("Pip (feu d'artifice)");
         assertThat(Cybwuji.words("❤️")).isEqualTo("❤️");
     }
 

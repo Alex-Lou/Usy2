@@ -1,5 +1,6 @@
 /**
- * (✦) The Cybwuji: the app's own little neon characters, each with its gestures. A reaction is
+ * (✦) The Cybwuji: the app's own little neon characters, each with its gestures (the shared ones, each
+ * its own way, and a few of its own). A reaction is
  * written as a short code, « ✦ », who, « . », the gesture (« ✦miko.bisou »); the server keeps the
  * same list (backend chat/Cybwuji.java) and takes nothing else. This file is small and has no
  * drawing: the drawings come only when one is shown (draw.ts, loaded then).
@@ -8,16 +9,23 @@
 export const MARK = "✦";
 
 export type Who = "miko" | "bulle" | "mochi" | "pip" | "luna" | "nuage";
-export type Gesture = "coucou" | "bisou" | "rire" | "surprise" | "dodo" | "danse" | "chasse" | "ecrit" | "ecrase" | "etoile" | "brille" | "pluie";
+export type Gesture =
+  | "coucou" | "bisou" | "rire" | "surprise" | "dodo" | "danse"
+  | "chasse" | "griffe" | "ronronne" | "ecrit" | "crie" | "ecrase" | "miam" | "calin"
+  | "etoile" | "voeu" | "artifice" | "brille" | "phases" | "nuit" | "pluie" | "soleil" | "neige" | "orage";
 
-/** Who they are, in the order shown. */
-export const CAST: { id: Who; name: string; own: Gesture }[] = [
-  { id: "miko", name: "Miko", own: "chasse" },
-  { id: "bulle", name: "Bulle", own: "ecrit" },
-  { id: "mochi", name: "Mochi", own: "ecrase" },
-  { id: "pip", name: "Pip", own: "etoile" },
-  { id: "luna", name: "Luna", own: "brille" },
-  { id: "nuage", name: "Nuage", own: "pluie" },
+/**
+ * Who they are, in the order shown, and their own gestures (tied to what they are: the cat, the
+ * speech bubble, the soft mochi, the star, the moon, the cloud). The first of each was its only one
+ * before: its code is unchanged. Bulle's « coucou » is everyone's, but it is its own way of saying hello.
+ */
+export const CAST: { id: Who; name: string; own: Gesture[] }[] = [
+  { id: "miko", name: "Miko", own: ["chasse", "griffe", "ronronne"] },
+  { id: "bulle", name: "Bulle", own: ["ecrit", "crie", "coucou"] },
+  { id: "mochi", name: "Mochi", own: ["ecrase", "miam", "calin"] },
+  { id: "pip", name: "Pip", own: ["etoile", "voeu", "artifice"] },
+  { id: "luna", name: "Luna", own: ["brille", "phases", "nuit"] },
+  { id: "nuage", name: "Nuage", own: ["pluie", "soleil", "neige", "orage"] },
 ];
 
 /** The gestures all of them make, in the order shown. */
@@ -26,7 +34,9 @@ export const SHARED: Gesture[] = ["coucou", "bisou", "rire", "surprise", "dodo",
 /** A gesture in words. */
 export const GESTURE_WORDS: Record<Gesture, string> = {
   coucou: "coucou", bisou: "bisou", rire: "rire", surprise: "surprise", dodo: "dodo", danse: "danse",
-  chasse: "la queue", ecrit: "écrit", ecrase: "écrasé", etoile: "étoile", brille: "brille", pluie: "pluie",
+  chasse: "la queue", griffe: "griffe", ronronne: "ronronne", ecrit: "écrit", crie: "crie", ecrase: "écrasé", miam: "miam", calin: "câlin",
+  etoile: "étoile", voeu: "vœu", artifice: "feu d'artifice", brille: "brille", phases: "phases", nuit: "nuit étoilée",
+  pluie: "pluie", soleil: "soleil", neige: "neige", orage: "orage",
 };
 
 /** The row under the emojis: the same moods (❤️ 😂 😮 😢 👍), and good night. */
@@ -41,8 +51,14 @@ export const REACTION_ROW: { who: Who; gesture: Gesture; word: string }[] = [
 
 export const codeOf = (who: Who, gesture: Gesture) => `${MARK}${who}.${gesture}`;
 
-/** Each one's gestures: the shared ones, then its own. */
-export const gesturesOf = (who: Who): Gesture[] => [...SHARED, CAST.find((c) => c.id === who)!.own];
+/** Its own gestures. */
+export const ownOf = (who: Who): Gesture[] => CAST.find((c) => c.id === who)!.own;
+
+/** The shared ones it plays too (each its own way), those it has as its own aside. */
+export const sharedOf = (who: Who): Gesture[] => SHARED.filter((g) => !ownOf(who).includes(g));
+
+/** Each one's gestures: its own first, then the shared ones. */
+export const gesturesOf = (who: Who): Gesture[] => [...ownOf(who), ...sharedOf(who)];
 
 const CODES = new Map<string, { who: Who; gesture: Gesture }>();
 for (const c of CAST) for (const g of gesturesOf(c.id)) CODES.set(codeOf(c.id, g), { who: c.id, gesture: g });
