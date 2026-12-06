@@ -30,12 +30,12 @@ let playing = 0;
  * One Cybwuji, drawn once its drawings are here (an empty round until then). {@code gesture}: its
  * face for it, still. {@code plays}: that many times its gesture, the first time it is seen (if no
  * other is playing), then still. {@code live}: its idle life (breathing, blinking) while seen.
- * {@code theme}: in MemoChat's accent instead of its own colour. {@code replay}: each new value plays
+ * {@code head}: its head alone. {@code theme}: in MemoChat's accent instead of its own colour. {@code replay}: each new value plays
  * its gesture again, {@code plays} times (a touch on a sticker, a tile's turn in the drawer: asked, so
  * even if another plays; never off the screen).
  * Hidden from screen readers: what holds it says its name.
  */
-export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme = false, replay = 0, className = "" }: {
+export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme = false, replay = 0, head = false, className = "" }: {
   who: Who;
   gesture?: Gesture;
   size: number;
@@ -43,6 +43,8 @@ export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme
   live?: boolean;
   theme?: boolean;
   replay?: number;
+  /** Its head alone (a mark under a message). */
+  head?: boolean;
   className?: string;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -79,7 +81,7 @@ export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme
         if (!alive) return;
         draw = d;
         drawn.current = d;
-        d.mount(host, who, gesture);
+        d.mount(host, who, gesture, head);
         void go();
       })
       .catch(() => {}); // not fetched (offline): the round stays empty, nothing else breaks
@@ -88,7 +90,7 @@ export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme
       drawn.current = null;
       stop();
     };
-  }, [who, gesture, plays]);
+  }, [who, gesture, plays, head]);
 
   useEffect(() => {
     const host = ref.current;

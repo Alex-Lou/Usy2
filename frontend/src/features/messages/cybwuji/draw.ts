@@ -147,12 +147,15 @@ const POSE: Partial<Record<Gesture, [string, string]>> = {
 };
 const poseOf = (who: Who, g: Gesture): [string, string] => W[who]?.[g]?.[0] ?? POSE[g] ?? ["open", "smile"];
 
-/** Puts a Cybwuji in a host (its drawing and a layer for what it gives off), at rest or posed. */
-export function mount(host: HTMLElement, who: Who, posed?: Gesture): void {
+/** Its head alone, framed (the mark under a message: small, it must stay legible; the validated mock-up's). */
+const HEAD: Record<Who, string> = { miko: "28 14 64 62", bulle: "20 20 80 64", mochi: "16 36 88 64", pip: "22 20 76 72", luna: "14 20 84 84", nuage: "12 26 96 60" };
+
+/** Puts a Cybwuji in a host (its drawing and a layer for what it gives off), at rest or posed; {@code head}: its head alone. */
+export function mount(host: HTMLElement, who: Who, posed?: Gesture, head = false): void {
   host.dataset.who = who;
   host.style.setProperty("--h", String(CAST[who].hue));
   host.style.setProperty("--blink", `${(-rnd(0, 4.8)).toFixed(2)}s`);
-  host.innerHTML = `${svgOf(who)}<div class="cyb-fx"></div>`;
+  host.innerHTML = `${head ? svgOf(who).replace('viewBox="0 0 120 120"', `viewBox="${HEAD[who]}"`) : svgOf(who)}<div class="cyb-fx"></div>`;
   if (posed) face(host, ...poseOf(who, posed));
   liven(host);
 }

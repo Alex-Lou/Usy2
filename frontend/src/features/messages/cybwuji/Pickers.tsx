@@ -18,7 +18,7 @@ function useTurn(n: number, ms: number): number {
  * The row the little arrow unrolls under the emojis: the same moods as them (Miko's kiss, Mochi
  * laughing, Pip surprised, Nuage sad, Bulle waving), and Luna's good night.
  */
-export function CybwujiRow({ current, theme, onPick }: { current: string | null; theme: boolean; onPick: (code: string) => void }) {
+export function CybwujiRow({ current, theme, onPick }: { current: string | null; theme: boolean; onPick: (code: string, from: DOMRect) => void }) {
   const turn = useTurn(REACTION_ROW.length, 2200);
   return (
     <div className="flex h-16 items-start justify-between border-t border-dashed border-border px-2.5 pt-1">
@@ -29,7 +29,7 @@ export function CybwujiRow({ current, theme, onPick }: { current: string | null;
           <button
             key={code}
             type="button"
-            onClick={() => onPick(code)}
+            onClick={(e) => onPick(code, e.currentTarget.getBoundingClientRect())}
             aria-label={`Réagir avec ${name}, ${GESTURE_WORDS[r.gesture]}`}
             aria-pressed={current === code}
             className={"flex w-[46px] flex-col items-center rounded-[14px] press " + (current === code ? "bg-primary/20" : "")}
@@ -61,7 +61,7 @@ export function CybwujiArrow({ open, theme }: { open: boolean; theme: boolean })
  * {@code recents} (the stickers): a « Récents » tab first, open when there are some. {@code verb}: what
  * a touch does, for screen readers.
  */
-export function CybwujiPane({ theme, onPick, recents, verb = "Réagir avec" }: { theme: boolean; onPick: (code: string) => void; recents?: string[]; verb?: string }) {
+export function CybwujiPane({ theme, onPick, recents, verb = "Réagir avec" }: { theme: boolean; onPick: (code: string, from: DOMRect) => void; recents?: string[]; verb?: string }) {
   const [who, setWho] = useState<Who | "recents">(recents?.length ? "recents" : "miko");
   type Tile = { who: Who; gesture: Gesture };
   const own: Tile[] = who === "recents" ? (recents ?? []).map(parseCybwuji).filter((c) => c !== null) : ownOf(who).map((g) => ({ who, gesture: g }));
@@ -81,7 +81,7 @@ export function CybwujiPane({ theme, onPick, recents, verb = "Réagir avec" }: {
       <button
         key={code}
         type="button"
-        onClick={() => onPick(code)}
+        onClick={(e) => onPick(code, e.currentTarget.getBoundingClientRect())}
         aria-label={`${verb} ${CAST.find((c) => c.id === t.who)!.name}, ${GESTURE_WORDS[t.gesture]}`}
         className="msg-field flex flex-col items-center rounded-2xl pb-1.5 pt-1 text-[10.5px] font-semibold leading-tight text-text-muted press"
       >
