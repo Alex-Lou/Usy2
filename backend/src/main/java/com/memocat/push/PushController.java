@@ -67,7 +67,7 @@ public class PushController {
     public void registerApp(Principal principal, @Valid @RequestBody AppDeviceRequest request,
                             @RequestHeader(value = "Authorization", required = false) String authorization) {
         subscriptionService.registerApp(principal.getName(), request.token(), request.appOrDefault(),
-                Boolean.TRUE.equals(request.nativeCalls()));
+                Boolean.TRUE.equals(request.nativeCalls()), Boolean.TRUE.equals(request.nativeMessages()));
         subscriptionService.linkToDevice(request.token(), null, tokenGate.deviceOf(authorization));
     }
 

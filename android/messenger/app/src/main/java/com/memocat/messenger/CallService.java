@@ -57,6 +57,11 @@ public class CallService extends Service {
     private volatile boolean foreground;
     private boolean audioSet;
     private int previousMode = AudioManager.MODE_NORMAL;
+    /** The call as shown now, for its band in WuOS (docs/bandes-wuos.md), and that band once shown. */
+    private String partner;
+    private String phase;
+    private long since;
+    private String band;
 
     /**
      * Starts or updates the call's service. phase: outgoing | connecting | active | reconnecting.
@@ -95,6 +100,18 @@ public class CallService extends Service {
 
     static boolean speakerOn() {
         return speaker;
+    }
+
+    /** The app left the screen during a call: its band in WuOS (if WuOS shows bands). */
+    static void showBand() {
+        CallService service = running;
+        if (service != null) service.main.post(service::band);
+    }
+
+    /** The app back on screen: the call is there, no band over it. */
+    static void hideBand() {
+        CallService service = running;
+        if (service != null) service.main.post(service::unband);
     }
 
     /** « Haut-parleur »: on (loudspeaker) or off (earpiece, or the headset when there is one). */
@@ -139,7 +156,11 @@ public class CallService extends Service {
         }
         callId = id;
         video = isVideo;
+        this.partner = partner;
+        this.phase = phase;
+        this.since = since;
         getSystemService(NotificationManager.class).notify(ID, notification(this, id, partner, phase, isVideo, since));
+        band(); // its band follows (only while the app is not on screen)
         holdAwake();
         if ("connecting".equals(phase) || "active".equals(phase) || "reconnecting".equals(phase)) {
             startAudio();
@@ -165,21 +186,56 @@ public class CallService extends Service {
         return false;
     }
 
-    static Notification notification(Context context, String id, String partner, String phase, boolean video, long since) {
-        NotificationManager manager = context.getSystemService(NotificationManager.class);
-        ensureChannel(manager);
-        String name = partner == null || partner.isEmpty() ? "MemoChat" : partner;
-        PendingIntent open = PendingIntent.getActivity(context, 4, MainActivity.openIntent(context, "/messages"),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Intent hangUpIntent = new Intent(context, CallActionReceiver.class)
-                .setAction(CallActionReceiver.HANG_UP)
-                .putExtra("callId", id);
-        PendingIntent hangUp = PendingIntent.getBroadcast(context, 5, hangUpIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        String text = "outgoing".equals(phase) ? "Appel…"
+    /** The call's band in WuOS: who, how it goes, the chrono, « Raccrocher ». Not over the app itself. */
+    private void band() {
+        String id = callId;
+        if (id == null || MainActivity.inFront() || !Bands.available(this)) return;
+        band = "call:" + id;
+        Intent shown = Bands.band("call-ongoing", band, nameOf(partner), textOf(phase, video))
+                .putExtra("video", video)
+                .putExtra("since", "active".equals(phase) ? since : 0L)
+                .putExtra("open", openCall(this))
+                .putExtra("hangUp", hangUp(this, id));
+        Bands.show(this, shown, null, null); // Android's own stays in the shade anyway
+    }
+
+    private void unband() {
+        String shown = band;
+        band = null;
+        Bands.dismiss(this, shown);
+    }
+
+    private static String nameOf(String partner) {
+        return partner == null || partner.isEmpty() ? "MemoChat" : partner;
+    }
+
+    private static String textOf(String phase, boolean video) {
+        return "outgoing".equals(phase) ? "Appel…"
                 : "connecting".equals(phase) ? "Connexion…"
                 : "reconnecting".equals(phase) ? "Reconnexion…"
                 : video ? "Appel vidéo en cours" : "Appel vocal en cours";
+    }
+
+    private static PendingIntent openCall(Context context) {
+        return PendingIntent.getActivity(context, 4, MainActivity.openIntent(context, "/messages"),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static PendingIntent hangUp(Context context, String id) {
+        Intent hangUpIntent = new Intent(context, CallActionReceiver.class)
+                .setAction(CallActionReceiver.HANG_UP)
+                .putExtra("callId", id);
+        return PendingIntent.getBroadcast(context, 5, hangUpIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static Notification notification(Context context, String id, String partner, String phase, boolean video, long since) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        ensureChannel(manager);
+        String name = nameOf(partner);
+        PendingIntent open = openCall(context);
+        PendingIntent hangUp = hangUp(context, id);
+        String text = textOf(phase, video);
         Person person = new Person.Builder().setName(name).setImportant(true).build();
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_memochat)
@@ -330,6 +386,7 @@ public class CallService extends Service {
 
     @Override
     public void onDestroy() {
+        unband(); // the call is over: its band too
         running = null;
         callId = null;
         if (audioSet) {

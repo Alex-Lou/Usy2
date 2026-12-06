@@ -124,17 +124,25 @@ public class FcmSender {
      * phone too late must not ring.
      */
     public WebPushSender.Outcome sendData(String appToken, Map<String, String> data, Duration ttl) {
-        return post(dataMessage(appToken, data, ttl));
+        return post(dataMessage(appToken, data, ttl, true));
     }
 
-    ObjectNode dataMessage(String appToken, Map<String, String> data, Duration ttl) {
+    /**
+     * Data for the app's own code, nothing shown by Android, urgent or not (MemoChat shows the
+     * message itself, or hands it to WuOS's bands: see CallMessagingService there).
+     */
+    public WebPushSender.Outcome sendData(String appToken, Map<String, String> data, Duration ttl, boolean urgent) {
+        return post(dataMessage(appToken, data, ttl, urgent));
+    }
+
+    ObjectNode dataMessage(String appToken, Map<String, String> data, Duration ttl, boolean urgent) {
         ObjectNode root = json.createObjectNode();
         ObjectNode message = root.putObject("message");
         message.put("token", appToken);
         ObjectNode fields = message.putObject("data");
         data.forEach(fields::put);
         ObjectNode android = message.putObject("android");
-        android.put("priority", "HIGH");
+        android.put("priority", urgent ? "HIGH" : "NORMAL");
         android.put("ttl", ttl.toSeconds() + "s");
         return root;
     }

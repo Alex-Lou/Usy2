@@ -155,6 +155,23 @@ class PushNotifierTest {
     }
 
     @Test
+    void aMemoChatShowingMessagesItselfGetsThemAsDataTheOthersANotification() {
+        AppDevice native_ = new AppDevice(sam, "token-native", AppDevice.MEMOCHAT);
+        native_.setNativeMessages(true);
+        samHas(native_, memoChat);
+        lenient().when(fcm.sendData(any(), any(), any(), anyBoolean())).thenReturn(WebPushSender.Outcome.DELIVERED);
+
+        notifier.onCallMissed(new CallMissed(1L, "Lou", 7L, false));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<java.util.Map<String, String>> data = ArgumentCaptor.forClass(java.util.Map.class);
+        verify(fcm).sendData(eq("token-native"), data.capture(), eq(PushNotifier.MESSAGE_TTL), anyBoolean());
+        assertThat(data.getValue()).containsEntry("type", "message").containsKey("title").containsKey("body");
+        verify(fcm, never()).send(eq("token-native"), any(), anyBoolean());
+        verify(fcm).send(eq("token-chat"), any(), anyBoolean()); // an older MemoChat: the notification Android shows
+    }
+
+    @Test
     void someoneWaitingToComeInRingsTheGuardiansMemoChatLikeAnAlarmThenStops() {
         AppDevice native_ = new AppDevice(sam, "token-native", AppDevice.MEMOCHAT);
         native_.setNativeCalls(true);
