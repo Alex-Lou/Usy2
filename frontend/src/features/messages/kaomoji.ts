@@ -6,7 +6,7 @@
  */
 
 import { fromOld, guessLife, refineLife } from "./kaomojiAnatomy";
-import { catalogueOf, catalogueSpans, catalogueVersion } from "./kaomojiCatalogue";
+import { catalogueOf, catalogueReady, catalogueSpans } from "./kaomojiCatalogue";
 
 /** How a whole kaomoji lives (messages.css: .kao-*). */
 export type Body = string;
@@ -290,12 +290,13 @@ export function kaomojiPattern(): RegExp {
 }
 
 /**
- * What the readings were made with: ours (the pattern) and how far the big catalogue has come.
+ * What the readings were made with: ours (the pattern) and whether the big catalogue's whole is here.
  * Another, and every text is read again (the caches below, and KaomojiDrawer's).
  */
 export function recognition(): string {
   kaomojiPattern(); // ours changed: made again first
-  return `${patternSerial}:${catalogueVersion()}`;
+  // The catalogue counts once its whole is here (a list the drawer asks for changes no bubble).
+  return `${patternSerial}:${catalogueReady() ? 1 : 0}`;
 }
 
 /**

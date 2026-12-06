@@ -46,7 +46,8 @@ import { useConversation } from "./useConversation";
 import { KaomojiBurst } from "./KaomojiBurst";
 import { askWorkshop } from "./kaomoji";
 import { useOurs } from "./kaomojiOurs";
-import { loadAll, useCatalogue } from "./kaomojiCatalogue";
+import { loadAll, useCatalogueWhole } from "./kaomojiCatalogue";
+import { warmKaomoji } from "./KaomojiDrawer";
 
 const SEEK_PAGES = 10; // how far back a search result or a link may send us (10 × 30 messages)
 
@@ -157,11 +158,14 @@ function ConversationScreen() {
   const chat = useConversation(user?.id, !wantsSandbox);
   useOurs(user?.id); // (◕ᴗ◕) « ★ Les nôtres »: known to the bubbles, in their colours
   // (◕ᴗ◕) The big catalogue: once the conversation is drawn and the phone idle, every kaomoji of it
-  // known to the bubbles too (its colour, its life); they are read again when it comes.
-  useCatalogue();
+  // known to the bubbles too (its colour, its life); they are read again when it comes (once: not
+  // for each list the drawer asks for).
+  useCatalogueWhole();
   useEffect(() => {
     const idle = (window as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    const t = window.setTimeout(() => (idle ? idle(() => void loadAll(), { timeout: 4000 }) : void loadAll()), 1500);
+    // The drawer's fonts first (a moment), so its first opening is quick; then the whole catalogue.
+    const both = () => void warmKaomoji().catch(() => {}).then(loadAll); // a failed warming never keeps the catalogue away
+    const t = window.setTimeout(() => (idle ? idle(both, { timeout: 4000 }) : both()), 1500);
     return () => window.clearTimeout(t);
   }, []);
   const sandbox = useSandbox(inSandbox);

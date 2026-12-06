@@ -168,6 +168,8 @@ const SPECIAL = new Set([ATELIER, NOUS, RECENT, FAVS]);
 /** How many tiles at first: a section in the tall drawer, a category alone (then « Encore »). */
 const IN_SECTION = 12;
 const FIRST_PAGE = 30;
+/** Of them, the ones the half drawer shows (drawn first, the others a frame later). */
+const FIRST_SEEN = 12;
 const NEXT_PAGE = 60;
 
 /** A category's kaomoji: the ones chosen by hand first, then the big catalogue's (each once). */
@@ -178,6 +180,49 @@ function merged(c: Category): Entry[] {
   for (const k of chosenFor(c.id)) if (!seen.has(k)) { seen.add(k); out.push([k, lookOf(k).body || c.life]); }
   for (const e of list) if (!seen.has(e[0])) { seen.add(e[0]); out.push(e); }
   return out;
+}
+
+const idle = () =>
+  new Promise<void>((r) => {
+    const ric = (window as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(() => r(), { timeout: 600 });
+    else window.setTimeout(r, 50);
+  });
+
+/**
+ * The drawer's signs met before it opens: its tabs and its first tiles laid out once, hidden, a few
+ * at a time while the phone is idle. Finding the fonts of rare signs (ʕ ᴥ ಠ ┻ ｡…) was most of a
+ * first opening; after this, the first opening costs what the next ones do. Once per app start.
+ */
+let warmed = false;
+export async function warmKaomoji(): Promise<void> {
+  if (warmed) return;
+  warmed = true;
+  const first = CATEGORIES.find((c) => c.group === FAMILIES[0]);
+  if (first) await loadCategory(first.id, true);
+  const tiles = first ? merged(first).slice(0, FIRST_PAGE).map(([k]) => k) : [];
+  const texts: [string, number][] = [
+    [CATEGORIES.map((c) => `${c.icon} ${c.name}`).join(" "), 700],
+    [[...readRecent(), ...readFavourites()].join(" "), 600],
+  ];
+  for (let i = 0; i < tiles.length; i += 10) texts.push([tiles.slice(i, i + 10).join(" "), 600]);
+  const box = document.createElement("div");
+  box.className = "kao-warm";
+  box.setAttribute("aria-hidden", "true");
+  document.body.appendChild(box);
+  try {
+    for (const [text, weight] of texts) {
+      if (!text) continue;
+      await idle();
+      const line = document.createElement("p");
+      line.style.fontWeight = String(weight);
+      line.textContent = text;
+      box.appendChild(line);
+      void box.offsetHeight; // laid out now: its fonts are found
+    }
+  } finally {
+    box.remove();
+  }
 }
 
 /**
@@ -203,12 +248,14 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
   const [query, setQuery] = useState("");
   const body = useRef<HTMLDivElement>(null);
   const tabsRow = useRef<HTMLDivElement>(null);
-  // The sheet first (it slides up at once), its tiles a frame later: the touch is answered at once.
-  const [filled, setFilled] = useState(false);
+  // The sheet first (it slides up at once), the tiles one sees a frame later, the others the next:
+  // the touch is answered at once. 0: the sheet alone, 1: the first tiles, 2: all of them.
+  const [filled, setFilled] = useState(0);
   useEffect(() => {
-    const id = requestAnimationFrame(() => startTransition(() => setFilled(true)));
+    if (filled >= 2) return;
+    const id = requestAnimationFrame(() => startTransition(() => setFilled((f) => f + 1)));
     return () => cancelAnimationFrame(id);
-  }, []);
+  }, [filled]);
   const sheet = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -368,7 +415,7 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
     content = !all ? waiting : (
       <section style={{ "--h": alone.h } as CSSProperties}>
         {tall && head(alone, all)}
-        {grid(tilesOf(alone, all.slice(0, shown)))}
+        {grid(tilesOf(alone, all.slice(0, filled > 1 ? shown : Math.min(shown, FIRST_SEEN))))}
         {all.length > shown && (
           <button type="button" onClick={() => setShown((n) => n + NEXT_PAGE)} className="msg-field mt-2.5 w-full rounded-[14px] py-2.5 text-[13px] font-bold press">
             Encore {Math.min(NEXT_PAGE, all.length - shown)} · {(all.length - shown).toLocaleString("fr-FR")} de plus
@@ -439,7 +486,7 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
           ))}
         </div>
         <div ref={body} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-1">
-          {filled && content}
+          {filled > 0 && content}
         </div>
       </div>
     </div>,

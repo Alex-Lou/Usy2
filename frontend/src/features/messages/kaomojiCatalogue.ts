@@ -44,6 +44,8 @@ const changed = () => {
   version++;
   listeners.forEach((l) => l());
 };
+/* The bubbles wait for the whole only (once): a list the drawer asks for must not draw the conversation again. */
+const readers = new Set<() => void>();
 
 /** A category's list, once here (undefined: not yet asked, or on its way). */
 export const listOf = (id: string): Entry[] | undefined => lists.get(id);
@@ -106,9 +108,25 @@ export function loadAll(): Promise<void> {
       lengths.forEach((ls, first) => starts.set(first, [...ls].sort((a, b) => b - a)));
       ready = true;
       changed();
+      readers.forEach((l) => l());
     })();
   }
   return whole;
+}
+
+/** The whole is here: the bubbles know every kaomoji of it. */
+export const catalogueReady = () => ready;
+
+/** Whether the whole is here; drawn again once when it comes (as a transition, the finger first). */
+export function useCatalogueWhole(): boolean {
+  const [here, setHere] = useState(ready);
+  useEffect(() => {
+    const l = () => startTransition(() => setHere(true));
+    readers.add(l);
+    if (ready) l();
+    return () => void readers.delete(l);
+  }, []);
+  return here;
 }
 
 /** Its category and way of living, if it is one of the catalogue's (and the whole is here). */
