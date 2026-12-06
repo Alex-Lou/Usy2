@@ -142,7 +142,6 @@ small { color: var(--p-muted); }
 .f-neon .menu { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 18%, transparent), 0 14px 34px -8px var(--shadow); }
 .menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border-radius: 11px; font-size: 14px; line-height: 1.25; text-align: left; }
 .menu button:hover, .menu button:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: none; }
-.menu .sym { width: 14px; text-align: center; color: var(--accent); font-size: 13px; }
 .menu .sep { height: 1px; background: var(--line); margin: 3px 8px; }
 .menu .write { color: var(--muted); }
 .menu input { width: 100%; padding: 8px 10px; border-radius: 10px; border: 0; outline: none; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; box-shadow: inset 0 0 0 1px var(--accent); }
@@ -162,7 +161,8 @@ small { color: var(--p-muted); }
     <h1>💭 « Je pense à toi », version 3</h1>
     <p class="lead">Maquette à valider, rien n'est codé. Retour à la <b>taille fine d'avant</b> (la petite bulle et ses deux nuages), mais travaillée : quatre finitions, <b>toutes teintées par ton thème</b> (essaie les couleurs et le clair). Posée, puis fixe. On répond par un petit menu, une seule fois. Film : <a href="film.mp4">film.mp4</a>.</p>
 
-    <h2>1. La finition</h2>
+    <h2>1. La finition — choisie : Verre</h2>
+    <p><small>Les trois autres restent là pour comparer.</small></p>
     <div class="seg" id="finishes">
       <button data-f="glass" aria-pressed="true">Verre<small>teinté, un fil de lumière</small></button>
       <button data-f="nacre" aria-pressed="false">Nacre<small>satin aux 3 teintes du thème</small></button>
@@ -183,7 +183,7 @@ small { color: var(--p-muted); }
     </div>
 
     <h2>4. Répondre</h2>
-    <p>Toucher le nuage (ou sa petite flèche) déroule une liste discrète, de la même finition (vers le haut quand le nuage est en bas). Huit réponses et « Écrire… » (40 signes). La réponse se pose en plus petit, du côté de celui qui répond ; le nuage garde un petit ✓.</p>
+    <p>Toucher le nuage (ou sa petite flèche) déroule une liste discrète, de la même finition (vers le haut quand le nuage est en bas). Sept réponses et « Écrire… » (40 signes). La réponse se pose en plus petit, du côté de celui qui répond ; le nuage garde un petit ✓.</p>
     <p>De vraies réponses à « … pense à toi », sans masculin ni féminin :</p>
     <ol id="replyList" style="margin-top:6px"></ol>
 
@@ -195,9 +195,7 @@ small { color: var(--p-muted); }
 
     <h2>6. À décider</h2>
     <ol>
-      <li>Quelle finition : Verre, Nacre, Givre ou Néon fin (ou plusieurs au choix dans Options) ?</li>
-      <li>Le symbole devant chaque réponse (♡ ✧ …) : on le garde, ou du texte seul ?</li>
-      <li>Les réponses : à garder, changer, ajouter ? (« On est deux à y penser 😉 » peut aussi s'écrire « Tu n'es pas le seul / la seule 😉 », accordé à qui l'envoie.)</li>
+      <li>Les 7 réponses te vont-elles telles quelles ?</li>
     </ol>
   </section>
 
@@ -226,14 +224,13 @@ const THEMES = [
   { name: "Graphite", s: [200, 0.12], g: [200, 0.12], w: [200, 0.12] },
 ];
 const REPLIES = [
-  { id: "metoo", label: "Moi aussi, je pense à toi", sym: "☁" },
-  { id: "glad", label: "Ça me fait plaisir que tu penses à moi", sym: "♡" },
-  { id: "wink", label: "On est deux à y penser 😉", sym: "✧" },
-  { id: "timing", label: "Tu tombes bien, je pensais justement à toi", sym: "☆" },
-  { id: "smile", label: "Ça me donne le sourire", sym: "◡" },
-  { id: "miss", label: "Toi aussi, tu me manques", sym: "❀" },
-  { id: "soon", label: "J'ai hâte de te retrouver", sym: "◠" },
-  { id: "call", label: "Tu m'appelles quand tu peux ?", sym: "☏" },
+  { id: "metoo", label: "Moi aussi, je pense à toi" },
+  { id: "glad", label: "Ça me fait plaisir que tu penses à moi" },
+  { id: "timing", label: "Tu tombes bien, je pensais justement à toi" },
+  { id: "smile", label: "Ça me donne le sourire" },
+  { id: "miss", label: "Toi aussi, tu me manques" },
+  { id: "soon", label: "J'ai hâte de te retrouver" },
+  { id: "call", label: "Tu m'appelles quand tu peux ?" },
 ]
 const NOTES = {
   glass: "<b>Verre</b> — du verre fin teinté de ta couleur : un fil de lumière sur le haut, un bord net, un souffle de couleur dessous. Le plus proche d'aujourd'hui, en plus fini.",
@@ -273,7 +270,7 @@ function render() {
   const cl = $("#moment > .cl");
   if (recv) cl.addEventListener("click", () => !state.answered && toggleMenu());
   settle(cl, 0);
-  if (!recv) setTimeout(() => answer(REPLIES[2], false), reduced ? 0 : 2000);
+  if (!recv) setTimeout(() => answer(REPLIES[1], false), reduced ? 0 : 2000);
 }
 
 /* Posed: its two puffs first, then it settles (a little weight), then still. */
@@ -302,8 +299,8 @@ function toggleMenu() {
   const menu = document.createElement("div");
   menu.className = "menu";
   menu.setAttribute("role", "menu");
-  menu.innerHTML = REPLIES.map((r) => `<button role="menuitem" data-r="${r.id}"><span class="sym">${r.sym}</span>${r.label}</button>`).join("")
-    + `<div class="sep"></div><button role="menuitem" class="write" data-r="write"><span class="sym">✎</span>Écrire…</button>`;
+  menu.innerHTML = REPLIES.map((r) => `<button role="menuitem" data-r="${r.id}">${r.label}</button>`).join("")
+    + `<div class="sep"></div><button role="menuitem" class="write" data-r="write">Écrire…</button>`;
   menu.addEventListener("click", (e) => {
     e.stopPropagation();
     const b = e.target.closest("button");
@@ -324,7 +321,7 @@ function writeOwn(menu) {
   const input = menu.querySelector("input");
   input.focus();
   input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && input.value.trim()) pick({ label: input.value.trim(), sym: "✎" });
+    if (e.key === "Enter" && input.value.trim()) pick({ label: input.value.trim() });
   });
 }
 
@@ -341,7 +338,7 @@ function answer(r, mine) {
   m.querySelector(".answer")?.remove();
   const a = document.createElement("div");
   a.className = `answer ${mine ? "mine" : "theirs"}`;
-  a.innerHTML = cloudHtml(`<span class="sym">${r.sym}</span><span>${mine ? r.label : `<b>Anya</b> · ${r.label}`}</span>`) + `<span class="meta">14:33</span>`;
+  a.innerHTML = cloudHtml(`<span>${mine ? r.label : `<b>Anya</b> · ${r.label}`}</span>`) + `<span class="meta">14:33</span>`;
   m.appendChild(a);
   settle(a.querySelector(".cl"), 0);
 }
