@@ -57,7 +57,7 @@ public class Devices {
     static final int MAX_WAITING = 3;
     static final Duration KEEP = Duration.ofDays(30);
     static final String QUEUE = "/queue/devices";
-    static final Set<String> APPS = Set.of("MemoChat", "MemoCat");
+    static final Set<String> APPS = Set.of("MemoChat", "MemoCat", "Mojilab");
     private static final SecureRandom RANDOM = new SecureRandom();
     /** A device's own key: 32 random bytes or more, URL-safe base64 (as given by {@link #newSecret()}). */
     private static final java.util.regex.Pattern KEY = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{43,100}");

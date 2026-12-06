@@ -33,6 +33,7 @@ const CrosswordPage = lazy(() => import("./features/crossword/CrosswordPage").th
 const PetitBacPage = lazy(() => import("./features/petitbac/PetitBacPage").then((m) => ({ default: m.PetitBacPage })));
 const DatesPage = lazy(() => import("./features/couple/DatesPage").then((m) => ({ default: m.DatesPage })));
 const MessagesApp = lazy(() => import("./features/messages/MessagesApp").then((m) => ({ default: m.MessagesApp })));
+const MojilabApp = lazy(() => import("./features/mojilab/app/MojilabApp").then((m) => ({ default: m.MojilabApp })));
 const SearchPage = lazy(() => import("./features/search/SearchPage").then((m) => ({ default: m.SearchPage })));
 
 function ToMessages() {
@@ -52,6 +53,19 @@ export function App() {
             <Suspense fallback={<NeonScreen app="MemoChat" />}>
               <MessagesApp />
             </Suspense>
+          </ErrorBoundary>
+        }
+      />
+      {/* (⚗) Mojilab, the app apart (capacitor.config.ts): full screen, the account's sign-in. */}
+      <Route
+        path="/mojilab"
+        element={
+          <ErrorBoundary full>
+            <ProtectedRoute>
+              <Suspense fallback={null}>
+                <MojilabApp />
+              </Suspense>
+            </ProtectedRoute>
           </ErrorBoundary>
         }
       />

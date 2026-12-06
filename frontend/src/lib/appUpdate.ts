@@ -152,7 +152,7 @@ export function startLiveUpdates(): void {
  */
 const OUR_APPS = "https://apps.memocat.fr";
 const RELEASES = "https://api.github.com/repos/Alex-Lou/Usy2/releases?per_page=20";
-const APK_TAG: Record<PhoneApp, RegExp> = { memochat: /^messenger-v(\d+)$/, memocat: /^memocat-v(\d+)$/ };
+const APK_TAG: Record<PhoneApp, RegExp> = { memochat: /^messenger-v(\d+)$/, memocat: /^memocat-v(\d+)$/, mojilab: /^mojilab-v(\d+)$/ };
 
 interface Release {
   tag_name?: string;

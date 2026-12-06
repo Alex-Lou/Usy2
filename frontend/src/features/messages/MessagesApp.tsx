@@ -27,6 +27,7 @@ import { Composer } from "./Composer";
 import { MsgIcon } from "./icons";
 import { InfoView } from "./InfoView";
 import { useMessageColors } from "./messageColors";
+import { useMessagesLook } from "./useMessagesLook";
 import { ChatBackdrop } from "./ChatBackdrop";
 import { useMessageBackground } from "./messageBackground";
 import { BubbleFxLayer, TypingPaws } from "./scene/BubbleFx";
@@ -61,15 +62,6 @@ import { rememberReaction } from "./reactionEmojis";
 
 const SEEK_PAGES = 10; // how far back a search result or a link may send us (10 × 30 messages)
 
-
-/** While Messages is on screen, the whole page wears its look (see messages.css). */
-function useMessagesLook() {
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.add("msg-mode");
-    return () => root.classList.remove("msg-mode");
-  }, []);
-}
 
 /**
  * 💬 Messages, the app apart: the one conversation, sober, without MemoCat's
