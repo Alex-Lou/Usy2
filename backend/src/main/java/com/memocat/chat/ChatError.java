@@ -16,6 +16,7 @@ public enum ChatError implements ErrorCode {
     QUOTE_GONE("chat.quote.gone"),
     THOUGHT_ONLY("chat.thought.only"),
     THOUGHT_NOT_FOR_YOU("chat.thought.notForYou"),
+    THOUGHT_REPLY_INVALID("chat.thought.replyInvalid"),
     ATTACHMENT_UNKNOWN("chat.attachment.unknown"),
     ATTACHMENT_NOT_YOURS("chat.attachment.notYours"),
     STYLE_UNKNOWN("chat.looks.styleUnknown"),

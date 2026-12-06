@@ -134,13 +134,21 @@ public class MessageService {
         return message.getId();
     }
 
-    /**
-     * « Moi aussi » on the other one's « je pense à toi » cloud: the cloud says so
-     * for both, and they get a notification. Once per cloud; again changes nothing.
-     * The new version goes out live on /topic/message-edited (see MessageController).
-     */
+    /** « Moi aussi » (as before the answers to choose from: older apps). */
     @Transactional
     public MessageDto answerThought(String username, Long messageId) {
+        return answerThought(username, messageId, ThoughtReplies.ME_TOO, null);
+    }
+
+    /**
+     * An answer on the other one's « je pense à toi » cloud: one of those offered, or a few words
+     * of one's own (ThoughtReplies). The cloud says so for both, and they get a notification.
+     * Once per cloud; again changes nothing. The new version goes out live on
+     * /topic/message-edited (see MessageController).
+     */
+    @Transactional
+    public MessageDto answerThought(String username, Long messageId, String reply, String text) {
+        ThoughtReplies.Reply answer = ThoughtReplies.check(reply, text);
         calm.requireOpen();
         User me = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
@@ -153,8 +161,9 @@ public class MessageService {
             throw new ForbiddenException(ChatError.THOUGHT_NOT_FOR_YOU);
         }
         if (message.getAnsweredAt() == null) {
-            message.answer(Instant.now());
-            events.publishEvent(new ThoughtAnswered(me.getId(), me.getDisplayName(), message.getId()));
+            message.answer(Instant.now(), answer.key(), answer.text());
+            String words = ThoughtReplies.ME_TOO.equals(answer.key()) ? null : answer.words();
+            events.publishEvent(new ThoughtAnswered(me.getId(), me.getDisplayName(), message.getId(), words));
         }
         return MessageDto.from(message);
     }

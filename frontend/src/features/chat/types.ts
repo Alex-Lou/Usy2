@@ -17,6 +17,8 @@ export interface Message {
   kind?: string | null; // null: a usual message; "thinking": « … pense à toi 💭 », no text
   attachments?: Asset[]; // all the files sent together, in order (the first one is also `attachment`)
   answeredAt?: string | null; // a « pense à toi » cloud: when the other one said « moi aussi », null until then
+  thoughtReply?: string | null; // 💭 what was answered to it (thoughtReplies.ts: a key, or "own"); null: « Moi aussi » of before
+  thoughtText?: string | null; // 💭 the answer's own words, when "own"
   removedMedia?: string[]; // files its sender deleted (media gallery): "photo" | "video" | "audio" | "file"
   // A call (kind "call", its sender called): picked up at answeredAt, over at callEndedAt.
   callVideo?: boolean | null;

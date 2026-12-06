@@ -17,13 +17,26 @@ import java.util.List;
  * {@code deliveredAt} / {@code readAt}: when it reached / was seen by the other one (null: not yet),
  * {@code editedAt}: when its sender last changed it (null: never);
  * a call ({@code kind} "call"): {@code callVideo}, {@code callState} (ringing, ongoing, ended,
- * missed, declined), picked up at {@code answeredAt}, over at {@code callEndedAt}.
+ * missed, declined), picked up at {@code answeredAt}, over at {@code callEndedAt};
+ * a « je pense à toi » cloud: answered at {@code answeredAt}, with {@code thoughtReply} (ThoughtReplies:
+ * a key, null for « Moi aussi » of before) and {@code thoughtText} (one's own words).
  */
 public record MessageDto(Long id, UserDto sender, String content, AssetDto attachment, Instant createdAt,
                          List<MessageReactionDto> reactions, ReplyPreviewDto replyTo, String style, String effect,
                          Instant deliveredAt, Instant readAt, Instant editedAt, String kind,
                          List<AssetDto> attachments, Instant answeredAt, List<String> removedMedia,
-                         Boolean callVideo, String callState, Instant callEndedAt, Instant deletedAt) {
+                         Boolean callVideo, String callState, Instant callEndedAt, Instant deletedAt,
+                         String thoughtReply, String thoughtText) {
+
+    /** As before the answers to a « je pense à toi » (tests, older callers). */
+    public MessageDto(Long id, UserDto sender, String content, AssetDto attachment, Instant createdAt,
+                      List<MessageReactionDto> reactions, ReplyPreviewDto replyTo, String style, String effect,
+                      Instant deliveredAt, Instant readAt, Instant editedAt, String kind,
+                      List<AssetDto> attachments, Instant answeredAt, List<String> removedMedia,
+                      Boolean callVideo, String callState, Instant callEndedAt, Instant deletedAt) {
+        this(id, sender, content, attachment, createdAt, reactions, replyTo, style, effect, deliveredAt, readAt, editedAt,
+                kind, attachments, answeredAt, removedMedia, callVideo, callState, callEndedAt, deletedAt, null, null);
+    }
 
     /** As before « Message supprimé » existed (tests, older callers). */
     public MessageDto(Long id, UserDto sender, String content, AssetDto attachment, Instant createdAt,
@@ -53,7 +66,7 @@ public record MessageDto(Long id, UserDto sender, String content, AssetDto attac
             // it back within the few seconds allowed, see MessageService.restore).
             return new MessageDto(message.getId(), UserDto.from(message.getSender()), "", null, message.getCreatedAt(),
                     List.of(), null, null, null, message.getDeliveredAt(), message.getReadAt(), null, message.getKind(),
-                    List.of(), null, List.of(), null, null, null, message.getDeletedAt());
+                    List.of(), null, List.of(), null, null, null, message.getDeletedAt(), null, null);
         }
         List<AssetDto> all = new ArrayList<>();
         if (message.getAttachment() != null) {
@@ -80,6 +93,8 @@ public record MessageDto(Long id, UserDto sender, String content, AssetDto attac
                 message.getCallVideo(),
                 message.getCallState(),
                 message.getCallEndedAt(),
-                null);
+                null,
+                message.getThoughtReply(),
+                message.getThoughtText());
     }
 }

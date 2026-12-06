@@ -390,13 +390,19 @@
 }
 
 /* « … pense à toi 💭 »: a soft see-through cloud, with two puffs trailing below. */
+/* 💭 « Je pense à toi »: a little cloud of thin glass tinted by the theme, its two puffs (ThoughtCloud).
+   A light rim on top, a breath of the colour under it. Arriving, it settles in once; then still. */
 .msg-thought {
   position: relative;
   border-radius: 999px;
   color: var(--msg-text);
-  background: color-mix(in srgb, var(--msg-accent) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--msg-accent) 28%, transparent);
-  backdrop-filter: blur(4px);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--msg-accent) 22%, transparent), color-mix(in srgb, var(--msg-accent) 10%, transparent));
+  box-shadow: inset 0 1px 0 var(--msg-glass-sheen), inset 0 0 0 1px color-mix(in srgb, var(--msg-accent) 34%, transparent),
+    0 4px 14px -4px color-mix(in srgb, var(--msg-accent) 45%, transparent);
+  backdrop-filter: blur(6px);
+}
+.msg-thought[role="button"], .msg-thought:has(.msg-thought-answer) {
+  cursor: pointer;
 }
 .msg-thought::before,
 .msg-thought::after {
@@ -404,22 +410,29 @@
   position: absolute;
   border-radius: 999px;
   background: inherit;
-  border: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--msg-accent) 34%, transparent);
 }
 .msg-thought::before {
   width: 10px;
   height: 10px;
-  left: 22px;
+  left: 20px;
   bottom: -9px;
 }
 .msg-thought::after {
   width: 6px;
   height: 6px;
-  left: 14px;
+  left: 13px;
   bottom: -16px;
 }
-
-/* The discreet ↩ inside their cloud: answers « moi aussi ». */
+/* An answer from my side: its puffs trail on the right. */
+.msg-thought--right::before {
+  left: auto;
+  right: 20px;
+}
+.msg-thought--right::after {
+  left: auto;
+  right: 13px;
+}
 .msg-thought-answer {
   color: var(--msg-accent);
   background: color-mix(in srgb, var(--msg-accent) 14%, transparent);
@@ -428,14 +441,51 @@
 .msg-thought-answer:hover {
   background: color-mix(in srgb, var(--msg-accent) 26%, transparent);
 }
-/* An answer from my side: its puffs trail on the right. */
-.msg-thought--right::before {
-  left: auto;
-  right: 22px;
+.msg-thought-tick {
+  color: var(--msg-accent);
 }
-.msg-thought--right::after {
-  left: auto;
-  right: 14px;
+/* Arriving: down a little, a light settle, once (transform and opacity only). */
+.msg-thought--new {
+  animation: msg-thought-settle 0.45s cubic-bezier(0.3, 0.7, 0.4, 1) 0.1s backwards;
+}
+@keyframes msg-thought-settle {
+  from { opacity: 0; transform: translateY(-6px); }
+  75% { opacity: 1; transform: translateY(1px) scale(1.005, 0.99); }
+  to { opacity: 1; transform: none; }
+}
+/* The answers: a short list of the same glass, unrolling from the cloud. */
+.msg-thought-menu {
+  border-radius: 16px;
+  color: var(--msg-text);
+  background: color-mix(in srgb, var(--msg-surface) 86%, var(--msg-accent));
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 var(--msg-glass-sheen), inset 0 0 0 1px color-mix(in srgb, var(--msg-accent) 26%, transparent),
+    0 14px 34px -8px var(--msg-veil);
+  animation: msg-thought-unroll 0.18s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes msg-thought-unroll {
+  from { opacity: 0; transform: translateX(-50%) scaleY(0.92); }
+  to { opacity: 1; transform: translateX(-50%); }
+}
+.msg-thought-item:hover,
+.msg-thought-item:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--msg-accent) 12%, transparent);
+}
+.msg-thought-sep {
+  background: var(--msg-line);
+}
+.msg-thought-input {
+  outline: none;
+  color: var(--msg-text);
+  background: var(--msg-bg);
+  box-shadow: inset 0 0 0 1px var(--msg-accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg-thought--new,
+  .msg-thought-menu {
+    animation: none;
+  }
 }
 
 /* Options (OptionsView): the count tiles, the palettes' stones, the wheel and its handles. Their
