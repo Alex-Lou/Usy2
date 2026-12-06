@@ -19,6 +19,7 @@ public class CybwujiSettingsService {
 
     private static final Set<String> ROWS = Set.of("last", "open", "closed");
     private static final Set<String> COLOURS = Set.of("theirs", "theme");
+    private static final Set<String> COMPANIONS = Set.of("none", "miko", "bulle", "mochi", "pip", "luna", "nuage");
 
     private final CybwujiSettingsRepository settings;
     private final UserRepository users;
@@ -35,7 +36,7 @@ public class CybwujiSettingsService {
                 .orElse(CybwujiSettingsDto.DEFAULTS);
     }
 
-    /** Saves the three of them (each one checked; nothing else is kept). */
+    /** Saves them (each one checked; nothing else is kept). No companion said: the one chosen before stays (older apps). */
     @Transactional
     public CybwujiSettingsDto save(String username, CybwujiSettingsDto request) {
         Long me = requireUser(username).getId();
@@ -45,8 +46,14 @@ public class CybwujiSettingsService {
         if (request.colours() == null || !COLOURS.contains(request.colours())) {
             throw new ContentValidationException(ProfileError.CYBWUJI_COLOURS_UNKNOWN);
         }
+        if (request.companion() != null && !COMPANIONS.contains(request.companion())) {
+            throw new ContentValidationException(ProfileError.CYBWUJI_COMPANION_UNKNOWN);
+        }
         CybwujiSettings mine = settings.findById(me).orElseGet(() -> new CybwujiSettings(me));
         mine.set(request.enabled(), request.row(), request.colours());
+        if (request.companion() != null) {
+            mine.setCompanion(request.companion());
+        }
         return toDto(settings.save(mine));
     }
 
@@ -56,6 +63,6 @@ public class CybwujiSettingsService {
     }
 
     private static CybwujiSettingsDto toDto(CybwujiSettings s) {
-        return new CybwujiSettingsDto(s.isEnabled(), s.getRowMode(), s.getColours());
+        return new CybwujiSettingsDto(s.isEnabled(), s.getRowMode(), s.getColours(), s.getCompanion());
     }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { apiRequest } from "../../../lib/api/client";
-import { isCybwuji } from "./codes";
+import { isCybwuji, type Who } from "./codes";
 
 /**
  * (✦) My way with the Cybwuji, on my account (the same on all my devices): offered or not (in the
@@ -11,10 +11,12 @@ export interface CybwujiSettings {
   enabled: boolean;
   row: "last" | "open" | "closed";
   colours: "theirs" | "theme";
+  /** The one that lives in my conversation (Options › Expression), or none. */
+  companion: Who | "none";
 }
 
 const PATH = "/api/me/cybwuji";
-export const CYBWUJI_DEFAULTS: CybwujiSettings = { enabled: true, row: "last", colours: "theirs" };
+export const CYBWUJI_DEFAULTS: CybwujiSettings = { enabled: true, row: "last", colours: "theirs", companion: "none" };
 
 let current: CybwujiSettings = CYBWUJI_DEFAULTS;
 const listeners = new Set<() => void>();
@@ -26,7 +28,7 @@ const set = (next: CybwujiSettings) => {
 /** Read again from the server (MemoChat opening). Failed: the ones known stay. */
 export function refreshCybwuji(): Promise<void> {
   return apiRequest<CybwujiSettings>(PATH)
-    .then(set)
+    .then((s) => set({ ...CYBWUJI_DEFAULTS, ...s })) // (a server from before the companion says none)
     .catch(() => {});
 }
 
@@ -35,7 +37,7 @@ export async function saveCybwuji(next: CybwujiSettings): Promise<void> {
   const before = current;
   set(next);
   try {
-    set(await apiRequest<CybwujiSettings>(PATH, { method: "PUT", body: next }));
+    set({ ...CYBWUJI_DEFAULTS, ...(await apiRequest<CybwujiSettings>(PATH, { method: "PUT", body: next })) });
   } catch (e) {
     set(before);
     throw e;

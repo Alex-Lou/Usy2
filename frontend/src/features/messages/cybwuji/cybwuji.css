@@ -253,3 +253,27 @@
   border-radius: 50%;
   border: 2px solid currentColor;
 }
+
+/* ── My companion (companion.ts): it alone takes a touch, never the layer it lives in ── */
+.cyb-pet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  will-change: transform;
+}
+.cyb-pet--held {
+  cursor: grabbing;
+  filter: drop-shadow(0 6px 8px hsl(var(--h) 40% 20% / 0.35));
+}
+.cyb-pet-layer .cyb-bit {
+  font-size: 12px;
+}
+.cyb-bit.cyb-pet-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Icon } from "../../../components/ui/Icon";
-import { CAST } from "./codes";
+import { CAST, type Who } from "./codes";
 import { CybwujiFace } from "./Cybwuji";
 import { saveCybwuji, useCybwuji, type CybwujiSettings } from "./settings";
 
@@ -14,10 +14,22 @@ const COLOURS: { v: CybwujiSettings["colours"]; label: string }[] = [
   { v: "theme", label: "Celles de mon thème" },
 ];
 
+/** What each one does as my companion, in the conversation (companion.ts). */
+const TRAITS: Record<Who, string> = {
+  miko: "se met en boule et roule, chasse dans ta scène",
+  bulle: "se dégonfle en trois petits points, souffle des bulles de lumière",
+  mochi: "fond comme une flaque et reprend forme, rebondit de bulle en bulle",
+  pip: "file en étoile filante, dessine des étoiles dans ta scène",
+  luna: "change de phase, se suspend en haut, monte faire la nuit",
+  nuage: "se change en pluie et se reforme, fait pleuvoir sur les messages",
+};
+
 /** What the closed section says. */
 export function cybwujiSummary(s: CybwujiSettings): string {
   if (!s.enabled) return "Non";
-  return `Oui · rangée ${s.row === "last" ? "comme la dernière fois" : s.row === "open" ? "toujours ouverte" : "fermée"}`;
+  const row = `rangée ${s.row === "last" ? "comme la dernière fois" : s.row === "open" ? "toujours ouverte" : "fermée"}`;
+  const pet = s.companion !== "none" ? CAST.find((c) => c.id === s.companion)?.name : null;
+  return pet ? `Oui · ${pet} vit dans la conversation · ${row}` : `Oui · ${row}`;
 }
 
 /**
@@ -67,6 +79,32 @@ export function CybwujiOptions({ partnerName }: { partnerName: string }) {
                 </button>
               ))}
             </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-[13px] font-bold" id="cyb-pet">Ton compagnon</h3>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="cyb-pet">
+              <button type="button" role="radio" aria-checked={s.companion === "none"} onClick={() => s.companion !== "none" && change({ companion: "none" })} className={chip(s.companion === "none")}>
+                Aucun
+              </button>
+              {CAST.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={s.companion === c.id}
+                  onClick={() => s.companion !== c.id && change({ companion: c.id })}
+                  className={chip(s.companion === c.id) + " flex items-center gap-1 !py-0.5 !pl-1"}
+                >
+                  <CybwujiFace who={c.id} size={26} theme={s.colours === "theme"} />
+                  {c.name}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-text-muted">
+              {s.companion === "none"
+                ? "Un Cybwuji peut vivre dans ta conversation : il se promène, s'endort si on le laisse, court lire les messages. Touche-le, porte-le, pose-le sur un message, secoue-le."
+                : `${CAST.find((c) => c.id === s.companion)!.name} ${TRAITS[s.companion]}. Touche-le, porte-le, pose-le sur un message (il y fait son geste, sans réagir pour toi), secoue-le.`}
+            </p>
           </div>
           <div className="flex flex-col gap-2">
             <h3 className="text-[13px] font-bold" id="cyb-colours">Leurs couleurs</h3>
