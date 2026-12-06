@@ -166,6 +166,35 @@
   border: 1px solid var(--msg-glass-line);
   box-shadow: var(--msg-glass-edge);
 }
+/* 🔗 A link in a bubble (linkPills): a little pill, the site and the page's words, never the raw address. */
+.msg-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  vertical-align: bottom;
+  margin: 1px 0;
+  padding: 2px 10px 2px 8px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: inherit;
+  text-decoration: none;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+.msg-link-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* « Sélectionner » (SelectSheet): there, the text is selected like any text, handles and all. */
+.msg-select {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
 /* Options: a section that unfolds (OptionsSection); open, edged and lit in the accent. */
 .msg-opt {
   transition: border-color 0.25s, background 0.25s;
