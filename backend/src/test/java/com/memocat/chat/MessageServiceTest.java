@@ -35,6 +35,7 @@ class MessageServiceTest {
     @Mock private com.memocat.repository.MessageExtraAttachmentRepository extraRepository;
     @Mock private ApplicationEventPublisher events;
     @Mock private CalmService calm; // 🕊️ off unless a test turns it on
+    @Mock private com.memocat.mojilab.MojilabSentService mojilab;
 
     @InjectMocks private MessageService messageService;
 
