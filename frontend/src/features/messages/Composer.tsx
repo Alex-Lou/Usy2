@@ -344,7 +344,10 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
           <button
             type="button"
             onPointerDown={(e) => e.preventDefault()}
-            onClick={() => setKaomoji("open")}
+            onClick={() => {
+              ref.current?.blur(); // the keyboard goes cleanly: the drawer has the room, nothing stuck between
+              setKaomoji("open");
+            }}
             aria-label="Kaomoji"
             className="my-[7px] mr-1.5 h-[30px] shrink-0 self-end rounded-full px-2 text-[11.5px] font-bold text-primary press"
           >
@@ -367,7 +370,17 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
       <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <input ref={fileInput} type="file" accept={DOCUMENT_ACCEPT} multiple hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       {gifs && <GifPicker onPick={(asset) => onSend("", [asset])} onClose={() => setGifs(false)} />}
-      {kaomoji && <KaomojiDrawer onPick={(k) => putKaomoji(k, null)} onClose={() => setKaomoji(false)} partnerName={partnerName} startTab={kaomoji === "atelier" ? "atelier" : undefined} />}
+      {kaomoji && (
+        <KaomojiDrawer
+          onPick={(k) => putKaomoji(k, null)}
+          onClose={(typing) => {
+            setKaomoji(false);
+            if (typing) requestAnimationFrame(() => ref.current?.focus()); // its ✕: back to writing, the keyboard comes back
+          }}
+          partnerName={partnerName}
+          startTab={kaomoji === "atelier" ? "atelier" : undefined}
+        />
+      )}
     </form>
   );
 }
