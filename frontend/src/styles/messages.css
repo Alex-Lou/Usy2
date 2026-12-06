@@ -672,6 +672,14 @@
   position: absolute;
   display: none;
 }
+/* Sparks of colour round a new bubble (Scène vivante → Particules, scene/BubbleSparks): a canvas
+   just round it, shown only while they fly. Colours: my side, theirs (--msg-scene-*). */
+.msg-sparks {
+  position: fixed;
+  z-index: 30;
+  display: none;
+  pointer-events: none;
+}
 /* A reaction: one ring spreading round it (it only grows and fades). */
 .msg-fx-ripple {
   position: absolute;

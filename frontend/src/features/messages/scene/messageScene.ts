@@ -6,6 +6,7 @@ export const SCENE_LIST = [
   { id: "fils", name: "Fils", hint: "rideau de lumière" },
   { id: "duo", name: "Duo", hint: "nos deux astres" },
   { id: "constellation", name: "Constellation", hint: "notre ciel" },
+  { id: "belier", name: "Bélier", hint: "le Bélier se trace" },
   { id: "nuee", name: "Nuée", hint: "deux nuées" },
   { id: "resonance", name: "Résonance", hint: "nos ondes" },
   { id: "circuit", name: "Circuit", hint: "le signal" },
@@ -72,6 +73,19 @@ export const tryMessageScene = sceneSetting.tryIt;
 export function useMessageScene(userId: number | undefined) {
   const { value, shown, save } = sceneSetting.useIt(userId);
   return { scene: value, shown, save };
+}
+
+// Sparks of colour round a new bubble, kept for each living scene apart: the scenes they are on for
+// (« Non » everywhere unless chosen, which is how MemoChat starts).
+const sparksSetting = phoneSetting<SceneId[]>(
+  "messageSparks",
+  (raw) => (raw ?? "").split(",").filter((v, i, all): v is SceneId => isSceneId(v) && all.indexOf(v) === i),
+  (v) => (v.length ? v.join(",") : null),
+);
+export const tryMessageSparks = sparksSetting.tryIt;
+export function useMessageSparks(userId: number | undefined) {
+  const { value, shown, save } = sparksSetting.useIt(userId);
+  return { sparks: value, shown, save };
 }
 
 // The effects on the bubbles (a light around a new one, the typing paws, the read orb…): off unless chosen.

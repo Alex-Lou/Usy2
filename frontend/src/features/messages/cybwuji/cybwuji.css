@@ -198,6 +198,16 @@
 .cyb-bit.fire {
   text-shadow: 0 0 8px currentColor;
 }
+/* Many at once (the fireworks, the starry night): one small glow each, lighter to draw. */
+.cyb-bit.fire.lite {
+  text-shadow: 0 0 3px currentColor;
+}
+.cyb-bit.glow.lite {
+  text-shadow: 0 0 3px hsl(var(--h, 155) 95% 55%);
+}
+.cyb-bit.flash svg {
+  filter: none;
+}
 .cyb-bit.fire-1, .cyb-bit .arc-1 { color: var(--cyb-arc-1); stroke: var(--cyb-arc-1); }
 .cyb-bit.fire-2, .cyb-bit .arc-2 { color: var(--cyb-arc-2); stroke: var(--cyb-arc-2); }
 .cyb-bit.fire-3, .cyb-bit .arc-3 { color: var(--cyb-arc-3); stroke: var(--cyb-arc-3); }
@@ -210,4 +220,36 @@
 }
 :root.msg-light .cyb-bit svg {
   filter: none;
+}
+
+/* ── The mark under a message (Mark.tsx): its head alone, its line a little bolder, a soft glow ── */
+.cyb-mark .cyb {
+  filter: drop-shadow(0 0 1.5px var(--cyb-glow));
+}
+.cyb-mark .cyb .ln {
+  stroke-width: 4;
+}
+
+/* ── Its journey to the message (travel.ts): above everything, never in the way of a touch ── */
+.cyb-trip {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+}
+.cyb-trip-who {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.cyb-trip .cyb-bit {
+  font-size: 12px;
+}
+.cyb-bit.cyb-trip-ring {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
 }

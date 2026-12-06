@@ -309,14 +309,41 @@ sz = 1.2 + live * 1.5; a = live * (.6 + .4 * r); col = mix(hue, uHi, .5);
 
 /* ══ 4. Constellation — chaque message pose une étoile ; la conversation dessine votre ciel ══ */
 const CS = 24, CL = 22;
-scene3d({
-    id: 'constellation', name: 'Constellation', seed: 13,
-    thumb(g, s, p) {
-        for (let i = 0; i < 70; i++) { g.fillStyle = p.css(p.hi, .25 + (i % 3) * .12); g.fillRect((i * .618 % 1) * s, (i * .377 % 1) * s, 1, 1); }
-        const pts = [[.16, .28], [.36, .16], [.55, .34], [.4, .54], [.68, .5], [.82, .72], [.58, .84]];
-        g.lineWidth = .9; g.strokeStyle = p.css(p.hi, .5); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x * s, y * s) : g.moveTo(x * s, y * s))); g.stroke();
-        pts.forEach(([x, y], i) => { const c = i % 2 ? p.b : p.a, r = s * .075; const gr = g.createRadialGradient(x * s, y * s, 0, x * s, y * s, r); gr.addColorStop(0, p.css(p.hi, 1)); gr.addColorStop(.22, p.css(c, .85)); gr.addColorStop(1, p.css(c, 0)); g.fillStyle = gr; g.beginPath(); g.arc(x * s, y * s, r, 0, 6.283); g.fill(); });
-    },
+/*
+ * Une figure du vrai ciel (le Bélier…) : ses étoiles en ascension droite et déclinaison (degrés,
+ * J2000) avec leur magnitude, et ses traits. Projetée nord en haut, est à gauche, dans le haut de
+ * la scène (plan z = -1). Un autre signe n'est qu'une liste de plus.
+ */
+function skyFigure(stars, lines) {
+    const ra0 = stars.reduce((a, f) => a + f.ra, 0) / stars.length, dec0 = stars.reduce((a, f) => a + f.dec, 0) / stars.length;
+    const kx = .2 * Math.cos(dec0 * Math.PI / 180), ky = .2;
+    return { lines, stars: stars.map((f) => ({ x: -(f.ra - ra0) * kx, y: (f.dec - dec0) * ky + 2.2, mag: f.mag })) };
+}
+// Hamal (α), Sheratan (β), Mesarthim (γ), 41 Ari, puis des étoiles sans trait ; tracé classique γ–β–α–41 Ari.
+const ARIES = skyFigure([
+    { ra: 31.793, dec: 23.462, mag: 2.0 }, { ra: 28.660, dec: 20.808, mag: 2.64 }, { ra: 28.383, dec: 19.294, mag: 3.86 },
+    { ra: 42.700, dec: 27.260, mag: 3.63 }, { ra: 47.907, dec: 19.727, mag: 4.35 }, { ra: 44.803, dec: 21.340, mag: 4.63 },
+    { ra: 41.977, dec: 29.247, mag: 4.51 }, { ra: 40.863, dec: 27.707, mag: 4.65 },
+], [[2, 1], [1, 0], [0, 3]]);
+
+// Les vignettes : une poussière d'étoiles, puis des étoiles reliées (x, y de 0 à 1 ; r : leur taille, a : leur éclat).
+function thumbSky(g, s, p, pts, lines) {
+    for (let i = 0; i < 70; i++) { g.fillStyle = p.css(p.hi, .25 + (i % 3) * .12); g.fillRect((i * .618 % 1) * s, (i * .377 % 1) * s, 1, 1); }
+    g.lineWidth = .9; g.strokeStyle = p.css(p.hi, .5); g.beginPath(); lines.forEach(([a, b]) => { g.moveTo(pts[a][0] * s, pts[a][1] * s); g.lineTo(pts[b][0] * s, pts[b][1] * s); }); g.stroke();
+    pts.forEach(([x, y, r = .075, a = 1], i) => { const c = i % 2 ? p.b : p.a; r *= s; const gr = g.createRadialGradient(x * s, y * s, 0, x * s, y * s, r); gr.addColorStop(0, p.css(p.hi, a)); gr.addColorStop(.22, p.css(c, .85 * a)); gr.addColorStop(1, p.css(c, 0)); g.fillStyle = gr; g.beginPath(); g.arc(x * s, y * s, r, 0, 6.283); g.fill(); });
+}
+const CONSTELLATION_THUMB = [[.16, .28], [.36, .16], [.55, .34], [.4, .54], [.68, .5], [.82, .72], [.58, .84]];
+const ARIES_THUMB = ARIES.stars.map((f) => [.5 + f.x / 4.2, .5 - (f.y - 2.2) / 4.2, .035 + Math.max(0, 3.2 - f.mag) * .03 + (f.mag < 4 ? .02 : 0), Math.max(.45, Math.min(1, 1 - (f.mag - 2) * .22))]);
+
+/*
+ * figure : null, le ciel d'avant (quelques étoiles déjà reliées) ; sinon une figure du ciel, qui
+ * s'allume de la plus brillante à la plus faible puis se trace trait par trait (en 5 s) et reste,
+ * fixe : la conversation ne la fait pas monter, et les étoiles des messages ne la remplacent pas.
+ * Ses heures sont celles de la scène (S.t) : l'image fixe (« moins d'animations », t = 7) la
+ * montre entière.
+ */
+function constellation(id, name, figure, thumb) { return {
+    id, name, seed: 13, thumb,
     create(S) {
         const { gl, K, G, rnd } = S;
         const sc = {
@@ -380,16 +407,24 @@ emit(p, 1. + ph * 1.6, mix(side(uTy.w), uHi, ph * .7), uTy.z * (.35 + ph * .65) 
   float age = uBu.z, an = aD.y * 6.2832 + age * .6, r = .08 + (1. - exp(-age * 2.6)) * (.55 + aD.z * .25);
   vec3 p = vec3(uBu.xy + vec2(cos(an), sin(an)) * r, -1.);
   emit(p, .9 + aD.w * 1.1, mix(side(uBu.w), uHi, .55), exp(-age * 1.5) * step(age, 3.5) * uBuK * (.5 + .5 * aD.w)); }`, G.FRAG_PT);
+                if (figure) {
+                    const order = figure.stars.map((_, i) => i).sort((a, b) => figure.stars[a].mag - figure.stars[b].mag);
+                    figure.stars.forEach((f, i) => this.stars.push({ x: f.x, y0: f.y, side: i % 2, age: 0, at: .3 + order.indexOf(i) * .25, fl: 0, base: Math.max(0, (3.2 - f.mag) * .35), life: Math.max(.45, Math.min(1, 1 - (f.mag - 2) * .22)), w: 1, fixed: true }));
+                    figure.lines.forEach(([a, b], k) => this.addLine(a, b, 0, 2.6 + k));
+                    return;
+                }
                 // Le ciel d'avant : quelques étoiles déjà reliées, en haut.
                 const past = [[-1.2, 1.4], [-.35, 2.05], [.55, 1.55], [1.25, 2.4], [.2, 2.95], [-.9, 3.1]];
                 past.forEach(([x, y], i) => { this.stars.push({ x, y0: y, side: i % 2, age: 9 + i, fl: 0, ph: rnd() * 6, life: 1, w: 0 }); if (i) this.addLine(i - 1, i, 0); });
             },
-            addLine(ia, ib, rep) {
+            // at : l'heure où il se trace (ceux d'une figure, qui restent).
+            addLine(ia, ib, rep, at) {
                 const A = this.stars[ia], B = this.stars[ib]; if (!A || !B) return;
-                this.lines.push({ a: A, b: B, age: rep ? 0 : (B.age > 5 ? 9 : 0), rep });
-                while (this.lines.length > CL) this.lines.shift();
+                this.lines.push({ a: A, b: B, age: rep ? 0 : (B.age > 5 ? 9 : 0), rep, at, fixed: at !== undefined });
+                while (this.lines.length > CL) this.lines.splice(this.lines.findIndex((l) => !l.fixed), 1);
             },
-            nearest(x, y) { let best = -1, bd = 1e9; this.stars.forEach((s, i) => { const d = Math.hypot(s.x - x, s.y0 + this.off - y); if (d < bd) { bd = d; best = i; } }); return best; },
+            y(s) { return s.y0 + (s.fixed ? 0 : this.off); }, // une étoile d'une figure ne monte pas avec la conversation
+            nearest(x, y) { let best = -1, bd = 1e9; this.stars.forEach((s, i) => { const d = Math.hypot(s.x - x, this.y(s) - y); if (d < bd) { bd = d; best = i; } }); return best; },
             on(type, d) {
                 this.since = 0; if (type !== 'sleep') this.sleep = false;
                 const k = d.k === undefined ? 1 : Math.max(0, Math.min(1, d.k));
@@ -400,9 +435,9 @@ emit(p, 1. + ph * 1.6, mix(side(uTy.w), uHi, ph * .7), uTy.z * (.35 + ph * .65) 
                     this.offT += .7;
                     const p = f(d.x, d.y), x = p[0] * .55 + (rnd() - .5) * .25, y = p[1] + .15;
                     this.stars.push({ x, y0: y - this.offT, side: SIDE(d.side), age: 0, fl: .4 * k, ph: rnd() * 6, life: 1, w: k });
-                    while (this.stars.length > CS) { const o = this.stars.shift(); this.lines = this.lines.filter((l) => l.a !== o && l.b !== o); }
-                    if (this.stars.length > 1) this.addLine(this.stars.length - 2, this.stars.length - 1, 0);
-                } else if (type === 'react') { const p = f(d.x, d.y), i = this.nearest(p[0] * .55, p[1]); if (i >= 0) { const s = this.stars[i]; s.fl = Math.max(s.fl, k); this.bu[0] = s.x; this.bu[1] = s.y0 + this.off; this.bu[2] = 0; this.bu[3] = SIDE(d.side); this.buK = k; } }
+                    while (this.stars.length > CS) { const o = this.stars.splice(this.stars.findIndex((s) => !s.fixed), 1)[0]; this.lines = this.lines.filter((l) => l.a !== o && l.b !== o); }
+                    const n = this.stars.length; if (n > 1 && !this.stars[n - 2].fixed) this.addLine(n - 2, n - 1, 0);
+                } else if (type === 'react') { const p = f(d.x, d.y), i = this.nearest(p[0] * .55, p[1]); if (i >= 0) { const s = this.stars[i]; s.fl = Math.max(s.fl, k); this.bu[0] = s.x; this.bu[1] = this.y(s); this.bu[2] = 0; this.bu[3] = SIDE(d.side); this.buK = k; } }
                 else if (type === 'seen') { this.seen[0] = 0; this.seen[1] = k; const s = this.stars[this.stars.length - 1]; if (s) s.fl = Math.max(s.fl, .5 * k); }
                 else if (type === 'reply') { const a = f(d.x, d.y), ia = this.nearest(a[0] * .55, a[1] + .15), ib = this.stars.length - 1; if (ia >= 0 && ia !== ib) this.addLine(ia, ib, 1); }
                 else if (type === 'sleep') this.sleep = true;
@@ -413,13 +448,13 @@ emit(p, 1. + ph * 1.6, mix(side(uTy.w), uHi, ph * .7), uTy.z * (.35 + ph * .65) 
                 this.off += (this.offT - this.off) * (1 - Math.exp(-dt * 2.2));
                 this.seen[0] += dt; this.bu[2] += dt;
                 const top = Math.tan(this.fov / 2) * (this.CAMZ + 1);
-                this.stars = this.stars.filter((s) => s.y0 + this.off < top + 1.5);
+                this.stars = this.stars.filter((s) => s.fixed || this.y(s) < top + 1.5);
                 this.lines = this.lines.filter((l) => this.stars.includes(l.a) && this.stars.includes(l.b));
                 this.uS.fill(0); this.uSA.fill(0);
-                this.stars.forEach((s, i) => { s.age += dt; s.fl *= Math.exp(-dt * .9); const o = i * 4; this.uS[o] = s.x; this.uS[o + 1] = s.y0 + this.off; this.uS[o + 2] = -1; this.uS[o + 3] = s.life; this.uSA[o] = s.side; this.uSA[o + 1] = s.age; this.uSA[o + 2] = s.fl; this.uSA[o + 3] = s.w; });
+                this.stars.forEach((s, i) => { s.age = s.at === undefined ? s.age + dt : t - s.at; s.fl = Math.max(s.base || 0, s.fl * Math.exp(-dt * .9)); const o = i * 4; this.uS[o] = s.x; this.uS[o + 1] = this.y(s); this.uS[o + 2] = -1; this.uS[o + 3] = s.life; this.uSA[o] = s.side; this.uSA[o + 1] = s.age; this.uSA[o + 2] = s.fl; this.uSA[o + 3] = s.w; });
                 for (let i = 0; i < CL; i++) this.uLm[i * 4] = 999;
                 const n = this.lines.length;
-                this.lines.forEach((l, i) => { l.age += dt; const o = i * 4; this.uLn[o] = l.a.x; this.uLn[o + 1] = l.a.y0 + this.off; this.uLn[o + 2] = l.b.x; this.uLn[o + 3] = l.b.y0 + this.off; this.uLm[o] = l.age; this.uLm[o + 1] = l.a.side; this.uLm[o + 2] = l.b.side + (l.rep ? 2 : 0); this.uLm[o + 3] = n - 1 - i; });
+                this.lines.forEach((l, i) => { l.age = l.at === undefined ? l.age + dt : t - l.at; const o = i * 4; this.uLn[o] = l.a.x; this.uLn[o + 1] = this.y(l.a); this.uLn[o + 2] = l.b.x; this.uLn[o + 3] = this.y(l.b); this.uLm[o] = l.age < 0 ? 999 : l.age; this.uLm[o + 1] = l.a.side; this.uLm[o + 2] = l.b.side + (l.rep ? 2 : 0); this.uLm[o + 3] = n - 1 - i; });
             },
             draw() {
                 S.ink = 0; S.blendPoints(); const f = Math.tan(this.fov / 2), hh = f * (this.CAMZ + 1);
@@ -432,7 +467,9 @@ emit(p, 1. + ph * 1.6, mix(side(uTy.w), uHi, ph * .7), uTy.z * (.35 + ph * .65) 
         };
         return sc;
     },
-});
+}; }
+scene3d(constellation('constellation', 'Constellation', null, (g, s, p) => thumbSky(g, s, p, CONSTELLATION_THUMB, CONSTELLATION_THUMB.slice(1).map((_, i) => [i, i + 1]))));
+scene3d(constellation('belier', 'Bélier', ARIES, (g, s, p) => thumbSky(g, s, p, ARIES_THUMB, ARIES.lines)));
 
 /* ══ 5. Nuée — deux nuées d'oiseaux de lumière, la sienne et la tienne, qui volent ensemble ══ */
 const NH = 14, NB = 3600;
@@ -711,5 +748,5 @@ lum += k; hot += c * k;
     },
 });
 
-/** The seven scenes, by id. */
+/** The eight scenes, by id. */
 export const SCENES = Object.fromEntries(LIST.map((d) => [d.id, d])) as Record<SceneId, SceneDef>;

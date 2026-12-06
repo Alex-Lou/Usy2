@@ -295,6 +295,18 @@ export class StickerEngine {
   private warned = false;
 
   private constructor() {
+    // Lost (Android takes it back, the app in the background): drawn flat at once; given back: lit again.
+    this.glCanvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      this.fail(new Error("contexte WebGL perdu"));
+    });
+    this.glCanvas.addEventListener("webglcontextrestored", () => this.startGl());
+    this.startGl();
+  }
+
+  private startGl() {
+    this.textures = [];
+    this.onGpu = null;
     try {
       this.initGl();
     } catch (e) {
@@ -583,10 +595,6 @@ export class StickerEngine {
       gl.uniform1i(this.uni[n], i);
       this.textures.push(tx);
     });
-    this.glCanvas.addEventListener("webglcontextlost", (e) => {
-      e.preventDefault();
-      this.fail(new Error("contexte WebGL perdu"));
-    });
     this.gl = gl;
   }
 
@@ -594,6 +602,11 @@ export class StickerEngine {
   private shade(shape: Shape, r: StickerRecipe, t: number, pose: Pose): boolean {
     const gl = this.gl;
     if (!gl) return false;
+    // Lost before its event comes: what it would draw is nothing (every picture blank, all alike).
+    if (gl.isContextLost()) {
+      this.fail(new Error("contexte WebGL perdu"));
+      return false;
+    }
     try {
       if (this.onGpu !== shape) {
         [shape.mat, shape.height, shape.ink].forEach((c, i) => {
