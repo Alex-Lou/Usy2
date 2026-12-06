@@ -438,7 +438,7 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: {
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={() => onClose()}>
       <div
         ref={sheet}
         role="dialog"
@@ -448,7 +448,7 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: {
         className={"msg-sheet flex w-full max-w-lg flex-col rounded-t-3xl pb-[env(safe-area-inset-bottom,0px)] shadow-lg animate-pop " + (dragH === null ? "kao-sheet-settle" : "")}
       >
         <div className="relative shrink-0">
-          <button type="button" {...grab} aria-label={tall ? "Redescendre le tiroir" : "Agrandir le tiroir"} className="flex w-full touch-none flex-col items-center gap-1 pb-1.5 pt-2">
+          <button type="button" {...grab} aria-label={tall ? "Redescendre le tiroir" : "Agrandir le tiroir"} className="flex min-h-[44px] w-full touch-none flex-col items-center gap-1 pb-1.5 pt-2">
             <span className="h-1.5 w-11 rounded-full bg-border" aria-hidden="true" />
             {!tall && <span className="text-[10.5px] text-text-muted">Tire vers le haut</span>}
           </button>
