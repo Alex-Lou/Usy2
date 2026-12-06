@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../../../components/ui/Icon";
-import { CAST, codeOf, GESTURE_WORDS, gesturesOf, parseCybwuji, REACTION_ROW, type Who } from "./codes";
+import { CAST, codeOf, GESTURE_WORDS, ownOf, parseCybwuji, REACTION_ROW, sharedOf, type Gesture, type Who } from "./codes";
 import { CybwujiFace } from "./Cybwuji";
 
 /** One alive at a time among n (its turn every few seconds); none when the phone asks for less motion. */
@@ -56,13 +56,42 @@ export function CybwujiArrow({ open, theme }: { open: boolean; theme: boolean })
 }
 
 /**
- * The « + » side of them: one tab per Cybwuji, its seven gestures. {@code recents} (the stickers):
- * a « Récents » tab first, open when there are some. {@code verb}: what a touch does, for screen readers.
+ * The « + » side of them: one tab per Cybwuji, its own gestures first, then the shared ones (each
+ * its own way). In turn, one tile plays its gesture (once; still when the phone asks for less motion).
+ * {@code recents} (the stickers): a « Récents » tab first, open when there are some. {@code verb}: what
+ * a touch does, for screen readers.
  */
 export function CybwujiPane({ theme, onPick, recents, verb = "Réagir avec" }: { theme: boolean; onPick: (code: string) => void; recents?: string[]; verb?: string }) {
   const [who, setWho] = useState<Who | "recents">(recents?.length ? "recents" : "miko");
-  const tiles = (who === "recents" ? (recents ?? []).map(parseCybwuji).filter((c) => c !== null) : gesturesOf(who).map((g) => ({ who, gesture: g })));
-  const turn = useTurn(tiles.length, 1700);
+  type Tile = { who: Who; gesture: Gesture };
+  const own: Tile[] = who === "recents" ? (recents ?? []).map(parseCybwuji).filter((c) => c !== null) : ownOf(who).map((g) => ({ who, gesture: g }));
+  const shared: Tile[] = who === "recents" ? [] : sharedOf(who).map((g) => ({ who, gesture: g }));
+  const tiles = [...own, ...shared];
+  const turn = useTurn(tiles.length, 2600);
+  /* How many turns each tile had: a new one plays it again. */
+  const [rounds, setRounds] = useState<Record<string, number>>({});
+  const turnKey = turn >= 0 && tiles[turn] ? codeOf(tiles[turn].who, tiles[turn].gesture) : null;
+  useEffect(() => {
+    if (turnKey) setRounds((r) => ({ ...r, [turnKey]: (r[turnKey] ?? 0) + 1 }));
+  }, [turn]); // (each new turn, even back on the same tile later)
+
+  const tile = (t: Tile, i: number) => {
+    const code = codeOf(t.who, t.gesture);
+    return (
+      <button
+        key={code}
+        type="button"
+        onClick={() => onPick(code)}
+        aria-label={`${verb} ${CAST.find((c) => c.id === t.who)!.name}, ${GESTURE_WORDS[t.gesture]}`}
+        className="msg-field flex flex-col items-center rounded-2xl pb-1.5 pt-1 text-[10.5px] font-semibold leading-tight text-text-muted press"
+      >
+        <CybwujiFace who={t.who} gesture={t.gesture} size={52} live={turn === i} replay={rounds[code] ?? 0} theme={theme} />
+        <span className="px-0.5 text-center">{GESTURE_WORDS[t.gesture]}</span>
+      </button>
+    );
+  };
+  const heading = (text: string) => <p className="col-span-4 px-1 pt-0.5 text-[10.5px] font-bold uppercase tracking-wide text-text-muted">{text}</p>;
+
   return (
     <>
       <div className="flex shrink-0 gap-1 border-b border-border px-2.5 pb-1.5" role="tablist" aria-label="Cybwuji">
@@ -93,18 +122,16 @@ export function CybwujiPane({ theme, onPick, recents, verb = "Réagir avec" }: {
         ))}
       </div>
       <div className="grid min-h-0 grid-cols-4 content-start gap-1.5 overflow-y-auto p-2.5">
-        {tiles.map((t, i) => (
-          <button
-            key={`${t.who}.${t.gesture}`}
-            type="button"
-            onClick={() => onPick(codeOf(t.who, t.gesture))}
-            aria-label={`${verb} ${CAST.find((c) => c.id === t.who)!.name}, ${GESTURE_WORDS[t.gesture]}`}
-            className="msg-field flex flex-col items-center rounded-2xl pb-1.5 pt-1 text-[10.5px] font-semibold text-text-muted press"
-          >
-            <CybwujiFace who={t.who} gesture={t.gesture} size={52} live={turn === i} theme={theme} />
-            {GESTURE_WORDS[t.gesture]}
-          </button>
-        ))}
+        {who === "recents" ? (
+          own.map(tile)
+        ) : (
+          <>
+            {heading("Ses gestes")}
+            {own.map(tile)}
+            {heading("À sa façon")}
+            {shared.map((t, i) => tile(t, own.length + i))}
+          </>
+        )}
         {who === "recents" && tiles.length === 0 && (
           <p className="col-span-4 px-2 py-6 text-center text-[13px] text-text-muted">Tes derniers stickers viendront ici.</p>
         )}

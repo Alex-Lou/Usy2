@@ -81,6 +81,7 @@
 .cyb[data-eyes="heart"] .v-heart,
 .cyb[data-eyes="star"] .v-star,
 .cyb[data-eyes="dots"] .v-dots,
+.cyb[data-eyes="angry"] .v-angry,
 .cyb[data-mouth="smile"] .v-smile,
 .cyb[data-mouth="cat"] .v-cat,
 .cyb[data-mouth="laugh"] .v-laugh,
@@ -88,7 +89,8 @@
 .cyb[data-mouth="kiss"] .v-kiss,
 .cyb[data-mouth="flat"] .v-flat,
 .cyb[data-mouth="sad"] .v-sad,
-.cyb[data-mouth="snore"] .v-snore {
+.cyb[data-mouth="snore"] .v-snore,
+.cyb[data-mouth="chomp"] .v-chomp {
   display: inline;
 }
 
@@ -181,4 +183,31 @@
 }
 :root.msg-light .cyb-bit.word {
   color: hsl(var(--h, 155) 70% 30%);
+}
+
+/* Each one's way (draw.ts, W): what it gives off glows in its hue; its little drawings take that colour. */
+.cyb-bit.glow {
+  color: hsl(var(--h, 155) 95% 72%);
+  text-shadow: 0 0 6px hsl(var(--h, 155) 95% 55%), 0 0 14px hsl(var(--h, 155) 95% 50% / 0.6);
+}
+.cyb-bit svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 0 3px hsl(var(--h, 155) 95% 58%));
+}
+.cyb-bit.fire {
+  text-shadow: 0 0 8px currentColor;
+}
+.cyb-bit.fire-1, .cyb-bit .arc-1 { color: var(--cyb-arc-1); stroke: var(--cyb-arc-1); }
+.cyb-bit.fire-2, .cyb-bit .arc-2 { color: var(--cyb-arc-2); stroke: var(--cyb-arc-2); }
+.cyb-bit.fire-3, .cyb-bit .arc-3 { color: var(--cyb-arc-3); stroke: var(--cyb-arc-3); }
+.cyb-bit.fire-4, .cyb-bit .arc-4 { color: var(--cyb-arc-4); stroke: var(--cyb-arc-4); }
+.cyb-bit.sunny { color: var(--cyb-spark); }
+.cyb-bit .eclipse { fill: var(--cyb-eclipse); }
+:root.msg-light .cyb-bit.glow {
+  color: hsl(var(--h, 155) 78% 42%);
+  text-shadow: 0 0 4px hsl(var(--h, 155) 90% 60% / 0.35);
+}
+:root.msg-light .cyb-bit svg {
+  filter: none;
 }

@@ -569,7 +569,7 @@
     hsl(140 95% 60% / 0.2) 140deg 152deg, transparent 152deg), hsl(200 40% 3% / 0.55);
 }
 /* (✦) The Cybwuji's touches (cybwuji/cybwuji.css): their cheeks, the shine in their eyes, a snore's z,
-   a raindrop and the sun after it (the rest: the kaomoji's, above, and their own hue). */
+   a raindrop and the sun after it, a rainbow, fireworks, an eclipse (the rest: the kaomoji's, above, and their own hue). */
 :root {
   --cyb-cheek: hsl(345 100% 72% / 0.55);
   --cyb-shine: hsl(0 0% 100%);
@@ -577,6 +577,12 @@
   --cyb-spark: hsl(48 100% 78%);
   --cyb-drop: hsl(200 95% 80%);
   --cyb-sun: hsl(48 100% 66% / 0.55);
+  /* Nuage's rainbow and Pip's fireworks, Luna's eclipse */
+  --cyb-arc-1: hsl(0 95% 65%);
+  --cyb-arc-2: hsl(40 95% 65%);
+  --cyb-arc-3: hsl(190 95% 65%);
+  --cyb-arc-4: hsl(280 95% 68%);
+  --cyb-eclipse: hsl(250 40% 8%);
 }
 /* Options › Fond, under the wheel (LumSlider "bg"): the background's own colours, deep to light
    (its tints set on the slider itself, so they are read there). */

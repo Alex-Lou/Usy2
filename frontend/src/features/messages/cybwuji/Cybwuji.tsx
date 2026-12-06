@@ -31,7 +31,8 @@ let playing = 0;
  * face for it, still. {@code plays}: that many times its gesture, the first time it is seen (if no
  * other is playing), then still. {@code live}: its idle life (breathing, blinking) while seen.
  * {@code theme}: in MemoChat's accent instead of its own colour. {@code replay}: each new value plays
- * its gesture again, {@code plays} times (a touch on a sticker: asked, so even if another plays).
+ * its gesture again, {@code plays} times (a touch on a sticker, a tile's turn in the drawer: asked, so
+ * even if another plays; never off the screen).
  * Hidden from screen readers: what holds it says its name.
  */
 export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme = false, replay = 0, className = "" }: {
@@ -91,7 +92,7 @@ export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme
   useEffect(() => {
     const host = ref.current;
     const d = drawn.current;
-    if (!replay || !host || !d || !gesture) return;
+    if (!replay || !host || !d || !gesture || !seen.current) return; // (only on the screen)
     let alive = true;
     playing++;
     void (async () => {

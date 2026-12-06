@@ -47,7 +47,7 @@ export function CybwujiSticker({ id, code, who, gesture, theme }: { id: number; 
 
 /**
  * The stickers' drawer, from the little bubble of the message box: « Récents » first, then one tab
- * per Cybwuji and its seven gestures. A touch sends it; ✕, the back button, Échap or outside close it.
+ * per Cybwuji and its gestures (its own first). A touch sends it; ✕, the back button, Échap or outside close it.
  */
 export function StickerSheet({ theme, onPick, onClose }: { theme: boolean; onPick: (code: string) => void; onClose: () => void }) {
   const [recents] = useState(readStickerRecents);
