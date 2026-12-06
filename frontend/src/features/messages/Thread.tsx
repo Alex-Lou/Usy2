@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AssetImage } from "../../components/AssetImage";
 import { isBare, RichBody } from "../../components/rich/RichBody";
 import { LinkPreview } from "../../components/rich/LinkPreview";
@@ -26,9 +26,11 @@ import { EmojiSheet } from "./EmojiSheet";
 import { FIXED_REACTIONS, readReactionRecents, rememberReaction } from "./reactionEmojis";
 import { cybwujiWords, isCybwuji, parseCybwuji } from "./cybwuji/codes";
 import { CybwujiFace } from "./cybwuji/Cybwuji";
+import { CybwujiMark } from "./cybwuji/Mark";
 import { CybwujiArrow, CybwujiRow } from "./cybwuji/Pickers";
 import { CybwujiSticker } from "./cybwuji/Stickers";
 import { rowStartsOpen, useCybwuji, writeRowOpen } from "./cybwuji/settings";
+import { fly, isFlying, useFlying } from "./cybwuji/travel";
 import type { Message } from "../chat/types";
 import { isMojilabCode, sentRecipe } from "../mojilab/sent";
 import type { StickerRecipe } from "../mojilab/render/recipe";
@@ -160,9 +162,11 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
   const [menu, setMenu] = useState<{ message: Message; anchor: DOMRect } | null>(null);
   const [more, setMore] = useState<Message | null>(null); // every emoji, for this message
   const myReaction = (m: Message) => m.reactions.find((r) => r.userId === myId)?.emoji ?? null;
-  const react = (m: Message, emoji: string) => {
+  /** {@code from}: where a Cybwuji was touched: it goes to the message from there (its mark waits for it). */
+  const react = (m: Message, emoji: string, from?: DOMRect) => {
     const again = myReaction(m) === emoji; // the same one again takes it back
     if (!again && !isCybwuji(emoji)) rememberReaction(emoji); // the recents are emojis
+    if (!again && from && isCybwuji(emoji)) void fly(emoji, m.id, from, theme);
     onReact(m.id, again ? null : emoji);
   };
   // (✦) The Cybwuji: offered or not (mine, on my account), their row as I want it, their colours.
@@ -174,6 +178,18 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
     if (!menu) setRowOpen(null);
   }, [menu]);
   const rowIsOpen = cyb.enabled && (rowOpen ?? rowStartsOpen(cyb));
+  // (✦) Their marks under the messages: those already there when a message is first shown stay still;
+  // one that comes after (theirs live, or mine once landed) pops in.
+  useFlying(); // (a mark shows once its Cybwuji has landed)
+  const knownMarks = useRef(new Map<number, Set<string>>());
+  const cybMarks = (m: Message) => {
+    const counts = new Map<string, number>();
+    for (const r of m.reactions) if (isCybwuji(r.emoji)) counts.set(r.emoji, (counts.get(r.emoji) ?? 0) + 1);
+    return [...counts];
+  };
+  useEffect(() => {
+    for (const m of messages) knownMarks.current.set(m.id, new Set(cybMarks(m).map(([code]) => code)));
+  });
   /** Words to copy or rewrite (a sticker has none: its code is not for that). */
   const wordy = (m: Message) => !!m.content.trim() && !isCybwuji(m.content.trim()) && !isMojilabCode(m.content);
   const drawReaction = (e: string) => {
@@ -312,9 +328,27 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                   </span>
                 )}
                 {m.reactions.length > 0 && (
-                  <div className="mt-0.5 self-start px-1">
+                  <div className="mt-0.5 flex items-center self-start px-1">
+                    {cybMarks(m).map(([code, n]) => {
+                      const c = parseCybwuji(code)!;
+                      const known = knownMarks.current.get(m.id);
+                      return (
+                        <span key={code} className="-mt-1.5 ml-2 first:ml-2.5">
+                          <CybwujiMark
+                            messageId={m.id}
+                            code={code}
+                            who={c.who}
+                            gesture={c.gesture}
+                            count={n}
+                            theme={theme}
+                            fresh={!!known && !known.has(code)}
+                            waiting={isFlying(m.id, code)}
+                          />
+                        </span>
+                      );
+                    })}
                     <ReactionPills
-                      reactions={m.reactions}
+                      reactions={m.reactions.filter((r) => !isCybwuji(r.emoji))}
                       myId={myId}
                       draw={drawReaction}
                       say={(e) => (isMojilabCode(e) ? "sticker" : cybwujiWords(e))}
@@ -367,8 +401,8 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                     <CybwujiRow
                       current={myReaction(menu.message)}
                       theme={theme}
-                      onPick={(code) => {
-                        react(menu.message, code);
+                      onPick={(code, from) => {
+                        react(menu.message, code, from);
                         setMenu(null);
                       }}
                     />
@@ -380,8 +414,8 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
       )}
       {more && (
         <EmojiSheet
-          onPick={(emoji) => {
-            react(more, emoji);
+          onPick={(emoji, from) => {
+            react(more, emoji, from);
             setMore(null);
           }}
           onClose={() => setMore(null)}
