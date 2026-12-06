@@ -730,6 +730,21 @@
 .kao-solo-m { font-size: 34px; line-height: 1.2; }
 .kao-solo-s { font-size: 25px; line-height: 1.25; }
 .kao-solo-xs { font-size: 20px; line-height: 1.3; }
+/* (✦) A Cybwuji sticker (cybwuji/Stickers.tsx): the character alone, no bubble; it jumps in when it
+   just arrived (here, not in cybwuji.css: that one only comes with the first drawing). */
+.cyb-sticker {
+  -webkit-tap-highlight-color: transparent;
+}
+.cyb-sticker--arrive {
+  animation: cyb-arrive 0.55s cubic-bezier(0.3, 1.6, 0.45, 1);
+}
+@keyframes cyb-arrive {
+  from { transform: translateY(30px) scale(0.4); opacity: 0; }
+  60% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cyb-sticker--arrive { animation: none; }
+}
 .msg-kao.kao-flash {
   animation: kao-flash 0.7s ease-out;
 }

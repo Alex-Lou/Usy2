@@ -12,6 +12,9 @@ import { canRecordVoice, formatDuration, MAX_VOICE_SECONDS, useVoiceRecorder } f
 import { MsgIcon } from "./icons";
 import { applySuggestion, forgetWorkshop, rememberUsed, suggestFor, workshopAsked } from "./kaomoji";
 import { Kao, KaomojiDrawer } from "./KaomojiDrawer";
+import { CybwujiFace } from "./cybwuji/Cybwuji";
+import { StickerSheet } from "./cybwuji/Stickers";
+import { rememberSticker, useCybwuji } from "./cybwuji/settings";
 
 const MAX_TEXT = 2000;
 /** Photos or files sent together in one message (the server allows as many). */
@@ -53,6 +56,9 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
   const [kaomoji, setKaomoji] = useState<false | "open" | "atelier">(() => (workshopAsked() ? "atelier" : false));
   useEffect(() => forgetWorkshop(), []);
   const [hushSuggest, setHushSuggest] = useState(false); // the little bubble put away (Échap) until the next key
+  // (✦) The Cybwuji stickers: Bulle's little face on the right of the field opens them (not with « Non » in Options).
+  const cyb = useCybwuji();
+  const [stickers, setStickers] = useState(false);
   const [pending, setPending] = useState<Pending[]>([]);
   const pendingKey = useRef(0);
   const pendingNow = useRef(pending); // (read by a share arriving while the box is open)
@@ -353,6 +359,20 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
           >
             (◕ᴗ◕)
           </button>
+          {cyb.enabled && !editing && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => {
+                ref.current?.blur();
+                setStickers(true);
+              }}
+              aria-label="Stickers Cybwuji"
+              className="my-[7px] mr-1.5 grid h-[30px] w-[30px] shrink-0 self-end place-items-center rounded-full bg-primary/15 press"
+            >
+              <CybwujiFace who="bulle" size={28} theme={cyb.colours === "theme"} />
+            </button>
+          )}
         </div>
         {showMic ? (
           <button type="button" onClick={() => void voice.start()} disabled={sending} aria-label="Enregistrer un vocal" className="msg-cta grid h-11 w-11 shrink-0 place-items-center rounded-full press disabled:opacity-50">
@@ -370,6 +390,17 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
       <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <input ref={fileInput} type="file" accept={DOCUMENT_ACCEPT} multiple hidden onChange={(e) => { pick(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       {gifs && <GifPicker onPick={(asset) => onSend("", [asset])} onClose={() => setGifs(false)} />}
+      {stickers && (
+        <StickerSheet
+          theme={cyb.colours === "theme"}
+          onPick={(code) => {
+            rememberSticker(code);
+            setStickers(false);
+            onSend(code, []); // it goes at once, like a GIF (what is being typed stays)
+          }}
+          onClose={() => setStickers(false)}
+        />
+      )}
       {kaomoji && (
         <KaomojiDrawer
           onPick={(k) => putKaomoji(k, null)}

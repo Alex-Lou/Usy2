@@ -21,7 +21,7 @@ export function cybwujiSummary(s: CybwujiSettings): string {
 }
 
 /**
- * Options › Personnalisation › Cybwuji: offered or not, their row under the emojis, their colours.
+ * Options › Personnalisation › Cybwuji: offered or not (reactions and stickers), their row under the emojis, their colours.
  * On my account (every device of mine); each choice kept at once, like the sourdine.
  */
 export function CybwujiOptions({ partnerName }: { partnerName: string }) {
@@ -38,7 +38,7 @@ export function CybwujiOptions({ partnerName }: { partnerName: string }) {
   return (
     <>
       <p className="text-xs text-text-muted">
-        Nos petits personnages néon, pour réagir aux messages : une flèche au bout des émojis les déroule, et le « + » a les leurs. Ceux que {partnerName} t'envoie restent toujours visibles.
+        Nos petits personnages néon, pour réagir aux messages et en stickers : une flèche au bout des émojis les déroule, le « + » a les leurs, et la petite bulle à droite du champ de message envoie un sticker. Ceux que {partnerName} t'envoie restent toujours visibles.
       </p>
       <button type="button" onClick={() => setTurn((t) => (t + 1) % CAST.length)} aria-label="Les Cybwuji" className="msg-field flex justify-between rounded-[16px] px-2 py-1">
         {CAST.map((c, i) => (
@@ -54,7 +54,7 @@ export function CybwujiOptions({ partnerName }: { partnerName: string }) {
             </button>
           ))}
         </div>
-        {!s.enabled && <p className="text-xs text-text-muted">Plus de Cybwuji dans tes réactions ni dans le « + ».</p>}
+        {!s.enabled && <p className="text-xs text-text-muted">Plus de Cybwuji dans tes réactions, ni dans le « + », ni en stickers.</p>}
       </div>
       {s.enabled && (
         <>

@@ -1,5 +1,6 @@
 package com.memocat.push;
 
+import com.memocat.chat.Cybwuji;
 import com.memocat.domain.Message;
 import com.memocat.repository.CommentRepository;
 import com.memocat.repository.CoupleNoteRepository;
@@ -112,7 +113,8 @@ public class Previews {
 
     /**
      * One line, at most MAX visible characters (cut between two, never inside
-     * an emoji, then "…"); a sticker reads « ✨ Sticker » rather than its code.
+     * an emoji, then "…"); a sticker reads « ✨ Sticker » rather than its code,
+     * a Cybwuji sticker its name and gesture (« Miko (bisou) »).
      */
     static String shorten(String text) {
         return shorten(text, MAX);
@@ -126,6 +128,9 @@ public class Previews {
         String line = text.strip().replaceAll("\\s+", " ");
         if (STICKER.matcher(line).matches()) {
             return "✨ Sticker";
+        }
+        if (Cybwuji.isCode(line)) {
+            return Cybwuji.words(line);
         }
         line = STICKER.matcher(line).replaceAll("✨");
         if (line.isEmpty()) {

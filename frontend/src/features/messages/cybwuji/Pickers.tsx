@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { CAST, codeOf, GESTURE_WORDS, gesturesOf, REACTION_ROW, type Who } from "./codes";
+import { Icon } from "../../../components/ui/Icon";
+import { CAST, codeOf, GESTURE_WORDS, gesturesOf, parseCybwuji, REACTION_ROW, type Who } from "./codes";
 import { CybwujiFace } from "./Cybwuji";
 
 /** One alive at a time among n (its turn every few seconds); none when the phone asks for less motion. */
@@ -54,14 +55,29 @@ export function CybwujiArrow({ open, theme }: { open: boolean; theme: boolean })
   );
 }
 
-/** The « + » side of them: one tab per Cybwuji, its seven gestures. */
-export function CybwujiPane({ theme, onPick }: { theme: boolean; onPick: (code: string) => void }) {
-  const [who, setWho] = useState<Who>("miko");
-  const gestures = gesturesOf(who);
-  const turn = useTurn(gestures.length, 1700);
+/**
+ * The « + » side of them: one tab per Cybwuji, its seven gestures. {@code recents} (the stickers):
+ * a « Récents » tab first, open when there are some. {@code verb}: what a touch does, for screen readers.
+ */
+export function CybwujiPane({ theme, onPick, recents, verb = "Réagir avec" }: { theme: boolean; onPick: (code: string) => void; recents?: string[]; verb?: string }) {
+  const [who, setWho] = useState<Who | "recents">(recents?.length ? "recents" : "miko");
+  const tiles = (who === "recents" ? (recents ?? []).map(parseCybwuji).filter((c) => c !== null) : gesturesOf(who).map((g) => ({ who, gesture: g })));
+  const turn = useTurn(tiles.length, 1700);
   return (
     <>
       <div className="flex shrink-0 gap-1 border-b border-border px-2.5 pb-1.5" role="tablist" aria-label="Cybwuji">
+        {recents && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={who === "recents"}
+            onClick={() => setWho("recents")}
+            className={"flex flex-1 flex-col items-center rounded-xl pb-1 text-[10px] font-bold press " + (who === "recents" ? "bg-primary/15 text-text" : "text-text-muted")}
+          >
+            <span className="grid h-8 w-8 place-items-center"><Icon name="clock" size={18} /></span>
+            Récents
+          </button>
+        )}
         {CAST.map((c) => (
           <button
             key={c.id}
@@ -77,18 +93,21 @@ export function CybwujiPane({ theme, onPick }: { theme: boolean; onPick: (code: 
         ))}
       </div>
       <div className="grid min-h-0 grid-cols-4 content-start gap-1.5 overflow-y-auto p-2.5">
-        {gestures.map((g, i) => (
+        {tiles.map((t, i) => (
           <button
-            key={`${who}.${g}`}
+            key={`${t.who}.${t.gesture}`}
             type="button"
-            onClick={() => onPick(codeOf(who, g))}
-            aria-label={`Réagir avec ${CAST.find((c) => c.id === who)!.name}, ${GESTURE_WORDS[g]}`}
+            onClick={() => onPick(codeOf(t.who, t.gesture))}
+            aria-label={`${verb} ${CAST.find((c) => c.id === t.who)!.name}, ${GESTURE_WORDS[t.gesture]}`}
             className="msg-field flex flex-col items-center rounded-2xl pb-1.5 pt-1 text-[10.5px] font-semibold text-text-muted press"
           >
-            <CybwujiFace who={who} gesture={g} size={52} live={turn === i} theme={theme} />
-            {GESTURE_WORDS[g]}
+            <CybwujiFace who={t.who} gesture={t.gesture} size={52} live={turn === i} theme={theme} />
+            {GESTURE_WORDS[t.gesture]}
           </button>
         ))}
+        {who === "recents" && tiles.length === 0 && (
+          <p className="col-span-4 px-2 py-6 text-center text-[13px] text-text-muted">Tes derniers stickers viendront ici.</p>
+        )}
       </div>
     </>
   );

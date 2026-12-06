@@ -1,9 +1,10 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { apiRequest } from "../../../lib/api/client";
+import { isCybwuji } from "./codes";
 
 /**
  * (✦) My way with the Cybwuji, on my account (the same on all my devices): offered or not (in the
- * reactions and the « + »; those received always show), how their row under the emojis opens, and
+ * reactions, the « + » and the stickers; those received always show), how their row under the emojis opens, and
  * their colours. The row's last state ( « comme la dernière fois ») is kept on this phone.
  */
 export interface CybwujiSettings {
@@ -73,3 +74,23 @@ function readRowOpen(): boolean {
 }
 /** Whether the row starts open when the bar opens. */
 export const rowStartsOpen = (s: CybwujiSettings): boolean => s.enabled && (s.row === "open" || (s.row === "last" && readRowOpen()));
+
+/* ── The stickers I sent lately, newest first (this phone, like the reactions' recents) ── */
+const STICKERS_KEY = "memochat.cybwuji.recentStickers";
+const MAX_RECENT_STICKERS = 8;
+export function readStickerRecents(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(STICKERS_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && isCybwuji(x)).slice(0, MAX_RECENT_STICKERS) : [];
+  } catch {
+    return [];
+  }
+}
+export function rememberSticker(code: string): void {
+  const next = [code, ...readStickerRecents().filter((c) => c !== code)].slice(0, MAX_RECENT_STICKERS);
+  try {
+    localStorage.setItem(STICKERS_KEY, JSON.stringify(next));
+  } catch {
+    /* private mode: no recents, nothing else lost */
+  }
+}
