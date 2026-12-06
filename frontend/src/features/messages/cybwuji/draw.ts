@@ -47,7 +47,7 @@ const CAST: Record<Who, Drawing> = {
   miko: {
     hue: 330, eyes: { l: 50, r: 70, y: 56 }, mouth: { x: 60, y: 67, rest: "cat" }, cheeks: [[43, 66], [77, 66]], ground: 106,
     back: '<path class="ln cyb-tail" style="transform-origin:78px 100px" d="M78 100 C96 102 102 86 94 78 C91 74 86 76 88 80"/>' +
-      '<path class="ln gl" d="M44 80 C38 90 38 100 42 106 H78 C82 100 82 90 76 80"/><path class="ln" d="M46 106 q4 -5 8 0 M66 106 q4 -5 8 0"/>' +
+      '<path class="ln gl cyb-low" d="M44 80 C38 90 38 100 42 106 H78 C82 100 82 90 76 80"/><path class="ln cyb-low" d="M46 106 q4 -5 8 0 M66 106 q4 -5 8 0"/>' +
       '<g class="cyb-ears"><path class="ln gl" d="M38 44 L34 19 L54 33"/><path class="ln gl" d="M82 44 L86 19 L66 33"/></g>',
     body: '<path class="ln gl" d="M32 56 C32 38 44 30 60 30 C76 30 88 38 88 56 C88 74 76 82 60 82 C44 82 32 74 32 56 Z"/>',
     arms: { l: ["M45 86 q-7 6 -3 13", 45, 85], r: ["M75 86 q7 6 3 13", 75, 85] },
@@ -148,7 +148,7 @@ const POSE: Partial<Record<Gesture, [string, string]>> = {
 const poseOf = (who: Who, g: Gesture): [string, string] => W[who]?.[g]?.[0] ?? POSE[g] ?? ["open", "smile"];
 
 /** Its head alone, framed (the mark under a message: small, it must stay legible; the validated mock-up's). */
-const HEAD: Record<Who, string> = { miko: "28 14 64 62", bulle: "20 20 80 64", mochi: "16 36 88 64", pip: "22 20 76 72", luna: "14 20 84 84", nuage: "12 26 96 60" };
+const HEAD: Record<Who, string> = { miko: "28 14 64 68", bulle: "20 20 80 64", mochi: "16 36 88 64", pip: "22 20 76 72", luna: "14 20 84 84", nuage: "12 26 96 60" };
 
 /** Puts a Cybwuji in a host (its drawing and a layer for what it gives off), at rest or posed; {@code head}: its head alone. */
 export function mount(host: HTMLElement, who: Who, posed?: Gesture, head = false): void {

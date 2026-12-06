@@ -122,7 +122,7 @@ export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme
     <span
       ref={ref}
       aria-hidden="true"
-      className={`cyb-host${theme ? " cyb-host--theme" : ""} ${className}`}
+      className={`cyb-host${theme ? " cyb-host--theme" : ""}${head ? " cyb-host--head" : ""} ${className}`}
       style={{ ["--s" as string]: `${size}px`, width: size, height: size }}
     />
   );

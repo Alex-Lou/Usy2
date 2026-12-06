@@ -222,12 +222,25 @@
   filter: none;
 }
 
-/* ── The mark under a message (Mark.tsx): its head alone, its line a little bolder, a soft glow ── */
+/* ── The mark beside a message (Mark.tsx): its head alone, its line a little bolder, a soft glow ── */
+/* Its head alone: nothing past its frame (Miko: no body, tail, arms or paws), its whiskers clear. */
+.cyb-host--head .cyb {
+  overflow: hidden;
+}
+.cyb-host--head .cyb-tail,
+.cyb-host--head .cyb-arm,
+.cyb-host--head .cyb-low {
+  display: none;
+}
 .cyb-mark .cyb {
   filter: drop-shadow(0 0 1.5px var(--cyb-glow));
 }
 .cyb-mark .cyb .ln {
   stroke-width: 4;
+}
+.cyb-mark .cyb .ln.thin {
+  stroke-width: 2.4;
+  opacity: 1;
 }
 
 /* ── Its journey to the message (travel.ts): above everything, never in the way of a touch ── */
