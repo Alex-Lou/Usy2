@@ -231,3 +231,6 @@ export function useCreations(userId: number | undefined) {
 
 /** A new creation's name. */
 export const newId = (): string => crypto.randomUUID();
+
+/** (⚗) A sticker received in the conversation, kept among mine (a new creation of my own). */
+export const keepCreation = (userId: number, recipe: Recipe): Promise<void> => storeOf(userId).save(newId(), recipe);

@@ -1,6 +1,7 @@
 package com.memocat.push;
 
 import com.memocat.chat.Cybwuji;
+import com.memocat.mojilab.MojilabCode;
 import com.memocat.domain.Message;
 import com.memocat.repository.CommentRepository;
 import com.memocat.repository.CoupleNoteRepository;
@@ -131,6 +132,9 @@ public class Previews {
         }
         if (Cybwuji.isCode(line)) {
             return Cybwuji.words(line);
+        }
+        if (MojilabCode.isCode(line)) {
+            return "✨ Sticker";
         }
         line = STICKER.matcher(line).replaceAll("✨");
         if (line.isEmpty()) {

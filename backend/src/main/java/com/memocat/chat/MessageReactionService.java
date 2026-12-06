@@ -5,6 +5,7 @@ import com.memocat.domain.Message;
 import com.memocat.domain.MessageReaction;
 import com.memocat.domain.User;
 import com.memocat.feed.ReactionAdded;
+import com.memocat.mojilab.MojilabSentService;
 import com.memocat.repository.MessageReactionRepository;
 import com.memocat.repository.MessageRepository;
 import com.memocat.repository.UserRepository;
@@ -30,14 +31,18 @@ public class MessageReactionService {
     private final UserRepository users;
     private final ApplicationEventPublisher events;
     private final CalmService calm;
+    /** (⚗) A Mojilab sticker's code is reacted with only by the one who made it. */
+    private final MojilabSentService mojilab;
 
     public MessageReactionService(MessageReactionRepository reactions, MessageRepository messages,
-                                  UserRepository users, ApplicationEventPublisher events, CalmService calm) {
+                                  UserRepository users, ApplicationEventPublisher events, CalmService calm,
+                                  MojilabSentService mojilab) {
         this.reactions = reactions;
         this.messages = messages;
         this.users = users;
         this.events = events;
         this.calm = calm;
+        this.mojilab = mojilab;
     }
 
     @Transactional
@@ -53,6 +58,9 @@ public class MessageReactionService {
         String wanted = emoji == null || emoji.isBlank() ? null : emoji;
         if (wanted != null && !MessageEmoji.isValid(wanted)) {
             throw new ContentValidationException(ChatError.REACTION_NOT_ALLOWED);
+        }
+        if (wanted != null) {
+            mojilab.requireOwn(user, wanted);
         }
 
         Optional<MessageReaction> mine = reactions.findByMessageIdAndUserId(messageId, user.getId());
