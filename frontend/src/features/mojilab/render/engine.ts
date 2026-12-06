@@ -11,6 +11,9 @@ import { MATS, unpack, type Anim, type Ink, type Item, type StickerRecipe } from
  * colours (never nothing), and it is said once in the console.
  * The caller paces it: 30 frames a second at most, only while seen, still when the phone asks for
  * less motion ({@code animate} false).
+ * Kept between frames: the masks, the height map, the textures and the halo are made again only when
+ * the shape changes (another recipe, a blink, a stroke drawing itself); otherwise a frame is only the
+ * shader and the movement.
  */
 
 const S = 512;
@@ -206,6 +209,12 @@ export class StickerEngine {
   private readonly height = canvas();
   private readonly tint = canvas();
   private readonly small = canvas(256, 256);
+  private readonly haloCanvas = canvas();
+  private readonly cHalo = this.haloCanvas.getContext("2d")!;
+  /** What the masks and textures were made for (made again only when it changes). */
+  private shapeKey: { items: Item[]; neon: boolean; blink: number; progress: number } | null = null;
+  private uploaded = false;
+  private haloKey = "";
   private readonly glCanvas = canvas();
   private readonly cMat = this.mat.getContext("2d")!;
   private readonly cInk = this.ink.getContext("2d")!;
@@ -229,7 +238,15 @@ export class StickerEngine {
   /** One frame of the sticker into ctx (size × size); t in seconds. */
   render(ctx: CanvasRenderingContext2D, size: number, r: StickerRecipe, t = 0, animate = false): void {
     const pose = poseOf(r.anim, t, animate);
-    this.rasterize(r, pose);
+    const blink = Math.round(pose.blink * 50) / 50, progress = Math.round(pose.progress * 100) / 100;
+    const k0 = this.shapeKey;
+    const sameShape = !!k0 && k0.items === r.items && k0.neon === r.neon && k0.blink === blink && k0.progress === progress;
+    if (!sameShape) {
+      this.rasterize(r, { ...pose, blink, progress });
+      this.shapeKey = { items: r.items, neon: r.neon, blink, progress };
+      this.uploaded = false;
+      this.haloKey = "";
+    }
     const lit = this.gl ? this.shade(r, t, pose) : false;
     ctx.clearRect(0, 0, size, size);
     ctx.save();
@@ -313,31 +330,37 @@ export class StickerEngine {
     ctx.restore();
   }
 
-  /** Its glow (or neon light) behind it, or a soft shadow under it. */
+  /** Its glow (or neon light) behind it, or a soft shadow under it: blurred once per shape and colour. */
   private halo(ctx: CanvasRenderingContext2D, size: number, r: StickerRecipe) {
-    const { cTint } = this, k = size / S;
-    cTint.clearRect(0, 0, S, S);
-    cTint.globalCompositeOperation = "source-over";
-    cTint.drawImage(this.mat, 0, 0);
-    cTint.globalCompositeOperation = "source-in";
-    if (r.glow || r.mat === "neon") {
-      cTint.fillStyle = `hsl(${r.hue} 95% 60%)`;
+    const glow = r.glow || r.mat === "neon";
+    const key = `${glow ? "glow" : "shadow"}:${r.hue}`;
+    if (key !== this.haloKey) {
+      const { cTint, cHalo } = this;
+      cTint.clearRect(0, 0, S, S);
+      cTint.globalCompositeOperation = "source-over";
+      cTint.drawImage(this.mat, 0, 0);
+      cTint.globalCompositeOperation = "source-in";
+      cTint.fillStyle = glow ? `hsl(${r.hue} 95% 60%)` : "#000000";
       cTint.fillRect(0, 0, S, S);
-      ctx.filter = `blur(${22 * k}px)`;
-      ctx.globalAlpha = 0.85;
-      ctx.drawImage(this.tint, 0, 0, size, size);
-      ctx.filter = `blur(${7 * k}px)`;
-      ctx.globalAlpha = 0.7;
-      ctx.drawImage(this.tint, 0, 0, size, size);
-    } else {
-      cTint.fillStyle = "#000000";
-      cTint.fillRect(0, 0, S, S);
-      ctx.filter = `blur(${9 * k}px)`;
-      ctx.globalAlpha = 0.5;
-      ctx.drawImage(this.tint, 0, 10 * k, size, size);
+      cTint.globalCompositeOperation = "source-over";
+      cHalo.clearRect(0, 0, S, S);
+      if (glow) {
+        cHalo.filter = "blur(22px)";
+        cHalo.globalAlpha = 0.85;
+        cHalo.drawImage(this.tint, 0, 0);
+        cHalo.filter = "blur(7px)";
+        cHalo.globalAlpha = 0.7;
+        cHalo.drawImage(this.tint, 0, 0);
+      } else {
+        cHalo.filter = "blur(9px)";
+        cHalo.globalAlpha = 0.5;
+        cHalo.drawImage(this.tint, 0, 10);
+      }
+      cHalo.filter = "none";
+      cHalo.globalAlpha = 1;
+      this.haloKey = key;
     }
-    ctx.filter = "none";
-    ctx.globalAlpha = 1;
+    ctx.drawImage(this.haloCanvas, 0, 0, size, size);
   }
 
   /** Without WebGL: the shape in its colour, the ink on it. */
@@ -432,11 +455,14 @@ export class StickerEngine {
     const gl = this.gl;
     if (!gl) return false;
     try {
-      [this.mat, this.height, this.ink].forEach((c, i) => {
-        gl.activeTexture(gl.TEXTURE0 + i);
-        gl.bindTexture(gl.TEXTURE_2D, this.textures[i]);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
-      });
+      if (!this.uploaded) {
+        [this.mat, this.height, this.ink].forEach((c, i) => {
+          gl.activeTexture(gl.TEXTURE0 + i);
+          gl.bindTexture(gl.TEXTURE_2D, this.textures[i]);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+        });
+        this.uploaded = true;
+      }
       gl.viewport(0, 0, S, S);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);

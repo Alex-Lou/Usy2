@@ -74,7 +74,9 @@ public class MojilabCreation {
         this.deletedAt = null;
     }
 
+    /** Removed: only its mark is left (what it showed is not kept). */
     public void remove(Instant now) {
+        this.recipe = "{}";
         this.deletedAt = now;
         this.updatedAt = now;
     }

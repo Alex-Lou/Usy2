@@ -15,17 +15,22 @@ export interface Creation {
   removed: boolean;
 }
 
+/** A page of what changed. */
 export interface Changes {
   creations: Creation[];
-  /** Given back as {@code since} next time (null: nothing yet). */
+  /** Given back as {@code since} for the next page (null: nothing yet). */
   cursor: string | null;
+  /** Another page follows. */
+  more: boolean;
+  /** Read from the start (the cursor was too old): what this phone holds and has sent is forgotten. */
+  reset: boolean;
 }
 
 const PATH = "/api/mojilab/creations";
 
-/** All mine, or what changed since the cursor (removed ones too). */
-export const fetchChanges = (since?: string | null): Promise<Changes> =>
-  apiRequest<Changes>(since ? `${PATH}?since=${encodeURIComponent(since)}` : PATH);
+/** A page of mine, or of what changed after the cursor (removed ones too). */
+export const fetchChanges = (since?: string | null, limit = 100): Promise<Changes> =>
+  apiRequest<Changes>(`${PATH}?limit=${limit}${since ? `&since=${encodeURIComponent(since)}` : ""}`);
 
 export const saveCreation = (id: string, recipe: Recipe): Promise<Creation> =>
   apiRequest<Creation>(`${PATH}/${encodeURIComponent(id)}`, { method: "PUT", body: { recipe } });
