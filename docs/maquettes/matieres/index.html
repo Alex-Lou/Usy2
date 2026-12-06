@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Nouvelles matières Mojilab</title>
+<!-- Maquette (ne pas fusionner) : de nouvelles matières pour les stickers dessinés de Mojilab.
+     Tout tient dans ce fichier : un seul contexte WebGL (comme render/engine.ts) dessine chaque vignette
+     visible tour à tour, puis la recopie dans ses canevas 2D (fond clair, fond sombre) ; les particules
+     sont posées par-dessus en Canvas2D. 30 images/s au plus, seulement à l'écran, image fixe sinon. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE atelier : un nuancier de matières vivantes, sérieux mais gourmand
+   IDEA le présentoir d'échantillons d'un fabricant de matières : la même pièce tirée dans chaque matière
+   PICTURE la grille elle-même : le même sticker (cœur, trait, visage) rendu en direct, fond clair et sombre
+   COLOUR fond nuit de l'atelier #0b0e11, encre #e8edf1, vert d'eau de l'appli, rose pour les recommandées
+   TYPE Inter 800 pour les titres, Inter 400/600 pour le texte
+   LAYOUT barre de réglages collante, puis familles en grilles ; une seule colonne de cartes sur téléphone */
+:root{color-scheme:dark;--bg:#0b0e11;--surface:#12171c;--elev:#182027;--line:#25313a;--text:#e8edf1;--muted:#97a4b0;--accent:hsl(164 55% 52%);--accent-glow:hsl(164 95% 58% / .35);--pink:hsl(335 90% 72%);--paper:#f3efe8;--night:#0e1317;--r:16px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-block:28px 10px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:800}
+.lead{max-width:68ch;color:var(--muted);margin:0}
+.lead b{color:var(--text);font-weight:600}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding-block:10px}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.ctl{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted)}
+.hue{-webkit-appearance:none;appearance:none;width:min(220px,46vw);height:22px;border-radius:999px;background:linear-gradient(90deg,hsl(0 80% 60%),hsl(60 80% 60%),hsl(120 80% 55%),hsl(180 80% 55%),hsl(240 80% 65%),hsl(300 80% 62%),hsl(360 80% 60%));outline-offset:3px}
+.hue::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--text);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
+.hue::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--text);border:3px solid var(--bg)}
+.hue.own{opacity:.55}
+.seg{display:inline-flex;background:var(--elev);border-radius:999px;box-shadow:inset 0 0 0 1px var(--line);padding:3px}
+.seg button,.chip{height:32px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.chip{background:var(--elev);box-shadow:inset 0 0 0 1px var(--line);display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent),0 0 12px var(--accent-glow)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.perf{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.nav a{color:var(--text);text-decoration:none;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.nav a span{color:var(--muted);font-weight:600;margin-left:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin-top:14px}
+section.band{padding-block:26px 8px}
+.fam h2{font-size:26px;letter-spacing:-.01em;margin:0 0 2px;font-weight:800}
+.fam .sub{color:var(--muted);margin:0 0 16px;max-width:75ch;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
+.card{background:var(--surface);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line);padding:12px;display:flex;flex-direction:column;gap:10px}
+.card.sel{box-shadow:inset 0 0 0 2px var(--accent),0 0 18px var(--accent-glow)}
+.head{display:flex;align-items:baseline;gap:8px}
+.head h3{margin:0;font-size:17px;font-weight:800;flex:1}
+.head code{font-size:12px;color:var(--muted)}
+.star{color:var(--pink);font-size:12px;font-weight:800;white-space:nowrap}
+.vis{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.vis canvas{width:100%;aspect-ratio:1;display:block;border-radius:12px}
+.vis .lt{background:var(--paper)}
+.vis .dk{background:var(--night);box-shadow:inset 0 0 0 1px #1c252d}
+body[data-bg=light] .vis,body[data-bg=dark] .vis{grid-template-columns:1fr}
+body[data-bg=light] .vis .dk,body[data-bg=dark] .vis .lt{display:none}
+.note{margin:0;font-size:14px;color:var(--muted);line-height:1.45}
+.tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tag{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--elev);white-space:nowrap}
+.c-léger{color:hsl(150 60% 62%)}.c-moyen{color:hsl(42 90% 62%)}.c-lourd{color:hsl(8 85% 66%)}
+.s-belle{color:hsl(150 60% 62%)}.s-correcte{color:hsl(42 90% 62%)}.s-perd{color:hsl(8 85% 66%)}
+.add{margin-left:auto;height:30px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:800;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.card.sel .add{color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;gap:8px;align-items:center;background:var(--elev);border-radius:999px;padding:6px 6px 6px 14px;box-shadow:0 0 0 1px var(--line),0 10px 30px #000a;font-size:13px;font-weight:700;max-width:calc(100vw - 32px)}
+.dock .names{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.go{height:36px;padding:0 16px;border-radius:999px;background:var(--accent);color:#04130e;font-weight:800;white-space:nowrap}
+#cmp{position:fixed;inset:0;z-index:10;background:var(--bg);overflow:auto;padding-block:calc(16px + env(safe-area-inset-top,0px)) 40px}
+#cmp .top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+#cmp h2{margin:0;font-size:26px;font-weight:800;flex:1}
+#cmp .hint{color:var(--muted);font-size:14px;margin:0 0 14px}
+.cgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.cgrid figure{margin:0;background:var(--surface);border-radius:var(--r);padding:10px;box-shadow:inset 0 0 0 1px var(--line)}
+.cgrid canvas{width:100%;aspect-ratio:1;display:block;border-radius:12px;background:var(--night)}
+#cmp[data-bg=light] .cgrid canvas{background:var(--paper)}
+.cgrid figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:8px;font-weight:800}
+.cgrid figcaption span{margin-right:auto}
+footer.band{padding-block:30px 110px;color:var(--muted);font-size:15px}
+footer h2{color:var(--text);font-size:22px;margin:0 0 8px}
+footer ul{margin:6px 0;padding-left:20px;max-width:80ch}
+footer code{color:var(--text)}
+@media(max-width:600px){.perf{margin-left:0;width:100%}.bar .wrap{gap:8px 12px}}
+</style>
+</head>
+<body data-bg="both">
+<header class="band"><div class="wrap">
+  <h1>Nouvelles matières pour Mojilab</h1>
+  <p class="lead">Le même sticker (un <b>cœur</b>, un <b>trait libre</b>, un <b>petit visage</b>) tiré dans 29 matières, <b>rendu en direct</b> avec la méthode du moteur actuel : masque, carte de hauteur floutée, puis un shader WebGL. La lumière suit la souris (ou l'inclinaison du téléphone). Coût et tenue en image fixe sont des estimations, à confirmer sur un vrai téléphone.</p>
+  <nav class="nav" id="nav"></nav>
+  <div class="legend"><span><b class="c-léger">léger</b> / <b class="c-moyen">moyen</b> / <b class="c-lourd">lourd</b> : coût estimé sur téléphone</span><span><b class="s-belle">belle</b> / <b class="s-correcte">correcte</b> / <b class="s-perd">perd l'effet</b> : en image fixe (« moins d'animations »)</span><span><b style="color:var(--pink)">★</b> recommandée</span></div>
+</div></header>
+
+<div class="bar band"><div class="wrap">
+  <label class="ctl" for="hue">Teinte <input id="hue" class="hue own" type="range" min="0" max="359" value="330" aria-describedby="hueState"></label>
+  <button class="chip" id="own" aria-pressed="true"><span id="hueState">Teinte propre à chaque matière</span></button>
+  <div class="seg" role="group" aria-label="Fond"><button data-bg="both" aria-pressed="true">Clair + sombre</button><button data-bg="light" aria-pressed="false">Clair</button><button data-bg="dark" aria-pressed="false">Sombre</button></div>
+  <button class="chip" id="still" aria-pressed="false">Moins d'animations</button>
+  <button class="chip" id="tilt" aria-pressed="false" hidden>Inclinaison</button>
+  <span class="perf" id="perf" aria-live="off">—</span>
+</div></div>
+
+<main id="families"></main>
+
+<footer class="band"><div class="wrap">
+  <h2>Pour aller plus loin</h2>
+  <ul>
+    <li>Chaque matière est une branche du même shader (plus une couche de particules en Canvas2D pour 7 d'entre elles) : rien n'est une image ni une vidéo, comme aujourd'hui.</li>
+    <li>Côté serveur, il suffirait d'ajouter les nouveaux mots à <code>MATS</code> (et un nouveau champ <code>fx</code> pour les particules), avec un passage du format en version 2 : détails dans <code>README.md</code>, à côté de cette page.</li>
+    <li>Les estimations de coût viennent du nombre de bruits et d'échantillons par pixel ; elles sont à mesurer sur un téléphone d'entrée de gamme avant de choisir.</li>
+  </ul>
+</div></footer>
+
+<div class="dock" id="dock" hidden><span class="names" id="dockNames"></span><button class="chip" id="clearSel">Vider</button><button class="go" id="openCmp">Comparer</button></div>
+
+<section id="cmp" class="band" hidden aria-label="Comparer"><div class="wrap">
+  <div class="top"><h2>Comparer</h2>
+    <div class="seg" role="group" aria-label="Fond de la comparaison"><button data-cbg="dark" aria-pressed="true">Sombre</button><button data-cbg="light" aria-pressed="false">Clair</button></div>
+    <button class="go" id="closeCmp">Fermer</button></div>
+  <p class="hint">Bougez la souris sur la page (ou inclinez le téléphone) : la lumière suit. Échap pour fermer.</p>
+  <div class="cgrid" id="cgrid"></div>
+</div></section>
+
+<script>
+{
+// ── Les matières ────────────────────────────────────────────────────────────
+// sh : branche du shader ; fx : couche de particules ; hue : teinte par défaut ; ink : couleur du visage.
+const FAMS = [
+  { id: "simples", name: "Simples", sub: "Peu de calcul, très lisibles en petit, belles même immobiles. De bons candidats pour une première vague." },
+  { id: "complexes", name: "Complexes", sub: "Des matières « de luxe » : reflets qui suivent la lumière, réfraction, motifs (veines, cernes, tissage)." },
+  { id: "particules", name: "Particules", sub: "Une matière de base plus une couche d'éléments qui bougent. Proposé comme un réglage à part (fx), combinable avec toutes les matières." },
+  { id: "vivants", name: "Effets vivants", sub: "La matière bouge d'elle-même. Les plus spectaculaires, et les plus coûteuses : à réserver aux stickers à l'écran." },
+];
+const M = [
+  { k: "powder", n: "Mat poudré", f: "simples", sh: 0, hue: 330, cost: "léger", still: "belle", note: "Pastel sans reflet, grain fin, léger velours sur les bords." },
+  { k: "watercolor", n: "Aquarelle", f: "simples", sh: 1, hue: 205, cost: "moyen", still: "belle", star: 1, note: "Bords qui bavent, pigment plus dense au bord, granulation ; le bord humide respire doucement." },
+  { k: "marker", n: "Feutre strié", f: "simples", sh: 2, hue: 12, cost: "léger", still: "belle", note: "Hachures en biais, contour repassé, grain du papier ; le trait « tremble » 6 fois/s comme un dessin animé." },
+  { k: "papercut", n: "Papier découpé", f: "simples", sh: 3, hue: 45, cost: "léger", still: "belle", note: "Aplat fibreux, tranche éclairée, ombre portée qui se décale avec la lumière." },
+  { k: "pixel", n: "Pixel rétro", f: "simples", sh: 4, hue: 145, cost: "léger", still: "belle", note: "Grille de 48 cases, 4 tons, contour sombre ; un reflet balaie la forme toutes les 4 s." },
+  { k: "gold", n: "Or poli", f: "complexes", sh: 5, hue: 45, cost: "léger", still: "belle", star: 1, note: "Reflets du studio teintés or ; ils glissent avec la souris ou l'inclinaison." },
+  { k: "copper", n: "Cuivre poli", f: "complexes", sh: 6, hue: 20, cost: "léger", still: "belle", note: "Même métal, teinte cuivre, reflet plus chaud." },
+  { k: "crystal", n: "Cristal à facettes", f: "complexes", sh: 7, hue: 200, cost: "moyen", fx: "sparkle", still: "belle", star: 1, note: "Facettes (cellules de Voronoï), réfraction avec dispersion arc-en-ciel, éclats en étoile." },
+  { k: "enamel", n: "Émail", f: "complexes", sh: 8, hue: 210, cost: "moyen", still: "belle", note: "Couleur profonde sous un vernis brillant, émail plus clair où il s'amincit, fines craquelures." },
+  { k: "marble", n: "Marbre veiné", f: "complexes", sh: 9, hue: 220, cost: "moyen", still: "belle", note: "Veines déformées par un bruit (fbm), poli : reflet vif et net." },
+  { k: "wood", n: "Bois verni", f: "complexes", sh: 10, hue: 30, cost: "moyen", still: "belle", note: "Cernes et fil du bois, vernis satiné. La teinte ne fait que nuancer l'essence." },
+  { k: "denim", n: "Jean", f: "complexes", sh: 11, hue: 220, cost: "léger", still: "belle", note: "Sergé en diagonale, fils blancs, usure au centre, surpiqûre orange, bord effiloché." },
+  { k: "knit", n: "Laine tricotée", f: "complexes", sh: 12, hue: 350, cost: "léger", still: "belle", star: 1, note: "Mailles en V, bande jacquard, duvet sur le bord." },
+  { k: "soap", n: "Bulle de savon", f: "complexes", sh: 13, hue: 280, cost: "moyen", still: "correcte", note: "Film irisé qui tourne lentement, presque transparent au centre." },
+  { k: "jelly", n: "Gelée à bulles", f: "complexes", sh: 14, hue: 150, cost: "léger", still: "belle", star: 1, note: "Gelée translucide qui tremble un peu, bulles d'air prises dedans." },
+  { k: "glitter", n: "Paillettes", f: "particules", sh: 15, hue: 300, cost: "léger", fx: "sparkle", still: "correcte", note: "Chaque paillette a sa propre normale : elles s'allument tour à tour quand la lumière bouge." },
+  { k: "stardust", n: "Poussière d'étoiles", f: "particules", sh: 16, hue: 260, cost: "moyen", fx: "stardust", ink: "#ffffff", still: "correcte", star: 1, note: "Des grains lumineux s'échappent du trait et dérivent en scintillant." },
+  { k: "bubbles", n: "Bulles qui montent", f: "particules", sh: 14, hue: 190, cost: "moyen", fx: "bubbles", still: "correcte", note: "Base gelée ; des bulles montent du dessus et éclatent en haut." },
+  { k: "petals", n: "Pétales qui tombent", f: "particules", sh: 0, hue: 340, cost: "léger", fx: "petals", still: "correcte", note: "Base mat poudré ; des pétales tombent en tournoyant devant le sticker." },
+  { k: "embers", n: "Braises", f: "particules", sh: 19, hue: 25, cost: "moyen", fx: "embers", ink: "#ffd9a8", still: "correcte", note: "Charbon fendillé qui rougeoie ; braises et étincelles s'envolent." },
+  { k: "snow", n: "Neige qui se dépose", f: "particules", sh: 20, hue: 200, cost: "moyen", fx: "snow", still: "belle", star: 1, note: "Glace givrée ; la neige s'accumule sur les dessus (cycle de 14 s), des flocons tombent." },
+  { k: "lava", n: "Lave", f: "vivants", sh: 21, hue: 15, cost: "lourd", still: "correcte", note: "Croûte sombre qui coule vers le bas, fissures incandescentes, chaleur autour." },
+  { k: "fire", n: "Feu sur le contour", f: "vivants", sh: 22, hue: 20, cost: "lourd", ink: "#ffe6c8", still: "correcte", note: "Flammes qui montent depuis le bord (bruit + halo large), cœur du dessin en braise." },
+  { k: "water", n: "Eau", f: "vivants", sh: 23, hue: 190, cost: "moyen", still: "correcte", note: "Vaguelettes en cercles, caustiques au fond, reflets du ciel qui suivent la lumière." },
+  { k: "aurora", n: "Aurore", f: "vivants", sh: 24, hue: 150, cost: "moyen", ink: "#ffffff", still: "belle", star: 1, note: "Rideaux verts et violets qui ondulent dans un ciel étoilé." },
+  { k: "plasma", n: "Plasma / électricité", f: "vivants", sh: 25, hue: 230, cost: "moyen", still: "perd", note: "Plasma coloré dedans, arcs électriques qui crépitent sur le contour. Figé, il ne reste que des traits." },
+  { k: "smoke", n: "Fumée", f: "vivants", sh: 26, hue: 210, cost: "lourd", still: "correcte", note: "Forme en fumée dense ; des volutes s'en échappent vers le haut." },
+  { k: "inkflow", n: "Encre qui se diffuse", f: "vivants", sh: 27, hue: 235, cost: "lourd", still: "belle", note: "Trois gouttes d'encre s'étalent dans la forme (cycle de 7 s). L'image fixe montre l'encre à mi-chemin." },
+  { k: "galaxy", n: "Galaxie", f: "vivants", sh: 28, hue: 270, cost: "moyen", ink: "#ffffff", still: "belle", star: 1, note: "Bras spiraux qui tournent lentement, nébuleuse, étoiles qui scintillent." },
+];
+
+// ── Le shader ──────────────────────────────────────────────────────────────
+const VS = `attribute vec2 p; varying vec2 v; void main(){ v = p*.5+.5; v.y = 1.-v.y; gl_Position = vec4(p,0.,1.); }`;
+const FS = `precision highp float;
+varying vec2 v;
+uniform sampler2D tA, tB;
+uniform vec3 col, inkc; uniform int mat; uniform float t, px, still; uniform vec2 lp;
+const float TAU = 6.2831853;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+vec2 hash2(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)), dot(p,vec2(269.5,183.3))))*43758.5453); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x), mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x), f.y); }
+float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*noise(p); p=p*2.03+vec2(1.7,9.2); a*=.5; } return s/.97; }
+vec3 vor(vec2 p){ vec2 i=floor(p), f=fract(p); float d1=8., d2=8., id=0.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(float(x),float(y)); vec2 r=g+hash2(i+g)-f; float d=dot(r,r);
+    if(d<d1){ d2=d1; d1=d; id=hash(i+g); } else if(d<d2) d2=d; }
+  return vec3(sqrt(d1), sqrt(d2), id); }
+float sm(float x){ return smoothstep(.5,1.,x); }
+float hgt(vec2 u){ vec4 a=texture2D(tA,u); return .45*sm(a.g)+.55*sm(a.b)-a.a*.08; }
+float M(vec2 u){ return texture2D(tA,u).r; }
+vec3 env(vec3 r){
+  float y=r.y*1.35+.2;
+  vec3 sky=mix(vec3(.42,.47,.55), vec3(.97,.98,1.), smoothstep(-.05,.8,y));
+  vec3 gnd=mix(vec3(.05,.055,.07), vec3(.22,.23,.27), smoothstep(-1.,-.1,y));
+  vec3 c=y>0.?sky:gnd;
+  c*=1.-.55*exp(-abs(y)*16.);
+  float box=smoothstep(.16,.1,abs(r.x+.42))*smoothstep(.15,.3,y)*smoothstep(.98,.85,y);
+  float box2=smoothstep(.07,.04,abs(r.x-.5))*smoothstep(.0,.25,y);
+  return c+vec3(1.8)*box+vec3(1.)*box2;
+}
+vec3 fireR(float x){ x=clamp(x,0.,1.); return vec3(smoothstep(0.,.4,x), smoothstep(.3,.78,x), smoothstep(.68,1.,x)); }
+void main(){
+  vec2 u=v;
+  if(mat==14) u+=vec2(sin(u.y*9.+t*3.), cos(u.x*8.+t*2.6))*.005;
+  if(mat==4) u=(floor(u*48.)+.5)/48.;
+  vec4 A=texture2D(tA,u);
+  float m=A.r, ink=A.a, halo=texture2D(tB,u).r;
+  bool reach = mat==1||mat==2||mat==3||mat==19||mat==20||mat==21||mat==22||mat==25||mat==26;
+  float hr=(mat==22||mat==26)?max(halo,texture2D(tB,u+vec2(0.,.13)).r):halo;
+  if(m<.004 && ink<.004 && (!reach || hr<.004)){ gl_FragColor=vec4(0.); return; }
+  float h=hgt(u), e=px*3.;
+  float dx=hgt(u+vec2(e,0.))-hgt(u-vec2(e,0.));
+  float dy=hgt(u+vec2(0.,e))-hgt(u-vec2(0.,e));
+  vec3 N=normalize(vec3(-dx*4.,dy*4.,1.));
+  vec3 V=vec3(0.,0.,1.), L=normalize(vec3(lp,.9)), H=normalize(L+V);
+  vec3 R=reflect(-V,N), Rm=normalize(R+vec3(lp*.6,0.));
+  float ndv=clamp(N.z,0.,1.), fres=pow(1.-ndv,3.), dif=max(dot(N,L),0.), spec=pow(max(dot(N,H),0.),90.);
+  vec3 c=vec3(0.); float a=m;
+  if(mat==1){
+    float n=fbm(u*6.+vec2(0.,t*.04)), n2=fbm(u*20.+3.1);
+    float f=mix(A.g,A.b,.6)+(n-.5)*.42+.015*sin(t*.7);
+    float cov=smoothstep(.27,.31,f);
+    float rim=cov*(1.-smoothstep(.31,.45,f));
+    float gran=noise(u*240.)*.6+noise(u*80.)*.4;
+    c=mix(col*.9, vec3(col.r*.55,col.g*.6,col.b*.85), clamp(rim*.7+.2*gran,0.,1.));
+    a=clamp(cov*(.32+.55*rim+.2*gran)*(.8+.35*n2),0.,1.)*(.92+.08*noise(u*500.));
+  } else if(mat==2){
+    float b=floor(t*6.);
+    vec2 j=(vec2(noise(u*30.+b), noise(u*30.+b+7.))-.5)*.006;
+    vec4 B=texture2D(tA,u+j);
+    vec2 q=mat2(.8,-.6,.6,.8)*u;
+    float st=fract(q.x*70.+noise(q*vec2(3.,30.)+b*.37)*1.3);
+    float stroke=smoothstep(0.,.18,st)*smoothstep(1.,.7,st);
+    float tooth=noise(u*520.);
+    float fill=smoothstep(.5,.6,B.r)*(.5+.5*stroke)*(.72+.28*tooth);
+    float edge=smoothstep(.18,.42,B.g)*(1.-smoothstep(.62,.86,B.g))*(.75+.25*tooth);
+    c=mix(mix(col,vec3(1.),.15), col*.38, edge/(fill+edge+.001));
+    a=clamp(fill*.85+edge,0.,1.);
+  } else if(mat==3){
+    vec2 off=vec2(-lp.x,lp.y)*.03+vec2(0.,.012);
+    float sh=smoothstep(.15,.75,texture2D(tA,u-off).b);
+    float fib=noise(u*vec2(320.,70.))*.5+noise(u*900.)*.5;
+    float bevel=1.-smoothstep(.5,.72,A.g);
+    vec2 gn=normalize(vec2(-dx,dy)+1e-5);
+    float lit=dot(gn, normalize(lp+1e-4));
+    vec3 paper=mix(col,vec3(1.),.08)*(.93+.07*fib)+bevel*lit*.22;
+    float pm=smoothstep(.45,.55,m);
+    a=pm+(1.-pm)*sh*.38;
+    c=paper*pm/max(a,.001);
+  } else if(mat==4){
+    float cs=1./48.;
+    float mm=step(.5,m);
+    float nb=step(.5,M(u+vec2(0.,-cs)))*step(.5,M(u+vec2(0.,cs)))*step(.5,M(u+vec2(-cs,0.)))*step(.5,M(u+vec2(cs,0.)));
+    float lev=floor(clamp(.35+.75*dif,0.,1.)*3.99)/3.;
+    c=col*(.45+.6*lev);
+    float hl=mm*nb*(1.-step(.5,M(u+vec2(-2.*cs,-2.*cs))));
+    c=mix(c, mix(col,vec3(1.),.55), hl);
+    c=mix(c, col*.22, mm*(1.-nb));
+    c+=(1.-step(.03,abs(fract((u.x+u.y)*.5-t*.25)-.5)))*.3*mm;
+    a=mm; ink=step(.5,ink);
+  } else if(mat==5||mat==6){
+    vec3 tint=mat==5?vec3(1.,.78,.36):vec3(.97,.56,.4);
+    tint=mix(tint, tint*(.55+.9*col), .15);
+    vec3 en=env(Rm);
+    float shn=pow(max(dot(N,H),0.),14.), sp2=pow(max(dot(N,H),0.),260.);
+    c=(tint*(.12+.9*en)+tint*shn*.3+vec3(sp2*1.8))*(.8+.2*smoothstep(0.,.2,h));
+  } else if(mat==7){
+    vec3 vc=vor(u*8.5);
+    vec2 fn=(hash2(vec2(vc.z*91.7,vc.z*17.3))-.5)*1.1;
+    vec3 Nf=normalize(vec3(N.xy*1.4+fn,1.));
+    float fe=1.-smoothstep(0.,.05,vc.y-vc.x);
+    vec3 Rf=normalize(reflect(-V,Nf)+vec3(lp*.6,0.));
+    vec3 rf=refract(-V,Nf,.7);
+    vec3 disp=vec3(env(rf+vec3(-.06,0.,0.)).r, env(rf).g, env(rf+vec3(.06,.03,0.)).b);
+    float fr=pow(1.-Nf.z,2.);
+    c=mix(mix(col,vec3(1.),.35)*.45+disp*.5, env(Rf), .25+fr*.6);
+    float spk=pow(max(dot(Nf,H),0.),300.)*(.55+.45*sin(t*3.+vc.z*40.));
+    c+=fe*.28+vec3(spk*3.);
+    a=m*clamp(.5+fr*.6+fe*.3+spk+.15*dif,0.,1.);
+  } else if(mat==8){
+    vec3 vc=vor(u*26.);
+    float crk=1.-smoothstep(0.,.03,vc.y-vc.x);
+    float thin=1.-smoothstep(0.,.16,h);
+    vec3 base=col*(.5+.55*dif);
+    base=mix(base, mix(col,vec3(1.),.65), thin*.55);
+    base*=1.-crk*.16*smoothstep(.1,.4,h);
+    c=mix(base, env(Rm), .05+fres*.55)+vec3(pow(max(dot(N,H),0.),180.)*1.9);
+  } else if(mat==9){
+    vec2 q=u*3.;
+    float w=fbm(q*1.4+fbm(q*2.1)*1.7);
+    float vn=abs(sin((q.x*1.2+q.y*.7+w*3.2)*3.1416));
+    float v1=1.-smoothstep(0.,.06,vn), v2=1.-smoothstep(0.,.3,vn);
+    vec3 base=mix(vec3(.95,.94,.92), mix(col,vec3(1.),.8), .45)*(.92+.08*noise(q*30.));
+    base=mix(base, mix(col*.5,vec3(.35),.5), v2*.3);
+    base=mix(base, col*.25+vec3(.06), v1*.75);
+    c=base*(.78+.27*dif)+env(Rm)*fres*.35+vec3(pow(max(dot(N,H),0.),150.)*1.4);
+  } else if(mat==10){
+    float wv=fbm(u*vec2(2.5,7.))*.7;
+    float ring=fract((u.x*1.1+wv+.25*sin(u.y*5.))*11.);
+    float grain=noise(vec2(u.x*520.,u.y*14.));
+    vec3 lw=mix(vec3(.8,.57,.34), vec3(.8,.57,.34)*(.6+.8*col), .18);
+    vec3 dw=mix(vec3(.47,.28,.14), vec3(.47,.28,.14)*(.6+.8*col), .18);
+    float dk=smoothstep(0.,.55,ring)*smoothstep(1.,.7,ring);
+    c=mix(lw,dw,dk*.85+grain*.18)*(.62+.48*dif)+vec3(pow(max(dot(N,H),0.),70.)*.45)+env(Rm)*fres*.15;
+  } else if(mat==11){
+    vec2 q=u*180.;
+    float tw=fract((q.x+q.y)*.5);
+    float wv=smoothstep(.15,.45,tw)*smoothstep(.95,.65,tw);
+    float wf=noise(u*vec2(900.,260.));
+    vec3 ind=mix(vec3(.1,.2,.42), col*.55, .4);
+    vec3 base=mix(ind*.7, ind*1.25+.05, wv);
+    base=mix(base, vec3(.78,.82,.9), step(.8,wf)*.3);
+    base=mix(base, base+.22, smoothstep(.5,1.,h)*fbm(u*4.)*.8);
+    float ang=atan(u.y-.5,u.x-.5);
+    float sti=(1.-smoothstep(.015,.03,abs(A.g-.93)))*step(.45,fract(ang*14.));
+    c=mix(base*(.6+.5*dif), vec3(.96,.66,.26)*(.75+.35*dif), sti);
+    float fz=noise(u*320.);
+    a=smoothstep(.35,.62, m+(fz-.5)*.35*(1.-smoothstep(.55,.85,A.g)));
+  } else if(mat==12){
+    vec2 q=u*vec2(24.,32.); vec2 id=floor(q), f=fract(q);
+    float sd=step(.5,f.x);
+    vec2 p=f-vec2(mix(.25,.75,sd),.5);
+    float an=mix(.55,-.55,sd);
+    p=mat2(cos(an),-sin(an),sin(an),cos(an))*p;
+    float lb=1.-smoothstep(.12,.5,length(p*vec2(2.2,.95)));
+    float fz=noise(u*800.)*.6+noise(u*260.)*.4;
+    float my=mod(id.y,10.);
+    float stripe=step(4.,my)*step(my,5.5);
+    vec3 yc=mix(col, vec3(.96,.95,.92), stripe);
+    c=yc*(.3+.8*lb)*(.82+.3*fz)*(.7+.4*dif);
+    a=smoothstep(.35,.6, m+(fz-.5)*.4*(1.-smoothstep(.5,.8,A.g)));
+  } else if(mat==13){
+    float th=h*1.2+fbm(u*3.+vec2(t*.12,-t*.09))*1.3+(1.-ndv)*.9;
+    vec3 film=mix(.5+.5*cos(TAU*(th*vec3(1.,1.12,1.26)+vec3(0.,.33,.67))), col, .15);
+    float rim=pow(1.-ndv,1.4), edge=1.-smoothstep(0.,.09,h);
+    c=film*.85+env(Rm)*.3+vec3(spec*2.);
+    a=m*clamp(.1+rim*.55+edge*.55+spec*2.+.2*length(film-.5),0.,1.);
+  } else if(mat==14){
+    float th=smoothstep(0.,.85,h);
+    vec3 deep=col*col*.8, lite=mix(col,vec3(1.),.33);
+    c=mix(lite,deep,th*.65)*(.7+.36*dif)+col*.45*pow(1.-th,2.);
+    vec2 bq=u*11.; vec2 bi=floor(bq); vec2 bf=fract(bq)-.5;
+    float hb=hash(bi+.37), r=.07+.12*hash(bi+7.1);
+    vec2 off=(hash2(bi+3.3)-.5)*.3+vec2(sin(t*1.3+hb*20.),cos(t*1.1+hb*13.))*.025;
+    float d=length(bf-off);
+    float on=step(.6,hb)*smoothstep(.2,.45,h);
+    float ring=(smoothstep(r,r-.025,d)-smoothstep(r-.035,r-.07,d))*on;
+    float hl=smoothstep(.035,0.,length(bf-off-vec2(-r*.4,-r*.45)))*on;
+    c=mix(c, mix(col,vec3(1.),.4), smoothstep(r,r-.02,d)*on*.25)+ring*.5*mix(col,vec3(1.),.6)+hl*.9;
+    c+=vec3(spec*1.8+pow(max(dot(N,H),0.),9.)*.12)+fres*.2;
+    a=m*clamp(.66+.28*th+spec+ring*.3,0.,1.);
+  } else if(mat==15){
+    vec2 gq=u*120.; vec2 gi=floor(gq);
+    vec3 Ng=normalize(vec3(N.xy*2.+(hash2(gi)-.5)*1.7,1.));
+    vec3 Hg=normalize(L+V+vec3(sin(t*.8)*.18,cos(t*.6)*.18,0.));
+    float fl=pow(max(dot(Ng,Hg),0.),70.)*smoothstep(.5,.2,length(fract(gq)-.5));
+    float hg=hash(gi+5.);
+    c=col*(.25+.25*hg)*(.6+.6*dif)+mix(col,vec3(1.),.4+.6*hg)*fl*2.4+env(Rm)*.07+vec3(spec*.6);
+  } else if(mat==16){
+    c=mix(col*.12,col*.42,h)*(.7+.45*dif);
+    vec2 si=floor(u*180.);
+    c+=step(.985,hash(si))*(.45+.55*sin(t*3.+hash(si+2.)*40.))*.9+mix(col,vec3(1.),.55)*pow(1.-ndv,2.)*.9+vec3(spec*.5);
+  } else if(mat==19){
+    vec3 vc=vor(u*13.);
+    float ck=1.-smoothstep(0.,.07,vc.y-vc.x);
+    float pu=.55+.45*sin(t*2.2+vc.z*12.);
+    float fb=fbm(u*6.+vec2(0.,t*.25));
+    vec3 gl=mix(vec3(1.,.38,.06), col, .2);
+    float glow=ck*pu*(.5+fb)+(1.-smoothstep(0.,.22,h))*.35*(.6+.4*pu);
+    c=vec3(.08,.065,.06)*(.55+.9*dif)+vec3(spec*.25)+gl*glow*1.3+vec3(1.,.85,.5)*pow(glow,3.)*.6;
+    float pm=smoothstep(.4,.6,m);
+    float og=(1.-pm)*halo*.55*(.75+.25*sin(t*1.7));
+    a=pm+og; c=(c*pm+gl*og)/max(a,.001);
+  } else if(mat==20){
+    float cyc=fract(t/14.);
+    float grow=still>.5?.75:smoothstep(0.,.85,cyc);
+    float melt=still>.5?1.:1.-smoothstep(.9,1.,cyc);
+    vec3 ice=mix(mix(col,vec3(1.),.55), env(Rm), .2+fres*.5)*(.78+.3*dif)+vec3(spec*1.4)+step(.993,hash(floor(u*300.)))*.6;
+    float depth=(.006+.045*grow)*(.65+.7*noise(vec2(u.x*35.,1.)));
+    float pile=0.;
+    for(int i=1;i<=6;i++){ pile=max(pile, smoothstep(.4,.6,M(u+vec2(0.,depth*float(i)/6.)))); }
+    float sn=(1.-smoothstep(.4,.6,m))*pile*melt;
+    float fl=noise(u*250.);
+    vec3 snowc=vec3(.97,.98,1.)*(.86+.14*fl)-vec3(.1,.06,0.)*(1.-smoothstep(0.,.5,fl))+step(.985,hash(floor(u*400.)))*.3;
+    a=max(m*.92, sn); c=mix(ice, snowc, sn/(a+.001));
+  } else if(mat==21){
+    vec2 fl=u*vec2(3.,2.4)+vec2(0.,-t*.1);
+    float n=fbm(fl+fbm(fl*1.6+vec2(t*.04,0.))*1.3);
+    float crust=smoothstep(.02,.09,abs(n-.5))*smoothstep(.34,.42,n);
+    vec3 gl=mix(vec3(1.,.4,.05), col, .2);
+    vec3 hot=fireR(.42+.4*fbm(u*7.-vec2(0.,t*.25)))*(.75+.5*gl);
+    c=mix(hot, vec3(.09,.06,.055)*(.55+.9*dif)+vec3(spec*.3), crust*.92);
+    float pm=smoothstep(.4,.6,m);
+    float og=(1.-pm)*halo*.6*(.8+.2*sin(t*2.3));
+    a=pm+og; c=(c*pm+gl*og)/max(a,.001);
+  } else if(mat==22){
+    float n=fbm(vec2(u.x*8.,u.y*3.5+t*1.6)), n2=fbm(vec2(u.x*15.,u.y*8.+t*2.5));
+    float src=texture2D(tB, u+vec2((n-.5)*.04, .03+.13*n*n)).r;
+    float f=clamp(src*(n*1.6+n2*.5)*1.45-.38,0.,1.);
+    float pm=smoothstep(.45,.55,m);
+    vec3 body=mix(col*.18,col*.5,h)*(.6+.5*dif)+vec3(spec*.4);
+    float fi=f*(1.-pm*smoothstep(0.,.3,h));
+    vec3 fc=fireR(fi*1.25);
+    fc=mix(fc, fc*(.6+.8*col), .15);
+    c=mix(fc, mix(body, fc, smoothstep(.05,.5,fi)), pm);
+    a=max(pm, smoothstep(.14,.45,fi));
+  } else if(mat==23){
+    vec2 w=vec2(0.);
+    for(int i=0;i<3;i++){ float fi=float(i);
+      vec2 s=vec2(.3+.4*hash(vec2(fi,1.)), .3+.4*hash(vec2(fi,2.)));
+      vec2 dv=u-s; float d=length(dv)+1e-4;
+      w+=dv/d*sin(d*85.-t*3.5-fi*2.1)/(1.+d*9.); }
+    vec3 Nw=normalize(vec3(N.xy+w*.3,1.));
+    vec3 vc=vor(u*9.+w*.4+vec2(t*.12,t*.07));
+    float ca=1.-smoothstep(0.,.1,vc.y-vc.x);
+    vec3 deep=mix(col, vec3(0.,.22,.42), .35);
+    float fw=pow(1.-Nw.z,2.);
+    c=deep*(.5+.35*max(dot(Nw,L),0.))+ca*.3*mix(col,vec3(1.),.6)*smoothstep(.1,.5,h)
+      +env(normalize(reflect(-V,Nw)+vec3(lp*.6,0.)))*(.12+fw*.8)+vec3(pow(max(dot(Nw,H),0.),140.)*1.6);
+    a=m*clamp(.76+fres*.3,0.,1.);
+  } else if(mat==24){
+    vec2 si=floor(u*210.);
+    float st=step(.99,hash(si))*(.5+.5*sin(t*2.5+hash(si+1.)*40.));
+    float yb=.62+.1*sin(u.x*4.+t*.25)+.08*(fbm(vec2(u.x*3.,t*.07))-.5);
+    float ab=yb-u.y;
+    float band=smoothstep(-.03,.02,ab)*exp(-max(ab,0.)*4.5);
+    float cu=pow(.5+.5*sin(u.x*26.+fbm(vec2(u.x*4.,t*.12))*6.+t*.35),2.);
+    float au=band*(.35+.65*cu)*(.55+.45*noise(vec2(u.x*70.,t*.6)));
+    vec3 ac=mix(mix(vec3(.15,1.,.55), vec3(.75,.3,1.), smoothstep(0.,.35,ab)), col, .3);
+    c=vec3(.02,.03,.08)+col*.04+st*.8+ac*au*1.4+vec3(spec*.5)+mix(ac,vec3(1.),.3)*pow(1.-ndv,2.)*.55;
+  } else if(mat==25){
+    float pl=sin(u.x*10.+t*1.3)+sin(u.y*12.-t*1.1)+sin((u.x+u.y)*9.+t*.9)+sin(length(u-.5)*22.-t*2.);
+    vec3 pc=mix(.5+.5*cos(TAU*(pl*.13+vec3(0.,.33,.67))), col, .45);
+    vec3 body=pc*(.45+.45*dif)+vec3(spec*.8);
+    float ea=abs(fbm(u*5.+vec2(t*1.3,-t*.9))-.5);
+    float eb=abs(fbm(u*7.+vec2(-t*1.1,t*1.4)+4.)-.5);
+    float arc=max(1.-smoothstep(0.,.022,ea), (1.-smoothstep(0.,.016,eb))*.8);
+    float pm=smoothstep(.45,.55,m);
+    float band=pm*(1.-smoothstep(0.,.35,h))+(1.-pm)*smoothstep(.05,.35,halo);
+    arc*=band*(.65+.35*noise(vec2(t*9.,3.)));
+    vec3 ec=mix(vec3(.7,.85,1.), mix(col,vec3(1.),.4), .4);
+    float og=(1.-pm)*halo*.3;
+    a=max(pm, max(arc, og));
+    c=mix(mix(ec*.7, body, pm), ec+.2, arc);
+  } else if(mat==26){
+    float n=fbm(u*4.+vec2(0.,t*.3)), d=fbm(u*6.+vec2(t*.05,t*.22));
+    vec3 sc=mix(col,vec3(.85),.55);
+    float src=texture2D(tB, u+vec2((n-.5)*.07, .05+.09*n)).r;
+    float wisp=smoothstep(.12,.55, src*n*1.7);
+    float pm=smoothstep(.35,.7,m*(.75+.5*d));
+    float wa=(1.-pm)*wisp*.55;
+    a=pm*.92+wa;
+    c=(sc*(.55+.4*d)*(.75+.3*dif)*pm*.92+sc*(.6+.4*n)*wa)/max(a,.001);
+  } else if(mat==27){
+    float tt=still>.5?.62:fract(t/7.);
+    float cyc=still>.5?0.:floor(t/7.);
+    float dens=0.;
+    for(int i=0;i<3;i++){ float fi=float(i);
+      vec2 s=i==0?vec2(.39,.40):(i==1?vec2(.61,.42):vec2(.38,.83));
+      float st=clamp(tt-fi*.1,0.,1.);
+      float r=st*.42;
+      float d=length(u-s)+(fbm(u*7.+fi*5.+cyc*3.)-.5)*.16;
+      dens+=(1.-smoothstep(r*.55,r+.02,d))*(.55+.45*fbm(u*16.+fi))*smoothstep(0.,.05,st); }
+    dens=clamp(dens,0.,1.)*(1.-smoothstep(.88,1.,tt));
+    c=mix(mix(col,vec3(1.),.88), col*.5+vec3(.02), dens*.92)*(.84+.2*dif)+vec3(spec*.5);
+  } else if(mat==28){
+    vec2 cc=u-vec2(.5,.47); float r=length(cc), an=atan(cc.y,cc.x);
+    float arm=pow(.5+.5*sin(an*2.-log(r+.03)*4.5+t*.25),3.)*exp(-r*3.2);
+    float nb=fbm(u*5.+vec2(t*.015,0.));
+    vec3 nc=mix(col, vec3(.45,.25,.95), .35);
+    c=vec3(.02,.012,.05)+nc*arm*(.5+nb)*1.5+vec3(1.,.9,.8)*exp(-r*16.)*.9;
+    vec2 si=floor(u*220.); c+=step(.988,hash(si))*(.5+.5*sin(t*2.+hash(si+4.)*30.));
+    vec2 s2=floor(u*90.); c+=step(.995,hash(s2+9.))*.8*mix(col,vec3(1.),.6);
+    c+=mix(col,vec3(1.),.5)*pow(1.-ndv,2.)*.45+vec3(spec*.5);
+  } else {
+    float g=noise(u*600.)*.5+noise(u*170.)*.5;
+    c=mix(col,vec3(1.),.32)*(.6+.45*dif)*(.93+.12*g)+mix(col,vec3(1.),.75)*pow(1.-ndv,2.)*.3;
+  }
+  if(ink>.003){
+    vec3 ic=mat==4?inkc:inkc*(.78+.28*dif)+vec3(pow(max(dot(N,H),0.),60.))*.45;
+    c=mix(c, ic, ink); a=max(a, ink);
+  }
+  a=clamp(a,0.,1.);
+  gl_FragColor=vec4(clamp(c,0.,1.)*a, a);
+}`;
+
+// ── Le dessin commun : masque, encre, hauteurs (une seule fois) ────────────
+const T = 512, GLS = 640, STILL_T = 2.2;
+const mk = (w, h = w) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+
+function drawSticker() {
+  const cm = mk(T), ci = mk(T);
+  const m = cm.getContext("2d"), k = ci.getContext("2d");
+  for (const c of [m, k]) c.setTransform(T * .8, 0, 0, T * .8, T * .1, T * .1);
+  m.fillStyle = m.strokeStyle = "#fff";
+  m.beginPath();
+  for (let i = 0; i <= 160; i++) {
+    const a = i / 160 * Math.PI * 2, s = Math.sin(a);
+    const x = .5 + .3 * 16 * s * s * s / 16;
+    const y = .47 - .3 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16;
+    i ? m.lineTo(x, y) : m.moveTo(x, y);
+  }
+  m.fill();
+  m.lineWidth = .055; m.lineCap = m.lineJoin = "round";
+  m.beginPath(); m.moveTo(.06, .62);
+  m.bezierCurveTo(.10, .95, .55, 1.0, .78, .86);
+  m.bezierCurveTo(.98, .74, 1.0, .42, .9, .28);
+  m.bezierCurveTo(.84, .18, .72, .2, .76, .3);
+  m.stroke();
+  k.fillStyle = k.strokeStyle = "#000";
+  for (const x of [.41, .59]) { k.beginPath(); k.ellipse(x, .47, .028, .04, 0, 0, 7); k.fill(); }
+  k.lineWidth = .022; k.lineCap = "round";
+  k.beginPath(); k.arc(.5, .53, .075, .2 * Math.PI, .8 * Math.PI); k.stroke();
+  const md = m.getImageData(0, 0, T, T).data, kd = k.getImageData(0, 0, T, T).data;
+  const mask = new Float32Array(T * T), ink = new Float32Array(T * T);
+  for (let i = 0; i < T * T; i++) { mask[i] = md[i * 4 + 3] / 255; ink[i] = kd[i * 4 + 3] / 255; }
+  return { mask, ink, cm, ci };
+}
+
+function pass(s, d, r, horiz) {
+  const w = 2 * r + 1;
+  for (let j = 0; j < T; j++) {
+    const at = i => horiz ? j * T + Math.min(T - 1, Math.max(0, i)) : Math.min(T - 1, Math.max(0, i)) * T + j;
+    let acc = 0;
+    for (let i = -r; i <= r; i++) acc += s[at(i)];
+    for (let i = 0; i < T; i++) { d[at(i)] = acc / w; acc += s[at(i + r + 1)] - s[at(i - r)]; }
+  }
+}
+function blur(src, r) {
+  const a = Float32Array.from(src), b = new Float32Array(T * T);
+  for (let k = 0; k < 3; k++) { pass(a, b, r, true); pass(b, a, r, false); }
+  return a;
+}
+
+const shape = drawSticker();
+const bS = blur(shape.mask, 6), bM = blur(shape.mask, 16), bW = blur(shape.mask, 30);
+
+// Points for the particles: inside, on the edge, on the top surfaces (0..1).
+const pts = { inside: [], edge: [], top: [] };
+{
+  const at = (x, y) => shape.mask[Math.min(T - 1, Math.max(0, y)) * T + Math.min(T - 1, Math.max(0, x))];
+  for (let y = 2; y < T; y += 4) for (let x = 2; x < T; x += 4) {
+    if (at(x, y) < .5) continue;
+    const p = [x / T, y / T];
+    if (at(x, y) > .95 && bS[y * T + x] > .97 && !(x % 8) && !(y % 8)) pts.inside.push(p);
+    if (at(x - 5, y) < .5 || at(x + 5, y) < .5 || at(x, y - 5) < .5 || at(x, y + 5) < .5) pts.edge.push(p);
+    if (at(x, y - 6) < .5) pts.top.push(p);
+  }
+}
+
+// ── WebGL : un seul contexte pour toutes les vignettes ──────────────────────
+const glc = mk(GLS);
+let gl = null, U = {};
+try {
+  gl = glc.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false });
+  if (gl) {
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    for (const n of ["tA", "tB", "col", "inkc", "mat", "t", "px", "still", "lp"]) U[n] = gl.getUniformLocation(pr, n);
+    const tex = (unit, data) => {
+      const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tx);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, T, T, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
+    };
+    const a = new Uint8Array(T * T * 4), b = new Uint8Array(T * T * 4);
+    for (let i = 0; i < T * T; i++) {
+      a[i * 4] = shape.mask[i] * 255; a[i * 4 + 1] = bS[i] * 255; a[i * 4 + 2] = bM[i] * 255; a[i * 4 + 3] = shape.ink[i] * 255;
+      b[i * 4] = bW[i] * 255; b[i * 4 + 3] = 255;
+    }
+    tex(0, a); tex(1, b);
+    gl.uniform1i(U.tA, 0); gl.uniform1i(U.tB, 1); gl.uniform1f(U.px, 1 / T);
+  }
+} catch (err) { console.warn("Matières : WebGL indisponible, rendu plat.", err); gl = null; }
+if (!gl) console.warn("Matières : pas de WebGL, chaque vignette est un aplat de la même couleur.");
+
+// ── Couleurs ─────────────────────────────────────────────────────────────
+function hsl(h, s, l) { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l); const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return [f(0), f(8), f(4)]; }
+const hexRgb = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16) / 255);
+
+// ── Particules (Canvas2D, coordonnées 0..1) ──────────────────────────────
+function rng(seed) { let s = seed >>> 0 || 1; return () => (s = s * 16807 % 2147483647) / 2147483647; }
+const pick = (r, list) => list[Math.floor(r() * list.length)];
+const sprites = new Map();
+function sprite(color) {
+  if (!sprites.has(color)) {
+    const c = mk(32), x = c.getContext("2d"), g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, "#fff"); g.addColorStop(.25, color); g.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = g; x.fillRect(0, 0, 32, 32); sprites.set(color, c);
+  }
+  return sprites.get(color);
+}
+
+class Fx {
+  constructor(kind, seed) { this.kind = kind; this.r = rng(seed); this.list = []; this.acc = 0; }
+  spawn(n, make) { this.acc += n; while (this.acc >= 1) { this.acc--; this.list.push(make()); } }
+  step(dt, t) {
+    const r = this.r, L = this.list;
+    if (this.kind === "stardust") this.spawn(dt * 34, () => { const p = pick(r, pts.edge), dx = p[0] - .5, dy = p[1] - .5, l = Math.hypot(dx, dy) || 1, s = .04 + r() * .08; return { x: p[0], y: p[1], vx: dx / l * s, vy: dy / l * s - .05, age: 0, life: 1.2 + r() * 1.2, s: .004 + r() * .006, ph: r() * 9 }; });
+    if (this.kind === "embers") this.spawn(dt * 24, () => { const p = pick(r, r() < .7 ? pts.top : pts.edge); return { x: p[0], y: p[1], vx: (r() - .5) * .05, vy: -.1 - r() * .16, age: 0, life: .7 + r() * .9, s: .003 + r() * .004, ph: r() * 9 }; });
+    if (this.kind === "bubbles") this.spawn(dt * 3.2, () => { const p = pick(r, pts.top); return { x: p[0], y: p[1], vx: 0, vy: -.07 - r() * .07, age: 0, life: 9, s: .012 + r() * .018, ph: r() * 9, pop: 0 }; });
+    if (this.kind === "petals" && L.length < 9) this.spawn(this.filled ? dt * 2 : 9, () => ({ x: .05 + r() * .9, y: this.filled ? -.06 : r() * .9, vx: (r() - .5) * .04, vy: .06 + r() * .05, age: 0, life: 30, s: .016 + r() * .01, ph: r() * 9, rot: r() * 6 }));
+    if (this.kind === "snow" && L.length < 46) this.spawn(this.filled ? dt * 60 : 46, () => ({ x: r(), y: this.filled ? -.02 : r(), vx: 0, vy: .03 + r() * .035, age: 0, life: 99, s: .003 + r() * .005, ph: r() * 9 }));
+    this.filled = true;
+    for (const p of this.list) {
+      p.age += dt;
+      if (p.pop) { p.pop += dt; continue; }
+      const sway = this.kind === "petals" ? Math.sin(p.age * 1.6 + p.ph) * .05 : this.kind === "bubbles" ? Math.sin(p.age * 3 + p.ph) * .03 : this.kind === "snow" ? Math.sin(p.age * 1.2 + p.ph) * .012 : this.kind === "embers" ? Math.sin(p.age * 7 + p.ph) * .06 : 0;
+      p.x += (p.vx + sway) * dt; p.y += p.vy * dt;
+      if (this.kind === "stardust") { p.vx *= .985; p.vy -= .012 * dt; }
+      if (this.kind === "bubbles") { p.s *= 1 + dt * .05; if (p.y < .05) p.pop = 1e-3; }
+      if (this.kind === "snow" && p.y > 1.03) { p.y = -.02; p.x = r(); }
+    }
+    this.list = L.filter(p => p.pop ? p.pop < .3 : p.age < p.life && p.y < 1.1);
+  }
+  draw(x, W, t, hue) {
+    const k = this.kind;
+    if (k === "sparkle") return sparkles(x, W, t, hue, this);
+    x.save();
+    if (k === "stardust" || k === "embers") x.globalCompositeOperation = "lighter";
+    for (const p of this.list) {
+      const f = Math.min(1, p.age * 4) * Math.max(0, 1 - p.age / p.life);
+      if (k === "stardust") {
+        const tw = .55 + .45 * Math.sin(t * 9 + p.ph), s = p.s * W * 3;
+        x.globalAlpha = f * tw; x.drawImage(sprite(`hsl(${hue} 90% 75%)`), p.x * W - s / 2, p.y * W - s / 2, s, s);
+      } else if (k === "embers") {
+        const q = p.age / p.life;
+        x.strokeStyle = `hsla(${45 - q * 40} 100% ${70 - q * 25}% / ${f})`; x.lineWidth = p.s * W; x.lineCap = "round";
+        x.beginPath(); x.moveTo(p.x * W, p.y * W); x.lineTo((p.x - p.vx * .06) * W, (p.y - p.vy * .06) * W); x.stroke();
+      } else if (k === "bubbles") {
+        const R = p.s * W;
+        if (p.pop) {
+          const q = p.pop / .3; x.globalAlpha = 1 - q; x.strokeStyle = "#fff"; x.lineWidth = W * .002;
+          x.beginPath(); x.arc(p.x * W, p.y * W, R * (1 + q * .8), 0, 7); x.stroke(); continue;
+        }
+        x.globalAlpha = f;
+        const g = x.createRadialGradient(p.x * W, p.y * W, R * .4, p.x * W, p.y * W, R);
+        g.addColorStop(0, `hsla(${hue} 80% 75% / 0)`); g.addColorStop(1, `hsla(${hue} 80% 70% / .35)`);
+        x.fillStyle = g; x.beginPath(); x.arc(p.x * W, p.y * W, R, 0, 7); x.fill();
+        x.strokeStyle = "rgba(255,255,255,.8)"; x.lineWidth = W * .0025; x.stroke();
+        x.fillStyle = "#fff"; x.beginPath(); x.arc((p.x - p.s * .38) * W, (p.y - p.s * .38) * W, R * .18, 0, 7); x.fill();
+      } else if (k === "petals") {
+        x.globalAlpha = f * .95;
+        x.save(); x.translate(p.x * W, p.y * W); x.rotate(p.rot + p.age * .8);
+        x.scale(Math.cos(p.age * 2.2 + p.ph) * p.s * W, p.s * W);
+        const g = x.createLinearGradient(0, -1, 0, 1); g.addColorStop(0, `hsl(${hue} 85% 88%)`); g.addColorStop(1, `hsl(${hue} 70% 68%)`);
+        x.fillStyle = g; x.beginPath(); x.moveTo(0, -1); x.bezierCurveTo(.9, -.6, .7, .8, 0, 1); x.bezierCurveTo(-.7, .8, -.9, -.6, 0, -1); x.fill(); x.restore();
+      } else if (k === "snow") {
+        x.globalAlpha = .95; x.fillStyle = "#fff"; x.strokeStyle = "rgba(70,95,130,.35)"; x.lineWidth = W * .0015;
+        x.beginPath(); x.arc(p.x * W, p.y * W, p.s * W, 0, 7); x.fill(); x.stroke();
+      }
+    }
+    x.restore();
+  }
+}
+// Glints for crystal and glitter: four-point stars that come and go, each cycle at a new place.
+function sparkles(x, W, t, hue, fx) {
+  x.save(); x.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 9; i++) {
+    const sp = 1.1 + (i % 4) * .35, ph = i * 2.3, a = t * sp + ph, cyc = Math.floor(a / (Math.PI * 2));
+    const v = Math.max(0, Math.sin(a)) ** 6; if (v < .02) continue;
+    const r = rng(cyc * 97 + i * 13 + 7), p = pick(r, pts.inside.length ? pts.inside : pts.edge), s = (.03 + r() * .03) * W * v;
+    const X = p[0] * W, Y = p[1] * W;
+    x.globalAlpha = v;
+    for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      const g = x.createLinearGradient(X - dx * s, Y - dy * s, X + dx * s, Y + dy * s);
+      g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.5, "#fff"); g.addColorStop(1, "rgba(255,255,255,0)");
+      x.strokeStyle = g; x.lineWidth = Math.max(1, W * .004); x.beginPath(); x.moveTo(X - dx * s, Y - dy * s); x.lineTo(X + dx * s, Y + dy * s); x.stroke();
+    }
+    const c = s * .9; x.drawImage(sprite(`hsl(${hue} 90% 80%)`), X - c / 2, Y - c / 2, c, c);
+  }
+  x.restore();
+}
+
+// ── État de la page ──────────────────────────────────────────────────────
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const state = { hue: null, motion: !reduce.matches, sel: new Set(["gold", "crystal", "jelly", "aurora"]), cbg: "dark" };
+const pointer = { x: 0, y: 0, at: -1e9 }, tilt = { x: 0, y: 0, on: false };
+let clock = 0;
+
+class Tile {
+  constructor(m, canvases, box) {
+    this.m = m; this.cv = canvases; this.box = box; this.cx = canvases.map(c => c.getContext("2d"));
+    this.fx = m.fx ? new Fx(m.fx, m.k.length * 7919 + 11) : null; this.fxT = -1; this.W = 0; this.dirty = true;
+    this.resize();
+  }
+  resize() {
+    const css = this.cv.find(c => c.offsetParent)?.clientWidth || this.cv[0].clientWidth || 160;
+    const W = Math.max(64, Math.min(GLS, Math.round(css * Math.min(2, devicePixelRatio || 1))));
+    if (W !== this.W) { this.W = W; for (const c of this.cv) c.width = c.height = W; this.dirty = true; }
+  }
+  hue() { return state.hue ?? this.m.hue; }
+  light(t) {
+    if (!state.motion) return [-.45, .55];
+    if (tilt.on) return [tilt.x, tilt.y];
+    if (performance.now() - pointer.at < 4000) {
+      const b = this.box.getBoundingClientRect(), s = Math.max(240, b.width);
+      let x = (pointer.x - (b.left + b.width / 2)) / s, y = ((b.top + b.height / 2) - pointer.y) / s;
+      const l = Math.hypot(x, y); if (l > 1.2) { x *= 1.2 / l; y *= 1.2 / l; }
+      return [x, y];
+    }
+    return [Math.cos(t * .5) * .6, .4 + Math.sin(t * .5) * .35];
+  }
+  render(t) {
+    const W = this.W, x = this.cx[0], hue = this.hue();
+    x.clearRect(0, 0, W, W);
+    if (gl) {
+      gl.viewport(0, GLS - W, W, W); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform3fv(U.col, hsl(hue, 75, 58)); gl.uniform3fv(U.inkc, hexRgb(this.m.ink || "#1a1022"));
+      gl.uniform1i(U.mat, this.m.sh); gl.uniform1f(U.t, t); gl.uniform1f(U.still, state.motion ? 0 : 1);
+      gl.uniform2fv(U.lp, this.light(t));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      x.drawImage(glc, 0, 0, W, W, 0, 0, W, W);
+    } else {
+      x.drawImage(shape.cm, 0, 0, W, W); x.globalCompositeOperation = "source-in"; x.fillStyle = `hsl(${hue} 75% 58%)`; x.fillRect(0, 0, W, W);
+      x.globalCompositeOperation = "source-over"; x.drawImage(shape.ci, 0, 0, W, W);
+    }
+    if (this.fx) {
+      if (!state.motion) { if (this.fxT !== -2) { this.fx = new Fx(this.m.fx, 4242); for (let i = 0; i < 90; i++) this.fx.step(1 / 30, i / 30); this.fxT = -2; } }
+      else { const dt = this.fxT < 0 ? 1 / 30 : Math.min(.1, t - this.fxT); this.fx.step(dt, t); this.fxT = t; }
+      this.fx.draw(x, W, state.motion ? t : STILL_T, hue);
+    }
+    for (let i = 1; i < this.cv.length; i++) { this.cx[i].clearRect(0, 0, W, W); this.cx[i].drawImage(this.cv[0], 0, 0); }
+    this.dirty = false;
+  }
+}
+
+// ── Construction de la page ───────────────────────────────────────────────
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const stillLabel = { belle: "belle", correcte: "correcte", perd: "perd l'effet" };
+document.getElementById("nav").innerHTML = FAMS.map(f => `<a href="#${f.id}">${f.name}<span>${M.filter(m => m.f === f.id).length}</span></a>`).join("");
+document.getElementById("families").innerHTML = FAMS.map(f => `
+<section class="band fam" id="${f.id}"><div class="wrap">
+  <h2>${f.name}</h2><p class="sub">${f.sub}</p>
+  <div class="grid">${M.filter(m => m.f === f.id).map(m => `
+    <article class="card" data-k="${m.k}">
+      <div class="head"><h3>${esc(m.n)}</h3>${m.star ? '<span class="star">★ recommandée</span>' : ""}<code>${m.k}</code></div>
+      <div class="vis"><canvas class="lt" aria-label="${esc(m.n)} sur fond clair"></canvas><canvas class="dk" aria-label="${esc(m.n)} sur fond sombre"></canvas></div>
+      <p class="note">${esc(m.note)}</p>
+      <div class="tags"><span class="tag c-${m.cost}">Téléphone : ${m.cost}</span><span class="tag s-${m.still}">Image fixe : ${stillLabel[m.still]}</span>${m.fx ? `<span class="tag">+ particules</span>` : ""}
+        <button class="add" aria-pressed="false">＋ Comparer</button></div>
+    </article>`).join("")}</div>
+</div></section>`).join("");
+
+const tiles = new Map(), visible = new Set();
+const io = new IntersectionObserver(es => {
+  for (const e of es) { const t = tiles.get(e.target); if (!t) continue; if (e.isIntersecting) { visible.add(t); t.dirty = true; } else visible.delete(t); }
+  if (!state.motion) drawStill();
+}, { rootMargin: "80px" });
+for (const card of document.querySelectorAll(".card")) {
+  const m = M.find(x => x.k === card.dataset.k), vis = card.querySelector(".vis");
+  const tile = new Tile(m, [...vis.querySelectorAll("canvas")], vis);
+  tiles.set(card, tile); io.observe(card);
+  card.querySelector(".add").onclick = () => toggleSel(m.k);
+}
+const ro = new ResizeObserver(() => { for (const t of tiles.values()) t.resize(); for (const t of cmpTiles) t.resize(); if (!state.motion) drawStill(); });
+ro.observe(document.body);
+
+// ── Comparer ────────────────────────────────────────────────────────────
+let cmpTiles = [];
+const cmp = document.getElementById("cmp"), dock = document.getElementById("dock");
+function syncSel() {
+  for (const [card] of tiles) { const on = state.sel.has(card.dataset.k); card.classList.toggle("sel", on); const b = card.querySelector(".add"); b.setAttribute("aria-pressed", on); b.textContent = on ? "✓ Comparée" : "＋ Comparer"; }
+  dock.hidden = !state.sel.size;
+  document.getElementById("dockNames").textContent = [...state.sel].map(k => M.find(m => m.k === k).n).join(" · ");
+}
+function toggleSel(k) {
+  if (state.sel.has(k)) state.sel.delete(k);
+  else { if (state.sel.size >= 4) state.sel.delete(state.sel.values().next().value); state.sel.add(k); }
+  syncSel();
+}
+function openCmp() {
+  if (!state.sel.size) return;
+  const g = document.getElementById("cgrid");
+  g.innerHTML = [...state.sel].map(k => { const m = M.find(x => x.k === k); return `<figure data-k="${k}"><canvas aria-label="${esc(m.n)}"></canvas><figcaption><span>${esc(m.n)}</span><b class="tag c-${m.cost}">${m.cost}</b><b class="tag s-${m.still}">fixe : ${stillLabel[m.still]}</b></figcaption></figure>`; }).join("");
+  cmp.hidden = false; cmp.dataset.bg = state.cbg; document.body.style.overflow = "hidden";
+  cmpTiles = [...g.querySelectorAll("figure")].map(f => new Tile(M.find(m => m.k === f.dataset.k), [f.querySelector("canvas")], f.querySelector("canvas")));
+  if (!state.motion) drawStill();
+  document.getElementById("closeCmp").focus();
+}
+function closeCmp() { cmp.hidden = true; cmpTiles = []; document.body.style.overflow = ""; for (const t of visible) t.dirty = true; if (!state.motion) drawStill(); }
+document.getElementById("openCmp").onclick = openCmp;
+document.getElementById("closeCmp").onclick = closeCmp;
+document.getElementById("clearSel").onclick = () => { state.sel.clear(); syncSel(); };
+addEventListener("keydown", e => { if (e.key === "Escape" && !cmp.hidden) closeCmp(); });
+for (const b of document.querySelectorAll("[data-cbg]")) b.onclick = () => {
+  state.cbg = b.dataset.cbg; cmp.dataset.bg = state.cbg;
+  for (const o of document.querySelectorAll("[data-cbg]")) o.setAttribute("aria-pressed", o === b);
+};
+syncSel();
+
+// ── Réglages ────────────────────────────────────────────────────────────
+const hueIn = document.getElementById("hue"), own = document.getElementById("own");
+function setOwn(on) {
+  state.hue = on ? null : +hueIn.value; hueIn.classList.toggle("own", on); own.setAttribute("aria-pressed", on);
+  document.getElementById("hueState").textContent = on ? "Teinte propre à chaque matière" : "Teintes d'origine";
+  markAll();
+}
+hueIn.oninput = () => { state.hue = +hueIn.value; if (own.getAttribute("aria-pressed") === "true") setOwn(false); else markAll(); };
+own.onclick = () => setOwn(own.getAttribute("aria-pressed") !== "true");
+for (const b of document.querySelectorAll("[data-bg]")) if (b.tagName === "BUTTON") b.onclick = () => {
+  document.body.dataset.bg = b.dataset.bg;
+  for (const o of document.querySelectorAll(".bar [data-bg]")) o.setAttribute("aria-pressed", o === b);
+  for (const t of tiles.values()) t.resize(); markAll();
+};
+const stillBtn = document.getElementById("still");
+function setMotion(on) { state.motion = on; stillBtn.setAttribute("aria-pressed", !on); for (const t of tiles.values()) t.fxT = -1; markAll(); }
+stillBtn.onclick = () => setMotion(!state.motion);
+reduce.addEventListener?.("change", () => setMotion(!reduce.matches));
+stillBtn.setAttribute("aria-pressed", !state.motion);
+function markAll() { for (const t of tiles.values()) t.dirty = true; for (const t of cmpTiles) t.dirty = true; if (!state.motion) drawStill(); }
+addEventListener("pointermove", e => { if (e.pointerType === "mouse" || e.pointerType === "pen") { pointer.x = e.clientX; pointer.y = e.clientY; pointer.at = performance.now(); } }, { passive: true });
+
+// Tilt: Android gives it freely; iOS asks once, from a tap.
+const tiltBtn = document.getElementById("tilt");
+const onTilt = e => { if (e.gamma == null) return; tilt.on = true; tilt.x = Math.max(-1, Math.min(1, e.gamma / 35)); tilt.y = Math.max(-1, Math.min(1, (45 - e.beta) / 35)); };
+if ("DeviceOrientationEvent" in window && matchMedia("(pointer: coarse)").matches) {
+  tiltBtn.hidden = false;
+  tiltBtn.onclick = async () => {
+    try { if (typeof DeviceOrientationEvent.requestPermission === "function" && await DeviceOrientationEvent.requestPermission() !== "granted") return; }
+    catch (err) { console.warn("Matières : inclinaison refusée.", err); return; }
+    addEventListener("deviceorientation", onTilt); tiltBtn.setAttribute("aria-pressed", "true");
+  };
+}
+
+// ── Boucle : 30 images/s au plus, seulement ce qui est à l'écran ─────────────
+const perf = document.getElementById("perf");
+let last = 0, avg = 0, frames = 0;
+function active() { return cmp.hidden ? visible : cmpTiles; }
+function drawStill() {
+  let n = 0; const t0 = performance.now();
+  for (const t of active()) if (t.dirty) { t.render(STILL_T); n++; }
+  if (n) perf.textContent = `image fixe · ${n} redessinée(s) en ${(performance.now() - t0).toFixed(1)} ms`;
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!state.motion || document.hidden) return;
+  if (now - last < 1000 / 30 - 2) return;
+  const dt = last ? Math.min(.1, (now - last) / 1000) : 1 / 30; last = now; clock += dt;
+  const t0 = performance.now(); let n = 0;
+  for (const t of active()) { t.render(clock); n++; }
+  avg = avg * .9 + (performance.now() - t0) * .1;
+  if (++frames % 15 === 0) perf.textContent = `${n} à l'écran · ${avg.toFixed(1)} ms par image · 30 i/s max`;
+}
+requestAnimationFrame(frame);
+window.__matieres = { M, state, setMotion, openCmp, closeCmp, toggleSel };
+}
+</script>
+</body>
+</html>
