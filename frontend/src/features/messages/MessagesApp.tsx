@@ -12,6 +12,7 @@ import { NeonScreen } from "../../components/ui/NeonCat";
 import type { Asset } from "../../lib/api/assets";
 import { flashElement } from "../../lib/flash";
 import { useAuth } from "../auth/useAuth";
+import { MOJILAB_READY, useMojilabHint } from "../mojilab/hint";
 import type { Message } from "../chat/types";
 import { getAllProfiles } from "../profile/api";
 import type { Profile } from "../profile/types";
@@ -125,6 +126,8 @@ function useNativeCalls(call: ReturnType<typeof useCall>, loaded: boolean, answe
 
 function ConversationScreen() {
   const { user } = useAuth();
+  // Mojilab, the first time: ⋮ pulses, then its entry in Options shines (hint.ts).
+  const hint = useMojilabHint(user?.id);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const view = params.get("v");
@@ -372,6 +375,7 @@ function ConversationScreen() {
             closeView();
           }}
           // ✎ His own tools, on his account alone; the sandbox opens in place of Options (or back to it).
+          mojilab={MOJILAB_READY ? { fresh: hint.entry, onOpen: hint.opened } : null}
           owner={muted === null ? null : {
             muted,
             onOpenSandbox: () => (wantsSandbox ? closeView() : setParams({ c: "sable" }, { replace: true })),
@@ -446,7 +450,15 @@ function ConversationScreen() {
             <Icon name="search" size={21} />
           </button>
         )}
-        <button type="button" onClick={() => setParams(inSandbox ? { v: "options", c: "sable" } : { v: "options" })} aria-label="Options" className="-ml-1.5 grid h-10 w-8 place-items-center rounded-full press">
+        <button
+          type="button"
+          onClick={() => {
+            hint.seenOptions();
+            setParams(inSandbox ? { v: "options", c: "sable" } : { v: "options" });
+          }}
+          aria-label="Options"
+          className={"-ml-1.5 grid h-10 w-8 place-items-center rounded-full press " + (hint.dots ? "mojilab-hint" : "")}
+        >
           <MsgIcon name="dots" size={21} strokeWidth={3.2} />
         </button>
         </div>

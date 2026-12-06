@@ -63,7 +63,34 @@ export function OptionsSection({
   );
 }
 
-/** The name of a group of sections (Personnalisation, Conversation…). */
-export function OptionsGroup({ children }: { children: ReactNode }) {
-  return <h2 className="mx-1 mb-0.5 mt-3 text-[10.5px] font-extrabold uppercase tracking-[0.09em] text-text-muted">{children}</h2>;
+/**
+ * A category of sections (Apparence, Expression…), folded too: closed, its name and what is in it;
+ * open, its sections below (still one open at a time). The page keeps one category open at a time,
+ * all closed on arriving.
+ */
+export function OptionsGroup({ title, summary, open, onToggle, children }: {
+  title: string;
+  /** What is in it (« Couleurs · Fond · Scène… »), or what waits to be kept. */
+  summary: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={id} className="mx-1 mt-2 flex items-center gap-2 py-1.5 text-left press">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[11px] font-extrabold uppercase tracking-[0.09em] text-text-muted">{title}</span>
+          {!open && <span className="block truncate text-xs text-text-muted opacity-80">{summary}</span>}
+        </span>
+        <Icon name="chevronDown" size={16} className={"shrink-0 text-text-muted transition-transform duration-300 " + (open ? "rotate-180" : "")} />
+      </button>
+      {open && (
+        <div id={id} className="flex flex-col gap-2 animate-fade-up">
+          {children}
+        </div>
+      )}
+    </div>
+  );
 }
