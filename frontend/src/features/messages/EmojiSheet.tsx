@@ -8,7 +8,7 @@ import { CybwujiPane } from "./cybwuji/Pickers";
  * Every emoji, by family, to react with one that is not in the bar. {@code cybwuji} (offered): on
  * top, « Émojis | Cybwuji », and the Cybwuji's side (each one's gestures).
  */
-export function EmojiSheet({ onPick, onClose, cybwuji }: { onPick: (emoji: string) => void; onClose: () => void; cybwuji?: { theme: boolean } }) {
+export function EmojiSheet({ onPick, onClose, cybwuji }: { onPick: (emoji: string, from?: DOMRect) => void; onClose: () => void; cybwuji?: { theme: boolean } }) {
   const [side, setSide] = useState<"emojis" | "cybwuji">("emojis");
   const [group, setGroup] = useState(EMOJI_GROUPS[0].id);
   const emojis = EMOJI_GROUPS.find((g) => g.id === group)?.emojis ?? [];
