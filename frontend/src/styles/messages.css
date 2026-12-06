@@ -805,8 +805,8 @@
   display: inline-block;
 }
 /* Alive only while seen (data-live, set by Kao): off the screen, still, and no work for the phone.
-   And like a GIF, a few turns only (about 7 s, each part its count), then at rest; seen again (or
-   touched), it plays again. */
+   And like a GIF, a few turns only (about 7 s, each part its count), then at rest for good: only a
+   touch plays it again (seen again, it stays still). */
 .kao:not([data-live]),
 .kao:not([data-live]) i,
 .kao:not([data-live]) i::after {

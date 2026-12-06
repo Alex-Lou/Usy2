@@ -1,6 +1,6 @@
 import { encodeGif, type GifInput } from "./gif/encode";
-import { StickerEngine } from "./render/engine";
-import type { Anim, KaoRecipe, Recipe } from "./render/recipe";
+import { LOOP, StickerEngine } from "./render/engine";
+import type { KaoRecipe, Recipe } from "./render/recipe";
 
 /**
  * (⚗) A creation as an animated GIF: its animation drawn frame by frame (15 a second, one whole loop),
@@ -11,7 +11,6 @@ import type { Anim, KaoRecipe, Recipe } from "./render/recipe";
 const SIDE = 400;
 const FPS = 15;
 /** One loop of each animation, in seconds (none: one still frame). */
-const LOOP: Record<Anim, number> = { none: 0, breathe: 2.86, bounce: 1.9, float: 3.7, beat: 2.3, blink: 3.2, wave: 2.51, sparkle: 2.9, draw: 3.4 };
 const NIGHT: [number, number, number] = [16, 20, 24];
 
 const hexRgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];

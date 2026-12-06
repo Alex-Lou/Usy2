@@ -25,7 +25,7 @@ onScene((e) => {
 const SIZE = 112;
 
 /**
- * A sticker in the conversation: jumps in if it just arrived, plays its gesture twice the first time
+ * A sticker in the conversation: jumps in if it just arrived, plays its gesture three times the first time
  * it is seen (one at a time in the app), then stays posed. A touch plays it again.
  */
 export function CybwujiSticker({ id, code, who, gesture, theme }: { id: number; code: string; who: Who; gesture: Gesture; theme: boolean }) {
@@ -40,7 +40,7 @@ export function CybwujiSticker({ id, code, who, gesture, theme }: { id: number; 
       className={"cyb-sticker block" + (jump ? " cyb-sticker--arrive" : "")}
       style={{ width: SIZE, height: SIZE }}
     >
-      <CybwujiFace who={who} gesture={gesture} size={SIZE} plays={2} replay={round} theme={theme} />
+      <CybwujiFace who={who} gesture={gesture} size={SIZE} plays={3} replay={round} theme={theme} />
     </button>
   );
 }

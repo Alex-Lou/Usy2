@@ -179,7 +179,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
   const drawReaction = (e: string) => {
     if (isMojilabCode(e)) return <MojiMark code={e} />;
     const c = parseCybwuji(e);
-    return c ? <CybwujiFace who={c.who} gesture={c.gesture} size={22} plays={2} theme={theme} className="-my-1" /> : e;
+    return c ? <CybwujiFace who={c.who} gesture={c.gesture} size={22} plays={3} theme={theme} className="-my-1" /> : e;
   };
 
   /** (⚗) A received Mojilab sticker, once drawn here: « Enregistrer » keeps it among mine. */

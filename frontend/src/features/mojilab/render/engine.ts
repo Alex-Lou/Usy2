@@ -18,6 +18,9 @@ import { MATS, unpack, type Anim, type Ink, type Item, type StickerRecipe } from
 
 const S = 512;
 /** The ink colours (also the workshop's swatches). */
+/** One turn of each animation, in seconds (a GIF loops on it; a sticker in the conversation plays a few). */
+export const LOOP: Record<Anim, number> = { none: 0, breathe: 2.86, bounce: 1.9, float: 3.7, beat: 2.3, blink: 3.2, wave: 2.51, sparkle: 2.9, draw: 3.4 };
+
 export const INK: Record<Ink, string> = { ink: "#1a1022", white: "#ffffff", pink: "#ff7aa8", blush: "#ff6f9f", red: "#e0245e" };
 
 const VS = `attribute vec2 p; varying vec2 v; void main(){ v = p*.5+.5; v.y = 1.-v.y; gl_Position = vec4(p,0.,1.); }`;
