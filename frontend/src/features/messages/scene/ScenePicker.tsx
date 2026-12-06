@@ -5,13 +5,13 @@ import { readScenePalette } from "./palette";
 import type { SceneDef, ScenePalette } from "./sceneTypes";
 
 /**
- * Options → « Scène vivante » (inside its section, which has its title): none (MemoChat as before) or one of the seven. The one picked shows
+ * Options → « Scène vivante » (inside its section, which has its title): none (MemoChat as before) or one of the eight. The one picked shows
  * at once behind the whole screen, like the colours and the background: a calm backdrop that does
  * not react to the conversation (the bubbles have their own effects).
  */
 export function ScenePicker({ value, onChange }: { value: SceneId | null; onChange: (id: SceneId | null) => void }) {
   const [defs, setDefs] = useState<Record<SceneId, SceneDef> | null>(null);
-  const [palette] = useState(readScenePalette); // read once for the seven little pictures
+  const [palette] = useState(readScenePalette); // read once for the eight little pictures
   useEffect(() => {
     let alive = true;
     import("./scenes")

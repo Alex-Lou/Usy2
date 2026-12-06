@@ -6,6 +6,7 @@ export const SCENE_LIST = [
   { id: "fils", name: "Fils", hint: "rideau de lumière" },
   { id: "duo", name: "Duo", hint: "nos deux astres" },
   { id: "constellation", name: "Constellation", hint: "notre ciel" },
+  { id: "belier", name: "Bélier", hint: "le Bélier se trace" },
   { id: "nuee", name: "Nuée", hint: "deux nuées" },
   { id: "resonance", name: "Résonance", hint: "nos ondes" },
   { id: "circuit", name: "Circuit", hint: "le signal" },
