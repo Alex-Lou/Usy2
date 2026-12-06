@@ -13,7 +13,7 @@ export function SearchButton({ inline = false }: { inline?: boolean }) {
       className={
         "grid h-11 w-11 place-items-center rounded-full glass press " +
         (here ? "text-primary " : "text-text hover:text-primary ") +
-        (inline ? "" : "fixed right-[4.25rem] top-[calc(var(--safe-top)+0.75rem)] z-40 lg:hidden")
+        (inline ? "" : "fixed right-[4.25rem] top-[calc(var(--safe-top)+0.375rem)] z-40 lg:hidden")
       }
     >
       <Icon name="search" size={20} />
