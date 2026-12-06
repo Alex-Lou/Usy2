@@ -23,7 +23,6 @@ import { MediaGrid } from "./MediaGrid";
 import { LongPress, ReactionBar, ReactionPills } from "../chat/MessageReactions";
 import { QuoteText } from "../chat/Quote";
 import { EmojiSheet } from "./EmojiSheet";
-import { SelectSheet } from "./SelectSheet";
 import { FIXED_REACTIONS, readReactionRecents, rememberReaction } from "./reactionEmojis";
 import { cybwujiWords, isCybwuji, parseCybwuji } from "./cybwuji/codes";
 import { CybwujiFace } from "./cybwuji/Cybwuji";
@@ -153,7 +152,6 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
 }) {
   const [menu, setMenu] = useState<{ message: Message; anchor: DOMRect } | null>(null);
   const [more, setMore] = useState<Message | null>(null); // every emoji, for this message
-  const [selecting, setSelecting] = useState<Message | null>(null); // « Sélectionner »: its text, free
   const myReaction = (m: Message) => m.reactions.find((r) => r.userId === myId)?.emoji ?? null;
   const react = (m: Message, emoji: string) => {
     const again = myReaction(m) === emoji; // the same one again takes it back
@@ -169,7 +167,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
     if (!menu) setRowOpen(null);
   }, [menu]);
   const rowIsOpen = cyb.enabled && (rowOpen ?? rowStartsOpen(cyb));
-  /** Words to copy, select or rewrite (a sticker has none: its code is not for that). */
+  /** Words to copy or rewrite (a sticker has none: its code is not for that). */
   const wordy = (m: Message) => !!m.content.trim() && !isCybwuji(m.content.trim());
   const drawReaction = (e: string) => {
     const c = parseCybwuji(e);
@@ -356,7 +354,6 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
           }}
           current={myReaction(menu.message)}
           copyText={wordy(menu.message) ? menu.message.content : null}
-          onSelect={wordy(menu.message) ? () => setSelecting(menu.message) : undefined}
           onReply={() => onReply(menu.message)}
           onEdit={menu.message.sender.id === myId && wordy(menu.message) ? () => onEdit(menu.message) : undefined}
           onDelete={onDelete && menu.message.sender.id === myId && !menu.message.kind ? () => onDelete(menu.message) : undefined}
@@ -390,7 +387,6 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
           }
         />
       )}
-      {selecting && <SelectSheet text={selecting.content} onClose={() => setSelecting(null)} />}
       {more && (
         <EmojiSheet
           onPick={(emoji) => {
