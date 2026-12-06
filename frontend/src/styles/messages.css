@@ -171,7 +171,9 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  max-width: 100%;
+  /* A size known before the bubble is measured (no %: a % is not known then): a long title never makes the
+     bubble, nor the thread, wider than the screen (no sideways scrollbar). */
+  max-width: min(66vw, 22rem);
   vertical-align: bottom;
   margin: 1px 0;
   padding: 2px 10px 2px 8px;

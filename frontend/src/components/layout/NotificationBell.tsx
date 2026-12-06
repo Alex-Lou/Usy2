@@ -108,7 +108,7 @@ export function NotificationBell({ inline = false }: { inline?: boolean }) {
   );
 
   return (
-    <div ref={rootRef} className={inline ? "relative" : "fixed right-4 top-[calc(var(--safe-top)+0.75rem)] z-40 lg:hidden"}>
+    <div ref={rootRef} className={inline ? "relative" : "fixed right-4 top-[calc(var(--safe-top)+0.375rem)] z-40 lg:hidden"}>
       <button
         onClick={toggle}
         aria-label={unread > 0 ? `Notifications (${unread} non lues)` : "Notifications"}

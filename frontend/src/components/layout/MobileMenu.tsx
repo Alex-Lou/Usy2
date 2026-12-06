@@ -37,7 +37,7 @@ export function MobileMenu() {
       <button
         onClick={() => setOpen(true)}
         aria-label="Ouvrir le menu"
-        className="fixed left-4 top-[calc(var(--safe-top)+0.75rem)] z-40 grid h-11 w-11 place-items-center rounded-full glass text-text press hover:text-primary lg:hidden"
+        className="fixed left-4 top-[calc(var(--safe-top)+0.375rem)] z-40 grid h-11 w-11 place-items-center rounded-full glass text-text press hover:text-primary lg:hidden"
       >
         <Icon name="menu" size={20} />
       </button>
