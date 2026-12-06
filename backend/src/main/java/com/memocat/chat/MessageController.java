@@ -72,7 +72,7 @@ public class MessageController {
         return answered;
     }
 
-    /** « Moi aussi » on their « je pense à toi » cloud (older apps); both screens see it live.
+    /** « Moi aussi » on their « je pense à toi » cloud (older apps); both screens see it live. */
     @PostMapping("/{id}/me-too")
     public MessageDto meToo(Principal principal, @PathVariable Long id) {
         MessageDto answered = messageService.answerThought(principal.getName(), id);
