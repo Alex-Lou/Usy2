@@ -29,7 +29,10 @@ import type { Message } from "../chat/types";
 const RUN_GAP_MS = 5 * 60_000;
 
 const dayKey = (iso: string) => new Date(iso).toDateString();
-const time = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+// One formatter for every message (toLocaleTimeString with options builds a new one at each call:
+// the dearest thing of a long conversation on a slow phone).
+const HOUR = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const time = (iso: string) => HOUR.format(new Date(iso));
 
 function dayLabel(iso: string): string {
   const d = new Date(iso);

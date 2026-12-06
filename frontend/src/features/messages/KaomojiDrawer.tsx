@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { linkify } from "../../components/rich/links";
 import { ApiError } from "../../lib/api/client";
@@ -81,6 +81,62 @@ export function kaoHtml(k: string, look: Look, wrap?: (inner: string, i: number)
   return `<span class="${kaoClass(k, look)}" data-live style="--h:${look.hue}">${inner.join("")}</span>`;
 }
 
+/**
+ * A tile's kaomoji: still, plain text in its colour (no part, no watcher: the drawer shows hundreds).
+ * The drawer's turn (useTurns) makes one at a time live a moment, in the empty box beside it.
+ */
+function StillKao({ k, look }: { k: string; look?: Look }) {
+  const l = look ?? lookOf(k);
+  if (l.rainbow) return <Kao k={k} look={l} className="max-w-full overflow-hidden" />;
+  return (
+    <>
+      <span className="kao kao-still max-w-full overflow-hidden" data-kao={k} data-life={lifeOf(k, l.body)} style={{ "--h": l.hue } as CSSProperties}>
+        {k}
+      </span>
+      <span className="kao-turn" aria-hidden="true" />
+    </>
+  );
+}
+
+/** How long a tile lives its turn, and how often another one does. */
+const TURN_MS = 2600;
+
+/**
+ * One tile at a time lives a moment (its way, a few beats), the others stay still: the drawer looks
+ * alive for the cost of one kaomoji, whatever its size. Nothing when the phone asks for less motion.
+ */
+function useTurns(root: RefObject<HTMLDivElement>, on: boolean) {
+  useEffect(() => {
+    if (!on || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let box: HTMLElement | null = null;
+    const stop = () => {
+      box?.closest(".kao-tile")?.classList.remove("kao-tile--turn");
+      box?.replaceChildren();
+      box = null;
+    };
+    const t = window.setInterval(() => {
+      stop();
+      const body = root.current;
+      if (!body || document.hidden) return;
+      const view = body.getBoundingClientRect();
+      const seen = [...body.querySelectorAll<HTMLElement>(".kao-still")].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.bottom > view.top && r.top < view.bottom;
+      });
+      const one = seen[Math.floor(Math.random() * seen.length)];
+      const slot = one?.nextElementSibling as HTMLElement | null;
+      if (!one || !slot) return;
+      slot.innerHTML = kaoHtml(one.dataset.kao ?? "", { hue: Number(one.style.getPropertyValue("--h")), body: one.dataset.life ?? "", mood: null });
+      one.closest(".kao-tile")?.classList.add("kao-tile--turn");
+      box = slot;
+    }, TURN_MS);
+    return () => {
+      window.clearInterval(t);
+      stop();
+    };
+  }, [root, on]);
+}
+
 /** A tall drawer's row of tiles (px, with its gap), to hold the place of tiles not drawn yet. */
 const ROW = 51;
 
@@ -147,6 +203,12 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
   const [query, setQuery] = useState("");
   const body = useRef<HTMLDivElement>(null);
   const tabsRow = useRef<HTMLDivElement>(null);
+  // The sheet first (it slides up at once), its tiles a frame later: the touch is answered at once.
+  const [filled, setFilled] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => startTransition(() => setFilled(true)));
+    return () => cancelAnimationFrame(id);
+  }, []);
   const sheet = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -184,7 +246,9 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
   };
 
   const special = SPECIAL.has(tab);
-  const found = tall && !special && query.trim() ? search(query) : null;
+  // What is typed shows at once; the tiles it finds come right after, without holding the finger.
+  const asked = useDeferredValue(query);
+  const found = tall && !special && asked.trim() ? search(asked) : null;
   const sections = tall && !special && !one && !found;
   // A search for a way of living (« court ») looks through everything: the whole comes.
   useEffect(() => {
@@ -230,9 +294,17 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
     });
     if (current && current !== tab) setTab(current);
   };
+  // The tab chosen, brought to the middle of its row — after the frame is drawn, so the touch is answered first.
   useEffect(() => {
-    tabsRow.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    const id = requestAnimationFrame(() => {
+      const row = tabsRow.current, on = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!row || !on) return;
+      const d = on.getBoundingClientRect().left - row.getBoundingClientRect().left;
+      row.scrollBy({ left: d - (row.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(id);
   }, [tab]);
+  useTurns(body, !special);
 
   const tabs: { id: string; label: string; hue: number }[] = [
     { id: ATELIER, label: "✎ Créer", hue: 155 },
@@ -246,8 +318,8 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
     onPick(k);
   };
   const tile = (k: string, look?: Look) => (
-    <button key={k} type="button" onClick={() => pick(k)} className="kao-tile msg-field flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[14px] px-1 py-2.5 press" style={{ "--h": (look ?? lookOf(k)).hue } as CSSProperties}>
-      <Kao k={k} look={look} className="max-w-full overflow-hidden" />
+    <button key={k} type="button" onClick={() => pick(k)} className="kao-tile msg-field relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[14px] px-1 py-2.5 press" style={{ "--h": (look ?? lookOf(k)).hue } as CSSProperties}>
+      <StillKao k={k} look={look} />
     </button>
   );
   const tilesOf = (c: Category, entries: Entry[]) => entries.map(([k, life]) => tile(k, catalogueLook(c.h, life, c.id)));
@@ -367,7 +439,7 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
           ))}
         </div>
         <div ref={body} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-1">
-          {content}
+          {filled && content}
         </div>
       </div>
     </div>,

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { startTransition, useEffect, useState } from "react";
 import INDEX from "./kaomoji-data/index.json";
 
 /**
@@ -48,17 +48,24 @@ const changed = () => {
 /** A category's list, once here (undefined: not yet asked, or on its way). */
 export const listOf = (id: string): Entry[] | undefined => lists.get(id);
 
-/** A category's list, loaded once (its piece of the app). */
-export function loadCategory(id: string): Promise<Entry[]> {
+/** The lists someone is looking at (the drawer, a search): their arrival draws again. */
+const wanted = new Set<string>();
+
+/**
+ * A category's list, loaded once (its piece of the app). `quiet`: for the whole (loadAll), which
+ * tells once at the end — 68 lists coming one by one must not draw the conversation 68 times.
+ */
+export function loadCategory(id: string, quiet = false): Promise<Entry[]> {
   const here = lists.get(id);
   if (here) return Promise.resolve(here);
+  if (!quiet) wanted.add(id);
   let p = pending.get(id);
   if (!p) {
     const load = files[`./kaomoji-data/${id}.json`];
     p = (load ? load() : Promise.resolve([] as Entry[])).then((list) => {
       lists.set(id, list);
       pending.delete(id);
-      changed();
+      if (wanted.has(id)) changed();
       return list;
     });
     pending.set(id, p);
@@ -74,10 +81,17 @@ const starts = new Map<string, number[]>();
 let whole: Promise<void> | null = null;
 let ready = false;
 
-/** All the categories, then the index of every kaomoji (once; MemoChat asks when idle). */
+/** Gives the phone back its hand a moment (a tap, a frame) between two slices of work. */
+const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/**
+ * All the categories, then the index of every kaomoji (once; MemoChat asks when idle). Indexed a
+ * category at a time, the phone breathing in between: never a long freeze, then drawn again once.
+ */
 export function loadAll(): Promise<void> {
   if (!whole) {
-    whole = Promise.all(CATEGORIES.map((c) => loadCategory(c.id))).then(() => {
+    whole = (async () => {
+      await Promise.all(CATEGORIES.map((c) => loadCategory(c.id, true)));
       const lengths = new Map<string, Set<number>>();
       for (const c of CATEGORIES) {
         for (const [k, life] of lists.get(c.id) ?? []) {
@@ -87,11 +101,12 @@ export function loadAll(): Promise<void> {
           if (!lengths.has(first)) lengths.set(first, new Set());
           lengths.get(first)!.add(k.length);
         }
+        await breathe();
       }
       lengths.forEach((ls, first) => starts.set(first, [...ls].sort((a, b) => b - a)));
       ready = true;
       changed();
-    });
+    })();
   }
   return whole;
 }
@@ -121,15 +136,19 @@ export function catalogueSpans(text: string): [number, number][] {
   return out;
 }
 
-/** How far the catalogue has come (to draw again when more of it is here). */
+/**
+ * How far the catalogue has come (to draw again when more of it is here). Drawn again as a
+ * transition: what the finger does first, the colours of the kaomoji after.
+ */
 export function useCatalogue(): number {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => void listeners.delete(l);
-    },
-    () => version,
-  );
+  const [v, setV] = useState(version);
+  useEffect(() => {
+    const l = () => startTransition(() => setV(version));
+    listeners.add(l);
+    l();
+    return () => void listeners.delete(l);
+  }, []);
+  return v;
 }
 export const catalogueVersion = () => version;
 
