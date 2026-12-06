@@ -39,12 +39,16 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .bub.out { align-self: flex-end; background: radial-gradient(140% 110% at 65% 128%, hsl(var(--th) 70% 30% / .6), transparent 60%), hsl(calc(var(--th) + 26) 42% 18%); border-bottom-right-radius: 6px; }
 .bub .when { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; text-align: right; }
 .bub.pressed { transform: scale(.97); }
-.marks { position: absolute; bottom: -17px; display: flex; gap: 3px; }
-.bub.in .marks { right: -12px; } .bub.out .marks { left: -12px; }
-.mark { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1px hsl(var(--mh) 70% 55% / .35); position: relative; }
-.mark .cyb { width: 32px; height: 32px; } .mark .cyb .ln { stroke-width: 3.4; }
-.mark .acc { position: absolute; right: -3px; top: -4px; width: 14px; height: 14px; }
-.mark.kao { width: auto; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; color: hsl(var(--mh) 90% 74%); text-shadow: 0 0 6px hsl(var(--mh) 90% 55%); white-space: nowrap; }
+.marks { position: absolute; bottom: -12px; display: flex; gap: 0; }
+.bub.in .marks { right: -6px; } .bub.out .marks { left: -6px; }
+/* A message with reactions keeps a little room under it: the next one is never touched. */
+.bub:has(.mark) { margin-bottom: 6px; }
+/* Just the head that expresses it: small, no pill, no extra sign (the kaomoji keep their thin line). */
+.mark { width: 24px; height: 24px; display: grid; place-items: center; position: relative; }
+.mark .cyb { width: 24px; height: 24px; filter: drop-shadow(0 0 1.5px hsl(var(--mh) 95% 55%)) drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 1px var(--bg)); }
+.mark .cyb .ln { stroke-width: 4; } .mark .cyb .gl { fill: var(--bg); }
+.mark .acc { display: none; }
+.mark.kao { width: auto; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--bg); box-shadow: inset 0 0 0 1px hsl(var(--mh) 70% 55% / .35); font-size: 11px; font-weight: 700; color: hsl(var(--mh) 90% 74%); text-shadow: 0 0 6px hsl(var(--mh) 90% 55%); white-space: nowrap; }
 .mark.wiggle { animation: wig .55s ease; }
 @keyframes wig { 30% { transform: scale(1.35) rotate(-10deg); } 60% { transform: scale(.95) rotate(6deg); } }
 .composer { flex: none; display: flex; gap: 8px; align-items: center; padding: 8px 12px 20px; border-top: 1px solid var(--line); position: relative; z-index: 3; background: var(--bg); }
@@ -329,13 +333,15 @@ const ACC = {
   wave: (c) => `<svg class="acc" viewBox="0 0 24 24"><path d="M5 14c2-5 4-9 7-9M9 17c2-4 5-8 9-9M14 20c2-3 4-5 7-6" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/></svg>`,
 };
 /** Each one's head, framed: our emojis are its face, big. */
+/** The head alone (a reaction under a message: small, it must stay legible). */
+const MARKHEAD = { miko: "28 14 64 62", bulle: "20 20 80 64", mochi: "16 36 88 64", pip: "22 20 76 72", luna: "14 20 84 84", nuage: "12 26 96 60" };
 const HEAD = { miko: "24 14 72 74", bulle: "18 18 84 80", mochi: "12 34 96 76", pip: "20 18 80 78", luna: "14 18 86 86", nuage: "12 24 96 64" };
 let theirColours = false;
 const hueFor = (who) => (theirColours ? CAST[who].hue : +getComputedStyle(document.documentElement).getPropertyValue("--th"));
 /** One of our emojis: the companion's own face, expressing it (rendered in the theme's colour or its own). */
-function emoji(who, kind) {
+function emoji(who, kind, mark = false) {
   const k = KINDS.find((x) => x.id === kind), h = hueFor(who);
-  return cybSvg(who).replace('viewBox="0 0 120 120"', `viewBox="${HEAD[who]}"`).replace(/style="--ch:\d+"/, `style="--ch:${h}"`).replace(/data-eyes="\w+"/, `data-eyes="${k.eyes}"`).replace(/data-mouth="\w+"/, `data-mouth="${k.mouth}"`).replace('class="eyes blink"', 'class="eyes"').replace('class="idle"', 'class=""')
+  return cybSvg(who).replace('viewBox="0 0 120 120"', `viewBox="${(mark ? MARKHEAD : HEAD)[who]}"`).replace(/style="--ch:\d+"/, `style="--ch:${h}"`).replace(/data-eyes="\w+"/, `data-eyes="${k.eyes}"`).replace(/data-mouth="\w+"/, `data-mouth="${k.mouth}"`).replace('class="eyes blink"', 'class="eyes"').replace('class="idle"', 'class=""')
     + (k.acc ? ACC[k.acc](`hsl(${h} 95% 70%)`) : "");
 }
 
@@ -561,13 +567,13 @@ function addMark(bub, html, cls, hue) { const m = document.createElement("button
 async function react(bub, kind, kao) {
   closePicker(); wake();
   const hue = hueFor(petWho);
-  if (!pet) { addMark(bub, kao ? kao : emoji(petWho, kind), kao ? "kao" : "", hue); return; }
+  if (!pet) { addMark(bub, kao ? kao : emoji(petWho, kind, true), kao ? "kao" : "", hue); return; }
   await doing(async () => {
     await warp(...perchOf(bub));
     if (kao) { face(pet.svg, "happy", "smile"); const [X, Y] = at(...petPos); await emit($("#world"), `<span style="font-size:16px;font-weight:700;white-space:nowrap;color:hsl(${hue} 90% 76%);text-shadow:0 0 8px hsl(${hue} 90% 55%)">${kao}</span>`, [[X, Y - 20, .5, 0], [X, Y - 46, 1.2, 1], [X - 10, Y, .6, .4]], 1000, ""); }
     else await express(kind);
     bub.animate([{ transform: "scale(1)" }, { transform: "scale(1.04) rotate(-1deg)" }, { transform: "scale(1)" }], { duration: 360 });
-    addMark(bub, kao ? kao : emoji(petWho, kind), kao ? "kao" : "", hue); restFace(pet.svg, petWho);
+    addMark(bub, kao ? kao : emoji(petWho, kind, true), kao ? "kao" : "", hue); restFace(pet.svg, petWho);
   });
 }
 let target = null;
