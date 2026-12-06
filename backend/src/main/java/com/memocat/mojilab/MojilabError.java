@@ -11,7 +11,9 @@ public enum MojilabError implements ErrorCode {
     TOO_FAST("mojilab.tooFast"),
     NOT_FOUND("mojilab.notFound"),
     CURSOR_INVALID("mojilab.cursorInvalid"),
-    SAVED_TWICE("mojilab.savedTwice");
+    SAVED_TWICE("mojilab.savedTwice"),
+    MARKET_FULL("mojilab.marketFull"),
+    MARKET_MINE("mojilab.marketMine");
 
     private final String key;
 

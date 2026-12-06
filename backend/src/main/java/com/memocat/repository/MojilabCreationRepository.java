@@ -16,6 +16,9 @@ public interface MojilabCreationRepository extends JpaRepository<MojilabCreation
 
     Optional<MojilabCreation> findByOwnerIdAndClientId(Long ownerId, UUID clientId);
 
+    /** (⇄) Which of these are mine and not removed (the market's « Pris ✓ »). */
+    List<MojilabCreation> findByOwnerIdAndClientIdInAndDeletedAtIsNull(Long ownerId, java.util.Collection<UUID> clientIds);
+
     /** One account's first page (removed ones too), oldest change first. */
     List<MojilabCreation> findByOwnerIdOrderByUpdatedAtAscIdAsc(Long ownerId, Pageable page);
 
