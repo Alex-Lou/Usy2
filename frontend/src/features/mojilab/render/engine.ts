@@ -17,7 +17,8 @@ import { MATS, unpack, type Anim, type Ink, type Item, type StickerRecipe } from
  */
 
 const S = 512;
-const INK: Record<Ink, string> = { ink: "#1a1022", white: "#ffffff", pink: "#ff7aa8", blush: "#ff6f9f", red: "#e0245e" };
+/** The ink colours (also the workshop's swatches). */
+export const INK: Record<Ink, string> = { ink: "#1a1022", white: "#ffffff", pink: "#ff7aa8", blush: "#ff6f9f", red: "#e0245e" };
 
 const VS = `attribute vec2 p; varying vec2 v; void main(){ v = p*.5+.5; v.y = 1.-v.y; gl_Position = vec4(p,0.,1.); }`;
 const FS = `precision highp float;
