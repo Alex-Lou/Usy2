@@ -187,7 +187,7 @@ const cat = {
   sp: { crouch: new Spring(0), sit: new Spring(0), stretch: new Spring(0), loaf: new Spring(0), curl: new Spring(0), hang: new Spring(0, 60, 12),
         headDown: new Spring(0), headTilt: new Spring(0, 70, 10), headTurn: new Spring(0, 60, 11), squash: new Spring(0, 220, 14), wiggle: new Spring(0, 160, 10),
         breathe: new Spring(0), earL: new Spring(0, 200, 9), earR: new Spring(0, 200, 9) },
-  look: { x: 300, y: GROUND - 30 }, eyes: "open", mouth: "cat", tongue: false, blinkAt: 2, blinking: 0,
+  look: { x: 300, y: GROUND - 30 }, eyes: "open", mouth: "cat", tongue: false, blinkAt: 2, blinking: 0, blinkOpen: 1,
   legs: [], tail: { a: Array(9).fill(0), v: Array(9).fill(0) }, mood: "up", gait: 0, paw: {},
   sleepy: 0, touched: 0,
 };
@@ -303,15 +303,15 @@ function drawHead(P, t) {
   const lx = clamp((cat.look.x - hx) / 60, -1, 1), ly = clamp((cat.look.y - hy) / 60, -1, 1);
   const faceX = f * 2.2 + lx * 1.6; // the face turns with him (and toward what he looks at)
   const ear = (side, sp) => { const bx = side * 6.2 + faceX * 0.3, tw = sp.v; return `<path class="ln gl" d="M${(bx - side * 3.6).toFixed(1)} -7.5 L${(bx + side * 0.8 + side * tw * 2).toFixed(1)} ${(-17.5 + Math.abs(tw) * 3).toFixed(1)} L${(bx + side * 4.4).toFixed(1)} -4.8"/>`; };
+  // His eyes, as WuOS's Miko has them: two soft ovals (no shine, no pupil), a blink that squeezes
+  // them shut, ∩ arcs when shut or happy; open wide, they grow a little taller.
   let eyes = "";
-  const ex = (side) => side * 4.6 + faceX, ey = -0.5 + ly * 1.2;
-  const blink = cat.blinking > 0 || cat.eyes === "closed";
+  const open = clamp((cat.eyes === "wide" ? 1.15 : 1) * cat.blinkOpen, 0, 1.15);
   for (const side of [-1, 1]) {
-    const x = ex(side) + lx * 1.2;
-    if (blink) eyes += `<path class="ln" stroke-width="1.6" d="M${(x - 2.6).toFixed(1)} ${ey.toFixed(1)} q2.6 2.4 5.2 0"/>`;
-    else if (cat.eyes === "happy") eyes += `<path class="ln" stroke-width="1.6" d="M${(x - 2.6).toFixed(1)} ${(ey + 1).toFixed(1)} q2.6 -3 5.2 0"/>`;
-    else if (cat.eyes === "wide") eyes += `<circle class="ey" cx="${x.toFixed(1)}" cy="${ey.toFixed(1)}" r="2.9"/><circle cx="${(x + lx).toFixed(1)}" cy="${(ey + ly * 0.6).toFixed(1)}" r="1.5" fill="hsl(${HUE} 40% 12%)"/>`;
-    else eyes += `<ellipse class="ey" cx="${x.toFixed(1)}" cy="${ey.toFixed(1)}" rx="1.9" ry="2.6"/><circle cx="${(x + 0.7).toFixed(1)}" cy="${(ey - 1).toFixed(1)}" r=".7" fill="#fff"/>`;
+    const x = side * 4.2 + faceX + lx * 0.8, y = -0.4 + ly * 0.8;
+    if (cat.eyes === "happy") eyes += `<path class="ln" stroke-width="1.5" d="M${(x - 2.1).toFixed(1)} ${(y + 0.4).toFixed(1)} q2.1 -2.5 4.2 0"/>`;
+    else if (cat.eyes === "closed" || open < 0.2) eyes += `<path class="ln" stroke-width="1.5" d="M${(x - 1.7).toFixed(1)} ${y.toFixed(1)} q1.7 -1.7 3.4 0"/>`;
+    else eyes += `<ellipse class="ey" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="1.5" ry="${(1.9 * open).toFixed(2)}"/>`;
   }
   const mx = faceX * 0.9, my = 4.4;
   let mouth = cat.mouth === "yawn" ? `<ellipse class="ln gl" cx="${mx.toFixed(1)}" cy="${(my + 1.6).toFixed(1)}" rx="2.2" ry="3"/>`
@@ -604,8 +604,8 @@ function frame(now) {
     if (r.done) current = null;
   }
   // blinks
-  cat.blinkAt -= dt; if (cat.blinkAt <= 0) { cat.blinking = 0.12; cat.blinkAt = rnd(2, 6); }
-  if (cat.blinking > 0) cat.blinking -= dt;
+  cat.blinkAt -= dt; if (cat.blinkAt <= 0) { cat.blinking = 0.18; cat.blinkAt = rnd(2, 6); }
+  if (cat.blinking > 0) { cat.blinking -= dt; cat.blinkOpen = Math.abs(Math.max(0, cat.blinking) - 0.09) / 0.09; } else cat.blinkOpen = 1;
   // the springs, the body, the legs, the tail, the ball
   if (cat.face !== 0) cat.fv.t = cat.face;
   cat.fv.step(dt);
