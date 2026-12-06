@@ -19,7 +19,7 @@ import { readEcho } from "./sandbox";
 import { CybwujiOptions, cybwujiSummary } from "./cybwuji/CybwujiOptions";
 import { useCybwuji } from "./cybwuji/settings";
 import { applyColors, EMERALD, inUse, PALETTES, sameColors, sameLook, sampleStyle, type MessageColors, type Tint } from "./messageColors";
-import { SCENE_LIST, tryMessageFx, tryMessageScene, type SceneId } from "./scene/messageScene";
+import { SCENE_LIST, tryMessageFx, tryMessageScene, tryMessageSparks, type SceneId } from "./scene/messageScene";
 import { emitScene } from "./scene/sceneBus";
 import { ScenePicker } from "./scene/ScenePicker";
 
@@ -46,7 +46,7 @@ const KINDS = [
  * {@code owner}: the guardian's own tools (« Rien que pour moi »), on his account alone; null elsewhere.
  * {@code calm}: « Calmer le jeu », for both (his among his own tools, hers on its own).
  */
-export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, savedFx, onSaveFx, onBack, partnerName, myName, calm, owner = null, onOpenWorkshop, mojilab = null }: {
+export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, savedFx, onSaveFx, savedSparks, onSaveSparks, onBack, partnerName, myName, calm, owner = null, onOpenWorkshop, mojilab = null }: {
   saved: MessageColors;
   onSave: (colors: MessageColors) => Promise<void>;
   savedBackground: MessageBackground | null;
@@ -55,6 +55,9 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   onSaveScene: (scene: SceneId | null) => Promise<void>;
   savedFx: boolean;
   onSaveFx: (on: boolean) => Promise<void>;
+  /** The scenes with sparks round the bubbles (Scène vivante → Particules), on this phone. */
+  savedSparks: SceneId[];
+  onSaveSparks: (scenes: SceneId[]) => Promise<void>;
   onBack: () => void;
   partnerName: string;
   /** My display name (the calm question is in my name). */
@@ -97,6 +100,20 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   const changeFx = (on: boolean) => {
     setFxOn(on);
     setState({ busy: false, text: null });
+  };
+  // The sparks round the bubbles, kept for each scene apart, tried the same way; « Voir » plays them on the preview.
+  const [sparks, setSparks] = useState(savedSparks);
+  useEffect(() => tryMessageSparks(sparks), [sparks]);
+  useEffect(() => () => tryMessageSparks(undefined), []);
+  const sparksOn = scene !== null && sparks.includes(scene);
+  const changeSparks = (on: boolean) => {
+    if (!scene) return;
+    setSparks((list) => (on ? [...list.filter((s) => s !== scene), scene] : list.filter((s) => s !== scene)));
+    setState({ busy: false, text: null });
+  };
+  const showSparks = () => {
+    preview.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    window.setTimeout(() => emitScene({ type: "sparksdemo" }), 450);
   };
   const showFx = () => {
     preview.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -171,14 +188,15 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   const backgroundDirty = !sameBackground(background, savedBackground);
   const sceneDirty = scene !== savedScene;
   const fxDirty = fxOn !== savedFx;
-  const dirty = colorsDirty || backgroundDirty || sceneDirty || fxDirty;
+  const sparksDirty = [...sparks].sort().join() !== [...savedSparks].sort().join();
+  const dirty = colorsDirty || backgroundDirty || sceneDirty || fxDirty || sparksDirty;
   const labels = draft.count === 1 ? ["Tout"] : ["Boutons", "Verre", "Reflet"];
 
   async function save() {
     setState({ busy: true, text: null });
-    const onAccount = colorsDirty || backgroundDirty, onPhone = sceneDirty || fxDirty;
+    const onAccount = colorsDirty || backgroundDirty, onPhone = sceneDirty || fxDirty || sparksDirty;
     const ok = await saving.run(() =>
-      Promise.all([colorsDirty && onSave(draft), backgroundDirty && onSaveBackground(background), sceneDirty && onSaveScene(scene), fxDirty && onSaveFx(fxOn)]),
+      Promise.all([colorsDirty && onSave(draft), backgroundDirty && onSaveBackground(background), sceneDirty && onSaveScene(scene), fxDirty && onSaveFx(fxOn), sparksDirty && onSaveSparks(sparks)]),
     );
     // Failed: the button says it (red, « Réessayer »).
     setState(ok ? { busy: false, ok: true, text: onAccount ? (onPhone ? "Couleurs et fond sur tous tes appareils, scène et effets sur ce téléphone." : "Sur tous tes appareils.") : "Sur ce téléphone." } : { busy: false, text: null });
@@ -189,6 +207,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
     changeBackground(savedBackground);
     setScene(savedScene);
     setFxOn(savedFx);
+    setSparks(savedSparks);
     setState({ busy: false, text: null });
   }
 
@@ -199,7 +218,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   const sums = {
     colors: `${palette ? palette.name : "Sur mesure"} · ${COUNTS[draft.count - 1].label}${notKept(colorsDirty)}`,
     background: `${kind}${patternName ? ` · motif ${patternName}` : ""}${notKept(backgroundDirty)}`,
-    scene: `${SCENE_LIST.find((x) => x.id === scene)?.name ?? "Aucune"}${notKept(sceneDirty)}`,
+    scene: `${SCENE_LIST.find((x) => x.id === scene)?.name ?? "Aucune"}${sparksOn ? " · particules" : ""}${notKept(sceneDirty || sparksDirty)}`,
     fx: `${fxOn ? "Activés" : "Désactivés"}${notKept(fxDirty)}`,
     kao: ours.length ? `${ours.length} dans ★ Les nôtres` : "Crée les tiens, pièce par pièce",
     calm: calm.view.phase !== "NONE" ? "En pause" : "Proposer de parler calmement",
@@ -237,7 +256,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
 
           {mojilab && <MojilabEntry fresh={mojilab.fresh} onOpen={mojilab.onOpen} />}
 
-          <OptionsGroup title="Apparence" summary={`Couleurs · Fond · Scène · Effets${notKept(colorsDirty || backgroundDirty || sceneDirty || fxDirty)}`} open={group === "look"} onToggle={toggleGroup("look")}>
+          <OptionsGroup title="Apparence" summary={`Couleurs · Fond · Scène · Effets${notKept(colorsDirty || backgroundDirty || sceneDirty || fxDirty || sparksDirty)}`} open={group === "look"} onToggle={toggleGroup("look")}>
             <OptionsSection glyph={<Icon name="palette" size={19} />} title="Couleurs" who="pour moi" summary={sums.colors} open={open === "colors"} onToggle={toggle("colors")}>
               <p className="text-xs text-text-muted">Rien que chez toi : {partnerName} garde les siennes.</p>
               {previewBox}
@@ -356,6 +375,28 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
 
             <OptionsSection glyph={glyph("scene")} title="Scène vivante" who="ce téléphone" summary={sums.scene} open={open === "scene"} onToggle={toggle("scene")}>
               <ScenePicker value={scene} onChange={changeScene} />
+              {scene && (
+                <>
+                  <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Particules autour des bulles">
+                    <span className="mr-auto text-[13px] font-semibold">Particules autour des bulles</span>
+                    {[{ on: false, label: "Non" }, { on: true, label: "Oui" }].map((o) => (
+                      <button key={o.label} type="button" role="radio" aria-checked={sparksOn === o.on} onClick={() => changeSparks(o.on)} className={chip(sparksOn === o.on)}>
+                        {o.label}
+                      </button>
+                    ))}
+                    {sparksOn && (
+                      <button type="button" onClick={showSparks} className="msg-field flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold press">
+                        <Icon name="play" size={13} />
+                        Voir
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-xs text-text-muted">
+                    Avec {SCENE_LIST.find((x) => x.id === scene)?.name} : un petit éclat de points à la couleur de qui écrit, autour d'un nouveau message, puis plus rien. Retenu pour chaque scène ; rien quand le téléphone demande moins d'animations.
+                  </p>
+                  {sparksOn && previewBox}
+                </>
+              )}
             </OptionsSection>
 
             <OptionsSection glyph={glyph("bubbles")} title="Effets sur les bulles" who="ce téléphone" summary={sums.fx} open={open === "fx"} onToggle={toggle("fx")}>

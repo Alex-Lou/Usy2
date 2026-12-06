@@ -74,6 +74,19 @@ export function useMessageScene(userId: number | undefined) {
   return { scene: value, shown, save };
 }
 
+// Sparks of colour round a new bubble, kept for each living scene apart: the scenes they are on for
+// (« Non » everywhere unless chosen, which is how MemoChat starts).
+const sparksSetting = phoneSetting<SceneId[]>(
+  "messageSparks",
+  (raw) => (raw ?? "").split(",").filter((v, i, all): v is SceneId => isSceneId(v) && all.indexOf(v) === i),
+  (v) => (v.length ? v.join(",") : null),
+);
+export const tryMessageSparks = sparksSetting.tryIt;
+export function useMessageSparks(userId: number | undefined) {
+  const { value, shown, save } = sparksSetting.useIt(userId);
+  return { sparks: value, shown, save };
+}
+
 // The effects on the bubbles (a light around a new one, the typing paws, the read orb…): off unless chosen.
 const fxSetting = phoneSetting<boolean>("messageFx", (raw) => raw === "1", (v) => (v ? "1" : null));
 export const tryMessageFx = fxSetting.tryIt;

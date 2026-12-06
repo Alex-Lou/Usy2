@@ -1,0 +1,189 @@
+<title>Particules autour des bulles</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, tendre : une maquette de réglage MemoChat
+   IDEA l'écran Options → Scène vivante tel qu'il serait, avec l'interrupteur ajouté sous la scène choisie
+   PICTURE un téléphone : la conversation en aperçu (les particules jouent autour des bulles) + le choix de scène et l'interrupteur
+   COLOUR nuit violette, mes bulles corail, les siennes menthe, la lumière crème
+   TYPE Nunito 800 + Nunito
+   LAYOUT laptop : téléphone à gauche, choix de variante et questions à droite ; phone : téléphone puis le reste */
+:root{color-scheme:light dark;--bg:light-dark(#f4eff8,#141019);--ink:light-dark(#221b2b,#efe8f6);--muted:light-dark(#6d6178,#a99cb6);--card:light-dark(#fff,#1f1927);--line:light-dark(#e2d8ea,#33293d);--night:#1b1426;--night2:#2a1f3a;--me:#ff8a7a;--her:#5fd6b8;--hi:#ffe9c4;--accent:light-dark(#7a3fd1,#b98cff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,4.4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px}
+.lead{color:var(--muted);max-width:62ch;margin:0 0 28px}
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.phone{background:var(--night);border-radius:34px;padding:14px;box-shadow:0 0 0 2px var(--night2) inset;color:#efe8f6;max-width:380px;width:100%;margin:0 auto}
+.screen{border-radius:24px;overflow:hidden;background:linear-gradient(180deg,#24193a,#170f22)}
+.chat{position:relative;height:250px;padding:18px 14px}
+.chat canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.b{position:relative;max-width:78%;padding:9px 13px;border-radius:18px;font-size:14.5px;margin-bottom:10px;z-index:1}
+.in{background:color-mix(in srgb,var(--her) 22%,#2a2236);border:1px solid color-mix(in srgb,var(--her) 40%,transparent);border-bottom-left-radius:6px}
+.out{margin-left:auto;background:color-mix(in srgb,var(--me) 26%,#2a2236);border:1px solid color-mix(in srgb,var(--me) 45%,transparent);border-bottom-right-radius:6px}
+.meta{font-size:11px;opacity:.6;margin-left:6px}
+.opts{background:#211a2c;padding:14px 14px 18px;border-top:1px solid #33293d}
+.opts h3{margin:0 0 2px;font-size:15px}
+.opts .who{font-size:12px;color:#a99cb6;margin:0 0 10px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 6px}
+.tile{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;color:#a99cb6}
+.tile i{display:block;width:100%;aspect-ratio:1;border-radius:14px;background:#2c2338;border:1.5px solid #3b3048;position:relative;overflow:hidden}
+.tile[aria-checked=true]{color:#fff;font-weight:800}
+.tile[aria-checked=true] i{border-color:var(--hi);box-shadow:0 0 0 2px color-mix(in srgb,var(--hi) 35%,transparent)}
+.tile:focus-visible i{outline:2px solid var(--hi);outline-offset:2px}
+.sw{margin-top:14px;padding:11px 12px;border-radius:14px;background:#2a2236;border:1px solid #3b3048;display:flex;align-items:center;gap:10px}
+.sw[hidden]{display:none}
+.sw p{margin:0;flex:1;font-size:13.5px;line-height:1.35}
+.sw small{display:block;color:#a99cb6;font-size:12px}
+.chips{display:flex;gap:6px}
+.chip{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;border:1.5px solid #4a3d59;color:#cfc3dc;min-height:20px}
+.chip[aria-checked=true]{background:var(--hi);color:#241a30;border-color:var(--hi)}
+.chip:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:18px}
+.panel h2{font-size:20px;margin:0 0 10px;line-height:1.2}
+.var{display:grid;gap:8px}
+.var button{all:unset;cursor:pointer;display:block;padding:11px 14px;border-radius:12px;border:1.5px solid var(--line)}
+.var button[aria-checked=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.var button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.var b{display:block}
+.var span{color:var(--muted);font-size:14px}
+.mem{font-size:14px;color:var(--muted);margin:10px 0 0}
+.mem code{font-size:13px;overflow-wrap:anywhere}
+ol{margin:0;padding-left:1.2em}
+ol li{margin-bottom:10px}
+.replay{all:unset;cursor:pointer;margin-top:10px;font-size:13px;font-weight:700;color:var(--hi);display:inline-block}
+.note{font-size:13px;color:var(--muted);margin-top:6px}
+</style>
+
+<div class="band">
+  <h1>Particules autour des bulles</h1>
+  <p class="lead">Maquette : sous la scène vivante choisie, un « Oui / Non » pour des particules de couleur autour des bulles, retenu pour chaque scène. Par défaut « Non » partout : rien ne change pour qui ne touche à rien. Aujourd'hui ces particules n'existent pas encore.</p>
+
+  <div class="grid">
+    <div class="phone">
+      <div class="screen">
+        <div class="chat" id="chat">
+          <canvas id="cv"></canvas>
+          <div class="b in" id="b1">Coucou toi 🌙<span class="meta">21:05</span></div>
+          <div class="b out" id="b2">J'essaie mes couleurs ✨<span class="meta">21:06</span></div>
+          <div class="b in" id="b3">Ça brille !<span class="meta">21:06</span></div>
+        </div>
+        <div class="opts">
+          <h3>Scène vivante</h3>
+          <p class="who">ce téléphone</p>
+          <div class="tiles" role="radiogroup" aria-label="Scène vivante" id="tiles"></div>
+          <div class="sw" id="sw">
+            <p>Particules autour des bulles<small id="swHint">pour Constellation</small></p>
+            <div class="chips" role="radiogroup" aria-label="Particules autour des bulles">
+              <button class="chip" role="radio" data-v="1">Oui</button>
+              <button class="chip" role="radio" data-v="0">Non</button>
+            </div>
+          </div>
+          <button class="replay" id="replay">Rejouer l'arrivée ↻</button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <h2>Quel genre de particules ?</h2>
+        <div class="var" role="radiogroup" aria-label="Variante" id="vars">
+          <button role="radio" data-k="A"><b>A · Éclat à l'arrivée</b><span>Une petite gerbe de points à la couleur de qui écrit, autour de la nouvelle bulle, environ 1 s, puis plus rien.</span></button>
+          <button role="radio" data-k="B"><b>B · Poussière qui flotte</b><span>Quelques points très lents dérivent en continu autour des bulles à l'écran. Plus visible, plus coûteux.</span></button>
+          <button role="radio" data-k="C"><b>C · Comme la scène</b><span>Les particules prennent la forme de la scène (étoiles pour Constellation, essaim pour Nuée…), à l'arrivée seulement.</span></button>
+        </div>
+        <p class="note">« Moins d'animations » : aucune particule, quel que soit le réglage. Animation limitée à 30 images/s, seulement à l'écran.</p>
+      </div>
+      <div class="panel">
+        <h2>Ce que le téléphone retient</h2>
+        <p class="mem">Comme la scène et les effets aujourd'hui : sur ce téléphone seulement (pas sur le compte). Une valeur par scène :</p>
+        <p class="mem"><code id="mem"></code></p>
+      </div>
+      <div class="panel">
+        <h2>À décider</h2>
+        <ol>
+          <li>La variante A, B ou C (ou autre chose) ?</li>
+          <li>L'interrupteur est-il indépendant des « Effets sur les bulles », ou une sous-option qui n'apparaît que s'ils sont activés ?</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const SCENES=[["abysse","Abysse"],["fils","Fils"],["duo","Duo"],["constellation","Constellation"],["nuee","Nuée"],["resonance","Résonance"],["circuit","Circuit"]];
+const tiles=document.getElementById("tiles"),sw=document.getElementById("sw"),hint=document.getElementById("swHint"),mem=document.getElementById("mem");
+let scene="constellation",variant="A";
+const perScene={constellation:true}; // exemple : Oui avec Constellation, Non (défaut) ailleurs
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function renderTiles(){
+  tiles.innerHTML=[["","Aucune"],...SCENES].map(([id,n])=>`<button class="tile" role="radio" aria-checked="${(scene||"")===id}" data-id="${id}"><i></i>${n}</button>`).join("");
+  sw.hidden=!scene;
+  if(scene)hint.textContent="pour "+SCENES.find(s=>s[0]===scene)[1];
+  const on=!!perScene[scene];
+  sw.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-checked",String((c.dataset.v==="1")===on)));
+  mem.textContent=SCENES.map(([id])=>`${id}: ${perScene[id]?"oui":"non"}`).join(" · ");
+}
+tiles.addEventListener("click",e=>{const t=e.target.closest(".tile");if(!t)return;scene=t.dataset.id||null;renderTiles();burst();});
+sw.addEventListener("click",e=>{const c=e.target.closest(".chip");if(!c||!scene)return;perScene[scene]=c.dataset.v==="1";renderTiles();burst();});
+const vars=document.getElementById("vars");
+function renderVars(){vars.querySelectorAll("button").forEach(b=>b.setAttribute("aria-checked",String(b.dataset.k===variant)));}
+vars.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;variant=b.dataset.k;renderVars();burst();});
+document.getElementById("replay").addEventListener("click",burst);
+
+// Particules (maquette) : canvas sur la conversation, ≤30 i/s, seulement à l'écran.
+const cv=document.getElementById("cv"),chat=document.getElementById("chat"),g=cv.getContext("2d");
+const css=getComputedStyle(document.documentElement);
+const col={me:css.getPropertyValue("--me").trim(),her:css.getPropertyValue("--her").trim(),hi:css.getPropertyValue("--hi").trim()};
+let parts=[],raf=0,last=0,visible=true,seed=7;
+const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function size(){const d=Math.min(devicePixelRatio||1,2);cv.width=chat.clientWidth*d;cv.height=chat.clientHeight*d;g.setTransform(d,0,0,d,0,0);}
+function rectOf(el){const a=el.getBoundingClientRect(),c=chat.getBoundingClientRect();return{x:a.left-c.left,y:a.top-c.top,w:a.width,h:a.height};}
+function spawnBurst(el,side){
+  const r=rectOf(el),n=variant==="C"?10:16;
+  for(let i=0;i<n;i++){const a=rnd()*Math.PI*2,edge=[r.x+rnd()*r.w,r.y+(rnd()<.5?0:r.h)];
+    parts.push({x:edge[0],y:edge[1],vx:Math.cos(a)*(10+rnd()*18),vy:Math.sin(a)*(10+rnd()*18)-6,life:0,max:.9+rnd()*.4,c:rnd()<.25?col.hi:col[side],star:variant==="C",s:1+rnd()*1.6});}
+}
+function spawnDust(){
+  [["b1","her"],["b2","me"],["b3","her"]].forEach(([id,side])=>{const r=rectOf(document.getElementById(id));
+    for(let i=0;i<5;i++)parts.push({x:r.x+rnd()*r.w,y:r.y+rnd()*r.h,vx:(rnd()-.5)*4,vy:(rnd()-.5)*4,life:0,max:1e9,c:col[side],dust:r,s:.8+rnd()*1.2,ph:rnd()*6});});
+}
+function burst(){
+  parts=[];
+  if(reduce||!scene||!perScene[scene]){draw(0);return;}
+  if(variant==="B")spawnDust();
+  else{spawnBurst(document.getElementById("b3"),"her");}
+  start();
+}
+function draw(dt){
+  g.clearRect(0,0,cv.width,cv.height);
+  g.globalCompositeOperation="lighter";
+  parts=parts.filter(p=>{p.life+=dt;if(p.life>p.max)return false;
+    if(p.dust){p.ph+=dt*.6;p.x+=Math.cos(p.ph)*dt*4;p.y+=Math.sin(p.ph*1.3)*dt*3;}
+    else{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;}
+    const a=p.dust?.35+.2*Math.sin(p.ph*2):Math.max(0,1-p.life/p.max)*.9;
+    g.globalAlpha=a;g.fillStyle=p.c;
+    if(p.star){const s=p.s*2.2;g.fillRect(p.x-s,p.y-.4,s*2,.8);g.fillRect(p.x-.4,p.y-s,.8,s*2);}
+    else{g.beginPath();g.arc(p.x,p.y,p.s,0,7);g.fill();}
+    return true;});
+  g.globalAlpha=1;g.globalCompositeOperation="source-over";
+}
+function loop(t){
+  raf=0;if(!visible||!parts.length){draw(0);return;}
+  if(t-last>=33){draw(last?Math.min(.1,(t-last)/1000):0);last=t;}
+  raf=requestAnimationFrame(loop);
+}
+function start(){last=0;if(!raf)raf=requestAnimationFrame(loop);}
+const io=new IntersectionObserver(es=>{visible=es[0].isIntersecting;if(visible&&parts.length)start();});
+io.observe(chat);
+const ro=new ResizeObserver(()=>{size();if(variant==="B")burst();});
+ro.observe(chat);
+renderTiles();renderVars();size();setTimeout(burst,300);
+}
+</script>
