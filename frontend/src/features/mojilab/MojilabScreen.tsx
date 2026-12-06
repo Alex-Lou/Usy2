@@ -229,6 +229,7 @@ function CreationSheet({ m, known, onClose, onExport, send, stall, onChange, onR
 }) {
   const [bg, setBg] = useState(BACKGROUNDS[0]);
   const [sure, setSure] = useState(false);
+  const [round, setRound] = useState(0); // a touch on the preview plays it again
   const [making, setMaking] = useState<"png" | "gif" | "send" | "stall" | null>(null);
   const stallIt = async () => {
     if (making) return;
@@ -254,7 +255,13 @@ function CreationSheet({ m, known, onClose, onExport, send, stall, onChange, onR
       <button type="button" className="mojilab-veil" aria-label="Fermer" onClick={onClose} />
       <div className="mojilab-sheet animate-fade-up" role="dialog" aria-label="Ta création">
         <div className={"mojilab-sheet-prev " + (bg.colour ? "" : "mojilab-checker")} style={bg.colour ? ({ background: bg.colour } as CSSProperties) : undefined}>
-          {m.recipe.kind === "sticker" ? <StickerView recipe={m.recipe} size={124} /> : <KaoShown r={m.recipe} className="text-[30px]" />}
+          {m.recipe.kind === "sticker" ? (
+            <button type="button" onClick={() => setRound((r) => r + 1)} aria-label="Rejouer l'animation" className="block leading-none">
+              <StickerView recipe={m.recipe} size={124} plays={3} replay={round} />
+            </button>
+          ) : (
+            <KaoShown r={m.recipe} className="text-[30px]" />
+          )}
         </div>
         {send && (
           <button type="button" onClick={() => void sendIt()} disabled={!!making} className="mojilab-btn mojilab-btn--main mb-3 w-full press disabled:opacity-60">

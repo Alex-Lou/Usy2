@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { StickerEngine } from "./render/engine";
+import { LOOP, StickerEngine } from "./render/engine";
 import type { StickerRecipe } from "./render/recipe";
 
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -7,13 +7,17 @@ const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").ma
 /**
  * A sticker drawn by the engine, alive its way while it is on the screen: 30 frames a second at
  * most, nothing while hidden or off the screen, a still frame when the phone asks for less motion
- * or {@code still}. Drawn again whenever its recipe changes.
+ * or {@code still}. Drawn again whenever its recipe changes. {@code plays}: that many turns of its
+ * animation (counted while seen), then at rest; each new {@code replay} plays them again (a touch).
+ * Without: alive as long as it is seen (the workshop).
  */
-export function StickerView({ recipe, size, still = false, className = "", canvasRef }: {
+export function StickerView({ recipe, size, still = false, plays, replay = 0, className = "", canvasRef }: {
   recipe: StickerRecipe;
   /** Its side, in CSS pixels. */
   size: number;
   still?: boolean;
+  plays?: number;
+  replay?: number;
   className?: string;
   canvasRef?: (c: HTMLCanvasElement | null) => void;
 }) {
@@ -32,13 +36,22 @@ export function StickerView({ recipe, size, still = false, className = "", canva
     const moving = !still && !reduced() && recipe.anim !== "none";
     engine.render(ctx, px, live.current, 0, false);
     if (!moving) return;
-    let seen = true, raf = 0, last = 0;
-    const t0 = performance.now();
+    let seen = true, raf = 0, last = 0, played = 0;
+    const end = plays ? plays * LOOP[recipe.anim] : Infinity; // seconds of animation, then at rest
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      if (!seen || document.hidden || now - last < 33) return;
+      if (!seen || document.hidden || now - last < 33) {
+        if (!seen || document.hidden) last = 0; // time away is not counted
+        return;
+      }
+      played += last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
-      engine.render(ctx, px, live.current, (now - t0) / 1000, true);
+      if (played >= end) {
+        cancelAnimationFrame(raf);
+        engine.render(ctx, px, live.current, 0, false); // at rest, as drawn
+        return;
+      }
+      engine.render(ctx, px, live.current, played, true);
     };
     const io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((e) => (seen = e.some((x) => x.isIntersecting)));
     io?.observe(c);
@@ -47,7 +60,7 @@ export function StickerView({ recipe, size, still = false, className = "", canva
       cancelAnimationFrame(raf);
       io?.disconnect();
     };
-  }, [recipe, size, still]);
+  }, [recipe, size, still, plays, replay]);
 
   return (
     <canvas
