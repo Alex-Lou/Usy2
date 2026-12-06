@@ -23,13 +23,21 @@ import { MediaGrid } from "./MediaGrid";
 import { LongPress, ReactionBar, ReactionPills } from "../chat/MessageReactions";
 import { QuoteText } from "../chat/Quote";
 import { EmojiSheet } from "./EmojiSheet";
+import { SelectSheet } from "./SelectSheet";
 import { FIXED_REACTIONS, readReactionRecents, rememberReaction } from "./reactionEmojis";
+import { cybwujiWords, isCybwuji, parseCybwuji } from "./cybwuji/codes";
+import { CybwujiFace } from "./cybwuji/Cybwuji";
+import { CybwujiArrow, CybwujiRow } from "./cybwuji/Pickers";
+import { rowStartsOpen, useCybwuji, writeRowOpen } from "./cybwuji/settings";
 import type { Message } from "../chat/types";
 
 const RUN_GAP_MS = 5 * 60_000;
 
 const dayKey = (iso: string) => new Date(iso).toDateString();
-const time = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+// One formatter for every message (toLocaleTimeString with options builds a new one at each call:
+// the dearest thing of a long conversation on a slow phone).
+const HOUR = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const time = (iso: string) => HOUR.format(new Date(iso));
 
 function dayLabel(iso: string): string {
   const d = new Date(iso);
@@ -144,11 +152,25 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
 }) {
   const [menu, setMenu] = useState<{ message: Message; anchor: DOMRect } | null>(null);
   const [more, setMore] = useState<Message | null>(null); // every emoji, for this message
+  const [selecting, setSelecting] = useState<Message | null>(null); // « Sélectionner »: its text, free
   const myReaction = (m: Message) => m.reactions.find((r) => r.userId === myId)?.emoji ?? null;
   const react = (m: Message, emoji: string) => {
     const again = myReaction(m) === emoji; // the same one again takes it back
-    if (!again) rememberReaction(emoji);
+    if (!again && !isCybwuji(emoji)) rememberReaction(emoji); // the recents are emojis
     onReact(m.id, again ? null : emoji);
+  };
+  // (✦) The Cybwuji: offered or not (mine, on my account), their row as I want it, their colours.
+  // Received ones always show.
+  const cyb = useCybwuji();
+  const theme = cyb.colours === "theme";
+  const [rowOpen, setRowOpen] = useState<boolean | null>(null); // null: as the settings start it
+  useEffect(() => {
+    if (!menu) setRowOpen(null);
+  }, [menu]);
+  const rowIsOpen = cyb.enabled && (rowOpen ?? rowStartsOpen(cyb));
+  const drawReaction = (e: string) => {
+    const c = parseCybwuji(e);
+    return c ? <CybwujiFace who={c.who} gesture={c.gesture} size={22} plays={2} theme={theme} className="-my-1" /> : e;
   };
 
   return (
@@ -299,6 +321,8 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                     <ReactionPills
                       reactions={m.reactions}
                       myId={myId}
+                      draw={drawReaction}
+                      say={cybwujiWords}
                       onOpen={() => {
                         const el = document.getElementById(`msg-${m.id}`);
                         if (el) setMenu({ message: m, anchor: el.getBoundingClientRect() });
@@ -324,6 +348,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
           }}
           current={myReaction(menu.message)}
           copyText={menu.message.content.trim() ? menu.message.content : null}
+          onSelect={menu.message.content.trim() ? () => setSelecting(menu.message) : undefined}
           onReply={() => onReply(menu.message)}
           onEdit={menu.message.sender.id === myId && menu.message.content.trim() ? () => onEdit(menu.message) : undefined}
           onDelete={onDelete && menu.message.sender.id === myId && !menu.message.kind ? () => onDelete(menu.message) : undefined}
@@ -332,8 +357,32 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
             setMenu(null);
           }}
           onClose={() => setMenu(null)}
+          unroll={
+            cyb.enabled
+              ? {
+                  open: rowIsOpen,
+                  label: rowIsOpen ? "Ranger les Cybwuji" : "Les Cybwuji",
+                  onToggle: () => {
+                    setRowOpen(!rowIsOpen);
+                    writeRowOpen(!rowIsOpen);
+                  },
+                  arrow: <CybwujiArrow open={rowIsOpen} theme={theme} />,
+                  row: (
+                    <CybwujiRow
+                      current={myReaction(menu.message)}
+                      theme={theme}
+                      onPick={(code) => {
+                        react(menu.message, code);
+                        setMenu(null);
+                      }}
+                    />
+                  ),
+                }
+              : undefined
+          }
         />
       )}
+      {selecting && <SelectSheet text={selecting.content} onClose={() => setSelecting(null)} />}
       {more && (
         <EmojiSheet
           onPick={(emoji) => {
@@ -341,6 +390,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
             setMore(null);
           }}
           onClose={() => setMore(null)}
+          cybwuji={cyb.enabled ? { theme } : undefined}
         />
       )}
     </div>

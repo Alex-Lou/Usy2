@@ -4,7 +4,8 @@ import java.util.regex.Pattern;
 
 /**
  * What a chat message may be reacted with: any one emoji (the app's full
- * picker), never text. Posts and comments keep their short list (ReactionEmojis).
+ * picker) or one of the Cybwuji (Cybwuji: « ✦miko.bisou »), never text. Posts and comments keep
+ * their short list (ReactionEmojis).
  */
 final class MessageEmoji {
 
@@ -19,6 +20,9 @@ final class MessageEmoji {
     }
 
     static boolean isValid(String emoji) {
+        if (Cybwuji.isCode(emoji)) {
+            return true;
+        }
         if (emoji == null || emoji.isEmpty() || emoji.codePointCount(0, emoji.length()) > MAX_CODE_POINTS) {
             return false;
         }

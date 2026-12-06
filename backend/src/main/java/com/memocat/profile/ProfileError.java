@@ -11,6 +11,8 @@ public enum ProfileError implements ErrorCode {
     BACKGROUND_PHOTO_NOT_YOURS("profile.backgroundPhotoNotYours"),
     BACKGROUND_PHOTO_PAGE_ONLY("profile.backgroundPhotoPageOnly"),
     BIO_TOO_LONG("profile.bioTooLong"),
+    CYBWUJI_COLOURS_UNKNOWN("profile.cybwujiColoursUnknown"),
+    CYBWUJI_ROW_UNKNOWN("profile.cybwujiRowUnknown"),
     COLOR_KEY_UNKNOWN("profile.colorKeyUnknown"),
     COLOR_MISSING("profile.colorMissing"),
     COLOR_MODE_UNKNOWN("profile.colorModeUnknown"),

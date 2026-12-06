@@ -5,7 +5,7 @@ import { readScenePalette } from "./palette";
 import type { SceneDef, ScenePalette } from "./sceneTypes";
 
 /**
- * Options → « Scène vivante »: none (MemoChat as before) or one of the seven. The one picked shows
+ * Options → « Scène vivante » (inside its section, which has its title): none (MemoChat as before) or one of the seven. The one picked shows
  * at once behind the whole screen, like the colours and the background: a calm backdrop that does
  * not react to the conversation (the bubbles have their own effects).
  */
@@ -23,14 +23,11 @@ export function ScenePicker({ value, onChange }: { value: SceneId | null; onChan
   }, []);
 
   return (
-    <section aria-labelledby="msg-scene" className="flex flex-col gap-2.5">
-      <div>
-        <h2 id="msg-scene" className="text-[17px] font-bold">Scène vivante</h2>
-        <p className="mt-0.5 text-xs text-text-muted">
-          Un décor qui vit doucement par-dessus ton fond, sans réagir à nos messages (les bulles ont leurs propres effets). Rien que sur ce téléphone ; « Aucune » laisse MemoChat comme avant.
-        </p>
-      </div>
-      <div className="grid grid-cols-4 gap-x-1.5 gap-y-2.5" role="radiogroup" aria-labelledby="msg-scene">
+    <div className="flex flex-col gap-2.5">
+      <p className="text-xs text-text-muted">
+        Un décor qui vit doucement par-dessus ton fond, sans réagir à nos messages (les bulles ont leurs propres effets). Rien que sur ce téléphone ; « Aucune » laisse MemoChat comme avant.
+      </p>
+      <div className="grid grid-cols-4 gap-x-1.5 gap-y-2.5" role="radiogroup" aria-label="Scène vivante">
         <button type="button" role="radio" aria-checked={value === null} onClick={() => onChange(null)} className="flex flex-col items-center gap-1 text-[11.5px] press">
           <span className={"msg-field msg-count msg-scene-tile grid place-items-center " + (value === null ? "msg-count--on" : "")}>
             <Icon name="x" size={18} className="text-text-muted" />
@@ -46,7 +43,7 @@ export function ScenePicker({ value, onChange }: { value: SceneId | null; onChan
           </button>
         ))}
       </div>
-    </section>
+    </div>
   );
 }
 

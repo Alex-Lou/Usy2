@@ -1,9 +1,15 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { EMOJI_GROUPS } from "../../components/rich/emojiData";
+import { CybwujiFace } from "./cybwuji/Cybwuji";
+import { CybwujiPane } from "./cybwuji/Pickers";
 
-/** Every emoji, by family, to react with one that is not in the bar. */
-export function EmojiSheet({ onPick, onClose }: { onPick: (emoji: string) => void; onClose: () => void }) {
+/**
+ * Every emoji, by family, to react with one that is not in the bar. {@code cybwuji} (offered): on
+ * top, « Émojis | Cybwuji », and the Cybwuji's side (each one's gestures).
+ */
+export function EmojiSheet({ onPick, onClose, cybwuji }: { onPick: (emoji: string) => void; onClose: () => void; cybwuji?: { theme: boolean } }) {
+  const [side, setSide] = useState<"emojis" | "cybwuji">("emojis");
   const [group, setGroup] = useState(EMOJI_GROUPS[0].id);
   const emojis = EMOJI_GROUPS.find((g) => g.id === group)?.emojis ?? [];
 
@@ -19,8 +25,28 @@ export function EmojiSheet({ onPick, onClose }: { onPick: (emoji: string) => voi
         role="dialog"
         aria-label="Tous les emojis"
         onClick={(e) => e.stopPropagation()}
-        className="msg-sheet flex max-h-[60dvh] w-full max-w-lg flex-col rounded-t-3xl pb-[env(safe-area-inset-bottom,0px)] shadow-lg animate-pop"
+        className={"msg-sheet flex max-h-[60dvh] w-full max-w-lg flex-col rounded-t-3xl pb-[env(safe-area-inset-bottom,0px)] shadow-lg animate-pop " + (cybwuji ? "h-[60dvh]" : "")}
       >
+        {cybwuji && (
+          <div className="msg-field mx-3 mb-1 mt-3 flex shrink-0 gap-1 rounded-[14px] p-1" role="tablist" aria-label="Émojis ou Cybwuji">
+            {(["emojis", "cybwuji"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={side === v}
+                onClick={() => setSide(v)}
+                className={"flex flex-1 items-center justify-center gap-1.5 rounded-[10px] py-1.5 text-[13px] font-bold press " + (side === v ? "msg-count--on" : "text-text-muted")}
+              >
+                {v === "emojis" ? "😊 Émojis" : <><CybwujiFace who="bulle" size={20} theme={cybwuji.theme} />Cybwuji</>}
+              </button>
+            ))}
+          </div>
+        )}
+        {cybwuji && side === "cybwuji" ? (
+          <CybwujiPane theme={cybwuji.theme} onPick={onPick} />
+        ) : (
+        <>
         <div className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 py-2" role="tablist">
           {EMOJI_GROUPS.map((g) => (
             <button
@@ -44,6 +70,8 @@ export function EmojiSheet({ onPick, onClose }: { onPick: (emoji: string) => voi
             </button>
           ))}
         </div>
+        </>
+        )}
       </div>
     </div>,
     document.body,
