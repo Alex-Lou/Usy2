@@ -7,6 +7,7 @@ import com.memocat.domain.User;
 import com.memocat.repository.MojilabCreationRepository;
 import com.memocat.repository.UserRepository;
 import com.memocat.web.ConflictException;
+import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import com.memocat.web.TooSoonException;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
@@ -60,7 +62,7 @@ class MojilabServiceTest {
         service = new MojilabService(creations, users, json, Clock.fixed(Instant.parse("2026-12-06T13:00:00Z"), ZoneOffset.UTC));
         lenient().when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
         lenient().when(users.findByUsername("sam")).thenReturn(Optional.of(sam));
-        lenient().when(creations.save(any())).thenAnswer(i -> i.getArgument(0));
+        lenient().when(creations.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
     }
 
     @Test
@@ -78,7 +80,7 @@ class MojilabServiceTest {
         MojilabCreation known = new MojilabCreation(sam, heart, "kao", "{}", 1, Instant.parse("2026-12-06T12:00:00Z"));
         when(creations.findByOwnerIdAndClientId(2L, heart)).thenReturn(Optional.of(known));
         service.put("sam", heart, kao());
-        verify(creations, never()).save(any());
+        verify(creations, never()).saveAndFlush(any());
         assertThat(known.getRecipe()).contains("(◕ᴗ◕)");
         assertThat(known.getUpdatedAt()).isEqualTo(Instant.parse("2026-12-06T13:00:00Z"));
     }
@@ -97,22 +99,67 @@ class MojilabServiceTest {
         when(creations.findByOwnerIdAndClientId(2L, heart)).thenReturn(Optional.of(known));
         service.remove("sam", heart);
         assertThat(known.getDeletedAt()).isEqualTo(Instant.parse("2026-12-06T13:00:00Z"));
+        assertThat(known.getRecipe()).isEqualTo("{}"); // what it showed is not kept
         service.remove("sam", heart);
         assertThat(known.getDeletedAt()).isEqualTo(Instant.parse("2026-12-06T13:00:00Z"));
     }
 
+    private MojilabCreation stored(long id, String at) {
+        MojilabCreation c = new MojilabCreation(sam, UUID.randomUUID(), "kao", "{\"v\":1}", 1, Instant.parse(at));
+        ReflectionTestUtils.setField(c, "id", id);
+        return c;
+    }
+
     @Test
-    void theOtherPhonesLearnWhatChangedSinceTheirCursor() {
-        MojilabCreation removed = new MojilabCreation(sam, heart, "kao", "{}", 1, Instant.parse("2026-12-06T12:00:00Z"));
+    void theOtherPhonesLearnWhatChangedAfterTheirCursorRemovedOnesToo() {
+        MojilabCreation removed = stored(7, "2026-12-06T12:00:00Z");
         removed.remove(Instant.parse("2026-12-06T12:30:00Z"));
-        Instant since = Instant.parse("2026-12-06T12:10:00Z");
-        when(creations.findByOwnerIdAndUpdatedAtAfterOrderByUpdatedAtAscIdAsc(2L, since)).thenReturn(List.of(removed));
-        MojilabService.ChangesDto changes = service.changes("sam", since);
+        when(creations.findPageAfter(eq(2L), eq(Instant.parse("2026-12-06T12:10:00Z")), eq(3L), any())).thenReturn(List.of(removed));
+        MojilabService.ChangesDto changes = service.changes("sam", "2026-12-06T12:10:00Z~3", null);
         assertThat(changes.creations()).singleElement().satisfies(c -> {
             assertThat(c.removed()).isTrue();
             assertThat(c.recipe()).isNull();
         });
-        assertThat(changes.cursor()).isEqualTo(Instant.parse("2026-12-06T12:30:00Z"));
+        assertThat(changes.cursor()).isEqualTo("2026-12-06T12:30:00Z~7");
+        assertThat(changes.more()).isFalse();
+        assertThat(changes.reset()).isFalse();
+    }
+
+    @Test
+    void aPageAtATimeWithMoreToCome() {
+        when(creations.findByOwnerIdOrderByUpdatedAtAscIdAsc(eq(2L), any()))
+                .thenReturn(List.of(stored(1, "2026-12-06T10:00:00Z"), stored(2, "2026-12-06T10:00:00Z"), stored(3, "2026-12-06T11:00:00Z")));
+        MojilabService.ChangesDto page = service.changes("sam", null, 2);
+        assertThat(page.creations()).hasSize(2);
+        assertThat(page.more()).isTrue();
+        assertThat(page.cursor()).isEqualTo("2026-12-06T10:00:00Z~2"); // two at the same instant: the id tells them apart
+    }
+
+    @Test
+    void aCursorOlderThanTheMarksMeansReadingEverythingAgain() {
+        when(creations.findByOwnerIdOrderByUpdatedAtAscIdAsc(eq(2L), any())).thenReturn(List.of(stored(1, "2026-12-01T10:00:00Z")));
+        MojilabService.ChangesDto page = service.changes("sam", "2026-07-01T00:00:00Z~5", null);
+        assertThat(page.reset()).isTrue();
+        assertThat(page.creations()).hasSize(1);
+        verify(creations, never()).findPageAfter(any(), any(), any(), any());
+    }
+
+    @Test
+    void anUnreadableCursorIsRefused() {
+        assertThatThrownBy(() -> service.changes("sam", "hier", null)).isInstanceOf(ContentValidationException.class);
+    }
+
+    @Test
+    void theSameOneSentAtOnceFromTwoPlacesIsAConflictNotAnError() throws Exception {
+        when(creations.findByOwnerIdAndClientId(2L, heart)).thenReturn(Optional.empty());
+        when(creations.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("mojilab_creation_owner_client"));
+        assertThatThrownBy(() -> service.put("sam", heart, kao())).isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void oldMarksArePurgedEveryNight() {
+        service.purgeOldMarks();
+        verify(creations).purgeRemovedBefore(Instant.parse("2026-12-06T13:00:00Z").minus(MojilabService.KEEP_MARKS));
     }
 
     @Test

@@ -15,10 +15,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
-import java.time.Instant;
 import java.util.UUID;
 
-/** (⚗) Mojilab (see MojilabService): my creations, what changed, one made or changed, one removed. */
+/** (⚗) Mojilab (see MojilabService): my creations, what changed (a page at a time), one made or changed, one removed. */
 @RestController
 @RequestMapping("/api/mojilab/creations")
 public class MojilabController {
@@ -33,8 +32,8 @@ public class MojilabController {
     }
 
     @GetMapping
-    public ChangesDto changes(Principal principal, @RequestParam(required = false) Instant since) {
-        return mojilab.changes(principal.getName(), since);
+    public ChangesDto changes(Principal principal, @RequestParam(required = false) String since, @RequestParam(required = false) Integer limit) {
+        return mojilab.changes(principal.getName(), since, limit);
     }
 
     @PutMapping("/{id}")
