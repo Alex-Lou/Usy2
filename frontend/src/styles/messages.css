@@ -854,6 +854,15 @@
   background: linear-gradient(180deg, hsl(var(--h) 80% 60% / 0.1), hsl(var(--h) 80% 40% / 0.04));
   contain: layout style; /* a tile changing never makes the phone lay out the whole drawer again */
 }
+/* The drawer's signs laid out once while the phone is idle, never seen (KaomojiDrawer: warmKaomoji). */
+.kao-warm {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 360px;
+  visibility: hidden;
+  pointer-events: none;
+}
 /* A tile's kaomoji is still; its turn (KaomojiDrawer: useTurns) shows it alive a moment, in its place. */
 .kao-turn {
   position: absolute;
