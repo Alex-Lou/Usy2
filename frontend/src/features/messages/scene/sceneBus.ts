@@ -10,7 +10,8 @@ export type SceneEvent =
   | { type: "seen"; id: number }
   | { type: "react"; side: Side; id: number }
   | { type: "demo" } // Options: the scene's moments, without a real message
-  | { type: "fxdemo" }; // Options: the bubbles' effects, on the preview
+  | { type: "fxdemo" } // Options: the bubbles' effects, on the preview
+  | { type: "sparksdemo" }; // Options: the sparks round the bubbles, on the preview
 
 const listeners = new Set<(e: SceneEvent) => void>();
 
