@@ -35,6 +35,7 @@ export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy, ui,
   const [tool, setTool] = useState<Tool>(TOOLS.some(([t]) => t === ui?.tool) ? (ui!.tool as Tool) : "line");
   const [width, setWidth] = useState(Number.isInteger(ui?.width) && ui!.width >= 0 && ui!.width < WIDTHS.length ? ui!.width : 1);
   const [inkColour, setInkColour] = useState<Ink>(INKS.includes(ui?.ink as Ink) ? (ui!.ink as Ink) : "ink");
+  const [round, setRound] = useState(0); // ▶: the animation played again
   const [pane, setPane] = useState<Pane>(PANES.includes(ui?.pane as Pane) ? (ui!.pane as Pane) : "mat");
   const [group, setGroup] = useState(ui?.group && PARTS.some((g) => g.name === ui.group) ? ui.group : PARTS[0].name);
   useEffect(() => onUi?.({ tool, width, ink: inkColour, pane, group }), [tool, width, inkColour, pane, group]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -103,8 +104,9 @@ export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy, ui,
             </button>
           ))}
         </div>
+        {/* The preview plays 3 turns at each change; ▶ plays them again (a touch on the board draws). */}
         <div ref={board} className="mojilab-board" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-          <StickerView recipe={recipe} size={282} />
+          <StickerView recipe={recipe} size={282} plays={3} replay={round} />
           {!recipe.items.length && <p className="mojilab-hint-text">Dessine au doigt ✎<br /><small>ou pioche dans Morceaux et Idées</small></p>}
           {tool === "ink" && (
             <div className="mojilab-inks" role="radiogroup" aria-label="Couleur de l'encre" onPointerDown={(e) => e.stopPropagation()}>
@@ -120,6 +122,7 @@ export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy, ui,
               <i style={{ width: [4, 8, 13, 19][i], height: [4, 8, 13, 19][i] }} />
             </button>
           ))}
+          <button type="button" aria-label="Rejouer l'animation" onClick={() => setRound((r) => r + 1)} disabled={!recipe.items.length || recipe.anim === "none"} className="mojilab-width press text-[13px] disabled:opacity-40">▶</button>
           <button type="button" aria-label="Annuler le dernier trait" onClick={() => set({ items: recipe.items.slice(0, -1) })} disabled={!recipe.items.length} className="mojilab-width press disabled:opacity-40">↶</button>
           <button type="button" aria-label="Tout effacer" onClick={() => onFresh({ ...recipe, items: [] })} disabled={!recipe.items.length} className="mojilab-width press text-[13px] disabled:opacity-40">✕</button>
         </div>
