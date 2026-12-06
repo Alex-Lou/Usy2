@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The night behind the flask (docs/maquettes/atelier/icone-mojilab.png): icon, splash. -->
+<resources>
+    <color name="night">#120B1A</color>
+</resources>

@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 /**
- * The two Android apps built from this web code (Capacitor), independent of Chrome:
+ * The Android apps built from this web code (Capacitor), independent of Chrome:
  * the web build (dist/) ships inside each APK, only the page they open on differs.
  * MEMOCAT_APP picks one (default: MemoChat): MEMOCAT_APP=memocat npx cap sync android.
  * The API address is baked in at build time (VITE_API_URL=https://<domain>).
@@ -12,6 +12,8 @@ const APPS = {
   memochat: { appId: "com.memocat.messenger", appName: "MemoChat", start: "/messages", dir: "../android/messenger" },
   /** « MemoCat », everything (src/lib/native.ts knows its package: MEMOCAT_PACKAGE). */
   memocat: { appId: "com.memocat.mobile", appName: "MemoCat", start: "/", dir: "../android/memocat" },
+  /** « Mojilab », the stickers and kaomoji workshop alone (src/features/mojilab/app). */
+  mojilab: { appId: "com.memocat.mojilab", appName: "Mojilab", start: "/mojilab", dir: "../android/mojilab" },
 } as const;
 
 const name = (process.env.MEMOCAT_APP ?? "memochat") as keyof typeof APPS;

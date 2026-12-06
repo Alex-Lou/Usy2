@@ -1,4 +1,4 @@
-import { phoneApp } from "../../lib/native";
+import { phoneApp, type PhoneApp } from "../../lib/native";
 
 /**
  * This device's secret once it is trusted (server: auth/Devices), sent at each login so the
@@ -22,8 +22,10 @@ export function rememberDevice(secret: string): void {
   }
 }
 
+const APP_NAMES: Record<PhoneApp, string> = { memochat: "MemoChat", memocat: "MemoCat", mojilab: "Mojilab" };
+
 /** Which app this is, for the device's name on the server ("MemoChat · Android"); null in a browser. */
 export async function appName(): Promise<string | null> {
   const app = await phoneApp().catch(() => null);
-  return app === "memocat" ? "MemoCat" : app === "memochat" ? "MemoChat" : null;
+  return app && APP_NAMES[app];
 }

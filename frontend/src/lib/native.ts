@@ -20,9 +20,14 @@ export function isNativeApp(): boolean {
   return isTauri() || isCapacitorApp();
 }
 
-/** The two phone apps built from this code (see capacitor.config.ts). */
-export type PhoneApp = "memochat" | "memocat";
-const MEMOCAT_PACKAGE = "com.memocat.mobile"; // capacitor.config.ts: APPS.memocat.appId
+/** The phone apps built from this code (see capacitor.config.ts). */
+export type PhoneApp = "memochat" | "memocat" | "mojilab";
+/** Their Android packages (capacitor.config.ts: APPS.<app>.appId). */
+const PACKAGES: Record<string, PhoneApp> = {
+  "com.memocat.messenger": "memochat",
+  "com.memocat.mobile": "memocat",
+  "com.memocat.mojilab": "mojilab",
+};
 
 let info: Promise<{ id: string; build: string } | null> | null = null;
 
@@ -34,10 +39,16 @@ export function appInfo(): Promise<{ id: string; build: string } | null> {
   return info;
 }
 
-/** Which phone app this is (MemoChat or MemoCat); null on the website. */
+/** Which phone app this is; null on the website. An unknown package is taken for MemoChat, as before. */
 export async function phoneApp(): Promise<PhoneApp | null> {
   const app = await appInfo();
-  return app && (app.id === MEMOCAT_PACKAGE ? "memocat" : "memochat");
+  return app && (PACKAGES[app.id] ?? "memochat");
+}
+
+/** Leaves the app for the phone's home screen (in a browser: nothing). */
+export function leaveApp(): void {
+  if (!isCapacitorApp()) return;
+  void import("@capacitor/app").then(({ App }) => App.minimizeApp()).catch(() => {});
 }
 
 /**

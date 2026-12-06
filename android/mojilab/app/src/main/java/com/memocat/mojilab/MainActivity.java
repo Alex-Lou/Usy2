@@ -1,0 +1,13 @@
+package com.memocat.mojilab;
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(ApkInstallerPlugin.class); // before super: the bridge is built there
+        registerPlugin(WuosPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
