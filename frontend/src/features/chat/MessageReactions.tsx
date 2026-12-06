@@ -160,7 +160,9 @@ export function ReactionBar({
   // second one, our icons in glass over their word, so they always fit on a phone.
   const extras = (copyText ? 1 : 0) + (onReply ? 1 : 0) + (onEdit ? 1 : 0) + (onDelete ? 1 : 0);
   const barH = 52 + (unroll?.open ? 64 : 0) + (extras ? 56 : 0);
-  const shown = emojis.length + Math.min(recents?.length ?? 0, 3) + (onMore ? 1 : 0) + (unroll ? 1 : 0);
+  // MemoChat (onMore): after the fixed ones, my last two (always in the same two places, no strip).
+  const lastTwo = (recents ?? []).filter((e) => !emojis.includes(e)).slice(0, 2);
+  const shown = emojis.length + (onMore ? lastTwo.length + 1 : 0) + (unroll ? 1 : 0);
   const width = Math.min(window.innerWidth - 16, Math.max(shown * 44 + 16, extras * 76, unroll ? 304 : 0));
   const emojiButton = (e: string) => (
     <button
@@ -193,24 +195,29 @@ export function ReactionBar({
         style={{ top, left, width, height: barH }}
       >
         {onMore ? (
-          // The fixed ones stay put; the recents scroll between them and the « + ».
-          <div className="flex h-[52px] shrink-0 items-center gap-0.5 px-2">
-            {emojis.map(emojiButton)}
-            <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
-              {(recents ?? []).filter((e) => !emojis.includes(e)).map(emojiButton)}
-            </div>
-            <button type="button" onClick={onMore} aria-label="Plus d'emojis" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-text-muted press">
-              <Icon name="plus" size={18} />
+          // The fixed ones, my last two (in two fixed places), the « + », the Cybwuji's arrow: one row,
+          // each in an equal share of it (no strip, no gap left over).
+          <div className="flex h-[52px] shrink-0 items-center px-1.5">
+            {[...emojis, ...lastTwo].map((e) => (
+              <button
+                key={e}
+                type="button"
+                onClick={() => onPick(e)}
+                aria-label={`Réagir ${e}`}
+                aria-pressed={current === e}
+                className="grid h-10 min-w-0 flex-1 place-items-center press"
+              >
+                <span className={"grid aspect-square w-full max-w-10 place-items-center rounded-full text-2xl leading-none " + (current === e ? "bg-primary/20" : "")}>{e}</span>
+              </button>
+            ))}
+            <button type="button" onClick={onMore} aria-label="Plus d'emojis" className="grid h-10 min-w-0 flex-1 place-items-center text-text-muted press">
+              <span className="grid aspect-square w-full max-w-10 place-items-center rounded-full bg-surface-2">
+                <Icon name="plus" size={18} />
+              </span>
             </button>
             {unroll && (
-              <button
-                type="button"
-                onClick={unroll.onToggle}
-                aria-label={unroll.label}
-                aria-expanded={unroll.open}
-                className="ml-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-primary/15 text-primary press"
-              >
-                {unroll.arrow}
+              <button type="button" onClick={unroll.onToggle} aria-label={unroll.label} aria-expanded={unroll.open} className="grid h-10 min-w-0 flex-1 place-items-center text-primary press">
+                <span className="grid aspect-square w-full max-w-10 place-items-center rounded-[14px] bg-primary/15">{unroll.arrow}</span>
               </button>
             )}
           </div>
