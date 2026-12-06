@@ -89,6 +89,7 @@ export function useConversation(myId: number | undefined, reading = true) {
     setMessages((prev) =>
       prev.map((m) => (m.id === edited.id ? {
         ...m, content: edited.content, editedAt: edited.editedAt, reactions: edited.reactions, answeredAt: edited.answeredAt,
+        thoughtReply: edited.thoughtReply ?? null, thoughtText: edited.thoughtText ?? null,
         attachment: edited.attachment, attachments: edited.attachments, removedMedia: edited.removedMedia,
         callState: edited.callState, callEndedAt: edited.callEndedAt, deletedAt: edited.deletedAt ?? null,
         // 🗑️ Deleted: its own quote goes too; taken back: the one this screen knew comes back.
@@ -339,11 +340,11 @@ export function useConversation(myId: number | undefined, reading = true) {
     sendTyping();
   }, [stopMyTyping]);
 
-  // « Moi aussi » on their cloud: shown at once, taken back if the server refuses.
+  // 💭 An answer on their cloud: shown at once, taken back if the server refuses.
   const meToo = useCallback(
-    (cloud: Message) => {
-      replace({ ...cloud, answeredAt: new Date().toISOString() });
-      answerThought(cloud.id)
+    (cloud: Message, reply = "metoo", text: string | null = null) => {
+      replace({ ...cloud, answeredAt: new Date().toISOString(), thoughtReply: reply, thoughtText: text });
+      answerThought(cloud.id, reply, text)
         .then(replace)
         .catch(() => replace(cloud));
     },

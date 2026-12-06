@@ -204,11 +204,12 @@ public class PushNotifier {
         users.findById(event.guardianId()).ifPresent(g -> notify(g, alert(text, "/messages", "calm").inChat(), true));
     }
 
-    /** « Moi aussi » on my « je pense à toi »: I hear it, and the link opens that cloud. */
+    /** An answer on my « je pense à toi »: I hear it (what was answered), and the link opens that cloud. */
     @Async(PushConfig.EXECUTOR)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onThoughtAnswered(ThoughtAnswered event) {
-        Alert alert = alert(event.answererName() + " pense à toi aussi 💞", "/messages?m=" + event.messageId(), "thinking").inBoth();
+        String text = event.words() == null ? event.answererName() + " pense à toi aussi 💞" : "💭 " + event.answererName() + " : " + event.words();
+        Alert alert = alert(text, "/messages?m=" + event.messageId(), "thinking").inBoth();
         for (User recipient : othersThan(event.answererId())) {
             if (!hushed(recipient, "thinking")) {
                 notify(recipient, alert, true);

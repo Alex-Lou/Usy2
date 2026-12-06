@@ -344,6 +344,27 @@ class MessageServiceTest {
     }
 
     @Test
+    void anAnswerToChooseIsKeptOnTheCloudAndToldWithItsWords() {
+        User lou = user(1, "lou");
+        User sam = user(2, "sam");
+        Message cloud = Message.thought(lou);
+        ReflectionTestUtils.setField(cloud, "id", 72L);
+        when(userRepository.findByUsername("sam")).thenReturn(Optional.of(sam));
+        when(messageRepository.findById(72L)).thenReturn(Optional.of(cloud));
+
+        MessageDto answered = messageService.answerThought("sam", 72L, "own", " Je file te rejoindre ");
+
+        assertThat(answered.thoughtReply()).isEqualTo("own");
+        assertThat(answered.thoughtText()).isEqualTo("Je file te rejoindre");
+        verify(events).publishEvent(new ThoughtAnswered(2L, "sam", 72L, "Je file te rejoindre"));
+
+        // Once per cloud: another answer afterwards changes nothing.
+        assertThat(messageService.answerThought("sam", 72L, "glad", null).thoughtReply()).isEqualTo("own");
+        assertThatThrownBy(() -> messageService.answerThought("sam", 72L, "bisou", null)).isInstanceOf(ContentValidationException.class);
+        verify(events, org.mockito.Mockito.times(1)).publishEvent(any(ThoughtAnswered.class));
+    }
+
+    @Test
     void onlyTheOtherOneAnswersAndOnlyACloud() {
         User lou = user(1, "lou");
         Message cloud = Message.thought(lou);

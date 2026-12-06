@@ -60,7 +60,19 @@ public class MessageController {
         return restored;
     }
 
-    /** « Moi aussi » on their « je pense à toi » cloud; both screens see it live. */
+    public record ThoughtAnswerRequest(String reply, String text) {
+    }
+
+    /** An answer on their « je pense à toi » cloud (one offered, or one's own words); both screens see it live. */
+    @PostMapping("/{id}/answer")
+    public MessageDto answerThought(Principal principal, @PathVariable Long id, @RequestBody(required = false) ThoughtAnswerRequest request) {
+        MessageDto answered = messageService.answerThought(principal.getName(), id,
+                request == null ? null : request.reply(), request == null ? null : request.text());
+        messaging.convertAndSend(EDITED_TOPIC, answered); // the change is committed by now
+        return answered;
+    }
+
+    /** « Moi aussi » on their « je pense à toi » cloud (older apps); both screens see it live. */
     @PostMapping("/{id}/me-too")
     public MessageDto meToo(Principal principal, @PathVariable Long id) {
         MessageDto answered = messageService.answerThought(principal.getName(), id);

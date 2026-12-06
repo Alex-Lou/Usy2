@@ -655,6 +655,17 @@ class PushNotifierTest {
     }
 
     @Test
+    void anAnswerToChooseIsHeardWithItsWords() throws Exception {
+        when(sender.send(any(), any(), eq(true))).thenReturn(WebPushSender.Outcome.DELIVERED);
+
+        notifier.onThoughtAnswered(new com.memocat.chat.ThoughtAnswered(1L, "Lou", 70L, "Ça me donne le sourire"));
+
+        JsonNode payload = sentPayload(phone);
+        assertThat(payload.get("body").asText()).isEqualTo("💭 Lou : Ça me donne le sourire");
+        assertThat(payload.get("url").asText()).isEqualTo("/messages?m=70");
+    }
+
+    @Test
     void listBurstNotifiesOnceThenAgainAfterAQuietWhile() {
         MutableClock clock = new MutableClock(Instant.parse("2026-09-23T10:00:00Z"));
         PushNotifier throttled = new PushNotifier(subscriptions, appDevices, users, presence, sender, fcm, previews, notifications, receipts, quiet, json, clock);

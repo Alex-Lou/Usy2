@@ -93,6 +93,13 @@ public class Message {
     @Column(name = "answered_at")
     private Instant answeredAt;
 
+    /** 💭 What was answered to this cloud (chat/ThoughtReplies): its key, and its words when they are one's own. */
+    @Column(name = "thought_reply", length = 16)
+    private String thoughtReply;
+
+    @Column(name = "thought_text", length = 40)
+    private String thoughtText;
+
     /** Kinds of the files its sender removed ("photo", "video", "audio", "file"), comma-separated. */
     @Column(name = "removed_media", length = 64)
     private String removedMedia;
@@ -182,6 +189,21 @@ public class Message {
     /** The other one answered « moi aussi » to this cloud (once). */
     public void answer(Instant when) {
         this.answeredAt = when;
+    }
+
+    /** The other one answered this cloud (once): {@code reply} one of the offered ones, {@code text} one's own words. */
+    public void answer(Instant when, String reply, String text) {
+        this.answeredAt = when;
+        this.thoughtReply = reply;
+        this.thoughtText = text;
+    }
+
+    public String getThoughtReply() {
+        return thoughtReply;
+    }
+
+    public String getThoughtText() {
+        return thoughtText;
     }
 
     public String getStyle() {

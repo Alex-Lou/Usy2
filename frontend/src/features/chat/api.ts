@@ -11,9 +11,9 @@ export function reactToMessage(messageId: number, emoji: string | null): Promise
 }
 
 /** Rewrites one of my messages; both screens get the new version live (/topic/message-edited). */
-/** « Moi aussi » on the other one's « je pense à toi » cloud. */
-export function answerThought(messageId: number): Promise<Message> {
-  return apiRequest<Message>(`/api/messages/${messageId}/me-too`, { method: "POST" });
+/** 💭 An answer on the other one's « je pense à toi » cloud: one offered (its key), or « own » and its words. */
+export function answerThought(messageId: number, reply: string, text: string | null = null): Promise<Message> {
+  return apiRequest<Message>(`/api/messages/${messageId}/answer`, { method: "POST", body: { reply, text } });
 }
 
 /** 🗑️ Deletes one of my messages (« Message supprimé » for both, live); 30 s to take it back. */

@@ -9,7 +9,6 @@ import { Icon } from "../../components/ui/Icon";
 import { AttachmentView } from "../chat/AttachmentView";
 import { isImage } from "../chat/attachments";
 import { CallBubble } from "../calls/CallBubble";
-import { MsgIcon } from "./icons";
 import { kaomojiAlone } from "./kaomoji";
 import { signsOf } from "./kaomojiAnatomy";
 
@@ -20,6 +19,7 @@ function soloSize(text: string): string {
 }
 import { kaomojiText } from "./KaomojiDrawer";
 import { MediaGrid } from "./MediaGrid";
+import { ThoughtCloud } from "./ThoughtCloud";
 import { LongPress, ReactionBar, ReactionPills } from "../chat/MessageReactions";
 import { QuoteText } from "../chat/Quote";
 import { EmojiSheet } from "./EmojiSheet";
@@ -145,8 +145,8 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
   onReact: (messageId: number, emoji: string | null) => void;
   onReply: (m: Message) => void;
   onEdit: (m: Message) => void;
-  /** « Moi aussi » on their « je pense à toi » cloud. */
-  onMeToo: (m: Message) => void;
+  /** 💭 An answer on their « je pense à toi » cloud (one offered, or « own » and its words). */
+  onMeToo: (m: Message, reply: string, text: string | null) => void;
   /** « Rappeler » on a missed call. */
   onCall: (video: boolean) => void;
   /** false: no reactions or actions on a bubble (the guardian's sandbox: nothing there is a real message). */
@@ -241,45 +241,11 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
           );
         }
         if (m.kind === "thinking") {
-          // « Je pense à toi »: a little cloud in the middle. Theirs carries a discreet ↩ to
-          // answer « moi aussi »; the answer is a smaller cloud just below, leaning to the
-          // side of the one who answered (mine to the right, theirs to the left).
-          const answered = !!m.answeredAt;
-          const canAnswer = !mine && !answered && actions;
+          // 💭 « Je pense à toi »: a little cloud in the middle; theirs is answered from it (ThoughtCloud).
           return (
             <Fragment key={m.id}>
               {day}
-              <div id={`msg-${m.id}`} className="my-3 flex flex-col items-center">
-                <div className={"msg-thought flex items-center gap-1.5 py-2 pl-4 text-[14px] " + (canAnswer ? "pr-1.5" : "pr-4")}>
-                  <span className="flex items-center">
-                    <Icon name="thought" glass size={17} className="mr-1.5 shrink-0 text-primary" />
-                    {/* One span: in the flex row, the name and the words would be two items and lose the space between. */}
-                    <span>{mine ? <>Tu as pensé à <b>{partnerName}</b></> : <><b>{partnerName}</b> pense à toi</>}</span>
-                  </span>
-                  {canAnswer && (
-                    <button
-                      type="button"
-                      onClick={() => onMeToo(m)}
-                      title="Moi aussi"
-                      aria-label={`Répondre « moi aussi » à ${partnerName}`}
-                      className="msg-thought-answer grid h-7 w-7 shrink-0 place-items-center rounded-full press"
-                    >
-                      <MsgIcon name="reply" size={15} />
-                    </button>
-                  )}
-                </div>
-                <span className="msg-meta mt-1.5 text-[11px]">{time(m.createdAt)}</span>
-                {answered && (
-                  // The one who answered is the one it was sent to: the other side from the sender.
-                  <div className={"mt-2 flex flex-col " + (mine ? "-translate-x-8 items-start" : "translate-x-8 items-end")}>
-                    <div className={"msg-thought flex items-center px-3.5 py-1.5 text-[13.5px] " + (mine ? "" : "msg-thought--right")}>
-                      <Icon name="hearts" glass size={15} className="mr-1 shrink-0 text-primary" />
-                      <span>{mine ? <><b>{partnerName}</b> aussi</> : "Moi aussi"}</span>
-                    </div>
-                    <span className="msg-meta mt-4 px-1 text-[11px]">{time(m.answeredAt!)}</span>
-                  </div>
-                )}
-              </div>
+              <ThoughtCloud m={m} mine={mine} partnerName={partnerName} canAnswer={!mine && !m.answeredAt && actions} time={time} onAnswer={onMeToo} />
             </Fragment>
           );
         }
