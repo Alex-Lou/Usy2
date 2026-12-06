@@ -1,0 +1,439 @@
+/* ══ (⚗) Mojilab, inside MemoChat: its tools, tabs and sheets, in MemoChat's own colours (--msg-*).
+   Loaded with MojilabScreen only. No CSS animation of its own: what moves is the kaomoji's own life
+   (messages.css) and the stickers' canvas (StickerView). ══ */
+.mojilab {
+  background: var(--msg-bg);
+  color: var(--msg-text);
+}
+.mojilab-label {
+  padding: 10px 18px 5px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--msg-muted);
+}
+.mojilab-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--msg-muted);
+  background: var(--msg-elev);
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-chip--on,
+.mojilab-tool--on,
+.mojilab-piece--on,
+.mojilab-width--on,
+.mojilab-seg--on {
+  color: var(--msg-accent) !important;
+  box-shadow: inset 0 0 0 1.5px var(--msg-accent), 0 0 14px color-mix(in srgb, var(--msg-accent) 40%, transparent) !important;
+}
+.mojilab-tool,
+.mojilab-width {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  font-size: 16px;
+  background: var(--msg-elev);
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-width {
+  height: 34px;
+}
+.mojilab-width i {
+  display: block;
+  border-radius: 50%;
+  background: currentColor;
+}
+.mojilab-tool small {
+  position: absolute;
+  bottom: -1px;
+  font-size: 7.5px;
+  font-weight: 800;
+  color: var(--msg-muted);
+}
+.mojilab-board {
+  position: relative;
+  flex: none;
+  width: 282px;
+  height: 282px;
+  border-radius: 24px;
+  overflow: hidden;
+  touch-action: none;
+  background: radial-gradient(70% 70% at 50% 40%, var(--msg-elev), var(--msg-surface));
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--msg-text) 7%, transparent) 1px, transparent 1.2px);
+  background-size: 14px 14px;
+}
+.mojilab-board canvas {
+  position: absolute;
+  inset: 0;
+}
+.mojilab-hint-text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--msg-muted);
+  pointer-events: none;
+}
+.mojilab-inks {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--msg-bg) 85%, transparent);
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-ink {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--msg-text) 25%, transparent);
+}
+.mojilab-ink--on {
+  box-shadow: 0 0 0 2px var(--msg-accent);
+}
+.mojilab-seg {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--msg-surface);
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-seg button {
+  flex: 1;
+  height: 32px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--msg-muted);
+}
+.mojilab-seg--on {
+  background: var(--msg-elev);
+}
+.mojilab-mat {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 70px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--msg-muted);
+}
+.mojilab-mat img,
+.mojilab-part img {
+  width: 62px;
+  height: 62px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 40%, var(--msg-elev), var(--msg-surface));
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-mat--on {
+  color: var(--msg-accent);
+}
+.mojilab-mat--on img {
+  box-shadow: inset 0 0 0 1.5px var(--msg-accent), 0 0 14px color-mix(in srgb, var(--msg-accent) 40%, transparent);
+}
+.mojilab-hue {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: hsl(var(--hh) 85% 60%);
+}
+.mojilab-hue--on {
+  box-shadow: 0 0 0 2px var(--msg-bg), 0 0 0 4px hsl(var(--hh) 90% 70%), 0 0 14px hsl(var(--hh) 90% 60% / 0.7);
+}
+.mojilab-part {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+}
+.mojilab-part img {
+  width: 100%;
+  height: 100%;
+}
+.mojilab-idea,
+.mojilab-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 16px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--msg-muted);
+  background: var(--msg-surface);
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-idea {
+  padding: 6px 4px 7px;
+}
+.mojilab-idea img {
+  width: 82px;
+  height: 82px;
+}
+.mojilab-card {
+  justify-content: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.mojilab-card img {
+  width: 86%;
+  height: 86%;
+}
+.mojilab-card-kao {
+  max-width: 92%;
+  overflow: hidden;
+  font-size: 15px;
+}
+/* (⇄) The market: a stall per deposit (its picture, whose, then « Prendre » / « Pris ✓ » / « Retirer »). */
+.mojilab-card.mojilab-stall {
+  aspect-ratio: auto;
+  gap: 4px;
+  padding: 8px 6px;
+}
+.mojilab-stall img {
+  width: 82%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.mojilab-stall .mojilab-card-kao {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.mojilab-stall small {
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.mojilab-take {
+  width: 100%;
+  height: 28px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--msg-accent);
+  background: var(--msg-elev);
+  box-shadow: inset 0 0 0 1px var(--msg-accent);
+}
+.mojilab-take--done,
+.mojilab-take:disabled {
+  color: var(--msg-muted);
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-cloud {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  font-size: 11px;
+  color: var(--msg-muted);
+}
+.mojilab-piece {
+  flex: none;
+  min-width: 40px;
+  height: 38px;
+  padding: 0 9px;
+  border-radius: 12px;
+  font-size: 17px;
+  white-space: nowrap;
+  background: var(--msg-elev);
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-kao-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 140px;
+  margin: 2px 16px 0;
+  border-radius: 22px;
+  overflow: hidden;
+  background: radial-gradient(80% 90% at 50% 100%, hsl(var(--h) 60% 30% / 0.35), transparent 70%), var(--msg-surface);
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-mini {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: var(--msg-elev);
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+/* A kaomoji's look (KaoShown): on its parts, the way MemoChat draws them. */
+.mojilab-look .kao {
+  white-space: nowrap;
+}
+.mojilab-look--neon :is(.kao, .kao i) {
+  color: hsl(var(--h) 95% 74%);
+  text-shadow: 0 0 4px hsl(var(--h) 95% 60% / 0.9), 0 0 14px hsl(var(--h) 95% 55% / 0.7), 0 0 30px hsl(var(--h) 95% 50% / 0.45);
+}
+.mojilab-look--plain :is(.kao, .kao i) {
+  color: hsl(var(--h) 80% 72%);
+}
+.mojilab-look--gummy :is(.kao, .kao i),
+.mojilab-look--chrome :is(.kao, .kao i),
+.mojilab-look--holo :is(.kao, .kao i) {
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  text-shadow: none !important;
+}
+.mojilab-look--gummy .kao {
+  font-weight: 900;
+  filter: drop-shadow(0 0 1px hsl(var(--h) 90% 30%)) drop-shadow(0 4px 5px color-mix(in srgb, var(--msg-bg) 70%, transparent));
+}
+.mojilab-look--gummy :is(.kao, .kao i) {
+  background-image: linear-gradient(170deg, hsl(var(--h) 100% 88%), hsl(var(--h) 95% 62%) 38%, hsl(var(--h) 90% 38%));
+}
+.mojilab-look--chrome .kao {
+  filter: drop-shadow(0 3px 4px color-mix(in srgb, var(--msg-bg) 70%, transparent));
+}
+.mojilab-look--chrome :is(.kao, .kao i) {
+  background-image: linear-gradient(180deg, hsl(0 0% 100%), hsl(210 20% 87%) 30%, hsl(215 9% 35%) 48%, hsl(218 21% 13%) 52%, hsl(213 12% 60%) 70%, hsl(210 30% 97%));
+}
+.mojilab-look--holo :is(.kao, .kao i) {
+  background-image: linear-gradient(110deg, hsl(320 100% 77%), hsl(48 100% 74%), hsl(145 100% 74%), hsl(199 100% 74%), hsl(270 100% 77%), hsl(320 100% 77%));
+}
+.mojilab-look--chalk :is(.kao, .kao i) {
+  color: hsl(var(--h) 60% 86%);
+  text-shadow: 0 0 1px hsl(var(--h) 30% 95% / 0.6), 1px 1px 0 hsl(var(--h) 30% 60% / 0.25);
+}
+.mojilab-actions {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--msg-line);
+}
+.mojilab-btn {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border-radius: 14px;
+  font-size: 14.5px;
+  font-weight: 800;
+  background: var(--msg-elev);
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-btn--main {
+  color: var(--msg-on-accent);
+  background: var(--msg-accent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--msg-accent) 45%, transparent);
+}
+.mojilab-btn--danger {
+  color: var(--msg-danger);
+  box-shadow: inset 0 0 0 1.5px var(--msg-danger);
+}
+.mojilab-tabs {
+  display: flex;
+  flex: none;
+  height: calc(62px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-top: 1px solid var(--msg-line);
+  background: var(--msg-surface);
+}
+.mojilab-tabs button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--msg-muted);
+}
+.mojilab-tabs b {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+}
+.mojilab-tabs--on {
+  color: var(--msg-accent) !important;
+  text-shadow: 0 0 10px color-mix(in srgb, var(--msg-accent) 45%, transparent);
+}
+.mojilab-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--msg-bg) 70%, transparent);
+}
+.mojilab-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  border-radius: 26px 26px 0 0;
+  background: var(--msg-surface);
+  box-shadow: 0 -1px 0 var(--msg-line);
+}
+.mojilab-sheet-prev {
+  display: grid;
+  place-items: center;
+  height: 140px;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-checker {
+  background: repeating-conic-gradient(var(--msg-elev) 0 25%, var(--msg-surface) 0 50%) 0 0 / 12px 12px;
+}
+.mojilab-bg {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-bg--on {
+  box-shadow: 0 0 0 2px var(--msg-surface), 0 0 0 4px var(--msg-accent);
+}
+.mojilab-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 50;
+  padding: 10px 16px;
+  border-radius: 14px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--msg-surface);
+  box-shadow: inset 0 0 0 1px var(--msg-accent), 0 0 18px color-mix(in srgb, var(--msg-accent) 45%, transparent);
+  pointer-events: none;
+}

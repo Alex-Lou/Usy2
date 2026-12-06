@@ -125,7 +125,8 @@ export function ReactionBar({
   recents,
   onMore,
   unroll,
-  onSelect,
+  draw,
+  onKeep,
 }: {
   anchor: DOMRect;
   mine: boolean;
@@ -148,8 +149,10 @@ export function ReactionBar({
    * one more row under them ({@code row}), the emojis staying where they are. Elsewhere: none.
    */
   unroll?: { open: boolean; onToggle: () => void; label: string; arrow: ReactNode; row: ReactNode };
-  /** MemoChat: « Sélectionner », the message's text in a sheet where it is selected freely. */
-  onSelect?: () => void;
+  /** (⚗) MemoChat: how a recent one is drawn (a Mojilab sticker, small); elsewhere, the emoji itself. */
+  draw?: (emoji: string) => ReactNode;
+  /** (⚗) MemoChat: a received Mojilab sticker, kept among mine (« Enregistrer »). */
+  onKeep?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const openedAt = useRef(Date.now());
@@ -161,7 +164,7 @@ export function ReactionBar({
 
   // Emojis on one row (they are what one says); the actions (Répondre, Modifier, Copier) on a
   // second one, our icons in glass over their word, so they always fit on a phone.
-  const extras = (copyText ? 1 : 0) + (onSelect ? 1 : 0) + (onReply ? 1 : 0) + (onEdit ? 1 : 0) + (onDelete ? 1 : 0);
+  const extras = (copyText ? 1 : 0) + (onKeep ? 1 : 0) + (onReply ? 1 : 0) + (onEdit ? 1 : 0) + (onDelete ? 1 : 0);
   const barH = 52 + (unroll?.open ? 64 : 0) + (extras ? 56 : 0);
   // MemoChat (onMore): after the fixed ones, my last two (always in the same two places, no strip).
   const lastTwo = (recents ?? []).filter((e) => !emojis.includes(e)).slice(0, 2);
@@ -210,7 +213,7 @@ export function ReactionBar({
                 aria-pressed={current === e}
                 className="grid h-10 min-w-0 flex-1 place-items-center press"
               >
-                <span className={"grid aspect-square w-full max-w-10 place-items-center rounded-full text-2xl leading-none " + (current === e ? "bg-primary/20" : "")}>{e}</span>
+                <span className={"grid aspect-square w-full max-w-10 place-items-center rounded-full text-2xl leading-none " + (current === e ? "bg-primary/20" : "")}>{draw ? draw(e) : e}</span>
               </button>
             ))}
             <button type="button" onClick={onMore} aria-label="Plus d'emojis" className="grid h-10 min-w-0 flex-1 place-items-center text-text-muted press">
@@ -260,12 +263,12 @@ export function ReactionBar({
                 }}
               />
             )}
-            {onSelect && (
+            {onKeep && (
               <BarAction
-                icon="select"
-                label="Sélectionner"
+                icon="download"
+                label="Enregistrer"
                 onClick={() => {
-                  onSelect();
+                  onKeep();
                   onClose();
                 }}
               />

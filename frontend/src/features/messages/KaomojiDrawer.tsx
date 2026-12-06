@@ -17,8 +17,10 @@ import { EXITS, exitOf, isExit } from "./kaomojiExits";
 import { addOurs, refreshOurs, removeOurs, useOurs } from "./kaomojiOurs";
 
 /**
- * Alive only while seen: a kaomoji out of sight (up in the history, down in the drawer) stays still
+ * Alive once it is seen: a kaomoji out of sight (up in the history, down in the drawer) stays still
  * (messages.css: .kao[data-live]), so hundreds of them cost the phone nothing. One watcher for all.
+ * Seen, it plays its few turns, then rests for good: seen again (scrolled back to), it does not
+ * play again; only a touch does (KaomojiBurst).
  */
 let sight: IntersectionObserver | null = null;
 function watchAlive(el: Element): () => void {
@@ -26,7 +28,15 @@ function watchAlive(el: Element): () => void {
     el.setAttribute("data-live", "");
     return () => {};
   }
-  if (!sight) sight = new IntersectionObserver((seen) => seen.forEach((e) => e.target.toggleAttribute("data-live", e.isIntersecting)), { rootMargin: "40px" });
+  sight ??= new IntersectionObserver(
+    (seen) =>
+      seen.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.setAttribute("data-live", "");
+        sight?.unobserve(e.target); // played once: not again when seen again
+      }),
+    { rootMargin: "40px" },
+  );
   const watcher = sight;
   watcher.observe(el);
   return () => watcher.unobserve(el);
