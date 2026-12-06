@@ -46,7 +46,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .screen { flex: 1; min-height: 0; display: none; flex-direction: column; }
 .screen.on { display: flex; }
 .tabbar { height: 66px; flex: none; display: flex; border-top: 1px solid var(--line); background: hsl(213 20% 9% / .96); padding-bottom: 6px; }
-.tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.tabbar button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--muted); }
 .tabbar button b { font-size: 17px; font-weight: 600; line-height: 1; }
 .tabbar button.on { color: var(--accent); text-shadow: 0 0 10px var(--accent-glow); }
 
@@ -222,6 +222,33 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   padding: 10px 16px; border-radius: 14px; font-size: 13px; font-weight: 700; transition: .25s; white-space: nowrap; pointer-events: none; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
+/* ── Retour vers MemoChat, marché, appui long, fonds ── */
+.back { width: 34px; height: 34px; border-radius: 50%; display: none; place-items: center; font-size: 22px; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); margin-right: -2px; }
+.back.on { display: grid; }
+.mkt .card { aspect-ratio: auto; display: flex; flex-direction: column; padding: 8px 6px; gap: 4px; }
+.mkt .card .pic { width: 100%; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; }
+.mkt .card .pic img { width: 88%; height: 88%; }
+.mkt .card small { font-size: 10.5px; color: var(--muted); }
+.mkt .take { height: 28px; border-radius: 9px; font-size: 11.5px; font-weight: 800; background: var(--elev); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); width: 100%; }
+.mkt .take.done { box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
+.menu { position: absolute; z-index: 35; background: #0f1418f5; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line), 0 12px 40px #000c; padding: 6px; display: none; min-width: 210px; }
+.menu.on { display: block; animation: pop .25s cubic-bezier(.3,1.5,.5,1); }
+.menu button { display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.menu button:active { background: var(--elev); }
+.rbar { position: absolute; z-index: 35; display: none; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 999px; background: #0f1418f5; box-shadow: inset 0 0 0 1px var(--line), 0 12px 40px #000c; }
+.rbar.on { display: flex; animation: pop .25s cubic-bezier(.3,1.5,.5,1); }
+.rbar button { width: 36px; height: 36px; border-radius: 50%; font-size: 21px; display: grid; place-items: center; }
+.rbar img { width: 32px; height: 32px; }
+.rbar i { width: 1px; height: 24px; background: var(--line); margin: 0 3px; }
+.bgs { display: none; gap: 8px; justify-content: center; margin: -4px 0 4px; }
+.bgs.on { display: flex; }
+.bgs button { width: 30px; height: 30px; border-radius: 9px; box-shadow: inset 0 0 0 1px #fff3; }
+.bgs button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.checker { background: repeating-conic-gradient(#3a4450 0 25%, #222a33 0 50%) 0 0 / 12px 12px !important; }
+.stk.theirs { align-self: flex-start; }
+.stk img { width: 100%; height: 100%; }
+.stk.mine { align-self: flex-end; }
+
 /* ── Notes (bureau seulement) ── */
 .notes { width: 440px; flex: none; font-size: 14px; line-height: 1.5; color: #c7d0d8; }
 .notes h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin: 26px 0 10px; }
@@ -248,8 +275,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   <div class="phone" id="phone">
     <div class="status"><span>9:41</span><i>●●●● ▮</i></div>
     <header class="top">
-      <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><use href="#ic1"/></svg>
-      <h1 id="appName">MemoMoji<small id="topSub">Ton atelier · privé</small></h1>
+      <button class="back press" id="toMC" aria-label="Retour à MemoChat">‹</button>
+      <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><use href="#ic2"/></svg>
+      <h1 id="appName">Mojilab<small id="topSub">Ton atelier · privé</small></h1>
       <div class="me" id="me" title="Compte">I</div>
     </header>
 
@@ -332,10 +360,17 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
       <div class="scroll"><div class="grid" id="grid"></div></div>
     </section>
 
+    <!-- 4. Marché commun -->
+    <section class="screen" id="s-mkt">
+      <div class="libhead">Ce que chacun a déposé ici. « Prendre » le copie dans tes créations.</div>
+      <div class="scroll mkt"><div class="grid" id="mgrid"></div></div>
+    </section>
+
     <nav class="tabbar" id="tabbar">
       <button data-s="kao"><b>(◕ᴗ◕)</b>Kaomoji</button>
-      <button data-s="draw"><b>✎</b>Emoji dessiné</button>
-      <button data-s="lib"><b>▦</b>Mes créations</button>
+      <button data-s="draw"><b>✎</b>Dessin</button>
+      <button data-s="lib"><b>▦</b>Créations</button>
+      <button data-s="mkt"><b>⇄</b>Marché</button>
     </nav>
 
     <!-- Feuille Envoyer / Exporter -->
@@ -347,7 +382,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
       <div class="sub" id="subMC"><button class="chip" id="asSticker">Comme sticker</button><button class="chip" id="asReact">Comme réaction</button></div>
       <button class="opt press" id="oExp"><span class="ic">🖼</span><span><b>Exporter</b><small>Image PNG ou GIF animé</small></span></button>
       <div class="sub" id="subExp"><button class="chip" id="exPng">Image PNG</button><button class="chip" id="exGif">GIF animé</button></div>
+      <div class="bgs" id="bgs"></div>
       <div class="bar" id="gifBar"><i></i></div>
+      <button class="opt press" id="oMkt"><span class="ic">⇄</span><span><b>Déposer au marché commun</b><small id="oMktSub">L'autre pourra le prendre</small></span></button>
       <button class="opt press" id="oWu"><span class="ic">⌨</span><span><b>Dans le clavier WuOS</b><small>Disponible en tapant, partout</small></span></button>
       <div class="private" id="sPriv">Rien ne part sans ce geste.</div>
     </div>
@@ -356,7 +393,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
     <div class="mc" id="mc">
       <div class="mctop"><button id="mcBack" style="font-size:22px;padding:0 6px">‹</button><div class="av" id="mcAv">A</div><div><b id="mcName">Anya</b><small>en ligne</small></div></div>
       <div class="thread" id="thread"></div>
-      <div class="composer"><div class="r">＋</div><div class="field">Message</div><div class="r">☺</div></div>
+      <div class="composer"><div class="r">＋</div><div class="field">Message</div><button class="r press" id="mcCreate" aria-label="Créer dans Mojilab">✎</button></div>
+      <div class="menu" id="stkMenu"><button id="mSave">⤓ Enregistrer dans mes stickers</button><button id="mReact">☺ Réagir</button><button id="mNo">Annuler</button></div>
+      <div class="rbar" id="rbar"></div>
     </div>
 
     <div class="fx" id="fx"></div>
@@ -367,20 +406,24 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
     <h2>Compte simulé</h2>
     <div class="acc"><button class="chip on" data-acc="Ilya">Ilya</button><button class="chip" data-acc="Anya">Anya</button></div>
     <p class="tiny">Sur le compte d'Anya, le geste « Dans le clavier WuOS » et le badge ⌨ n'existent pas.</p>
-    <h2>3 noms possibles</h2>
+    <h2>Nom choisi</h2>
     <div class="names">
-      <div class="name"><svg viewBox="0 0 100 100"><use href="#ic1"/></svg><div><b>MemoMoji</b><p>La petite sœur évidente de MemoChat et MemoCat : on comprend tout de suite à quoi elle sert.</p></div></div>
       <div class="name"><svg viewBox="0 0 100 100"><use href="#ic2"/></svg><div><b>Mojilab</b><p>Le laboratoire : on mélange des pièces et des matières, on teste, on garde.</p></div></div>
-      <div class="name"><svg viewBox="0 0 100 100"><use href="#ic3"/></svg><div><b>Glimmo</b><p>De « glimmer », la lueur : le côté verre, néon et reflets ; court et doux à dire.</p></div></div>
     </div>
-    <h2>Questions ouvertes</h2>
+    <h2>Décidé</h2>
+    <ol>
+      <li>Sticker reçu : on reste appuyé dessus pour choisir « Enregistrer dans mes stickers », ou on ne fait rien.</li>
+      <li>Un <b>marché commun</b> : chacun y dépose ce qu'il veut, l'autre le prend d'un geste. Les ateliers restent privés.</li>
+      <li>Réactions : celles de toujours, plus les 2 ou 3 derniers stickers utilisés, et « ＋ » pour tous les autres.</li>
+      <li>« ✎ Créer » dans MemoChat ouvre Mojilab <b>par-dessus</b> ; le retour Android ou « ‹ » ramène dans la conversation.</li>
+      <li>Export : fond transparent par défaut (damier), ou une couleur, choisis par des pastilles sous l'aperçu.</li>
+      <li>Sauvegarde : sur le serveur, par compte, avec une copie dans le téléphone pour créer hors connexion.</li>
+    </ol>
+    <p class="tiny">Le plan technique (données, sécurité, mises à jour, suivi) est dans <code>architecture.md</code>, à côté de cette page.</p>
+    <h2>Encore ouvert</h2>
     <ol id="questions">
-      <li>Nom et icône : MemoMoji, Mojilab, Glimmo, ou autre ?</li>
-      <li>Un sticker envoyé arrive-t-il aussi dans les stickers de l'autre (réutilisable), ou seulement dans la conversation ?</li>
-      <li>« Comme réaction » : il rejoint la liste des réactions rapides, ou on le choisit à chaque fois ?</li>
-      <li>Les kaomoji créés ici remplacent-ils l'atelier « ✎ Créer » de MemoChat (qui deviendrait un lien vers l'appli), ou les deux restent ?</li>
-      <li>GIF : taille fixe (512 px, 2–3 s en boucle) suffit-elle ? Fond transparent ou couleur ?</li>
-      <li>Sauvegarde : sur le serveur (on retrouve tout sur un nouveau téléphone), ou seulement dans le téléphone ?</li>
+      <li>Le marché : une création reste-t-elle au marché après que l'autre l'a prise, ou en sort-elle ?</li>
+      <li>Peut-on retirer du marché ce qu'on y a déposé (oui, je pense) et effacer chez l'autre ce qu'il a déjà pris (non, je pense) ?</li>
     </ol>
   </aside>
 </div>
@@ -441,6 +484,7 @@ const state = {
   tool: "line", w: 1,
   lib: [], libFilter: "all",
   sending: null, // the creation in the sheet
+  market: [], fromMC: false, gifBg: "none", recent: [],
 };
 const partner = () => (state.account === "Ilya" ? "Anya" : "Ilya");
 
@@ -1024,6 +1068,9 @@ function openSheet(c) {
   $("#oMCsub").textContent = c.type === "kao" ? `Dans la conversation avec ${partner()}` : "Sticker ou réaction";
   ["#subMC", "#subExp"].forEach((s) => $(s).classList.remove("on"));
   $("#gifBar").style.display = "none";
+  $("#bgs").classList.remove("on"); state.gifBg = "none"; renderBgs();
+  const inMkt = state.market.some((m) => m.src === c);
+  $("#oMktSub").textContent = inMkt ? "Déjà au marché ✓" : `${partner()} pourra le prendre`;
   $("#veil").classList.add("on"); $("#sheet").classList.add("on");
 }
 function closeSheet() { $("#veil").classList.remove("on"); $("#sheet").classList.remove("on"); if (!$("#mc").classList.contains("on")) mirrors.clear(); }
@@ -1031,11 +1078,22 @@ $("#veil").onclick = closeSheet;
 $("#oMC").onclick = () => { if (state.sending.type === "kao") sendToMemoChat("sticker"); else $("#subMC").classList.toggle("on"); };
 $("#asSticker").onclick = () => sendToMemoChat("sticker");
 $("#asReact").onclick = () => sendToMemoChat("react");
-$("#oExp").onclick = () => $("#subExp").classList.toggle("on");
+$("#oExp").onclick = () => { $("#subExp").classList.toggle("on"); $("#bgs").classList.toggle("on", $("#subExp").classList.contains("on")); };
+const BGS = [["none", "Transparent"], ["#ffffff", "Blanc"], ["#101418", "Nuit"], ["hsl(164 52% 51%)", "Menthe"], ["#ff8fb8", "Rose"], ["#ffe27a", "Soleil"]];
+function renderBgs() {
+  $("#bgs").innerHTML = BGS.map(([v, n]) => `<button class="${v === "none" ? "checker " : ""}${state.gifBg === v ? "on" : ""}" style="${v === "none" ? "" : "background:" + v}" data-v="${v}" aria-label="Fond : ${n}" title="${n}"></button>`).join("");
+  $("#bgs").querySelectorAll("button").forEach((b) => (b.onclick = () => { state.gifBg = b.dataset.v; renderBgs(); }));
+  const p = $("#sPrev"); p.classList.toggle("checker", state.gifBg === "none" && $("#bgs").classList.contains("on")); p.style.background = state.gifBg === "none" ? "" : state.gifBg;
+}
+$("#oMkt").onclick = () => {
+  const c = state.sending; if (!c || state.market.some((m) => m.src === c)) return toast("Déjà au marché");
+  state.market.unshift({ src: c, by: state.account, taken: false }); $("#oMktSub").textContent = "Déjà au marché ✓"; toast(`Déposé au marché : ${partner()} pourra le prendre`);
+};
 $("#exPng").onclick = () => {
   const c = state.sending; if (!c) return;
   const cv = mk(512, 512);
-  if (c.type === "sticker") compose(cv.getContext("2d"), 512, c.st, 0, null); else { const x = cv.getContext("2d"); x.font = "600 64px system-ui"; x.textAlign = "center"; x.fillStyle = `hsl(${c.k.hue} 90% 72%)`; x.shadowColor = `hsl(${c.k.hue} 90% 60%)`; x.shadowBlur = 20; x.fillText(kaoText(c.k.sel), 256, 280); }
+  if (state.gifBg !== "none") { const x = cv.getContext("2d"); x.fillStyle = state.gifBg; x.fillRect(0, 0, 512, 512); }
+  if (c.type === "sticker") { const tmp = mk(512, 512); compose(tmp.getContext("2d"), 512, c.st, 0, null); cv.getContext("2d").drawImage(tmp, 0, 0); } else { const x = cv.getContext("2d"); x.font = "600 64px system-ui"; x.textAlign = "center"; x.fillStyle = `hsl(${c.k.hue} 90% 72%)`; x.shadowColor = `hsl(${c.k.hue} 90% 60%)`; x.shadowBlur = 20; x.fillText(kaoText(c.k.sel), 256, 280); }
   redraw();
   const a = document.createElement("a"); a.download = "creation.png"; a.href = cv.toDataURL(); a.click();
   toast("Image PNG enregistrée");
@@ -1050,9 +1108,8 @@ function sendToMemoChat(how) {
   const c = state.sending; c.sent = true;
   $("#mcName").textContent = partner(); $("#mcAv").textContent = partner()[0];
   const th = $("#thread");
-  th.innerHTML = `<div class="bub in">Tu fais quoi ? 👀<span class="when">21:02</span></div>
-    <div class="bub out">Je te prépare un truc…<span class="when">21:03</span></div>
-    <div class="bub in" id="lastIn">Montre !!<span class="when">21:03</span></div>`;
+  seedThread();
+  if (c.type === "sticker") useRecent(c);
   closeSheet();
   mirrors.clear();
   $("#mc").classList.add("on");
@@ -1060,6 +1117,7 @@ function sendToMemoChat(how) {
     if (c.type === "kao") {
       const d = document.createElement("div"); d.className = "bub out stk kaos"; d.innerHTML = kaoHtml(c.k).replace('class="kao', 'style="font-size:24px;margin:0" class="kao') + '<span class="when">21:04</span>'; th.appendChild(d);
     } else if (how === "react") {
+      $("#lastIn").querySelector(".react")?.remove();
       const r = document.createElement("span"); r.className = "react pop"; const cv = mk(80, 80); r.appendChild(cv); mirrors.add(cv); $("#lastIn").appendChild(r);
     } else {
       const d = document.createElement("div"); d.className = "stk"; const cv = mk(300, 300); d.appendChild(cv); d.insertAdjacentHTML("beforeend", '<span class="when">21:04 ✓✓</span>'); th.appendChild(d); mirrors.add(cv);
@@ -1068,7 +1126,73 @@ function sendToMemoChat(how) {
   }, 450);
   renderLib();
 }
-$("#mcBack").onclick = () => { $("#mc").classList.remove("on"); mirrors.clear(); };
+$("#mcBack").onclick = () => { $("#mc").classList.remove("on"); mirrors.clear(); hideMenus(); };
+/* « ✎ Créer » in MemoChat: Mojilab opens over the conversation, which stays as it was underneath;
+   « ‹ » (or Android's back, here Échap) brings it back. */
+$("#mcCreate").onclick = () => { hideMenus(); state.fromMC = true; $("#toMC").classList.add("on"); $("#mc").classList.remove("on"); mirrors.clear(); show("draw"); };
+function backToMC() { if (!state.fromMC) return; closeSheet(); $("#mc").classList.add("on"); }
+$("#toMC").onclick = backToMC;
+addEventListener("keydown", (e) => { if (e.key === "Escape") backToMC(); });
+
+/* ═══════════════════ Marché commun ═══════════════════ */
+function renderMarket() {
+  const g = $("#mgrid"); g.innerHTML = state.market.length ? "" : `<div class="empty" style="grid-column:1/-1">Rien au marché pour l'instant.</div>`;
+  for (const m of state.market) {
+    const c = m.src, mine = m.by === state.account, d = document.createElement("div"); d.className = "card";
+    d.innerHTML = `<div class="pic">${c.type === "kao" ? kaoHtml(c.k).replace('class="kao', `style="font-size:${Math.min(18, Math.floor(170 / kaoText(c.k.sel).length))}px;margin:0" class="kao`) : `<img alt="" src="${c.thumb}">`}</div>
+      <small>${mine ? "déposé par toi" : "par " + m.by}</small>` + (mine ? "" : `<button class="take press${m.taken ? " done" : ""}">${m.taken ? "Pris ✓" : "Prendre"}</button>`);
+    const t = d.querySelector(".take");
+    if (t) t.onclick = () => { if (m.taken) return; m.taken = true; state.lib.unshift(JSON.parse(JSON.stringify({ ...c, sent: false, wu: false }))); toast("Ajouté à tes créations"); renderMarket(); };
+    g.appendChild(d);
+  }
+}
+
+/* ═══════════════════ MemoChat : sticker reçu, appui long, réactions ═══════════════════ */
+let seeded = false, theirs = null;
+function seedThread() {
+  if (seeded) return; seeded = true;
+  $("#mcName").textContent = partner(); $("#mcAv").textContent = partner()[0];
+  const th = $("#thread");
+  th.innerHTML = `<div class="bub in">Tu fais quoi ? 👀<span class="when">21:02</span></div>
+    <div class="stk theirs" id="theirStk"><img alt="Sticker de ${partner()}" src="${theirs.thumb}"><span class="when">21:02</span></div>
+    <div class="bub out">Je te prépare un truc…<span class="when">21:03</span></div>
+    <div class="bub in" id="lastIn">Montre !!<span class="when">21:03</span></div>`;
+  longPress($("#theirStk"), (x, y) => place($("#stkMenu"), x, y));
+  longPress($("#lastIn"), (x, y) => { renderRbar(); place($("#rbar"), x, y - 60); });
+}
+function longPress(el, fn) {
+  let id = 0;
+  el.addEventListener("pointerdown", (e) => { const x = e.clientX, y = e.clientY; id = setTimeout(() => { el.animate([{ transform: "scale(1)" }, { transform: "scale(.94)" }, { transform: "scale(1)" }], 260); fn(x, y); }, 450); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((n) => el.addEventListener(n, () => clearTimeout(id)));
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+function place(menu, x, y) {
+  hideMenus(); const ph = $("#phone").getBoundingClientRect();
+  menu.classList.add("on");
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = Math.max(10, Math.min(ph.width - w - 10, x - ph.left - w / 2)) + "px";
+  menu.style.top = Math.max(90, Math.min(ph.height - h - 90, y - ph.top - h - 12)) + "px";
+}
+function hideMenus() { $("#stkMenu").classList.remove("on"); $("#rbar").classList.remove("on"); }
+$("#mSave").onclick = () => { hideMenus(); if (!state.lib.includes(theirs)) state.lib.unshift(theirs); toast("Enregistré dans tes stickers"); };
+$("#mNo").onclick = hideMenus;
+$("#mReact").onclick = () => { const r = $("#theirStk").getBoundingClientRect(); renderRbar(); place($("#rbar"), r.left + r.width / 2, r.top); };
+$("#mc").addEventListener("pointerdown", (e) => { if (!e.target.closest(".menu,.rbar,#theirStk,#lastIn")) hideMenus(); });
+/** The usual reactions, then the 2-3 stickers used last (on their own), then « ＋ » for all the others. */
+function useRecent(c) { state.recent = [c, ...state.recent.filter((x) => x !== c)].slice(0, 3); }
+function renderRbar() {
+  const rb = $("#rbar");
+  rb.innerHTML = ["❤️", "😂", "😮", "😢"].map((e) => `<button data-e="${e}">${e}</button>`).join("") + "<i></i>" +
+    state.recent.map((c, i) => `<button data-r="${i}" aria-label="Sticker récent"><img alt="" src="${c.thumb}"></button>`).join("") + `<button data-plus style="font-size:18px;color:var(--muted)">＋</button>`;
+  rb.querySelectorAll("button").forEach((b) => (b.onclick = () => {
+    hideMenus();
+    if (b.hasAttribute("data-plus")) return toast("Tous tes stickers s'ouvrent ici");
+    const tgt = $("#lastIn"); tgt.querySelector(".react")?.remove();
+    const r = document.createElement("span"); r.className = "react pop";
+    if (b.dataset.e) r.textContent = b.dataset.e; else { const c = state.recent[+b.dataset.r]; r.innerHTML = `<img alt="" src="${c.thumb}">`; useRecent(c); }
+    tgt.appendChild(r);
+  }));
+}
 
 /* ═══════════════════ Navigation, compte, toast ═══════════════════ */
 function show(s) {
@@ -1076,6 +1200,7 @@ function show(s) {
   document.querySelectorAll(".screen").forEach((x) => x.classList.toggle("on", x.id === "s-" + s));
   document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.s === s));
   if (s === "lib") renderLib();
+  if (s === "mkt") renderMarket();
   redraw();
 }
 document.querySelectorAll("#tabbar button").forEach((b) => (b.onclick = () => show(b.dataset.s)));
@@ -1086,7 +1211,7 @@ $("#dSend").onclick = () => openSheet(keepSticker());
 function setAccount(a) {
   state.account = a; $("#me").textContent = a[0];
   document.querySelectorAll("[data-acc]").forEach((b) => b.classList.toggle("on", b.dataset.acc === a));
-  renderLib();
+  renderLib(); renderMarket(); seeded = false; $("#oWu").style.display = a === "Ilya" ? "" : "none";
 }
 document.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => setAccount(b.dataset.acc)));
 let toastId = 0;
@@ -1100,8 +1225,14 @@ renderAnims(); renderParts(); renderIdeas(); syncToggles(); renderSwatches();
 state.lib.splice(1, 0, { type: "kao", k: { sel: [1, 0, 0, 0, 1, 0, 1], hue: 330, life: "beat", exit: null, look: "gummy" }, sent: true });
 state.lib.splice(3, 0, { type: "kao", k: { sel: [0, 1, 2, 2, 4, 1, 2], hue: 155, life: "dance", exit: null, look: "neon" }, wu: true });
 state.lib.push({ type: "kao", k: { sel: [4, 0, 4, 3, 8, 0, 3], hue: 262, life: "sleep", exit: null, look: "holo" } });
+theirs = (() => { const st = ideaState(IDEAS[4]); return { type: "sticker", st, thumb: snapshot(st, 200) }; })();
+[[5], [7]].forEach(([i]) => { const st = ideaState(IDEAS[i]); state.market.push({ src: { type: "sticker", st, thumb: snapshot(st, 200) }, by: "Anya", taken: false }); });
+state.market.push({ src: { type: "kao", k: { sel: [3, 0, 4, 6, 6, 0, 1], hue: 330, life: "beat", exit: null, look: "gummy" } }, by: "Anya", taken: false });
+state.market.push({ src: state.lib[2], by: "Ilya", taken: false });
+state.recent = [state.lib[0], state.lib[2]].filter((c) => c.type === "sticker");
 setAccount(state.account);
-const start = qs.get("ecran"); show(["kao", "draw", "lib"].includes(start) ? start : "kao");
+const start = qs.get("ecran"); show(["kao", "draw", "lib", "mkt"].includes(start) ? start : "kao");
+if (qs.get("depuis") === "memochat") { seedThread(); $("#mc").style.transition = "none"; $("#mc").classList.add("on"); requestAnimationFrame(() => requestAnimationFrame(() => ($("#mc").style.transition = ""))); }
 if (qs.get("idee")) loadSticker(ideaState(IDEAS[+qs.get("idee")]));
 </script>
 </body>
