@@ -470,7 +470,7 @@ function ConversationScreen() {
       )}
       <div
         ref={scrollerRef}
-        className="msg-scroll-fade min-h-0 flex-1 overflow-y-auto px-3"
+        className="msg-scroll-fade min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3" // never sideways (no bottom scrollbar)
         onScroll={(e) => {
           const el = e.currentTarget;
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
