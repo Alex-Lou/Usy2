@@ -73,6 +73,7 @@ export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme
     const stop = watch(host, (s) => {
       seen.current = s;
       host.toggleAttribute("data-live", s && liveRef.current);
+      draw?.liven(host); // (its idle life on the shared clock, 30 i/s)
       void go();
     });
     loadCybwuji()
@@ -111,7 +112,10 @@ export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme
   }, [replay]); // (only a new touch plays again)
 
   useEffect(() => {
-    ref.current?.toggleAttribute("data-live", live && seen.current);
+    const host = ref.current;
+    if (!host) return;
+    host.toggleAttribute("data-live", live && seen.current);
+    drawn.current?.liven(host);
   }, [live]);
 
   return (
