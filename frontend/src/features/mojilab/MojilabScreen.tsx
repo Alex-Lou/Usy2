@@ -17,7 +17,12 @@ type Tab = "kao" | "draw" | "mine";
  * the kaomoji workshop, the drawing workshop, « Mes créations ». What is made is kept on this phone
  * at once and sent to my account (store.ts). Loaded only when opened.
  */
-export default function MojilabScreen({ userId, onBack }: { userId: number | undefined; onBack: () => void }) {
+export default function MojilabScreen({ userId, onBack, send }: {
+  userId: number | undefined;
+  onBack: () => void;
+  /** (⚗) Sent into the conversation (then back there); {@code to}: who receives it. */
+  send?: { to: string; onSend: (r: Recipe) => Promise<void> };
+}) {
   const creations = useCreations(userId);
   const [tab, setTab] = useState<Tab>("draw");
   const [kao, setKao] = useState<{ id: string | null; r: KaoRecipe }>(() => ({ id: null, r: blankKao() }));
@@ -57,6 +62,15 @@ export default function MojilabScreen({ userId, onBack }: { userId: number | und
     } catch (e) {
       console.warn("Mojilab : export raté", e);
       say(kind === "gif" ? "Le GIF n'a pas pu être fait" : "L'image n'a pas pu être faite");
+    }
+  };
+  const sendNow = async (r: Recipe) => {
+    if (!send) return;
+    try {
+      await send.onSend(r);
+    } catch (e) {
+      console.warn("Mojilab : envoi raté", e);
+      say("Pas envoyé : réessaie");
     }
   };
   const change = (m: Mine) => {
@@ -114,6 +128,7 @@ export default function MojilabScreen({ userId, onBack }: { userId: number | und
           known={creations.list.some((x) => x.id === open.id)}
           onClose={() => setOpen(null)}
           onExport={exportNow}
+          send={send ? { to: send.to, onSend: () => sendNow(open.recipe) } : undefined}
           onChange={() => change(open)}
           onRemove={() => {
             void creations.remove(open.id);
@@ -128,8 +143,9 @@ export default function MojilabScreen({ userId, onBack }: { userId: number | und
 }
 
 /** A creation's sheet: seen big, exported (its background chosen), changed, removed. */
-function CreationSheet({ m, known, onClose, onExport, onChange, onRemove }: {
+function CreationSheet({ m, known, onClose, onExport, send, onChange, onRemove }: {
   m: Mine;
+  send?: { to: string; onSend: () => Promise<void> };
   known: boolean;
   onClose: () => void;
   onExport: (r: Recipe, bg: string | null, kind: "png" | "gif") => Promise<void>;
@@ -138,11 +154,17 @@ function CreationSheet({ m, known, onClose, onExport, onChange, onRemove }: {
 }) {
   const [bg, setBg] = useState(BACKGROUNDS[0]);
   const [sure, setSure] = useState(false);
-  const [making, setMaking] = useState<"png" | "gif" | null>(null);
+  const [making, setMaking] = useState<"png" | "gif" | "send" | null>(null);
   const make = async (kind: "png" | "gif") => {
     if (making) return;
     setMaking(kind);
     await onExport(m.recipe, bg.colour, kind);
+    setMaking(null);
+  };
+  const sendIt = async () => {
+    if (making || !send) return;
+    setMaking("send");
+    await send.onSend();
     setMaking(null);
   };
   useBackCloses(true, onClose);
@@ -153,6 +175,11 @@ function CreationSheet({ m, known, onClose, onExport, onChange, onRemove }: {
         <div className={"mojilab-sheet-prev " + (bg.colour ? "" : "mojilab-checker")} style={bg.colour ? ({ background: bg.colour } as CSSProperties) : undefined}>
           {m.recipe.kind === "sticker" ? <StickerView recipe={m.recipe} size={124} /> : <KaoShown r={m.recipe} className="text-[30px]" />}
         </div>
+        {send && (
+          <button type="button" onClick={() => void sendIt()} disabled={!!making} className="mojilab-btn mojilab-btn--main mb-3 w-full press disabled:opacity-60">
+            {making === "send" ? "Envoi…" : `Envoyer à ${send.to}`}
+          </button>
+        )}
         <p className="mojilab-label !px-0">Exporter · fond</p>
         <div className="flex items-center gap-2">
           {BACKGROUNDS.map((b) => (

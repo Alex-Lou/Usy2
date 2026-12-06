@@ -186,7 +186,7 @@ export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy }: {
       </div>
 
       <div className="mojilab-actions">
-        <button type="button" onClick={onExport} disabled={!recipe.items.length} className="mojilab-btn press disabled:opacity-50">Exporter</button>
+        <button type="button" onClick={onExport} disabled={!recipe.items.length} className="mojilab-btn press disabled:opacity-50">Partager</button>
         <button type="button" onClick={onKeep} disabled={!recipe.items.length || busy} className="mojilab-btn mojilab-btn--main press disabled:opacity-50">＋ Garder</button>
       </div>
     </div>

@@ -53,6 +53,10 @@ import { useOurs } from "./kaomojiOurs";
 import { loadAll, useCatalogueWhole } from "./kaomojiCatalogue";
 import { warmKaomoji } from "./KaomojiDrawer";
 import { useCybwuji } from "./cybwuji/settings";
+import { sendSticker } from "../mojilab/sent";
+import { keepCreation } from "../mojilab/store";
+import type { Recipe } from "../mojilab/render/recipe";
+import { rememberReaction } from "./reactionEmojis";
 
 const SEEK_PAGES = 10; // how far back a search result or a link may send us (10 × 30 messages)
 
@@ -355,6 +359,21 @@ function ConversationScreen() {
     />
   );
 
+  /**
+   * (⚗) Sent from Mojilab: a sticker frozen on the server, its code as the message (and ready to react
+   * with); a kaomoji as its text. Then back in the conversation, past Options (and a sheet left open).
+   */
+  const sendFromMojilab = async (r: Recipe) => {
+    const text = r.kind === "sticker" ? await sendSticker(r) : r.text;
+    if (r.kind === "sticker") rememberReaction(text);
+    stickToBottom.current = true;
+    chat.send(text, [], null);
+    const idx = window.history.state?.idx ?? 0;
+    const sheet = window.history.state?.sheet ? 1 : 0;
+    if (idx >= 2) window.history.go(-(2 + sheet));
+    else setParams({}, { replace: true });
+  };
+
   if (view === "search") {
     return (
       <div className="msg-app">
@@ -368,7 +387,7 @@ function ConversationScreen() {
     return (
       <div className="msg-app">
         <Suspense fallback={null}>
-          <MojilabScreen userId={user?.id} onBack={closeView} />
+          <MojilabScreen userId={user?.id} onBack={closeView} send={{ to: partnerName, onSend: sendFromMojilab }} />
         </Suspense>
         {callLayer}
       </div>
@@ -551,6 +570,12 @@ function ConversationScreen() {
               chat.remove(m);
             }}
             onRestore={chat.restore}
+            onKeepSticker={MOJILAB_READY && user ? (r) => {
+              keepCreation(user.id, r).then(
+                () => setNotice("Enregistré dans tes stickers"),
+                () => setNotice("Pas enregistré : réessaie"),
+              );
+            } : undefined}
             onReply={(m) => {
               setEditing(null);
               setReplyTo(m);
