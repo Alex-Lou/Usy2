@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { circ, HUES, IDEAS, MAT_NAMES, ANIM_NAMES, PARTS } from "./parts";
-import { ANIMS, INKS, lookOf, MATS, pack, stamp, toGrid, unpack, withLook, type Ink, type Item, type Mat, type StickerRecipe, type StrokeLook } from "./render/recipe";
+import { ANIMS, INKS, lookOf, looksIn, MATS, MAX_LOOKS, pack, stamp, toGrid, unpack, withLook, type Ink, type Item, type Mat, type StickerRecipe, type StrokeLook } from "./render/recipe";
 import { INK } from "./render/engine";
 import type { DrawUi } from "./draft";
 import { StickerView, stickerThumb } from "./StickerView";
@@ -26,7 +26,7 @@ export const blankSticker = (): StickerRecipe => ({ v: 1, kind: "sticker", mat: 
  * already drawn does not change. « Choisir » takes drawn pieces (a touch, or a loop round them) to
  * give them another material, colour or ink, or to remove them; « ↶ » takes each step back.
  */
-export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy, ui, onUi }: {
+export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy, ui, onUi, onSay }: {
   recipe: StickerRecipe;
   onChange: (r: StickerRecipe) => void;
   /** A new creation starts (an idea, or all cleared): no longer the one being changed. */
@@ -37,6 +37,8 @@ export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy, ui,
   /** (draft.ts) The tool, the pane… as left before a reload; told back as they change. */
   ui?: DrawUi;
   onUi?: (ui: DrawUi) => void;
+  /** A short word to the person (a toast). */
+  onSay?: (text: string) => void;
 }) {
   const [tool, setTool] = useState<Tool>(TOOLS.some(([t]) => t === ui?.tool) ? (ui!.tool as Tool) : "line");
   const [width, setWidth] = useState(Number.isInteger(ui?.width) && ui!.width >= 0 && ui!.width < WIDTHS.length ? ui!.width : 1);
@@ -87,7 +89,8 @@ export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy, ui,
   /** A new look: the selected pieces take it (what was not changed stays), else the brush does. */
   const pickLook = (patch: Partial<StrokeLook>) => {
     if (!selMat.length) return setBrush((b) => ({ ...b, ...patch }));
-    change(recipe.items.map((it, i) => (selMat.includes(i) ? withLook(it, { ...lookOf(it, recipe), ...patch }, recipe) : it)), selected);
+    const items = recipe.items.map((it, i) => (selMat.includes(i) ? withLook(it, { ...lookOf(it, recipe), ...patch }, recipe) : it));
+    if (!tooManyLooks({ ...recipe, items })) change(items, selected);
   };
   const pickInk = (c: Ink) => {
     if (!selInk.length) return setInkColour(c);
@@ -105,6 +108,13 @@ export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy, ui,
   /** The first material piece of a drawing sets the sticker's own look: one look, written as before (version 1). */
   const firstLook = (): Partial<StickerRecipe> => (recipe.items.some((it) => it.l === "mat") ? {} : { mat: brush.mat, hue: brush.hue });
   const brushed = (it: Item, base: { mat: Mat; hue: number }): Item => (it.l === "mat" ? withLook(it, brush, base) : it);
+  /** Whether this would bring one look too many (MAX_LOOKS, as the server): then said, and not done. */
+  const tooManyLooks = (next: Pick<StickerRecipe, "mat" | "hue" | "items">): boolean => {
+    const n = looksIn(next).size;
+    if (n <= MAX_LOOKS || n <= looksIn(recipe).size) return false;
+    onSay?.(`Déjà ${MAX_LOOKS} matières/couleurs : reprends-en une`);
+    return true;
+  };
 
   const at = (e: ReactPointerEvent): [number, number] => {
     const r = board.current!.getBoundingClientRect();
@@ -125,6 +135,7 @@ export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy, ui,
       ...(tool === "ink" ? { c: inkColour } : {}),
     }, base);
     const items = [...recipe.items, item];
+    if (tooManyLooks({ ...recipe, ...patch, items })) return;
     stroke.current = { pts: [first], item, before: recipe.items, items };
     set({ ...patch, items });
   };
@@ -279,7 +290,8 @@ export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy, ui,
                 <button key={p.name} type="button" aria-label={`Ajouter : ${p.name}`} title={p.name} onClick={() => {
                   const patch = firstLook();
                   const base = { mat: patch.mat ?? recipe.mat, hue: patch.hue ?? recipe.hue };
-                  commit(recipe.items, [...recipe.items, ...p.make().map((it) => brushed(it, base))], patch);
+                  const items = [...recipe.items, ...p.make().map((it) => brushed(it, base))];
+                  if (!tooManyLooks({ ...recipe, ...patch, items })) commit(recipe.items, items, patch);
                 }} className="mojilab-part press">
                   <img src={partThumbs[i]} alt="" />
                 </button>

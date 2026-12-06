@@ -1,4 +1,4 @@
-import { lookOf, MATS, unpack, type Anim, type Ink, type Item, type StickerRecipe, type StrokeLook } from "./recipe";
+import { lookOf, looksIn, MATS, MAX_LOOKS, unpack, type Anim, type Ink, type Item, type StickerRecipe, type StrokeLook } from "./recipe";
 
 /**
  * (⚗) The material engine: a sticker's recipe drawn as glass, chrome, jelly… (validated mock-up,
@@ -17,7 +17,8 @@ import { lookOf, MATS, unpack, type Anim, type Ink, type Item, type StickerRecip
  * (and the textures sent again when another sticker was drawn in between).
  * Strokes of their own material or colour (recipe version 2): each look gets its own mask (each
  * pixel to the stroke drawn last there), made with the others; a frame lights them one after the
- * other on the shared volume, then the ink. One look only: drawn exactly as before.
+ * other on the shared volume, then the ink. One look only (the sticker's, or the one all strokes
+ * have): drawn as before, in that look. At most MAX_LOOKS masks (more: all in the sticker's look).
  */
 
 const S = 512;
@@ -172,16 +173,13 @@ function newShape(): Shape {
   };
 }
 
-/** The looks of a recipe's material strokes, in the order first drawn; the sticker's own when none. */
+/**
+ * The looks of a recipe's material strokes, in the order first drawn; the sticker's own when none, or
+ * when there are more than MAX_LOOKS (refused by the server and the workshop: then all in the sticker's).
+ */
 function looksOf(r: StickerRecipe): StrokeLook[] {
-  const seen = new Map<string, StrokeLook>();
-  for (const it of r.items) {
-    if (it.l !== "mat") continue;
-    const look = lookOf(it, r);
-    const id = `${look.mat}:${look.hue}`;
-    if (!seen.has(id)) seen.set(id, look);
-  }
-  return seen.size ? [...seen.values()] : [{ mat: r.mat, hue: r.hue }];
+  const seen = looksIn(r);
+  return seen.size && seen.size <= MAX_LOOKS ? [...seen.values()] : [{ mat: r.mat, hue: r.hue }];
 }
 const sameLook = (a: StrokeLook, b: StrokeLook) => a.mat === b.mat && a.hue === b.hue;
 
@@ -306,6 +304,7 @@ export class StickerEngine {
 
   private startGl() {
     this.textures = [];
+    this.lookTextures = []; // the old context's are gone with it
     this.onGpu = null;
     try {
       this.initGl();
@@ -328,7 +327,7 @@ export class StickerEngine {
       if (this.onGpu === shape) this.onGpu = null;
     }
     const several = shape.nLayers > 1;
-    const lit = this.gl && !several ? this.shade(shape, r, t, pose) : false;
+    const lit = this.gl && !several ? this.shade(shape, t, pose) : false;
     ctx.clearRect(0, 0, size, size);
     ctx.save();
     const k = size / S;
@@ -340,7 +339,7 @@ export class StickerEngine {
     if (several) {
       if (!(this.gl && this.shadeLayers(ctx, size, shape, r, t, pose))) this.flatLayers(ctx, size, shape);
     } else if (lit) ctx.drawImage(this.glCanvas, 0, 0, size, size);
-    else this.flat(ctx, size, r, shape);
+    else this.flat(ctx, size, shape);
     if (r.anim === "sparkle" && animate) this.sparkles(ctx, size, t, r.items, shape);
     ctx.restore();
   }
@@ -377,6 +376,8 @@ export class StickerEngine {
       shape.layers[j].look = shape.looks[j];
       shape.layers[j].ctx.clearRect(0, 0, S, S);
     }
+    // Masks no longer used given back at once (1 MB each), not kept for later.
+    for (const ly of shape.layers.splice(shape.nLayers)) ly.canvas.width = ly.canvas.height = 0;
     const layers = shape.layers.slice(0, shape.nLayers);
     const cut = (c: CanvasRenderingContext2D, it: Item, frac: number, blink: number) => {
       c.save();
@@ -499,14 +500,14 @@ export class StickerEngine {
     ctx.drawImage(shape.halo, 0, 0, size, size);
   }
 
-  /** Without WebGL: the shape in its colour, the ink on it. */
-  private flat(ctx: CanvasRenderingContext2D, size: number, r: StickerRecipe, shape: Shape) {
+  /** Without WebGL: the shape in its colour (its one look, maybe not the sticker's), the ink on it. */
+  private flat(ctx: CanvasRenderingContext2D, size: number, shape: Shape) {
     const { cTint } = this;
     cTint.globalCompositeOperation = "source-over";
     cTint.clearRect(0, 0, S, S);
     cTint.drawImage(shape.mat, 0, 0);
     cTint.globalCompositeOperation = "source-in";
-    cTint.fillStyle = `hsl(${r.hue} 80% 62%)`;
+    cTint.fillStyle = `hsl(${shape.looks[0].hue} 80% 62%)`;
     cTint.fillRect(0, 0, S, S);
     cTint.globalCompositeOperation = "source-over";
     cTint.drawImage(shape.ink, 0, 0);
@@ -599,7 +600,7 @@ export class StickerEngine {
   }
 
   /** Lit by the shader; false when it could not be (then drawn flat). */
-  private shade(shape: Shape, r: StickerRecipe, t: number, pose: Pose): boolean {
+  private shade(shape: Shape, t: number, pose: Pose): boolean {
     const gl = this.gl;
     if (!gl) return false;
     // Lost before its event comes: what it would draw is nothing (every picture blank, all alike).
@@ -619,9 +620,10 @@ export class StickerEngine {
       gl.viewport(0, 0, S, S);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
+      // Its one look: the sticker's, or the one all its strokes have of their own.
       gl.uniform1i(this.uni.uPass, 0);
-      gl.uniform3fv(this.uni.col, colourOf(r));
-      gl.uniform1i(this.uni.mat, MATS.indexOf(r.mat));
+      gl.uniform3fv(this.uni.col, colourOf(shape.looks[0]));
+      gl.uniform1i(this.uni.mat, MATS.indexOf(shape.looks[0].mat));
       gl.uniform1f(this.uni.t, t);
       gl.uniform1f(this.uni.wave, pose.wave);
       gl.uniform1f(this.uni.px, 1 / S);
@@ -642,6 +644,10 @@ export class StickerEngine {
   private shadeLayers(ctx: CanvasRenderingContext2D, size: number, shape: Shape, r: StickerRecipe, t: number, pose: Pose): boolean {
     const gl = this.gl;
     if (!gl) return false;
+    if (gl.isContextLost()) {
+      this.fail(new Error("contexte WebGL perdu"));
+      return false;
+    }
     try {
       const layers = shape.layers.slice(0, shape.nLayers);
       if (this.onGpu !== shape) {

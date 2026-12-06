@@ -164,6 +164,7 @@ export default function MojilabScreen({ userId, onBack, send }: {
             recipe={draw.r}
             onChange={(r) => setDraw((d) => ({ ...d, r }))}
             onFresh={(r) => setDraw({ id: null, r })}
+            onSay={say}
             busy={busy}
             onKeep={() => void keep(draw.id, draw.r, () => setDraw({ id: null, r: draw.r }))}
             onExport={() => setOpen({ id: draw.id ?? "", recipe: draw.r, at: Date.now(), pending: null })}

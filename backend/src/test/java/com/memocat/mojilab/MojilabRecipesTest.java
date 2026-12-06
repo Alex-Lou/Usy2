@@ -116,6 +116,29 @@ class MojilabRecipesTest {
         assertThatThrownBy(() -> recipes.check(read(big))).extracting(e -> ((ApiException) e).code()).isEqualTo(MojilabError.RECIPE_TOO_BIG);
     }
 
+    /** A version 2 sticker whose material strokes have {@code n} distinct looks (the first one the sticker's own). */
+    private static String withLooks(int n) {
+        StringBuilder items = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            items.append(i == 0 ? "" : ",").append("{'k':'line','l':'mat','p':[10,10,20,20],'w':40")
+                    .append(i == 0 ? "" : ",'m':'chrome','h':" + i).append("}");
+        }
+        // Ink and eraser strokes never count as a look.
+        items.append(",{'k':'line','l':'ink','p':[10,10,20,20],'w':40,'c':'ink'},{'k':'line','l':'erase','p':[10,10,20,20],'w':40}");
+        return "{'v':2,'kind':'sticker','mat':'gummy','hue':0,'glow':false,'neon':false,'shadow':false,'anim':'none','items':[" + items + "]}";
+    }
+
+    @Test
+    void atMostEightLooksPerSticker() throws Exception {
+        assertThat(recipes.check(read(withLooks(MojilabRecipes.MAX_LOOKS))).version()).isEqualTo(2);
+        assertThatThrownBy(() -> recipes.check(read(withLooks(MojilabRecipes.MAX_LOOKS + 1))))
+                .isInstanceOf(ContentValidationException.class)
+                .extracting(e -> ((ApiException) e).code()).isEqualTo(MojilabError.RECIPE_TOO_MANY_LOOKS);
+        // The same look written out or taken from the sticker is one look.
+        String same = withLooks(MojilabRecipes.MAX_LOOKS).replace("'w':40}", "'w':40,'m':'gummy','h':0}");
+        assertThat(recipes.check(read(same)).version()).isEqualTo(2);
+    }
+
     @Test
     void aKaomojiOnSeveralLinesIsRefused() {
         assertThatThrownBy(() -> recipes.check(read("{'v':1,'kind':'kao','text':'(•ᴗ•)\\n(•ᴗ•)','hue':0,'life':'blink','exit':null,'look':'neon'}")))

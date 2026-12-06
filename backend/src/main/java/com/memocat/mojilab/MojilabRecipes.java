@@ -7,6 +7,7 @@ import tools.jackson.databind.node.ObjectNode;
 import com.memocat.kaomoji.KaomojiService;
 import com.memocat.web.ContentValidationException;
 
+import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -35,6 +36,8 @@ public final class MojilabRecipes {
     static final int MAX_WIDTH = 1024;
     static final int MAX_TEXT_CHARS = 64;
     static final int MAX_TEXT_SIGNS = 40;
+    /** Distinct looks (material and colour) of a sticker's material strokes: each costs the phone a mask and a texture. */
+    static final int MAX_LOOKS = 8;
 
     static final Set<String> MATS = Set.of("glass", "chrome", "brushed", "gummy", "nacre", "velvet", "holo", "chalk", "neon");
     static final Set<String> ANIMS = Set.of("none", "breathe", "bounce", "blink", "wave", "sparkle", "draw", "float", "beat");
@@ -115,6 +118,7 @@ public final class MojilabRecipes {
         }
         ArrayNode list = out.putArray("items");
         int points = 0;
+        Set<String> looks = new HashSet<>();
         for (JsonNode it : items) {
             if (!it.isObject()) {
                 throw bad(MojilabError.RECIPE_INVALID);
@@ -152,6 +156,15 @@ public final class MojilabRecipes {
                 }
                 if (it.has("h") && !it.get("h").isNull()) {
                     o.put("h", intIn(it.get("h"), 0, 359));
+                }
+            }
+            if ("mat".equals(layer)) {
+                // Its look as the phone draws it: its own, else the sticker's.
+                String mat = o.has("m") ? o.get("m").stringValue() : out.get("mat").stringValue();
+                int hue = o.has("h") ? o.get("h").intValue() : out.get("hue").intValue();
+                looks.add(mat + ":" + hue);
+                if (looks.size() > MAX_LOOKS) {
+                    throw bad(MojilabError.RECIPE_TOO_MANY_LOOKS, MAX_LOOKS);
                 }
             }
         }

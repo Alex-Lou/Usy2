@@ -73,6 +73,8 @@ export type Recipe = StickerRecipe | KaoRecipe;
 /** Limits, the same as the server's. */
 export const MAX_ITEMS = 300;
 export const MAX_POINTS = 6000;
+/** Distinct looks of a sticker's material strokes (each costs a mask and a texture), the same as the server's. */
+export const MAX_LOOKS = 8;
 
 /** 0..1 → the grid. */
 export const toGrid = (u: number): number => Math.max(0, Math.min(GRID, Math.round(u * GRID)));
@@ -97,6 +99,18 @@ export interface StrokeLook {
   hue: number;
 }
 export const lookOf = (it: Item, r: { mat: Mat; hue: number }): StrokeLook => ({ mat: it.m ?? r.mat, hue: it.h ?? r.hue });
+
+/** The distinct looks of a recipe's material strokes, in the order first drawn (by "mat:hue"). */
+export function looksIn(r: { mat: Mat; hue: number; items: Item[] }): Map<string, StrokeLook> {
+  const seen = new Map<string, StrokeLook>();
+  for (const it of r.items) {
+    if (it.l !== "mat") continue;
+    const look = lookOf(it, r);
+    const id = `${look.mat}:${look.hue}`;
+    if (!seen.has(id)) seen.set(id, look);
+  }
+  return seen;
+}
 
 /** The item given this look: only what differs from the sticker's is written. */
 export function withLook(it: Item, look: StrokeLook, r: { mat: Mat; hue: number }): Item {
