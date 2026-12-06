@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useBackCloses } from "../../lib/useBackCloses";
 import { CreationsTab } from "./CreationsTab";
 import { blankSticker, DrawTab } from "./DrawTab";
-import { BACKGROUNDS, sharePng, toPng } from "./exportImage";
+import { toGif } from "./exportGif";
+import { BACKGROUNDS, shareImage, toPng } from "./exportImage";
 import { blankKao, KaoShown, KaoTab } from "./KaoTab";
 import "./mojilab.css";
 import type { KaoRecipe, Recipe, StickerRecipe } from "./render/recipe";
@@ -46,12 +47,16 @@ export default function MojilabScreen({ userId, onBack }: { userId: number | und
       setBusy(false);
     }
   };
-  const exportNow = async (r: Recipe, bg: string | null) => {
+  /** Exported: a PNG, or an animated GIF (one still frame when the phone asks for less motion). */
+  const exportNow = async (r: Recipe, bg: string | null, kind: "png" | "gif") => {
     try {
-      const how = await sharePng(await toPng(r, bg));
-      say(how === "saved" ? "Image enregistrée" : "Image prête à partager");
-    } catch {
-      say("L'image n'a pas pu être faite");
+      const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+      const blob = kind === "gif" ? await toGif(r, bg, still) : await toPng(r, bg);
+      const how = await shareImage(blob);
+      say(how === "saved" ? (kind === "gif" ? "GIF enregistré" : "Image enregistrée") : kind === "gif" ? "GIF prêt à partager" : "Image prête à partager");
+    } catch (e) {
+      console.warn("Mojilab : export raté", e);
+      say(kind === "gif" ? "Le GIF n'a pas pu être fait" : "L'image n'a pas pu être faite");
     }
   };
   const change = (m: Mine) => {
@@ -127,12 +132,19 @@ function CreationSheet({ m, known, onClose, onExport, onChange, onRemove }: {
   m: Mine;
   known: boolean;
   onClose: () => void;
-  onExport: (r: Recipe, bg: string | null) => void;
+  onExport: (r: Recipe, bg: string | null, kind: "png" | "gif") => Promise<void>;
   onChange: () => void;
   onRemove: () => void;
 }) {
   const [bg, setBg] = useState(BACKGROUNDS[0]);
   const [sure, setSure] = useState(false);
+  const [making, setMaking] = useState<"png" | "gif" | null>(null);
+  const make = async (kind: "png" | "gif") => {
+    if (making) return;
+    setMaking(kind);
+    await onExport(m.recipe, bg.colour, kind);
+    setMaking(null);
+  };
   useBackCloses(true, onClose);
   return (
     <>
@@ -155,9 +167,12 @@ function CreationSheet({ m, known, onClose, onExport, onChange, onRemove }: {
               style={b.colour ? { background: b.colour } : undefined}
             />
           ))}
-          <button type="button" onClick={() => onExport(m.recipe, bg.colour)} className="mojilab-btn mojilab-btn--main press ml-auto !h-10 !flex-none px-4">Image PNG</button>
         </div>
-        <p className="mt-1.5 text-[11px] text-text-muted">Le GIF animé arrive bientôt.</p>
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={() => void make("png")} disabled={!!making} className="mojilab-btn press disabled:opacity-60">{making === "png" ? "Image…" : "Image PNG"}</button>
+          <button type="button" onClick={() => void make("gif")} disabled={!!making} className="mojilab-btn mojilab-btn--main press disabled:opacity-60">{making === "gif" ? "GIF en cours…" : "GIF animé"}</button>
+        </div>
+        <p className="mt-1.5 text-[11px] text-text-muted">{bg.colour ? `Sur fond ${bg.name.toLowerCase()}.` : "Fond transparent : le bord lumineux est posé sur la nuit de MemoChat."}</p>
         {known && (
           <div className="mt-3 flex gap-2">
             <button type="button" onClick={onChange} className="mojilab-btn press">✎ Modifier</button>

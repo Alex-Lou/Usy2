@@ -42,8 +42,8 @@ export function toPng(recipe: Recipe, background: string | null): Promise<Blob> 
 }
 
 /** Shared (the phone's « Partager » sheet: gallery, another app) where it can be, else downloaded. */
-export async function sharePng(blob: Blob, name = "mojilab.png"): Promise<"shared" | "saved"> {
-  const file = new File([blob], name, { type: "image/png" });
+export async function shareImage(blob: Blob, name = blob.type === "image/gif" ? "mojilab.gif" : "mojilab.png"): Promise<"shared" | "saved"> {
+  const file = new File([blob], name, { type: blob.type || "image/png" });
   const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
   if (nav.canShare?.({ files: [file] }) && nav.share) {
     try {
