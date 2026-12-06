@@ -98,6 +98,11 @@ class Store {
     this.soon(300);
   }
 
+  /** (⇄) Made by the server (taken at the market): here at once, nothing to send. */
+  async adopt(id: string, recipe: Recipe): Promise<void> {
+    await this.keep({ id, recipe, at: Date.now(), pending: null });
+  }
+
   async remove(id: string): Promise<void> {
     const known = this.items.get(id);
     if (!known) return;
@@ -226,6 +231,7 @@ export function useCreations(userId: number | undefined) {
     list,
     save: (id: string, recipe: Recipe) => store?.save(id, recipe) ?? Promise.resolve(),
     remove: (id: string) => store?.remove(id) ?? Promise.resolve(),
+    adopt: (id: string, recipe: Recipe) => store?.adopt(id, recipe) ?? Promise.resolve(),
   };
 }
 

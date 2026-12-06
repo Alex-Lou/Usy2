@@ -15,7 +15,7 @@ export function CreationsTab({ list, onOpen }: { list: Mine[]; onOpen: (m: Mine)
   const shown = list.filter((m) => filter === "all" || m.recipe.kind === filter);
   return (
     <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-4">
-      <p className="px-4 pt-1 text-xs text-text-muted">Privé : visible seulement sur ton compte, tant que tu ne l'envoies pas.</p>
+      <p className="px-4 pt-1 text-xs text-text-muted">Privé : visible seulement sur ton compte, tant que tu ne l'envoies pas ou ne le déposes pas au marché.</p>
       <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pt-2.5">
         {FILTERS.map(([id, name]) => (
           <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={"mojilab-chip press " + (filter === id ? "mojilab-chip--on" : "")}>{name}</button>

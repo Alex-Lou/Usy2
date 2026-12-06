@@ -7,11 +7,13 @@ import { BACKGROUNDS, shareImage, toPng } from "./exportImage";
 import { blankKao, KaoShown, KaoTab } from "./KaoTab";
 import "./mojilab.css";
 import type { KaoRecipe, Recipe, StickerRecipe } from "./render/recipe";
+import { MarketTab } from "./MarketTab";
+import { useMarket, type MarketItem } from "./market";
 import { readDraft, writeDraft, type Draft, type DrawUi } from "./draft";
 import { newId, useCreations, type Mine } from "./store";
 import { StickerView } from "./StickerView";
 
-type Tab = "kao" | "draw" | "mine";
+type Tab = "kao" | "draw" | "mine" | "market";
 
 /**
  * (⚗) Mojilab, inside MemoChat (opened from Options, over it; the back button goes back there):
@@ -58,6 +60,7 @@ export default function MojilabScreen({ userId, onBack, send }: {
       save(false);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const market = useMarket();
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const toastTimer = useRef(0);
@@ -103,6 +106,32 @@ export default function MojilabScreen({ userId, onBack, send }: {
       say("Pas envoyé : réessaie");
     }
   };
+  /** (⇄) Taken: the server's copy, among my creations at once. */
+  const take = async (m: MarketItem) => {
+    try {
+      const c = await market.take(m.id);
+      if (c.recipe) await creations.adopt(c.id, c.recipe);
+      say("Ajouté à tes créations");
+    } catch {
+      say("Pas pris : réessaie");
+    }
+  };
+  const withdraw = async (m: MarketItem) => {
+    try {
+      await market.withdraw(m.id);
+      say("Retiré du marché");
+    } catch {
+      say("Pas retiré : réessaie");
+    }
+  };
+  const depositNow = async (m: Mine) => {
+    try {
+      await market.deposit(m.id, m.recipe);
+      say(send ? `Déposé au marché : ${send.to} pourra le prendre` : "Déposé au marché");
+    } catch {
+      say("Pas déposé : réessaie");
+    }
+  };
   const change = (m: Mine) => {
     setOpen(null);
     if (m.recipe.kind === "kao") {
@@ -146,10 +175,11 @@ export default function MojilabScreen({ userId, onBack, send }: {
           />
         )}
         {tab === "mine" && <CreationsTab list={creations.list} onOpen={setOpen} />}
+        {tab === "market" && <MarketTab market={market} onTake={take} onWithdraw={withdraw} />}
       </main>
 
       <nav className="mojilab-tabs" aria-label="Mojilab">
-        {([["kao", "(◕ᴗ◕)", "Kaomoji"], ["draw", "✎", "Dessin"], ["mine", "▦", "Créations"]] as [Tab, string, string][]).map(([id, glyph, name]) => (
+        {([["kao", "(◕ᴗ◕)", "Kaomoji"], ["draw", "✎", "Dessin"], ["mine", "▦", "Créations"], ["market", "⇄", "Marché"]] as [Tab, string, string][]).map(([id, glyph, name]) => (
           <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)} className={tab === id ? "mojilab-tabs--on" : ""}>
             <b>{glyph}</b>
             {name}
@@ -165,6 +195,14 @@ export default function MojilabScreen({ userId, onBack, send }: {
           onExport={exportNow}
           send={send ? { to: send.to, onSend: () => sendNow(open.recipe) } : undefined}
           onChange={() => change(open)}
+          stall={(() => {
+            const at = market.mineOf(open.id);
+            return {
+              deposited: !!at,
+              onDeposit: () => depositNow(open),
+              onWithdraw: () => (at ? withdraw(at) : Promise.resolve()),
+            };
+          })()}
           onRemove={() => {
             void creations.remove(open.id);
             setOpen(null);
@@ -178,8 +216,10 @@ export default function MojilabScreen({ userId, onBack, send }: {
 }
 
 /** A creation's sheet: seen big, exported (its background chosen), changed, removed. */
-function CreationSheet({ m, known, onClose, onExport, send, onChange, onRemove }: {
+function CreationSheet({ m, known, onClose, onExport, send, stall, onChange, onRemove }: {
   m: Mine;
+  /** (⇄) This creation at the common market, or not. */
+  stall: { deposited: boolean; onDeposit: () => Promise<void>; onWithdraw: () => Promise<void> };
   send?: { to: string; onSend: () => Promise<void> };
   known: boolean;
   onClose: () => void;
@@ -189,7 +229,13 @@ function CreationSheet({ m, known, onClose, onExport, send, onChange, onRemove }
 }) {
   const [bg, setBg] = useState(BACKGROUNDS[0]);
   const [sure, setSure] = useState(false);
-  const [making, setMaking] = useState<"png" | "gif" | "send" | null>(null);
+  const [making, setMaking] = useState<"png" | "gif" | "send" | "stall" | null>(null);
+  const stallIt = async () => {
+    if (making) return;
+    setMaking("stall");
+    await (stall.deposited ? stall.onWithdraw() : stall.onDeposit());
+    setMaking(null);
+  };
   const make = async (kind: "png" | "gif") => {
     if (making) return;
     setMaking(kind);
@@ -235,6 +281,11 @@ function CreationSheet({ m, known, onClose, onExport, send, onChange, onRemove }
           <button type="button" onClick={() => void make("gif")} disabled={!!making} className="mojilab-btn mojilab-btn--main press disabled:opacity-60">{making === "gif" ? "GIF en cours…" : "GIF animé"}</button>
         </div>
         <p className="mt-1.5 text-[11px] text-text-muted">{bg.colour ? `Sur fond ${bg.name.toLowerCase()}.` : "Fond transparent : le bord lumineux est posé sur la nuit de MemoChat."}</p>
+        {known && (
+          <button type="button" onClick={() => void stallIt()} disabled={!!making} className="mojilab-btn mt-3 w-full press disabled:opacity-60">
+            {making === "stall" ? "…" : stall.deposited ? "Au marché ✓ · Retirer" : "⇄ Déposer au marché"}
+          </button>
+        )}
         {known && (
           <div className="mt-3 flex gap-2">
             <button type="button" onClick={onChange} className="mojilab-btn press">✎ Modifier</button>

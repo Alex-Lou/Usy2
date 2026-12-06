@@ -18,7 +18,7 @@ export interface DrawUi {
 
 export interface Draft {
   v: 1;
-  tab: "kao" | "draw" | "mine";
+  tab: "kao" | "draw" | "mine" | "market";
   kao: { id: string | null; r: KaoRecipe };
   draw: { id: string | null; r: StickerRecipe };
   ui?: DrawUi;
@@ -42,7 +42,7 @@ export function readDraft(userId: number | undefined): Draft | null {
   if (!userId) return null;
   try {
     const d = JSON.parse(localStorage.getItem(key(userId)) ?? "null") as Draft | null;
-    if (!d || d.v !== 1 || !["kao", "draw", "mine"].includes(d.tab) || !isKao(d.kao?.r) || !isSticker(d.draw?.r)) return null;
+    if (!d || d.v !== 1 || !["kao", "draw", "mine", "market"].includes(d.tab) || !isKao(d.kao?.r) || !isSticker(d.draw?.r)) return null;
     const sheet = d.sheet && (isKao(d.sheet.recipe) || isSticker(d.sheet.recipe)) ? d.sheet : null;
     return { ...d, sheet };
   } catch {

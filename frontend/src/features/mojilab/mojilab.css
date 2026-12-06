@@ -211,6 +211,42 @@
   overflow: hidden;
   font-size: 15px;
 }
+/* (⇄) The market: a stall per deposit (its picture, whose, then « Prendre » / « Pris ✓ » / « Retirer »). */
+.mojilab-card.mojilab-stall {
+  aspect-ratio: auto;
+  gap: 4px;
+  padding: 8px 6px;
+}
+.mojilab-stall img {
+  width: 82%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.mojilab-stall .mojilab-card-kao {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.mojilab-stall small {
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.mojilab-take {
+  width: 100%;
+  height: 28px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--msg-accent);
+  background: var(--msg-elev);
+  box-shadow: inset 0 0 0 1px var(--msg-accent);
+}
+.mojilab-take--done,
+.mojilab-take:disabled {
+  color: var(--msg-muted);
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
 .mojilab-cloud {
   position: absolute;
   right: 6px;
