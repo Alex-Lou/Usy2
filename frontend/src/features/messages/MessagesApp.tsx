@@ -31,7 +31,8 @@ import { useMessagesLook } from "./useMessagesLook";
 import { ChatBackdrop } from "./ChatBackdrop";
 import { useMessageBackground } from "./messageBackground";
 import { BubbleFxLayer, TypingPaws } from "./scene/BubbleFx";
-import { useMessageFx, useMessageScene } from "./scene/messageScene";
+import { BubbleSparksLayer } from "./scene/BubbleSparks";
+import { useMessageFx, useMessageScene, useMessageSparks } from "./scene/messageScene";
 import { SceneLayer } from "./scene/SceneLayer";
 import { setSharePartner } from "./shareInbox";
 import { MessagesLogin } from "./MessagesLogin";
@@ -201,6 +202,7 @@ function ConversationScreen() {
   const background = useMessageBackground(user?.id); // and my own background
   const scene = useMessageScene(user?.id); // and my living scene, on this phone (off unless chosen)
   const fx = useMessageFx(user?.id); // and the effects on the bubbles, on this phone (off unless chosen)
+  const sparks = useMessageSparks(user?.id); // and the sparks round the bubbles, for each scene (off unless chosen)
   useNativeCalls(call, chat.loaded, params.get("answer") === "1" ? Number(params.get("call")) || null : null,
     () => setParams((p) => {
       p.delete("call");
@@ -354,6 +356,7 @@ function ConversationScreen() {
       <ChatBackdrop background={background.shown} />
       <SceneLayer scene={call.call ? null : scene.shown} /> {/* never during a call: all the phone for it */}
       <BubbleFxLayer on={fx.shown} />
+      <BubbleSparksLayer on={!call.call && scene.shown !== null && sparks.shown.includes(scene.shown)} />
       {/* (◕ᴗ◕) A kaomoji alone, as it arrives, or a capsule touched: out of the screen, then back. */}
       <KaomojiBurst contentOf={(id) => chat.messages.find((m) => m.id === id)?.content ?? null} />
     </>
@@ -406,7 +409,7 @@ function ConversationScreen() {
         {backdrop}
         <OptionsView
           saved={colors.colors} onSave={colors.save} savedBackground={background.background} onSaveBackground={background.save}
-          savedScene={scene.scene} onSaveScene={scene.save} savedFx={fx.fx} onSaveFx={fx.save} onBack={closeView} partnerName={partnerName}
+          savedScene={scene.scene} onSaveScene={scene.save} savedFx={fx.fx} onSaveFx={fx.save} savedSparks={sparks.sparks} onSaveSparks={sparks.save} onBack={closeView} partnerName={partnerName}
           myName={user?.displayName ?? ""}
           calm={{ view: calm.view, start: calm.start, reopen: calm.reopen }} // 🕊️ either of the two calms things down
           onOpenWorkshop={() => {
