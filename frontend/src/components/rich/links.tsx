@@ -7,7 +7,8 @@ const URL_RE =
   /(?:https?:\/\/|www\.)[^\s<>"']+|[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|fr|net|org|io|be|ch|ca|eu|de|es|it|uk|co|me|tv|app|dev|ly|gg|info|shop|news)(?![a-z0-9-])(?:\/[^\s<>"']*)?/gi;
 const TRAILING = /[.,;:!?)\]}»"'…]+$/;
 
-function* urls(text: string): Generator<{ url: string; href: string; index: number }> {
+/** Each link of a text: as written ({@code url}), as a full address ({@code href}), and where it starts. */
+export function* urls(text: string): Generator<{ url: string; href: string; index: number }> {
   URL_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = URL_RE.exec(text)) !== null) {

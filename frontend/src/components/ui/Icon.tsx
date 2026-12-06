@@ -46,6 +46,7 @@ type FamilyName =
   | "reply"
   | "edit"
   | "copy"
+  | "select"
   | "check"
   | "thought"
   | "hearts"
@@ -97,6 +98,13 @@ const FAMILY: Record<FamilyName, JSX.Element> = {
     </>
   ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  // A text cursor between two handles: « Sélectionner » (a message's text, freely).
+  select: (
+    <>
+      <rect className="ic-b" x="3.5" y="9" width="17" height="6" rx="2" />
+      <path d="M9 4.5h2.2M12.8 4.5H15M9 19.5h2.2M12.8 19.5H15M12 4.5v15" />
+    </>
+  ),
   thought: (
     <>
       <path className="ic-b" d="M7 15.5a4 4 0 0 1-.6-7.9 5 5 0 0 1 9.3-1.5A4.2 4.2 0 1 1 17.5 15.5z" />

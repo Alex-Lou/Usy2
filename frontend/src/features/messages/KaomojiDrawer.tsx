@@ -1,6 +1,6 @@
 import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { linkify } from "../../components/rich/links";
+import { linkPills } from "./linkPills";
 import { ApiError } from "../../lib/api/client";
 import {
   buildKao, catalogueLook, chosenFor, HUES2, kaomojiSpans, LIVES2, lookOf, PIECES, readFavourites, readRecent, recognition,
@@ -694,7 +694,7 @@ function Workshop({ onPick, partnerName, onKept }: { onPick: (k: string) => void
 
 /**
  * The text of a bubble: each kaomoji in its little glass capsule, of its colour and alive (still
- * text: selected and copied as written); links as usual around them. A touch on a capsule makes it
+ * text: selected and copied as written); each link a little pill (linkPills), never the raw address. A touch on a capsule makes it
  * come out of the screen (KaomojiBurst).
  */
 export function kaomojiText(text: string): ReactNode[] {
@@ -708,11 +708,11 @@ export function kaomojiText(text: string): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   for (const [start, end] of kaomojiSpans(text)) {
-    if (start > last) out.push(...linkify(text.slice(last, start)));
+    if (start > last) out.push(...linkPills(text.slice(last, start)));
     out.push(<Kao key={`k${start}`} k={text.slice(start, end)} className="msg-kao" />);
     last = end;
   }
-  if (last < text.length) out.push(...linkify(text.slice(last)));
+  if (last < text.length) out.push(...linkPills(text.slice(last)));
   if (texts.size >= 500) texts.clear();
   texts.set(text, out);
   return out;
