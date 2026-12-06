@@ -38,7 +38,8 @@ export function useMojilabHint(userId: number | undefined) {
   const [step, setStep] = useState<Step>(() => read(userId));
   const advance = useCallback(
     (to: Step) => {
-      if (!userId) return;
+      // While Mojilab is hidden, nothing is kept: its first time is still to come.
+      if (!userId || !MOJILAB_READY) return;
       setStep((now) => {
         const next = now === "done" || (now === "options-seen" && to === "options-seen") ? now : to;
         if (next !== now) write(userId, next);

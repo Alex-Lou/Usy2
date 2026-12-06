@@ -241,11 +241,20 @@
 }
 .mojilab-entry--fresh {
   border-color: color-mix(in srgb, var(--msg-accent) 65%, transparent);
+}
+/* Its halo is drawn once; only its opacity breathes (the compositor alone works). */
+.mojilab-entry--fresh::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 22px 0 color-mix(in srgb, var(--msg-accent) 38%, transparent);
+  opacity: 0;
+  pointer-events: none;
   animation: mojilab-breathe 2.6s ease-in-out infinite;
 }
 @keyframes mojilab-breathe {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--msg-accent) 0%, transparent); }
-  50% { box-shadow: 0 0 22px 0 color-mix(in srgb, var(--msg-accent) 38%, transparent); }
+  50% { opacity: 1; }
 }
 /* Bulle, the green Cybwuji (cybwuji/draw.ts), on the entry's corner pointing at it, with its words. */
 .mojilab-bulle {
@@ -339,7 +348,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .mojilab-hint::after { animation: none; transform: scale(1.1); opacity: 0.8; }
-  .mojilab-entry--fresh { animation: none; box-shadow: 0 0 16px 0 color-mix(in srgb, var(--msg-accent) 30%, transparent); }
+  .mojilab-entry--fresh::after { animation: none; opacity: 0.8; }
   .mojilab-bulle-bob, .mojilab-bulle-eyes, .mojilab-bulle-point, .mojilab-say { animation: none; }
 }
 /* Options: « Annuler · Enregistrer », under the page while something tried is not kept. */
