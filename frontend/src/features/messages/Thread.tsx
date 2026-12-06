@@ -270,6 +270,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
             {day}
             <div id={`msg-${m.id}`} className={`flex flex-col ${mine ? "msg-out items-end" : "msg-in items-start"} ${lastOfRun ? "msg-tail" : ""} ${firstOfRun ? "mt-2.5" : "mt-0.5"}`}>
               <div className={`flex max-w-[82%] flex-col ${mine ? "items-end" : "items-start"}`}>
+                <div className="relative">
                 <LongPress onLongPress={(anchor) => actions && setMenu({ message: m, anchor })} onSwipe={actions ? () => onReply(m) : undefined}>
                   <div className={bare ? "" : "msg-bubble" + (photoOnly ? " msg-bubble-media" : "")}>
                     {m.replyTo && (
@@ -321,20 +322,15 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                     )}
                   </div>
                 </LongPress>
-                {bare && (
-                  <span className="msg-meta mt-1 inline-flex items-center gap-1 px-1">
-                    {time(m.createdAt)}
-                    {mine && <Ticks m={m} />}
-                  </span>
-                )}
-                {m.reactions.length > 0 && (
-                  <div className="mt-0.5 flex items-center self-start px-1">
-                    {cybMarks(m).map(([code, n]) => {
-                      const c = parseCybwuji(code)!;
-                      const known = knownMarks.current.get(m.id);
-                      return (
-                        <span key={code} className="-mt-1.5 ml-2 first:ml-2.5">
+                  {/* (✦) The Cybwuji who reacted: their head beside the bubble, level with its bottom (out of it, never over it). */}
+                  {cybMarks(m).length > 0 && (
+                    <div className={`absolute bottom-0.5 flex items-center gap-0.5 ${mine ? "right-full mr-1 flex-row-reverse" : "left-full ml-1"}`}>
+                      {cybMarks(m).map(([code, n]) => {
+                        const c = parseCybwuji(code)!;
+                        const known = knownMarks.current.get(m.id);
+                        return (
                           <CybwujiMark
+                            key={code}
                             messageId={m.id}
                             code={code}
                             who={c.who}
@@ -344,9 +340,19 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                             fresh={!!known && !known.has(code)}
                             waiting={isFlying(m.id, code)}
                           />
-                        </span>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                {bare && (
+                  <span className="msg-meta mt-1 inline-flex items-center gap-1 px-1">
+                    {time(m.createdAt)}
+                    {mine && <Ticks m={m} />}
+                  </span>
+                )}
+                {m.reactions.some((r) => !isCybwuji(r.emoji)) && (
+                  <div className="mt-0.5 self-start px-1">
                     <ReactionPills
                       reactions={m.reactions.filter((r) => !isCybwuji(r.emoji))}
                       myId={myId}
