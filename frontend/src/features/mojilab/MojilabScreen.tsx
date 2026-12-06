@@ -7,6 +7,7 @@ import { BACKGROUNDS, shareImage, toPng } from "./exportImage";
 import { blankKao, KaoShown, KaoTab } from "./KaoTab";
 import "./mojilab.css";
 import type { KaoRecipe, Recipe, StickerRecipe } from "./render/recipe";
+import { readDraft, writeDraft, type Draft, type DrawUi } from "./draft";
 import { newId, useCreations, type Mine } from "./store";
 import { StickerView } from "./StickerView";
 
@@ -24,10 +25,39 @@ export default function MojilabScreen({ userId, onBack, send }: {
   send?: { to: string; onSend: (r: Recipe) => Promise<void> };
 }) {
   const creations = useCreations(userId);
-  const [tab, setTab] = useState<Tab>("draw");
-  const [kao, setKao] = useState<{ id: string | null; r: KaoRecipe }>(() => ({ id: null, r: blankKao() }));
-  const [draw, setDraw] = useState<{ id: string | null; r: StickerRecipe }>(() => ({ id: null, r: blankSticker() }));
-  const [open, setOpen] = useState<Mine | null>(null);
+  // The work in progress comes back as it was left (draft.ts): an update reloads the app under it.
+  const [kept] = useState(() => readDraft(userId));
+  const [tab, setTab] = useState<Tab>(kept?.tab ?? "draw");
+  const [kao, setKao] = useState<{ id: string | null; r: KaoRecipe }>(() => kept?.kao ?? { id: null, r: blankKao() });
+  const [draw, setDraw] = useState<{ id: string | null; r: StickerRecipe }>(() => kept?.draw ?? { id: null, r: blankSticker() });
+  const [open, setOpen] = useState<Mine | null>(kept?.sheet ?? null);
+  const ui = useRef<DrawUi | undefined>(kept?.ui);
+  const now = useRef<Omit<Draft, "at" | "open">>({ v: 1, tab, kao, draw, ui: ui.current, sheet: open });
+  now.current = { v: 1, tab, kao, draw, ui: ui.current, sheet: open };
+  const save = (open = true) => writeDraft(userId, { ...now.current, ui: ui.current, open, at: Date.now() }); // ui: told without a render
+  const saveTimer = useRef(0);
+  const saveSoon = () => {
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => save(), 400);
+  };
+  useEffect(saveSoon, [tab, kao, draw, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // Left for another app, or reloaded: written at once (the timer may never come).
+    const flush = () => {
+      window.clearTimeout(saveTimer.current);
+      save();
+    };
+    const hidden = () => document.hidden && flush();
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", flush);
+      // Left (‹, the back button, sent): the work kept, not reopened by itself. A reload never comes here.
+      window.clearTimeout(saveTimer.current);
+      save(false);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const toastTimer = useRef(0);
@@ -108,6 +138,11 @@ export default function MojilabScreen({ userId, onBack, send }: {
             busy={busy}
             onKeep={() => void keep(draw.id, draw.r, () => setDraw({ id: null, r: draw.r }))}
             onExport={() => setOpen({ id: draw.id ?? "", recipe: draw.r, at: Date.now(), pending: null })}
+            ui={ui.current}
+            onUi={(u) => {
+              ui.current = u;
+              saveSoon();
+            }}
           />
         )}
         {tab === "mine" && <CreationsTab list={creations.list} onOpen={setOpen} />}

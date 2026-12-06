@@ -55,6 +55,7 @@ import { warmKaomoji } from "./KaomojiDrawer";
 import { useCybwuji } from "./cybwuji/settings";
 import { sendSticker } from "../mojilab/sent";
 import { keepCreation } from "../mojilab/store";
+import { shouldReopen } from "../mojilab/draft";
 import type { Recipe } from "../mojilab/render/recipe";
 import { rememberReaction } from "./reactionEmojis";
 
@@ -131,6 +132,9 @@ function useNativeCalls(call: ReturnType<typeof useCall>, loaded: boolean, answe
   }, [answerId, call, forgetAnswer]);
 }
 
+/** (⚗) Mojilab already opened again by itself since the app started. */
+let reopenedMojilab = false;
+
 function ConversationScreen() {
   const { user } = useAuth();
   // Mojilab, the first time: ⋮ pulses, then its entry in Options shines (hint.ts).
@@ -138,6 +142,16 @@ function ConversationScreen() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const view = params.get("v");
+  // (⚗) The app reloaded under Mojilab (new screens, or Android closed it): back in it, its work as it
+  // was (mojilab/draft.ts), Options behind it as when it was opened. Once per launch.
+  useEffect(() => {
+    if (!MOJILAB_READY || reopenedMojilab || !user) return;
+    reopenedMojilab = true;
+    if (view === null && shouldReopen(user.id)) {
+      setParams({ v: "options" });
+      setParams({ v: "mojilab" });
+    }
+  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
   const target = Number(params.get("m")) || null;
   // Search and info were opened over the conversation: closing them goes back to it
   // (same as the phone's back button), not one more step in the history.

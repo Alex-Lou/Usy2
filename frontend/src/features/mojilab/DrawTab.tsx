@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { circ, HUES, IDEAS, MAT_NAMES, ANIM_NAMES, PARTS } from "./parts";
-import { ANIMS, MATS, pack, toGrid, type Ink, type Item, type StickerRecipe } from "./render/recipe";
+import { ANIMS, INKS, MATS, pack, toGrid, type Ink, type Item, type StickerRecipe } from "./render/recipe";
 import { INK } from "./render/engine";
+import type { DrawUi } from "./draft";
 import { StickerView, stickerThumb } from "./StickerView";
 
 /** Line widths, in 4096ths of the side: fine, medium, thick, very thick. */
@@ -10,6 +11,7 @@ const INK_CHOICES: [Ink, string][] = [["ink", "Encre noire"], ["white", "Encre b
 type Tool = "line" | "fill" | "ink" | "erase";
 const TOOLS: [Tool, string, string][] = [["line", "✎", "trait"], ["fill", "⬤", "forme"], ["ink", "✒", "encre"], ["erase", "⌫", "gomme"]];
 type Pane = "mat" | "anim" | "parts" | "ideas";
+const PANES: Pane[] = ["mat", "anim", "parts", "ideas"];
 
 export const blankSticker = (): StickerRecipe => ({ v: 1, kind: "sticker", mat: "gummy", hue: 330, glow: false, neon: false, shadow: true, anim: "none", items: [] });
 
@@ -18,7 +20,7 @@ export const blankSticker = (): StickerRecipe => ({ v: 1, kind: "sticker", mat: 
  * then a real material, a colour, glow or neon, an animation; ready pieces and whole ideas. The
  * sticker is a recipe (render/recipe.ts) kept in this tab until « Garder ».
  */
-export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy }: {
+export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy, ui, onUi }: {
   recipe: StickerRecipe;
   onChange: (r: StickerRecipe) => void;
   /** A new creation starts (an idea, or all cleared): no longer the one being changed. */
@@ -26,12 +28,16 @@ export function DrawTab({ recipe, onChange, onFresh, onKeep, onExport, busy }: {
   onKeep: () => void;
   onExport: () => void;
   busy: boolean;
+  /** (draft.ts) The tool, the pane… as left before a reload; told back as they change. */
+  ui?: DrawUi;
+  onUi?: (ui: DrawUi) => void;
 }) {
-  const [tool, setTool] = useState<Tool>("line");
-  const [width, setWidth] = useState(1);
-  const [inkColour, setInkColour] = useState<Ink>("ink");
-  const [pane, setPane] = useState<Pane>("mat");
-  const [group, setGroup] = useState(PARTS[0].name);
+  const [tool, setTool] = useState<Tool>(TOOLS.some(([t]) => t === ui?.tool) ? (ui!.tool as Tool) : "line");
+  const [width, setWidth] = useState(Number.isInteger(ui?.width) && ui!.width >= 0 && ui!.width < WIDTHS.length ? ui!.width : 1);
+  const [inkColour, setInkColour] = useState<Ink>(INKS.includes(ui?.ink as Ink) ? (ui!.ink as Ink) : "ink");
+  const [pane, setPane] = useState<Pane>(PANES.includes(ui?.pane as Pane) ? (ui!.pane as Pane) : "mat");
+  const [group, setGroup] = useState(ui?.group && PARTS.some((g) => g.name === ui.group) ? ui.group : PARTS[0].name);
+  useEffect(() => onUi?.({ tool, width, ink: inkColour, pane, group }), [tool, width, inkColour, pane, group]); // eslint-disable-line react-hooks/exhaustive-deps
   const board = useRef<HTMLDivElement>(null);
   const stroke = useRef<{ pts: [number, number][]; item: Item } | null>(null);
   const set = (patch: Partial<StickerRecipe>) => onChange({ ...recipe, ...patch });
