@@ -191,12 +191,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* « Sélectionner » (SelectSheet): there, the text is selected like any text, handles and all. */
-.msg-select {
-  -webkit-user-select: text;
-  user-select: text;
-  -webkit-touch-callout: default;
-}
 /* Options: a section that unfolds (OptionsSection); open, edged and lit in the accent. */
 .msg-opt {
   transition: border-color 0.25s, background 0.25s;
@@ -215,6 +209,141 @@
 .msg-opt-who {
   border: 1px solid color-mix(in srgb, var(--msg-accent) 55%, transparent);
   color: var(--msg-accent);
+}
+/* Mojilab, the first time only (features/mojilab/hint.ts): ⋮ pulses softly, then its entry in Options
+   breathes and gives off a few sparks. Transform and opacity only; a still ring when the phone asks
+   for less motion. */
+.mojilab-hint {
+  position: relative;
+  color: var(--msg-accent);
+}
+.mojilab-hint::after {
+  content: "";
+  position: absolute;
+  inset: 4px 0;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--msg-accent) 70%, transparent), 0 0 14px color-mix(in srgb, var(--msg-accent) 55%, transparent);
+  animation: mojilab-pulse 1.8s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes mojilab-pulse {
+  0% { transform: scale(0.8); opacity: 0.9; }
+  70%, 100% { transform: scale(1.35); opacity: 0; }
+}
+.mojilab-entry {
+  min-height: 68px;
+}
+.mojilab-entry--fresh {
+  border-color: color-mix(in srgb, var(--msg-accent) 65%, transparent);
+}
+/* Its halo is drawn once; only its opacity breathes (the compositor alone works). */
+.mojilab-entry--fresh::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 22px 0 color-mix(in srgb, var(--msg-accent) 38%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  animation: mojilab-breathe 2.6s ease-in-out infinite;
+}
+@keyframes mojilab-breathe {
+  50% { opacity: 1; }
+}
+/* Bulle, the green Cybwuji (cybwuji/draw.ts), on the entry's corner pointing at it, with its words. */
+.mojilab-bulle {
+  --bh: 155;
+  --b-line: hsl(var(--bh) 95% 68%);
+  --b-glow: hsl(var(--bh) 95% 58% / 0.75);
+  position: absolute;
+  right: -8px;
+  top: -32px;
+  width: 84px;
+  height: 84px;
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px var(--b-glow)) drop-shadow(0 0 9px hsl(var(--bh) 95% 55% / 0.35));
+}
+:root.msg-light .mojilab-bulle {
+  --b-line: hsl(var(--bh) 78% 38%);
+  --b-glow: hsl(var(--bh) 90% 60% / 0.35);
+}
+.mojilab-bulle svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mojilab-bulle .b-ln {
+  fill: none;
+  stroke: var(--b-line);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mojilab-bulle .b-gl { fill: hsl(var(--bh) 95% 62% / 0.13); }
+.mojilab-bulle .b-tip { fill: var(--b-line); }
+.mojilab-bulle .b-eye { fill: hsl(var(--bh) 100% 93%); }
+:root.msg-light .mojilab-bulle .b-eye { fill: hsl(var(--bh) 70% 26%); }
+.mojilab-bulle .b-shine { fill: var(--cyb-shine); }
+.mojilab-bulle .b-cheek { fill: var(--cyb-cheek); }
+.mojilab-bulle-bob {
+  transform-origin: 60px 100px;
+  animation: mojilab-bob 2.2s ease-in-out infinite;
+}
+.mojilab-bulle-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mojilab-blink 4.2s infinite;
+}
+.mojilab-bulle-point {
+  transform-box: fill-box;
+  animation: mojilab-tap 1.1s ease-in-out infinite;
+}
+@keyframes mojilab-bob { 50% { transform: translateY(-3px) rotate(-2deg); } }
+@keyframes mojilab-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
+@keyframes mojilab-tap { 45% { transform: translate(-3px, 1px); } }
+.mojilab-say {
+  position: absolute;
+  right: 74px;
+  top: 2px;
+  padding: 4px 10px;
+  border-radius: 12px 12px 4px 12px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--b-line);
+  background: var(--msg-surface);
+  border: 1px solid hsl(var(--bh) 80% 55% / 0.7);
+  box-shadow: 0 0 12px hsl(var(--bh) 90% 50% / 0.3);
+  animation: mojilab-say-in 0.5s 0.4s both;
+}
+@keyframes mojilab-say-in { from { opacity: 0; transform: translateY(6px) scale(0.9); } }
+.mojilab-bulle--bye svg {
+  animation: mojilab-bye 0.65s cubic-bezier(0.3, 1.4, 0.5, 1) forwards;
+}
+@keyframes mojilab-bye {
+  30% { transform: translateY(-14px) scale(1.1); }
+  100% { transform: translateY(-30px) scale(0.2); opacity: 0; }
+}
+.mojilab-poof i {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: var(--b-line);
+  box-shadow: 0 0 8px var(--b-glow);
+  animation: mojilab-poof 0.6s 0.2s ease-out both;
+}
+@keyframes mojilab-poof {
+  from { transform: rotate(var(--a)) translateX(0) scale(1); opacity: 1; }
+  to { transform: rotate(var(--a)) translateX(42px) scale(0.3); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mojilab-hint::after { animation: none; transform: scale(1.1); opacity: 0.8; }
+  .mojilab-entry--fresh::after { animation: none; opacity: 0.8; }
+  .mojilab-bulle-bob, .mojilab-bulle-eyes, .mojilab-bulle-point, .mojilab-say { animation: none; }
 }
 /* Options: « Annuler · Enregistrer », under the page while something tried is not kept. */
 .msg-savebar {

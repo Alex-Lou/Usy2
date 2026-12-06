@@ -32,6 +32,11 @@ class PreviewsTest {
     }
 
     @Test
+    void aMojilabStickerReadsAsASticker() {
+        assertThat(Previews.shorten("⚗k3f")).isEqualTo("✨ Sticker");
+    }
+
+    @Test
     void aCybwujiStickerReadsAsItsNameAndGesture() {
         assertThat(Previews.shorten("✦miko.bisou")).isEqualTo("Miko (bisou)");
         assertThat(Previews.shorten(" ✦luna.brille ", 140)).isEqualTo("Luna (brille)");
