@@ -583,6 +583,9 @@
   --cyb-arc-3: hsl(190 95% 65%);
   --cyb-arc-4: hsl(280 95% 68%);
   --cyb-eclipse: hsl(250 40% 8%);
+  /* (☺) our own emojis (messages/ownEmoji): the dark of a pleading eye */
+  --emo-pupil: hsl(210 25% 7%);
+  --emo-pupil-light: hsl(210 25% 14%);
 }
 /* Options › Fond, under the wheel (LumSlider "bg"): the background's own colours, deep to light
    (its tints set on the slider itself, so they are read there). */
