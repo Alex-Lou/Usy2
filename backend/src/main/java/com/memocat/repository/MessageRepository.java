@@ -8,8 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface MessageRepository extends JpaRepository<Message, Long> {
 
-    /** (⚗) Whether a message says exactly this (a Mojilab sticker's code was sent into the conversation). */
-    boolean existsByContent(String content);
+    /** (⚗) Whether {@code senderId} said exactly this in a message not deleted (a Mojilab sticker's code). */
+    boolean existsBySenderIdAndContentAndDeletedAtIsNull(Long senderId, String content);
 
     /** The other one's messages that {@code readerId} has not seen yet (the red bubble on the chat tab). */
     @org.springframework.data.jpa.repository.Query("select count(m) from Message m "

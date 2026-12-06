@@ -158,14 +158,19 @@ export interface Suggestion {
   list: string[];
 }
 
-const BEGUN = [...MOODS.find((m) => m.id === "content")!.list.slice(0, 2), ...MOODS.find((m) => m.id === "chat")!.list.slice(0, 2),
+/** At most this many kaomoji offered for a word. */
+export const SUGGESTED = 8;
+/** A kaomoji begun: one of these signs, alone or after a space (it is replaced). */
+export const BEGUN_SIGNS = ["(", "^", "=", "ʕ", "ฅ"];
+/** What a begun kaomoji is offered. */
+export const BEGUN = [...MOODS.find((m) => m.id === "content")!.list.slice(0, 2), ...MOODS.find((m) => m.id === "chat")!.list.slice(0, 2),
   MOODS.find((m) => m.id === "calins")!.list[0], MOODS.find((m) => m.id === "animaux")!.list[0]];
 
 export function suggestFor(text: string): Suggestion | null {
   const word = text.match(/([\p{L}'-]+)$/u)?.[1]?.toLowerCase() ?? null;
   const mood = word ? WORDS.get(word) : undefined;
-  if (word && mood) return { word, list: mood.list.slice(0, 8) };
-  if (/(^|\s)[(^=ʕฅ]$/.test(text)) return { word: null, list: BEGUN };
+  if (word && mood) return { word, list: mood.list.slice(0, SUGGESTED) };
+  if (BEGUN_SIGNS.includes(text.slice(-1)) && /(^|\s)$/.test(text.slice(0, -1))) return { word: null, list: BEGUN };
   return null;
 }
 

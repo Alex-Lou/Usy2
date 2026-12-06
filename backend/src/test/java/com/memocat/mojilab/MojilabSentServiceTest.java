@@ -8,6 +8,7 @@ import com.memocat.repository.MessageReactionRepository;
 import com.memocat.repository.MessageRepository;
 import com.memocat.repository.MojilabSentRepository;
 import com.memocat.repository.UserRepository;
+import com.memocat.web.ConflictException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import com.memocat.web.TooSoonException;
@@ -27,9 +28,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** (⚗) A sticker sent: frozen, named by a short code, read by the two of the conversation only. */
+/** (⚗) A sticker sent: frozen, named by a short code, read by its maker, and by the other once its maker put it in the conversation. */
 @ExtendWith(MockitoExtension.class)
 class MojilabSentServiceTest {
 
@@ -96,10 +98,50 @@ class MojilabSentServiceTest {
     }
 
     @Test
-    void theOtherReadsItOnceItIsInTheConversation() {
+    void theOtherReadsItOnceItsMakerSaidItInTheConversation() {
         when(sent.findById(1_000_000L)).thenReturn(Optional.of(stored()));
-        when(messages.existsByContent("⚗lfls")).thenReturn(true);
+        when(messages.existsBySenderIdAndContentAndDeletedAtIsNull(2L, "⚗lfls")).thenReturn(true);
         assertThat(service.read("lou", "⚗lfls").code()).isEqualTo("⚗lfls");
+    }
+
+    @Test
+    void theOtherReadsItOnceItsMakerReactedWithIt() {
+        when(sent.findById(1_000_000L)).thenReturn(Optional.of(stored()));
+        when(reactions.existsByUserIdAndEmoji(2L, "⚗lfls")).thenReturn(true);
+        assertThat(service.read("lou", "⚗lfls").code()).isEqualTo("⚗lfls");
+    }
+
+    /** Regression: its code said or reacted by someone else than its maker opens nothing to a third one. */
+    @Test
+    void aThirdOneCannotReadItThroughSomeoneElsesMessageOrReaction() {
+        when(sent.findById(1_000_000L)).thenReturn(Optional.of(stored()));
+        assertThatThrownBy(() -> service.read("guest", "⚗lfls")).isInstanceOf(ResourceNotFoundException.class);
+        verify(messages).existsBySenderIdAndContentAndDeletedAtIsNull(2L, "⚗lfls"); // only its maker's
+        verify(reactions).existsByUserIdAndEmoji(2L, "⚗lfls");
+    }
+
+    @Test
+    void onlyItsMakerMaySayItsCode() {
+        when(sent.findById(1_000_000L)).thenReturn(Optional.of(stored()));
+        assertThatThrownBy(() -> service.requireOwn(lou, " ⚗lfls ")).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.requireOwn(lou, "⚗zzzz")).isInstanceOf(ResourceNotFoundException.class);
+        service.requireOwn(lou, "Coucou ⚗lfls"); // words, not a sticker: nothing to check
+        MojilabSent s = stored();
+        when(sent.findById(1_000_000L)).thenReturn(Optional.of(s));
+        service.requireOwn(sam, "⚗lfls");
+        assertThat(s.getUsedAt()).isNotNull();
+    }
+
+    @Test
+    void tooManyCopiesWaitingIsStopped() {
+        when(sent.countBySenderIdAndUsedAtIsNull(2L)).thenReturn((long) MojilabSentService.MAX_WAITING);
+        assertThatThrownBy(() -> service.send("sam", sticker())).isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void copiesNeverSentGoAfterAWeek() {
+        service.purgeWaiting();
+        verify(sent).purgeUnusedBefore(Instant.parse("2026-11-29T14:00:00Z"));
     }
 
     @Test
