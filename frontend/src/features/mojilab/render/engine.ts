@@ -11,9 +11,10 @@ import { MATS, unpack, type Anim, type Ink, type Item, type StickerRecipe } from
  * colours (never nothing), and it is said once in the console.
  * The caller paces it: 30 frames a second at most, only while seen, still when the phone asks for
  * less motion ({@code animate} false).
- * Kept between frames: the masks, the height map, the textures and the halo are made again only when
- * the shape changes (another recipe, a blink, a stroke drawing itself); otherwise a frame is only the
- * shader and the movement.
+ * Kept between frames, for each recipe (a few at once, see SHAPES: several stickers on the screen do
+ * not redraw each other's): the masks, the height map and the halo, made again only when its shape
+ * changes (a blink, a stroke drawing itself); otherwise a frame is only the shader and the movement
+ * (and the textures sent again when another sticker was drawn in between).
  */
 
 const S = 512;
@@ -122,6 +123,32 @@ void main(){
 
 const canvas = (w = S, h = S) => Object.assign(document.createElement("canvas"), { width: w, height: h });
 
+/** Recipes whose layers are kept at once (about 4 MB each): the stickers on the screen, the last ones seen. */
+const SHAPES = 6;
+
+/** One recipe's layers: its material mask, its ink, its height map, its halo, and what they were made for. */
+interface Shape {
+  mat: HTMLCanvasElement;
+  ink: HTMLCanvasElement;
+  height: HTMLCanvasElement;
+  halo: HTMLCanvasElement;
+  cMat: CanvasRenderingContext2D;
+  cInk: CanvasRenderingContext2D;
+  cH: CanvasRenderingContext2D;
+  cHalo: CanvasRenderingContext2D;
+  key: { neon: boolean; blink: number; progress: number } | null;
+  haloKey: string;
+}
+
+function newShape(): Shape {
+  const mat = canvas(), ink = canvas(), height = canvas(), halo = canvas();
+  return {
+    mat, ink, height, halo,
+    cMat: mat.getContext("2d")!, cInk: ink.getContext("2d")!, cH: height.getContext("2d")!, cHalo: halo.getContext("2d")!,
+    key: null, haloKey: "",
+  };
+}
+
 function hsl2rgb(h: number, s: number, l: number): [number, number, number] {
   s /= 100;
   l /= 100;
@@ -208,21 +235,13 @@ export class StickerEngine {
     return StickerEngine.one;
   }
 
-  private readonly mat = canvas();
-  private readonly ink = canvas();
-  private readonly height = canvas();
   private readonly tint = canvas();
   private readonly small = canvas(256, 256);
-  private readonly haloCanvas = canvas();
-  private readonly cHalo = this.haloCanvas.getContext("2d")!;
-  /** What the masks and textures were made for (made again only when it changes). */
-  private shapeKey: { items: Item[]; neon: boolean; blink: number; progress: number } | null = null;
-  private uploaded = false;
-  private haloKey = "";
+  /** Each recipe's layers (by its items), the least recently drawn first; at most SHAPES. */
+  private readonly shapes = new Map<Item[], Shape>();
+  /** Whose layers the textures hold now (sent again when another one is drawn). */
+  private onGpu: Shape | null = null;
   private readonly glCanvas = canvas();
-  private readonly cMat = this.mat.getContext("2d")!;
-  private readonly cInk = this.ink.getContext("2d")!;
-  private readonly cH = this.height.getContext("2d")!;
   private readonly cTint = this.tint.getContext("2d")!;
   private readonly cSmall = this.small.getContext("2d")!;
   private gl: WebGLRenderingContext | null = null;
@@ -243,15 +262,15 @@ export class StickerEngine {
   render(ctx: CanvasRenderingContext2D, size: number, r: StickerRecipe, t = 0, animate = false): void {
     const pose = poseOf(r.anim, t, animate);
     const blink = Math.round(pose.blink * 50) / 50, progress = Math.round(pose.progress * 100) / 100;
-    const k0 = this.shapeKey;
-    const sameShape = !!k0 && k0.items === r.items && k0.neon === r.neon && k0.blink === blink && k0.progress === progress;
-    if (!sameShape) {
-      this.rasterize(r, { ...pose, blink, progress });
-      this.shapeKey = { items: r.items, neon: r.neon, blink, progress };
-      this.uploaded = false;
-      this.haloKey = "";
+    const shape = this.shapeOf(r.items);
+    const k0 = shape.key;
+    if (!k0 || k0.neon !== r.neon || k0.blink !== blink || k0.progress !== progress) {
+      this.rasterize(shape, r, { ...pose, blink, progress });
+      shape.key = { neon: r.neon, blink, progress };
+      shape.haloKey = "";
+      if (this.onGpu === shape) this.onGpu = null;
     }
-    const lit = this.gl ? this.shade(r, t, pose) : false;
+    const lit = this.gl ? this.shade(shape, r, t, pose) : false;
     ctx.clearRect(0, 0, size, size);
     ctx.save();
     const k = size / S;
@@ -259,15 +278,32 @@ export class StickerEngine {
     ctx.rotate(pose.rot);
     ctx.scale(pose.scale * pose.sx, pose.scale * pose.sy);
     ctx.translate(-size / 2, -size / 2 + (pose.sy < 1 ? (1 - pose.sy) * size * 0.3 : 0));
-    if (r.glow || r.mat === "neon" || r.shadow) this.halo(ctx, size, r);
+    if (r.glow || r.mat === "neon" || r.shadow) this.halo(ctx, size, r, shape);
     if (lit) ctx.drawImage(this.glCanvas, 0, 0, size, size);
-    else this.flat(ctx, size, r);
-    if (r.anim === "sparkle" && animate) this.sparkles(ctx, size, t, r.items);
+    else this.flat(ctx, size, r, shape);
+    if (r.anim === "sparkle" && animate) this.sparkles(ctx, size, t, r.items, shape);
     ctx.restore();
   }
 
-  private rasterize(r: StickerRecipe, pose: Pose) {
-    const { cMat, cInk, cH } = this;
+  /** This recipe's layers: kept ones, or the least recently drawn ones taken over (blank) once SHAPES are kept. */
+  private shapeOf(items: Item[]): Shape {
+    let shape = this.shapes.get(items);
+    if (shape) {
+      this.shapes.delete(items); // most recently drawn: last
+    } else if (this.shapes.size >= SHAPES) {
+      const [oldest, taken] = this.shapes.entries().next().value!;
+      this.shapes.delete(oldest);
+      if (this.onGpu === taken) this.onGpu = null;
+      shape = Object.assign(taken, { key: null, haloKey: "" });
+    } else {
+      shape = newShape();
+    }
+    this.shapes.set(items, shape);
+    return shape;
+  }
+
+  private rasterize(shape: Shape, r: StickerRecipe, pose: Pose) {
+    const { cMat, cInk, cH } = shape;
     cMat.clearRect(0, 0, S, S);
     cInk.clearRect(0, 0, S, S);
     const f = pose.progress * r.items.length;
@@ -289,7 +325,7 @@ export class StickerEngine {
     if (!r.neon) {
       this.cSmall.clearRect(0, 0, 256, 256);
       this.cSmall.filter = "blur(22px)";
-      this.cSmall.drawImage(this.mat, 0, 0, 256, 256);
+      this.cSmall.drawImage(shape.mat, 0, 0, 256, 256);
       this.cSmall.filter = "none";
       cH.globalAlpha = 0.4;
       cH.drawImage(this.small, 0, 0, S, S);
@@ -297,11 +333,11 @@ export class StickerEngine {
     }
     cH.filter = `blur(${b1}px)`;
     cH.globalAlpha = r.neon ? 0.6 : 0.35;
-    cH.drawImage(this.mat, 0, 0);
+    cH.drawImage(shape.mat, 0, 0);
     cH.filter = `blur(${b2}px)`;
     cH.globalAlpha = r.neon ? 0.5 : 0.3;
     cH.globalCompositeOperation = "lighter";
-    cH.drawImage(this.mat, 0, 0);
+    cH.drawImage(shape.mat, 0, 0);
     cH.filter = "none";
     cH.globalAlpha = 1;
     cH.globalCompositeOperation = "source-over";
@@ -335,14 +371,15 @@ export class StickerEngine {
   }
 
   /** Its glow (or neon light) behind it, or a soft shadow under it: blurred once per shape and colour. */
-  private halo(ctx: CanvasRenderingContext2D, size: number, r: StickerRecipe) {
+  private halo(ctx: CanvasRenderingContext2D, size: number, r: StickerRecipe, shape: Shape) {
     const glow = r.glow || r.mat === "neon";
     const key = `${glow ? "glow" : "shadow"}:${r.hue}`;
-    if (key !== this.haloKey) {
-      const { cTint, cHalo } = this;
+    if (key !== shape.haloKey) {
+      const { cTint } = this;
+      const { cHalo } = shape;
       cTint.clearRect(0, 0, S, S);
       cTint.globalCompositeOperation = "source-over";
-      cTint.drawImage(this.mat, 0, 0);
+      cTint.drawImage(shape.mat, 0, 0);
       cTint.globalCompositeOperation = "source-in";
       cTint.fillStyle = glow ? `hsl(${r.hue} 95% 60%)` : "#000000";
       cTint.fillRect(0, 0, S, S);
@@ -362,31 +399,31 @@ export class StickerEngine {
       }
       cHalo.filter = "none";
       cHalo.globalAlpha = 1;
-      this.haloKey = key;
+      shape.haloKey = key;
     }
-    ctx.drawImage(this.haloCanvas, 0, 0, size, size);
+    ctx.drawImage(shape.halo, 0, 0, size, size);
   }
 
   /** Without WebGL: the shape in its colour, the ink on it. */
-  private flat(ctx: CanvasRenderingContext2D, size: number, r: StickerRecipe) {
+  private flat(ctx: CanvasRenderingContext2D, size: number, r: StickerRecipe, shape: Shape) {
     const { cTint } = this;
     cTint.globalCompositeOperation = "source-over";
     cTint.clearRect(0, 0, S, S);
-    cTint.drawImage(this.mat, 0, 0);
+    cTint.drawImage(shape.mat, 0, 0);
     cTint.globalCompositeOperation = "source-in";
     cTint.fillStyle = `hsl(${r.hue} 80% 62%)`;
     cTint.fillRect(0, 0, S, S);
     cTint.globalCompositeOperation = "source-over";
-    cTint.drawImage(this.ink, 0, 0);
+    cTint.drawImage(shape.ink, 0, 0);
     ctx.drawImage(this.tint, 0, 0, size, size);
   }
 
   /** Little four-point stars that come and go on the shape. */
-  private sparkles(ctx: CanvasRenderingContext2D, size: number, t: number, items: Item[]) {
+  private sparkles(ctx: CanvasRenderingContext2D, size: number, t: number, items: Item[], shape: Shape) {
     let pts = this.glints.get(items);
     if (!pts) {
       pts = [];
-      const d = this.cMat.getImageData(0, 0, S, S).data;
+      const d = shape.cMat.getImageData(0, 0, S, S).data;
       for (let n = 0; n < 400 && pts.length < 7; n++) {
         const x = (Math.random() * S) | 0, y = (Math.random() * S) | 0;
         if (d[(y * S + x) * 4 + 3] > 200) pts.push([x / S, y / S, Math.random() * 6]);
@@ -455,17 +492,17 @@ export class StickerEngine {
   }
 
   /** Lit by the shader; false when it could not be (then drawn flat). */
-  private shade(r: StickerRecipe, t: number, pose: Pose): boolean {
+  private shade(shape: Shape, r: StickerRecipe, t: number, pose: Pose): boolean {
     const gl = this.gl;
     if (!gl) return false;
     try {
-      if (!this.uploaded) {
-        [this.mat, this.height, this.ink].forEach((c, i) => {
+      if (this.onGpu !== shape) {
+        [shape.mat, shape.height, shape.ink].forEach((c, i) => {
           gl.activeTexture(gl.TEXTURE0 + i);
           gl.bindTexture(gl.TEXTURE_2D, this.textures[i]);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
         });
-        this.uploaded = true;
+        this.onGpu = shape;
       }
       gl.viewport(0, 0, S, S);
       gl.clearColor(0, 0, 0, 0);
