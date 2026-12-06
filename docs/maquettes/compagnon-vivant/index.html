@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compagnon vivant</title>
+<!-- Maquette (ne pas fusionner) : le compagnon en vrai animal. Un corps articulé animé en continu
+     (pattes à deux segments posées au sol, queue et oreilles à ressort, tête qui regarde), du poids
+     (élan, sauts en arc, réceptions amorties), une pelote qui roule avec son fil, les bulles comme
+     perchoirs. Toujours derrière les bulles. Une image tous les 1/30 s, rien quand la page est cachée.
+     Miko d'abord ; les cinq autres suivront sur le même moteur, chacun son corps et son caractère. -->
+<style>
+:root { --bg: #0e1217; --surface: #141a21; --line: #222c36; --text: #e6ebef; --muted: #8b97a3; --th: 164; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: #07090b; color: var(--text); font-family: Inter, system-ui, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.stage { min-height: 100vh; display: flex; gap: 32px; justify-content: center; align-items: flex-start; padding: 24px 16px; }
+.phone { position: relative; width: 390px; height: 760px; flex: none; overflow: hidden; border-radius: 42px;
+  background: radial-gradient(140% 60% at 50% 110%, hsl(var(--th) 45% 14% / .7), transparent 60%), var(--bg);
+  box-shadow: 0 0 0 10px #15191e, 0 0 0 11px #2a3139, 0 30px 80px #000c; }
+@media (max-width: 860px) { .stage { padding: 0; } .side { display: none; } }
+@media (max-width: 430px) { .phone { width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; } }
+.top { position: absolute; inset: 0 0 auto 0; height: 64px; display: flex; align-items: center; gap: 10px; padding: 14px 14px 0; border-bottom: 1px solid var(--line); background: var(--bg); z-index: 4; }
+.top .av { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, hsl(300 60% 55%), hsl(200 70% 55%)); }
+.top b { font-size: 15px; } .top small { display: block; font-size: 11px; color: hsl(var(--th) 62% 55%); }
+#world { position: absolute; left: 0; right: 0; top: 64px; bottom: 66px; }
+#pet { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; overflow: visible; touch-action: none; }
+.bub { position: absolute; z-index: 2; max-width: 74%; padding: 9px 13px 7px; border-radius: 20px; font-size: 14.5px; line-height: 1.32;
+  background: hsl(212 21% 13.9% / .96); box-shadow: inset 0 0 0 1px hsl(200 90% 80% / .07), 0 6px 18px #0006; pointer-events: none; }
+.bub.out { background: radial-gradient(140% 110% at 65% 128%, hsl(var(--th) 70% 30% / .6), transparent 60%), hsl(calc(var(--th) + 26) 42% 18% / .97); }
+.bub .when { display: block; font-size: 10px; color: var(--muted); text-align: right; margin-top: 2px; }
+.composer { position: absolute; inset: auto 0 0 0; height: 66px; display: flex; gap: 8px; align-items: center; padding: 8px 12px 14px; border-top: 1px solid var(--line); background: var(--bg); z-index: 4; }
+.composer .field { flex: 1; height: 40px; border-radius: 20px; background: var(--surface); display: flex; align-items: center; padding: 0 14px; color: var(--muted); font-size: 14px; }
+.typing { position: absolute; left: 14px; bottom: 74px; z-index: 3; font-size: 12px; color: var(--muted); opacity: 0; transition: opacity .3s; }
+.typing.on { opacity: 1; }
+.side { width: 360px; font-size: 14px; line-height: 1.5; color: #c7d0d8; }
+.side h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 18px 0 8px; }
+.side h2:first-child { margin-top: 0; }
+.ctl { display: flex; flex-wrap: wrap; gap: 6px; }
+.ctl button { height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.ctl button:active { transform: scale(.95); }
+#doing { font-size: 13px; color: hsl(330 90% 75%); min-height: 20px; }
+/* The pet: one neon line, a soft tint, one glow. */
+#pet .ln { fill: none; stroke: var(--pl); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#pet .gl { fill: var(--pf); }
+#pet .leg { fill: none; stroke: var(--pl); stroke-linecap: round; stroke-linejoin: round; }
+#pet .legin { fill: none; stroke: var(--pd); stroke-linecap: round; stroke-linejoin: round; }
+#pet .far { opacity: .55; }
+#pet .ey { fill: var(--pe); }
+#pet .fl { fill: var(--pl); }
+#pet .thin { stroke-width: 1.1; opacity: .8; }
+#pet .ck { fill: hsl(345 100% 72% / .55); }
+#pet .shadow { fill: #000; opacity: .35; }
+#rig { filter: drop-shadow(0 0 2.5px var(--pg)); }
+#ball .ln { stroke: hsl(var(--bh) 95% 70%); }
+#ball .gl { fill: hsl(var(--bh) 95% 62% / .16); }
+#thread { fill: none; stroke: hsl(330 95% 72% / .8); stroke-width: 1.2; stroke-linecap: round; }
+.bit { position: absolute; z-index: 1; pointer-events: none; font-weight: 800; color: hsl(330 95% 78%); text-shadow: 0 0 6px hsl(330 95% 55%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="top"><div class="av"></div><div><b>Anya</b><small>en ligne</small></div></div>
+    <div id="world">
+      <svg id="pet" xmlns="http://www.w3.org/2000/svg">
+        <defs></defs>
+        <g id="shadowG"></g>
+        <path id="thread"/>
+        <g id="ball"></g>
+        <g id="rig"></g>
+      </svg>
+    </div>
+    <div class="typing" id="typingDots">Anya écrit…</div>
+    <div class="composer"><div class="field">Message</div></div>
+  </div>
+  <aside class="side">
+    <h2>Miko, en vrai chat</h2>
+    <p>Il vit tout seul : il se promène, s'assoit, fait sa toilette, s'étire, pétrit, grimpe sur les bulles et s'y assoit les pattes dans le vide, guette sa pelote, bondit dessus, la tape et la poursuit, s'endort en boule quand on le laisse. Toujours derrière les messages. Touche-le : il ronronne. Attrape-le : il pend par la peau du cou, et retombe sur ses pattes.</p>
+    <div id="doing"></div>
+    <h2>Le faire vivre</h2>
+    <div class="ctl">
+      <button data-a="msg">Recevoir un message</button><button data-a="typing">Elle écrit…</button>
+      <button data-a="throw">Lancer la pelote</button>
+    </div>
+    <h2>Lui demander (pour juger chaque geste)</h2>
+    <div class="ctl">
+      <button data-b="walk">Se promener</button><button data-b="sit">S'asseoir</button><button data-b="groom">Toilette</button>
+      <button data-b="stretch">S'étirer</button><button data-b="knead">Pétrir</button><button data-b="ball">Pelote</button>
+      <button data-b="climb">Grimper sur une bulle</button><button data-b="zoomies">Folie</button><button data-b="sleep">Dormir</button>
+    </div>
+  </aside>
+</div>
+
+<script>
+"use strict";
+/* ═══ The world: the conversation, its bubbles (perches), the ground above the box ═══ */
+const $ = (s) => document.querySelector(s);
+const world = $("#world"), svg = $("#pet"), rigG = $("#rig"), ballG = $("#ball"), threadP = $("#thread"), shadowG = $("#shadowG");
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let W = world.clientWidth, H = world.clientHeight, GROUND = H - 10;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (l) => l[Math.floor(Math.random() * l.length)];
+const ease = (t) => t * t * (3 - 2 * t);
+
+const MSGS = [
+  ["in", "Tu rentres à quelle heure ce soir ?", 40],
+  ["out", "Vers 19h, je passe prendre du pain 🥖", 104],
+  ["in", "Parfait, j'ai fait un gâteau au chocolat", 176],
+  ["out", "Tu es la meilleure", 262],
+  ["in", "Et Fortuna qui dort sur le canapé depuis midi", 334],
+  ["out", "Elle a raison 😴", 430],
+];
+const bubbles = [];
+function addBubble(side, text, top) {
+  const b = document.createElement("div");
+  b.className = "bub " + side;
+  b.innerHTML = `${text}<span class="when">21:3${bubbles.length}</span>`;
+  b.style.top = top + "px";
+  b.style[side === "in" ? "left" : "right"] = "12px";
+  world.appendChild(b);
+  bubbles.push(b);
+  return b;
+}
+MSGS.forEach(([s, t, y]) => addBubble(s, t, y));
+/** The perches: the top edge of each bubble (in world px). */
+function perches() {
+  const w = world.getBoundingClientRect();
+  return bubbles.map((b) => { const r = b.getBoundingClientRect(); return { x0: r.left - w.left + 10, x1: r.right - w.left - 10, y: r.top - w.top, el: b }; });
+}
+
+/* ═══ Small physics tools ═══ */
+class Spring { // critically damped-ish follower
+  constructor(v, k = 90, d = 16) { this.v = v; this.t = v; this.vel = 0; this.k = k; this.d = d; }
+  step(dt) { const a = this.k * (this.t - this.v) - this.d * this.vel; this.vel += a * dt; this.v += this.vel * dt; return this.v; }
+  set(v) { this.v = this.t = v; this.vel = 0; }
+  kick(v) { this.vel += v; }
+}
+function ik(ax, ay, tx, ty, l1, l2, bend) { // two bones: the joint, and the foot (clamped to reach)
+  let dx = tx - ax, dy = ty - ay, d = Math.hypot(dx, dy);
+  const max = l1 + l2 - 0.01;
+  if (d > max) { tx = ax + (dx / d) * max; ty = ay + (dy / d) * max; dx = tx - ax; dy = ty - ay; d = max; }
+  d = Math.max(d, 0.01);
+  const a = Math.atan2(dy, dx), c = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
+  const ang = a + bend * Math.acos(c);
+  return [ax + Math.cos(ang) * l1, ay + Math.sin(ang) * l1, tx, ty];
+}
+
+/* ═══ The ball of yarn, and its thread ═══ */
+const ball = { x: 300, y: GROUND - 7, r: 7, vx: 0, vy: 0, rot: 0, on: true, thread: [] };
+for (let i = 0; i < 14; i++) ball.thread.push({ x: ball.x - i * 3, y: GROUND, px: ball.x - i * 3, py: GROUND });
+function stepBall(dt) {
+  ball.vy += 900 * dt;
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+  if (ball.y > GROUND - ball.r) { ball.y = GROUND - ball.r; ball.vy *= -0.38; if (Math.abs(ball.vy) < 30) ball.vy = 0; ball.vx *= Math.pow(0.35, dt); }
+  if (ball.x < ball.r + 4) { ball.x = ball.r + 4; ball.vx = Math.abs(ball.vx) * 0.6; }
+  if (ball.x > W - ball.r - 4) { ball.x = W - ball.r - 4; ball.vx = -Math.abs(ball.vx) * 0.6; }
+  ball.rot += (ball.vx * dt) / ball.r;
+  // the thread: a little rope, its head on the ball, lying on the floor
+  const t = ball.thread;
+  t[0].x = ball.x + Math.cos(ball.rot + 2.2) * ball.r; t[0].y = ball.y + Math.sin(ball.rot + 2.2) * ball.r;
+  for (let i = 1; i < t.length; i++) { const p = t[i], vx = (p.x - p.px) * 0.92, vy = (p.y - p.py) * 0.92; p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + 900 * dt * dt; if (p.y > GROUND) { p.y = GROUND; p.px = p.x - vx * 0.5; } }
+  for (let k = 0; k < 3; k++) for (let i = 1; i < t.length; i++) { const a = t[i - 1], b = t[i], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, e = (d - 3.4) / d; if (i > 1) { a.x += dx * e * 0.5; a.y += dy * e * 0.5; } b.x -= dx * e * (i > 1 ? 0.5 : 1); b.y -= dy * e * (i > 1 ? 0.5 : 1); }
+}
+function drawBall() {
+  const c = Math.cos(ball.rot), s = Math.sin(ball.rot), r = ball.r;
+  const arc = (k) => `M${(-r * 0.9 * c - k * s).toFixed(1)} ${(-r * 0.9 * s + k * c).toFixed(1)} Q${(-k * 1.6 * s).toFixed(1)} ${(k * 1.6 * c).toFixed(1)} ${(r * 0.9 * c - k * s).toFixed(1)} ${(r * 0.9 * s + k * c).toFixed(1)}`;
+  ballG.setAttribute("transform", `translate(${ball.x.toFixed(1)} ${ball.y.toFixed(1)})`);
+  ballG.innerHTML = `<circle class="ln gl" r="${r}"/><path class="ln thin" d="${arc(-3)} ${arc(0)} ${arc(3)}"/>`;
+  threadP.setAttribute("d", "M" + ball.thread.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" L"));
+}
+
+/* ═══ Miko: his body, his pose, his legs, his tail ═══ */
+const HUE = 330;
+svg.style.setProperty("--pl", `hsl(${HUE} 95% 70%)`);
+svg.style.setProperty("--pf", `hsl(${HUE} 80% 55% / .16)`);
+svg.style.setProperty("--pd", `hsl(${HUE} 45% 13%)`);
+svg.style.setProperty("--pe", `hsl(${HUE} 100% 93%)`);
+svg.style.setProperty("--pg", `hsl(${HUE} 95% 58% / .7)`);
+ballG.style.setProperty("--bh", 330);
+
+const cat = {
+  x: 210, y: GROUND, vx: 0, vy: 0, ground: true, perch: null, face: 1, held: false,
+  fv: new Spring(1, 260, 26),          // visible facing (−1…1): he turns, he does not flip
+  sp: { crouch: new Spring(0), sit: new Spring(0), stretch: new Spring(0), loaf: new Spring(0), curl: new Spring(0), hang: new Spring(0, 60, 12),
+        headDown: new Spring(0), headTilt: new Spring(0, 70, 10), headTurn: new Spring(0, 60, 11), squash: new Spring(0, 220, 14), wiggle: new Spring(0, 160, 10),
+        breathe: new Spring(0), earL: new Spring(0, 200, 9), earR: new Spring(0, 200, 9) },
+  look: { x: 300, y: GROUND - 30 }, eyes: "open", mouth: "cat", tongue: false, blinkAt: 2, blinking: 0,
+  legs: [], tail: { a: Array(9).fill(0), v: Array(9).fill(0) }, mood: "up", gait: 0, paw: {},
+  sleepy: 0, touched: 0,
+};
+// legs: front/back, near/far
+for (const [front, near] of [[1, 1], [1, 0], [0, 1], [0, 0]]) cat.legs.push({ front, near, fx: cat.x + (front ? 9 : -11) + (near ? 0 : 3), fy: GROUND, sx: 0, sy: 0, tx: 0, ty: 0, t: 1, step: false, override: null });
+
+/** The body's key points from the pose (world px), with the visible facing f. */
+function bodyPoints() {
+  const s = cat.sp, f = cat.fv.v, sq = s.squash.v;
+  const crouch = s.crouch.v, sit = s.sit.v, st = s.stretch.v, loaf = s.loaf.v, curl = s.curl.v;
+  let rearH = 17 - crouch * 7 - sit * 10 + st * 4 - loaf * 9 - curl * 10;
+  let frontH = 17 - crouch * 6 + sit * 6 - st * 11 - loaf * 9 - curl * 10;
+  rearH *= 1 - sq * 0.25; frontH *= 1 - sq * 0.25;
+  if (cat.ground && !cat.held) { // the body rides its legs: a bob at a walk, a rocking spine in a gallop
+    const g = 2 * Math.PI * cat.gait, sp = clamp(Math.abs(cat.vx) / 60, 0, 1), gal = cat.gallop || 0;
+    rearH += Math.sin(g * 2) * 0.7 * sp * (1 - gal) + Math.sin(g) * 3 * gal;
+    frontH += Math.sin(g * 2 + 1) * 0.7 * sp * (1 - gal) - Math.sin(g) * 3 * gal;
+  }
+  const len = 13 + st * 3 - curl * 6 - sit * 2;
+  const wig = s.wiggle.v;
+  const R = [cat.x - f * len + wig * f * 0.6, cat.y - rearH - Math.abs(wig) * 0.2 + s.breathe.v * 0.6];
+  const F = [cat.x + f * (len - 2), cat.y - frontH + s.breathe.v * 0.4];
+  const hd = s.headDown.v, ht = s.headTurn.v;
+  const head = [F[0] + f * (8 - hd * 2 + curl * -14) + ht * 2, F[1] - 13 + hd * 13 + sit * -2 + curl * 10 + st * 3];
+  return { R, F, head, f, rearH, frontH };
+}
+
+/* ── Legs: planted on the ground, stepping in diagonal pairs ── */
+function surfaceAt(x) { // the floor under him: his perch, or the ground
+  if (cat.perch && x > cat.perch.x0 - 4 && x < cat.perch.x1 + 4) return cat.perch.y;
+  return GROUND;
+}
+function stepLegs(dt, P) {
+  const speed = Math.abs(cat.vx), f = P.f;
+  cat.gait = (cat.gait + (cat.ground ? speed * dt / (4 * (6 + speed * 0.07)) : 0)) % 1;
+  cat.gallop = lerp(cat.gallop || 0, speed > 95 ? 1 : 0, 1 - Math.exp(-dt * 5));
+  for (const [i, L] of cat.legs.entries()) {
+    const anchor = L.front ? P.F : P.R;
+    const ax = anchor[0] + (L.near ? 0 : f * 2.5);
+    const base = L.front ? f * 1 : -f * 1;
+    if (L.override) { const o = L.override(L, P); L.fx = lerp(L.fx, o[0], 0.45); L.fy = lerp(L.fy, o[1], 0.45); L.step = false; continue; }
+    if (!cat.ground || cat.held) { // hanging: the feet fall under the body, a little behind
+      const hx = ax - cat.vx * 0.02 - (cat.held ? 0 : f * 2), hy = anchor[1] + (L.front ? 15 : 17);
+      L.fx = lerp(L.fx, hx, 0.35); L.fy = lerp(L.fy, hy, 0.35); L.step = false; continue;
+    }
+    const gy = surfaceAt(ax);
+    if (cat.sp.sit.v > 0.5 || cat.sp.loaf.v > 0.5 || cat.sp.curl.v > 0.5) { // sitting: feet tucked, still
+      const tx = ax + (L.front ? f * 1.5 : f * 4), ty = gy;
+      L.fx = lerp(L.fx, tx, 0.25); L.fy = lerp(L.fy, ty, 0.25); L.step = false; continue;
+    }
+    // the gait: each foot on its own cycle, its pace from his speed (no foot slides, none lags)
+    const run = cat.gallop, amp = clamp(speed / 18, 0, 1);
+    const half = 6 + speed * 0.07;                                     // half a stride
+    const off = lerp([0.25, 0.75, 0, 0.5][i], [0.5, 0.6, 0, 0.1][i], run); // walk: one after the other; gallop: hind pair, then front pair
+    const ph = 2 * Math.PI * (cat.gait + off), dir = Math.sign(cat.vx || f);
+    const lift = (2.6 + speed * 0.03) * Math.max(0, Math.sin(ph));
+    const tx = ax + base + dir * -half * Math.cos(ph) * amp, ty = gy - lift * amp;
+    L.fx = lerp(L.fx, tx, amp > 0.05 ? 0.8 : 0.3); L.fy = lerp(L.fy, ty, amp > 0.05 ? 0.8 : 0.3);
+  }
+}
+function drawLeg(L, P) {
+  const f = P.f, anchor = L.front ? P.F : P.R;
+  const ax = anchor[0] + (L.near ? 0 : f * 2.5), ay = anchor[1] + 4;
+  const l1 = L.front ? 8.5 : 9.5, l2 = L.front ? 8.5 : 9.5;
+  const [kx, ky, fx, fy] = ik(ax, ay, L.fx, L.fy - 1.5, l1, l2, (L.front ? 1 : -1) * Math.sign(f || 1) * (L.front ? 1 : 1));
+  const d = `M${ax.toFixed(1)} ${ay.toFixed(1)} L${kx.toFixed(1)} ${ky.toFixed(1)} L${fx.toFixed(1)} ${fy.toFixed(1)}`;
+  const cls = L.near ? "" : " far";
+  const haunch = !L.front && L.near && cat.sp.curl.v < 0.5
+    ? `<ellipse class="ln gl" cx="${(ax + f * 1.5).toFixed(1)}" cy="${(ay - 1 + cat.sp.sit.v * 2).toFixed(1)}" rx="${(6.8 + cat.sp.sit.v * 1.5).toFixed(1)}" ry="${(7.8 - cat.sp.sit.v).toFixed(1)}" transform="rotate(${(-f * 20).toFixed(0)} ${(ax + f * 1.5).toFixed(1)} ${(ay - 1).toFixed(1)})"/>` : "";
+  return `<g class="${cls}"><path class="leg" stroke-width="7.6" d="${d}"/><path class="legin" stroke-width="3.6" d="${d}"/>` +
+    `<ellipse class="ln gl" cx="${(fx + f * 1.4).toFixed(1)}" cy="${(fy + 0.3).toFixed(1)}" rx="3.9" ry="2.4"/>${haunch}</g>`;
+}
+
+/* ── The tail: nine springs, each a little later than the one before ── */
+const TAIL_SEG = 4.3;
+function tailTargets(t) { // per segment, its angle (0 = straight back, + = up), for his mood
+  const m = cat.mood, n = 9, out = [];
+  for (let i = 0; i < n; i++) {
+    const k = i / (n - 1);
+    let a;
+    if (m === "up") a = 1.35 - k * 0.2 + (k > 0.7 ? (k - 0.7) * 3.2 : 0) + Math.sin(t * 1.6 + i * 0.45) * 0.08;       // proud, hooked tip
+    else if (m === "low") a = 0.15 - k * 0.1 + (k > 0.7 ? Math.sin(t * 9) * 0.5 * (k - 0.6) : 0);                      // hunting, tip twitching
+    else if (m === "wrap") a = -0.9 - k * 2.6;                                                                       // sitting: round the feet
+    else if (m === "curl") a = -1.3 - k * 3.4;                                                                       // asleep: round the body
+    else if (m === "swish") a = 0.6 + Math.sin(t * 4 + i * 0.5) * 0.55 * k;                                          // annoyed / playing
+    else if (m === "hang") a = -1.5 + Math.sin(t * 2.2 + i * 0.4) * 0.25 * k;                                        // held: hanging down
+    else a = 0.9 + Math.sin(t * 2 + i * 0.4) * 0.18 * k;
+    out.push(a);
+  }
+  return out;
+}
+function stepTail(dt, t) {
+  const T = cat.tail, targ = tailTargets(t);
+  for (let i = 0; i < T.a.length; i++) {
+    const k = 70 - i * 6, d = 9 - i * 0.4;
+    const drag = -cat.vx * 0.0025 * i - cat.vy * 0.0015 * i * Math.sign(cat.fv.v || 1);
+    const acc = k * (targ[i] + drag - T.a[i]) - d * T.v[i];
+    T.v[i] += acc * dt; T.a[i] += T.v[i] * dt;
+  }
+}
+function drawTail(P) {
+  const f = P.f, back = f >= 0 ? Math.PI : 0, sgn = f >= 0 ? 1 : -1;
+  let x = P.R[0] - f * 4, y = P.R[1] - 1;
+  const pts = [[x, y]];
+  for (const a of cat.tail.a) { const w = back + sgn * a; x += Math.cos(w) * TAIL_SEG * Math.max(0.35, Math.abs(f)) ; y += Math.sin(w) * TAIL_SEG; pts.push([x, y]); }
+  const d = "M" + pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
+  return `<path class="leg" stroke-width="5.4" d="${d}"/><path class="legin" stroke-width="2" d="${d}"/>`;
+}
+
+/* ── The head: it looks, blinks, its ears move ── */
+function drawHead(P, t) {
+  const [hx, hy] = P.head, f = P.f, s = cat.sp, tilt = s.headTilt.v + s.headDown.v * 6 * Math.sign(f || 1);
+  const lx = clamp((cat.look.x - hx) / 60, -1, 1), ly = clamp((cat.look.y - hy) / 60, -1, 1);
+  const faceX = f * 2.2 + lx * 1.6; // the face turns with him (and toward what he looks at)
+  const ear = (side, sp) => { const bx = side * 6.2 + faceX * 0.3, tw = sp.v; return `<path class="ln gl" d="M${(bx - side * 3.6).toFixed(1)} -7.5 L${(bx + side * 0.8 + side * tw * 2).toFixed(1)} ${(-17.5 + Math.abs(tw) * 3).toFixed(1)} L${(bx + side * 4.4).toFixed(1)} -4.8"/>`; };
+  let eyes = "";
+  const ex = (side) => side * 4.6 + faceX, ey = -0.5 + ly * 1.2;
+  const blink = cat.blinking > 0 || cat.eyes === "closed";
+  for (const side of [-1, 1]) {
+    const x = ex(side) + lx * 1.2;
+    if (blink) eyes += `<path class="ln" stroke-width="1.6" d="M${(x - 2.6).toFixed(1)} ${ey.toFixed(1)} q2.6 2.4 5.2 0"/>`;
+    else if (cat.eyes === "happy") eyes += `<path class="ln" stroke-width="1.6" d="M${(x - 2.6).toFixed(1)} ${(ey + 1).toFixed(1)} q2.6 -3 5.2 0"/>`;
+    else if (cat.eyes === "wide") eyes += `<circle class="ey" cx="${x.toFixed(1)}" cy="${ey.toFixed(1)}" r="2.9"/><circle cx="${(x + lx).toFixed(1)}" cy="${(ey + ly * 0.6).toFixed(1)}" r="1.5" fill="hsl(${HUE} 40% 12%)"/>`;
+    else eyes += `<ellipse class="ey" cx="${x.toFixed(1)}" cy="${ey.toFixed(1)}" rx="1.9" ry="2.6"/><circle cx="${(x + 0.7).toFixed(1)}" cy="${(ey - 1).toFixed(1)}" r=".7" fill="#fff"/>`;
+  }
+  const mx = faceX * 0.9, my = 4.4;
+  let mouth = cat.mouth === "yawn" ? `<ellipse class="ln gl" cx="${mx.toFixed(1)}" cy="${(my + 1.6).toFixed(1)}" rx="2.2" ry="3"/>`
+    : `<path class="ln" stroke-width="1.3" d="M${(mx - 3).toFixed(1)} ${my} q1.5 1.6 3 0 q1.5 1.6 3 0"/>`;
+  if (cat.tongue) mouth += `<ellipse cx="${(mx + f * 0.6).toFixed(1)}" cy="${(my + 2).toFixed(1)}" rx="1.3" ry="1.7" fill="hsl(345 95% 72%)"/>`;
+  const nose = `<path class="fl" d="M${(mx - 1.1).toFixed(1)} ${(my - 1.8).toFixed(1)} h2.2 l-1.1 1.3 z"/>`;
+  const whisk = `<path class="ln thin" d="M${(mx - 5).toFixed(1)} ${(my - 0.6).toFixed(1)} h-7 M${(mx - 5).toFixed(1)} ${(my + 1.2).toFixed(1)} l-6.5 1.8 M${(mx + 5).toFixed(1)} ${(my - 0.6).toFixed(1)} h7 M${(mx + 5).toFixed(1)} ${(my + 1.2).toFixed(1)} l6.5 1.8"/>`;
+  const cheeks = cat.eyes === "happy" || cat.eyes === "closed" ? `<ellipse class="ck" cx="${(mx - 6.5).toFixed(1)}" cy="${(my - 0.4).toFixed(1)}" rx="2.4" ry="1.4"/><ellipse class="ck" cx="${(mx + 6.5).toFixed(1)}" cy="${(my - 0.4).toFixed(1)}" rx="2.4" ry="1.4"/>` : "";
+  return `<g transform="translate(${hx.toFixed(1)} ${hy.toFixed(1)}) rotate(${tilt.toFixed(1)})">` +
+    ear(-1, s.earL) + ear(1, s.earR) +
+    `<ellipse class="ln gl" cx="0" cy="0" rx="11.6" ry="10.4"/>` + cheeks + eyes + nose + mouth + whisk + `</g>`;
+}
+function drawTorso(P) {
+  const [rx, ry] = P.R, [fx, fy] = P.F;
+  const cx = (rx + fx) / 2, cy = (ry + fy) / 2, ang = Math.atan2(fy - ry, fx - rx) * 180 / Math.PI;
+  const len = Math.hypot(fx - rx, fy - ry), sq = cat.sp.squash.v;
+  const rxl = len / 2 + 8.5 + sq * 2, ryl = 9.5 - sq * 1.2 + cat.sp.curl.v * 2 + cat.sp.breathe.v * 0.5;
+  return `<ellipse class="ln gl" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${Math.max(rxl, 9).toFixed(1)}" ry="${ryl.toFixed(1)}" transform="rotate(${(ang + (P.f < 0 ? 180 : 0)).toFixed(1)} ${cx.toFixed(1)} ${cy.toFixed(1)})"/>`;
+}
+function render(t) {
+  const P = bodyPoints();
+  const farLegs = cat.legs.filter((L) => !L.near), nearLegs = cat.legs.filter((L) => L.near);
+  const curling = cat.sp.curl.v > 0.6 || cat.sp.loaf.v > 0.6;
+  rigG.innerHTML = (curling ? "" : farLegs.map((L) => drawLeg(L, P)).join("")) + drawTail(P) + drawTorso(P) + (curling ? "" : nearLegs.map((L) => drawLeg(L, P)).join("")) + drawHead(P, t);
+  const sy = surfaceAt(cat.x), air = clamp((sy - cat.y) / 80, 0, 1);
+  shadowG.innerHTML = `<ellipse class="shadow" cx="${cat.x.toFixed(1)}" cy="${(sy + 1).toFixed(1)}" rx="${(19 * (1 - air * 0.5)).toFixed(1)}" ry="${(2.6 * (1 - air * 0.5)).toFixed(1)}" opacity="${(0.35 * (1 - air)).toFixed(2)}"/>`;
+  drawBall();
+}
+
+/* ═══ His body in the world: moving, jumping, landing ═══ */
+const G = 1100;
+let target = null, speedWanted = 45;
+function stepBody(dt) {
+  if (cat.held) return;
+  if (cat.ground) {
+    if (target !== null) {
+      const dx = target - cat.x, dist = Math.abs(dx);
+      const want = dist < 2 ? 0 : Math.sign(dx) * Math.min(speedWanted, dist * 3.2 + 8);
+      cat.vx = lerp(cat.vx, want, 1 - Math.exp(-dt * 6));
+      if (Math.abs(dx) > 1.5) cat.face = Math.sign(dx);
+    } else cat.vx = lerp(cat.vx, 0, 1 - Math.exp(-dt * 8));
+    cat.x += cat.vx * dt;
+    if (cat.perch && (cat.x < cat.perch.x0 - 2 || cat.x > cat.perch.x1 + 2)) { cat.ground = false; cat.vy = 0; cat.perch = null; } // off the edge: he falls
+    cat.y = surfaceAt(cat.x);
+  } else {
+    cat.vy += G * dt; cat.x += cat.vx * dt; cat.y += cat.vy * dt;
+    // landing: on a perch (from above), or the ground
+    if (cat.vy > 0) {
+      for (const p of perches()) if (cat.x > p.x0 && cat.x < p.x1 && cat.y >= p.y && cat.y - cat.vy * dt <= p.y + 1 && cat.wantPerch === p.el) { land(p); return; }
+      if (cat.y >= GROUND) land(null);
+    }
+  }
+  cat.x = clamp(cat.x, 22, W - 22);
+}
+function land(p) {
+  cat.ground = true; cat.perch = p; cat.y = p ? p.y : GROUND;
+  cat.sp.squash.kick(Math.min(9, cat.vy * 0.012)); cat.vy = 0; cat.vx *= 0.3; cat.wantPerch = null;
+  for (const L of cat.legs) { L.fy = cat.y; L.step = false; }
+}
+function jumpTo(x, y, el, apex = 46) { // a real arc: up first, down onto it
+  const dy = y - cat.y, up = Math.max(apex, -dy + apex * 0.6);
+  const vy = -Math.sqrt(2 * G * up), tUp = -vy / G, tDown = Math.sqrt(Math.max(0.001, 2 * (up + dy) / G));
+  cat.vy = vy; cat.vx = (x - cat.x) / (tUp + tDown); cat.ground = false; cat.perch = null; cat.wantPerch = el; cat.face = Math.sign(cat.vx) || cat.face;
+  cat.sp.squash.kick(-4);
+}
+
+/* ═══ What he does: little programs, one image at a time ═══ */
+const wait = function* (s) { let t = 0; while (t < s) t += yield; };
+const until = function* (fn, max = 10) { let t = 0; while (!fn() && t < max) t += yield; };
+function pose(p) { const s = cat.sp; for (const k of ["crouch", "sit", "stretch", "loaf", "curl", "headDown", "wiggle", "hang"]) s[k].t = p[k] ?? 0; }
+function face(e, m = "cat") { cat.eyes = e; cat.mouth = m; }
+const say = (txt) => ($("#doing").textContent = txt);
+function* walkTo(x, speed = 45) { speedWanted = speed; target = clamp(x, 26, W - 26); pose({}); yield* until(() => Math.abs(cat.x - target) < 2 && Math.abs(cat.vx) < 6, 12); target = null; }
+function* turnHead(x, y, s = 0.6) { cat.look.x = x; cat.look.y = y; yield* wait(s); }
+function* B_walk() {
+  say("il se promène"); cat.mood = "up"; face("open");
+  const to = cat.perch ? rnd(cat.perch.x0, cat.perch.x1) : rnd(40, W - 40);
+  cat.look.x = to + cat.face * 40; cat.look.y = cat.y - 20;
+  yield* walkTo(to, rnd(32, 52));
+  yield* turnHead(cat.x + rnd(-80, 80), cat.y - rnd(10, 80), rnd(0.5, 1.2));
+}
+function* B_sit(long = rnd(2.5, 5)) {
+  say("il s'assoit"); target = null; cat.mood = "wrap"; pose({ sit: 1 });
+  yield* wait(0.5);
+  let t = 0;
+  while (t < long) {
+    if (Math.random() < 0.02) { const e = Math.random() < 0.5 ? cat.sp.earL : cat.sp.earR; e.kick(rnd(-40, 40)); }   // an ear flicks
+    if (Math.random() < 0.012) { face("closed"); yield* wait(0.9); face("open"); }                                        // a slow blink: he likes you
+    if (Math.random() < 0.02) { cat.look.x = rnd(0, W); cat.look.y = rnd(0, H); }
+    t += yield;
+  }
+}
+function* B_groom() {
+  say("il fait sa toilette"); target = null; cat.mood = "wrap"; pose({ sit: 1 }); yield* wait(0.5);
+  const paw = cat.legs[0];
+  face("closed");
+  paw.override = (L, P) => [P.head[0] + P.f * 4, P.head[1] + 9];
+  for (let i = 0; i < 5; i++) { cat.tongue = true; cat.sp.headDown.t = 0.55; yield* wait(0.22); cat.tongue = false; cat.sp.headDown.t = 0.2; yield* wait(0.2); }
+  // the paw over the ear, twice
+  for (let i = 0; i < 2; i++) {
+    paw.override = (L, P) => [P.head[0] + P.f * 1, P.head[1] - 8]; cat.sp.headTilt.t = -18 * cat.face; yield* wait(0.35);
+    paw.override = (L, P) => [P.head[0] + P.f * 5, P.head[1] + 6]; cat.sp.headTilt.t = 0; yield* wait(0.3);
+  }
+  paw.override = null; cat.sp.headDown.t = 0; face("open"); yield* wait(0.6);
+}
+function* B_stretch() {
+  say("il s'étire"); target = null; cat.mood = "up"; pose({ stretch: 1 });
+  for (const L of cat.legs) if (L.front) L.override = (LL, P) => [P.F[0] + P.f * 14 + (LL.near ? 0 : 2), surfaceAt(cat.x)];
+  yield* wait(0.5); face("closed", "yawn"); yield* wait(1.2); face("open");
+  yield* wait(0.4); for (const L of cat.legs) L.override = null; pose({}); yield* wait(0.5);
+}
+function* B_knead() {
+  say("il pétrit, les yeux mi-clos"); target = null; cat.mood = "wrap"; pose({ loaf: 0.35, crouch: 0.4 }); face("happy");
+  const fr = cat.legs.filter((L) => L.front);
+  for (let i = 0; i < 10; i++) {
+    const L = fr[i % 2];
+    L.override = (LL, P) => [P.F[0] + P.f * 4, surfaceAt(cat.x) - 4]; yield* wait(0.18);
+    L.override = (LL, P) => [P.F[0] + P.f * 4, surfaceAt(cat.x)]; yield* wait(0.14);
+    if (i % 3 === 0) bit("rrr", cat.x + cat.face * 16, cat.y - 34);
+  }
+  for (const L of fr) L.override = null; face("open"); pose({});
+}
+function* B_ball() {
+  say("il guette sa pelote"); if (cat.perch) yield* B_climbDown();
+  cat.look.x = ball.x; cat.look.y = ball.y;
+  // closer, low and slow
+  cat.mood = "low"; pose({ crouch: 1, headDown: 0.2 }); face("wide");
+  const side = ball.x > cat.x ? -1 : 1;
+  yield* walkTo(ball.x + side * 70, 22);
+  cat.face = Math.sign(ball.x - cat.x) || 1; cat.look.x = ball.x; cat.look.y = ball.y;
+  // the bottom wiggle
+  for (let i = 0; i < 7; i++) { cat.sp.wiggle.t = i % 2 ? 3 : -3; yield* wait(0.11); }
+  cat.sp.wiggle.t = 0;
+  // pounce
+  say("il bondit dessus !"); pose({}); cat.mood = "up";
+  jumpTo(ball.x - cat.face * 6, GROUND, null, 30);
+  yield* until(() => cat.ground, 3);
+  ball.vx = cat.face * rnd(140, 220); ball.vy = -rnd(60, 160);
+  face("happy");
+  // chase and bat, a few times
+  for (let k = 0; k < 3; k++) {
+    say("il la poursuit"); cat.mood = "swish"; face("wide");
+    yield* walkTo(ball.x - Math.sign(ball.x - cat.x) * 16, 125);
+    cat.face = Math.sign(ball.x - cat.x) || cat.face; cat.look.x = ball.x; cat.look.y = ball.y;
+    say("il la tape"); const paw = cat.legs[0];
+    paw.override = (L, P) => [P.F[0] + P.f * 10, P.F[1] - 2]; yield* wait(0.12);
+    paw.override = (L, P) => [P.F[0] + P.f * 18, surfaceAt(cat.x) - 2]; yield* wait(0.08);
+    if (Math.abs(ball.x - cat.x) < 34) { ball.vx = cat.face * rnd(120, 260); ball.vy = -rnd(30, 120); }
+    paw.override = null; yield* wait(0.3);
+  }
+  face("happy"); cat.mood = "up"; yield* B_sit(1.5);
+}
+function* B_climb() {
+  const ps = perches().filter((p) => p.x1 - p.x0 > 50 && p.y > 40);
+  const p = cat.perch ? null : pick(ps);
+  if (!p) return yield* B_walk();
+  say("il vise une bulle"); cat.mood = "up"; face("wide");
+  const under = clamp(lerp(p.x0, p.x1, Math.random() < 0.5 ? 0.15 : 0.85), 30, W - 30);
+  yield* walkTo(under + (cat.x < under ? -38 : 38), 50);
+  cat.face = Math.sign(under - cat.x) || 1;
+  yield* turnHead(under, p.y - 10, 0.5);
+  pose({ crouch: 1 }); for (let i = 0; i < 4; i++) { cat.sp.wiggle.t = i % 2 ? 2 : -2; yield* wait(0.09); } cat.sp.wiggle.t = 0;
+  say("hop"); pose({}); jumpTo(under, p.y, p.el, 26);
+  yield* until(() => cat.ground, 3);
+  face("open");
+  if (cat.perch) {
+    say("il se promène sur la bulle"); yield* walkTo(rnd(cat.perch.x0 + 6, cat.perch.x1 - 6), 34);
+    // to the edge, and sits with his paws over it
+    const edge = Math.random() < 0.5 ? cat.perch.x0 + 4 : cat.perch.x1 - 4;
+    yield* walkTo(edge, 30); cat.face = edge < (cat.perch.x0 + cat.perch.x1) / 2 ? -1 : 1;
+    say("assis au bord, les pattes dans le vide"); cat.mood = "hang"; pose({ sit: 1 });
+    for (const L of cat.legs) if (L.front) L.override = (LL, P) => [P.F[0] + P.f * (6 + Math.sin(performance.now() / 300 + (LL.near ? 0 : 2)) * 2), cat.y + 12];
+    cat.look.x = cat.x + cat.face * 60; cat.look.y = cat.y + 80;
+    yield* wait(rnd(3, 5));
+    for (const L of cat.legs) L.override = null; pose({});
+  }
+}
+function* B_climbDown() {
+  if (!cat.perch) return;
+  say("il redescend"); const p = cat.perch, edge = cat.x < (p.x0 + p.x1) / 2 ? p.x0 : p.x1, dir = edge === p.x0 ? -1 : 1;
+  yield* walkTo(edge - dir * 4, 34); cat.face = dir;
+  yield* turnHead(cat.x + dir * 40, GROUND, 0.5);
+  pose({ crouch: 0.6 }); yield* wait(0.25); pose({});
+  jumpTo(clamp(cat.x + dir * 40, 26, W - 26), GROUND, null, 14);
+  yield* until(() => cat.ground, 3);
+}
+function* B_zoomies() {
+  if (cat.perch) yield* B_climbDown();
+  say("la folie du soir"); cat.mood = "swish"; face("wide");
+  for (let i = 0; i < 4; i++) {
+    yield* walkTo(i % 2 ? 40 : W - 40, 170);
+    if (Math.random() < 0.6) { jumpTo(cat.x - cat.face * 20, GROUND, null, 40); yield* until(() => cat.ground, 3); }
+  }
+  face("open"); cat.mood = "up";
+}
+function* B_sleep() {
+  if (cat.perch) yield* B_climbDown();
+  say("il cherche un coin"); cat.mood = "up";
+  yield* walkTo(Math.random() < 0.5 ? 46 : W - 46, 36);
+  // turns round twice before lying down
+  for (let i = 0; i < 2; i++) { cat.face *= -1; yield* wait(0.35); }
+  say("il dort, en boule"); pose({ curl: 1 }); cat.mood = "curl"; face("closed");
+  let t = 0;
+  while (t < 30 && cat.sleeping !== false) { cat.sp.breathe.t = Math.sin(t * 1.8) * 1; if (Math.random() < 0.012) bit("z", cat.x + cat.face * 10, cat.y - 22); t += yield; }
+  cat.sleeping = undefined; face("open"); pose({ stretch: 0.8 }); yield* wait(0.8); pose({});
+}
+const BEHAVIOURS = { walk: B_walk, sit: B_sit, groom: B_groom, stretch: B_stretch, knead: B_knead, ball: B_ball, climb: B_climb, zoomies: B_zoomies, sleep: B_sleep };
+const LIFE = [["walk", 4], ["sit", 3], ["groom", 2], ["stretch", 1.2], ["knead", 1], ["ball", 2.5], ["climb", 2.2], ["zoomies", 0.5]];
+let current = null, last = "";
+function choose() {
+  cat.sleepy += 1;
+  if (cat.sleepy > 9 && Math.random() < 0.5) { cat.sleepy = 0; return B_sleep(); }
+  if (cat.perch && Math.random() < 0.55) return B_climbDown();
+  const opts = LIFE.filter(([k]) => k !== last);
+  let r = Math.random() * opts.reduce((a, [, w]) => a + w, 0);
+  for (const [k, w] of opts) if ((r -= w) < 0) { last = k; return BEHAVIOURS[k](); }
+  return B_walk();
+}
+function interrupt(gen) { for (const L of cat.legs) L.override = null; cat.sleeping = undefined; target = null; current = gen; }
+
+/* ═══ What the conversation does to him ═══ */
+function* B_message(b) {
+  say("un message arrive"); face("wide"); cat.mood = "up"; pose({});
+  cat.sp.earL.kick(-60); cat.sp.earR.kick(60);
+  const r = b.getBoundingClientRect(), w = world.getBoundingClientRect();
+  yield* turnHead(r.left - w.left + r.width / 2, r.top - w.top, 0.5);
+  if (cat.perch) yield* B_climbDown();
+  // runs to it, and jumps on it to see
+  const p = perches().find((q) => q.el === b);
+  if (p && p.y > 40) {
+    const under = clamp(lerp(p.x0, p.x1, 0.5), 30, W - 30);
+    yield* walkTo(under + (cat.x < under ? -36 : 36), 120);
+    cat.face = Math.sign(under - cat.x) || 1; pose({ crouch: 0.8 }); yield* wait(0.2); pose({});
+    jumpTo(under, p.y, p.el, 24); yield* until(() => cat.ground, 3);
+    pose({ sit: 1 }); cat.mood = "wrap"; cat.look.x = cat.x + cat.face * 30; cat.look.y = cat.y + 30; face("open"); yield* wait(2.5);
+  }
+}
+function* B_typing() {
+  say("elle écrit : il attend près de la boîte"); face("wide"); if (cat.perch) yield* B_climbDown();
+  yield* walkTo(70, 60); cat.face = 1; pose({ sit: 1 }); cat.mood = "wrap"; cat.look.x = 60; cat.look.y = H + 20;
+  for (let i = 0; i < 6; i++) { cat.sp.headTilt.t = (i % 2 ? 1 : -1) * 14; yield* wait(0.5); }
+  cat.sp.headTilt.t = 0;
+}
+function bit(txt, x, y) {
+  const e = document.createElement("div"); e.className = "bit"; e.textContent = txt; e.style.left = x + "px"; e.style.top = y + "px"; world.appendChild(e);
+  e.animate([{ transform: "translate(-50%,0) scale(.6)", opacity: 0 }, { transform: "translate(-50%,-14px) scale(1)", opacity: 1, offset: 0.3 }, { transform: "translate(-50%,-34px) scale(1.1)", opacity: 0 }], { duration: 1300, easing: "ease-out" }).finished.then(() => e.remove());
+}
+
+/* ═══ Touch: a stroke (he purrs), carried by the scruff, dropped (on his feet) ═══ */
+let grab = null;
+svg.addEventListener("pointerdown", (e) => {
+  const w = world.getBoundingClientRect(), P = bodyPoints(), x = e.clientX - w.left, y = e.clientY - w.top;
+  if (Math.hypot(x - (P.R[0] + P.F[0]) / 2, y - (P.R[1] + P.F[1]) / 2 + 6) > 30) return;
+  svg.setPointerCapture(e.pointerId); grab = { x, y, moved: false, t: performance.now() };
+});
+svg.addEventListener("pointermove", (e) => {
+  if (!grab) return;
+  const w = world.getBoundingClientRect(), x = e.clientX - w.left, y = e.clientY - w.top;
+  if (!grab.moved && Math.hypot(x - grab.x, y - grab.y) > 8) { grab.moved = true; interrupt(null); cat.held = true; cat.ground = false; cat.perch = null; pose({ hang: 1 }); cat.mood = "hang"; face("wide"); say("porté par la peau du cou"); }
+  if (cat.held) { const px = cat.x, py = cat.y; cat.x = x; cat.y = y + 30; cat.vx = (cat.x - px) * 30; cat.vy = (cat.y - py) * 30; }
+});
+svg.addEventListener("pointerup", () => {
+  if (!grab) return;
+  if (!grab.moved) { interrupt(B_petted()); }
+  else { cat.held = false; cat.ground = false; pose({}); cat.mood = "up"; cat.wantPerch = null; current = (function* () { say("il retombe sur ses pattes"); yield* until(() => cat.ground, 4); face("open"); cat.sp.headTilt.t = 0; yield* wait(0.4); })(); }
+  grab = null; cat.sleepy = 0;
+});
+function* B_petted() {
+  target = null; say("caressé : il ronronne"); const wasAsleep = cat.sp.curl.v > 0.5;
+  if (wasAsleep) { face("open"); cat.sp.earL.kick(50); yield* wait(0.4); }
+  face("happy"); cat.mood = "up"; pose({ sit: 0.6 });
+  for (let i = 0; i < 4; i++) { cat.sp.headTilt.t = (i % 2 ? 1 : -1) * 16; bit("rrr", cat.x + cat.face * 14, cat.y - 38); yield* wait(0.45); }
+  cat.sp.headTilt.t = 0; pose({});
+}
+
+/* ═══ The clock: one image every 1/30 s, nothing when the page is hidden ═══ */
+const STEP = 1 / 30;
+let acc = 0, lastT = performance.now(), T = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) { lastT = now; return; }
+  acc += Math.min(0.1, (now - lastT) / 1000); lastT = now;
+  if (acc < STEP) return;
+  const dt = STEP; acc = 0; T += dt;
+  if (REDUCED) { render(T); return; } // a still companion
+  // his life
+  if (!cat.held) {
+    if (!current) current = choose();
+    const r = current.next(dt);
+    if (r.done) current = null;
+  }
+  // blinks
+  cat.blinkAt -= dt; if (cat.blinkAt <= 0) { cat.blinking = 0.12; cat.blinkAt = rnd(2, 6); }
+  if (cat.blinking > 0) cat.blinking -= dt;
+  // the springs, the body, the legs, the tail, the ball
+  if (cat.face !== 0) cat.fv.t = cat.face;
+  cat.fv.step(dt);
+  for (const s of Object.values(cat.sp)) s.step(dt);
+  stepBody(dt);
+  stepLegs(dt, bodyPoints());
+  stepTail(dt, T);
+  stepBall(dt);
+  if (cat.held) { cat.sp.hang.t = 1; }
+  render(T);
+}
+requestAnimationFrame(frame);
+
+/* ═══ The side panel ═══ */
+document.querySelectorAll("[data-b]").forEach((b) => (b.onclick = () => { cat.sleepy = 0; interrupt(BEHAVIOURS[b.dataset.b]()); }));
+let n = 0;
+document.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => {
+  const a = b.dataset.a;
+  if (a === "msg") {
+    // the conversation goes up, a new message arrives at the bottom
+    for (const bb of bubbles) bb.style.top = (parseFloat(bb.style.top) - 70) + "px";
+    const nb = addBubble("in", pick(["Coucou toi 🌙", "Tu fais quoi ?", "J'ai vu un chat comme Miko !", "Bonne nuit 💫"]), 480);
+    nb.animate([{ transform: "translateY(20px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 300 });
+    cat.sleepy = 0; interrupt(B_message(nb));
+  } else if (a === "typing") { $("#typingDots").classList.add("on"); setTimeout(() => $("#typingDots").classList.remove("on"), 3500); cat.sleepy = 0; interrupt(B_typing()); }
+  else if (a === "throw") { ball.x = rnd(60, W - 60); ball.y = 40; ball.vx = rnd(-120, 120); ball.vy = 0; }
+}));
+window.__miko = { cat, ball, play: (k) => interrupt(BEHAVIOURS[k]()), msg: () => document.querySelector('[data-a="msg"]').click(), typing: () => document.querySelector('[data-a="typing"]').click() };
+addEventListener("resize", () => { W = world.clientWidth; H = world.clientHeight; GROUND = H - 10; });
+</script>
+</body>
+</html>
