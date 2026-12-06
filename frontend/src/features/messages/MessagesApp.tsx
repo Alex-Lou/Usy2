@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LiveToast } from "../../components/layout/LiveToast";
 import { useNewVersion } from "../../components/layout/UpdateBanner";
@@ -13,6 +13,9 @@ import type { Asset } from "../../lib/api/assets";
 import { flashElement } from "../../lib/flash";
 import { useAuth } from "../auth/useAuth";
 import { MOJILAB_READY, useMojilabHint } from "../mojilab/hint";
+
+/** (⚗) Mojilab, loaded only when opened (its engine and its screens). */
+const MojilabScreen = lazy(() => import("../mojilab/MojilabScreen"));
 import type { Message } from "../chat/types";
 import { getAllProfiles } from "../profile/api";
 import type { Profile } from "../profile/types";
@@ -361,6 +364,16 @@ function ConversationScreen() {
       </div>
     );
   }
+  if (view === "mojilab" && MOJILAB_READY) {
+    return (
+      <div className="msg-app">
+        <Suspense fallback={null}>
+          <MojilabScreen userId={user?.id} onBack={closeView} />
+        </Suspense>
+        {callLayer}
+      </div>
+    );
+  }
   if (view === "options") {
     return (
       <div className="msg-app">
@@ -375,7 +388,13 @@ function ConversationScreen() {
             closeView();
           }}
           // ✎ His own tools, on his account alone; the sandbox opens in place of Options (or back to it).
-          mojilab={MOJILAB_READY ? { fresh: hint.entry, onOpen: hint.opened } : null}
+          mojilab={MOJILAB_READY ? {
+            fresh: hint.entry,
+            onOpen: () => {
+              hint.opened();
+              setParams({ v: "mojilab" }); // over Options: the back button comes back to them
+            },
+          } : null}
           owner={muted === null ? null : {
             muted,
             onOpenSandbox: () => (wantsSandbox ? closeView() : setParams({ c: "sable" }, { replace: true })),

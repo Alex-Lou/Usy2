@@ -47,6 +47,8 @@ const ALLOWED = {
   "components/photo/studio/render.ts": "rendu photo (canvas)",
   "features/games/SnakePage.tsx": "valeurs de secours du canvas",
   "features/mojilab/render/engine.ts": "rendu des créations Mojilab (canvas)",
+  "features/mojilab/exportImage.ts": "fonds d'export Mojilab (canvas)",
+  "features/mojilab/mojilab.css": "rendus des kaomoji Mojilab (chrome, holo)",
 };
 
 // #rgb, #rgba, #rrggbb, #rrggbbaa (not an id like url(#sky) or a &#123; entity),
