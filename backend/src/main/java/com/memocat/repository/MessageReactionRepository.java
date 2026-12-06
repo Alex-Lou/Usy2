@@ -9,8 +9,8 @@ import java.util.Optional;
 
 public interface MessageReactionRepository extends JpaRepository<MessageReaction, Long> {
 
-    /** (⚗) Whether a message was reacted with exactly this (a Mojilab sticker's code). */
-    boolean existsByEmoji(String emoji);
+    /** (⚗) Whether {@code userId} reacted to a message with exactly this (a Mojilab sticker's code). */
+    boolean existsByUserIdAndEmoji(Long userId, String emoji);
 
     Optional<MessageReaction> findByMessageIdAndUserId(Long messageId, Long userId);
 

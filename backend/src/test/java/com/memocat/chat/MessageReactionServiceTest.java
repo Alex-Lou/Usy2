@@ -6,6 +6,11 @@ import com.memocat.feed.ReactionAdded;
 import com.memocat.domain.User;
 import com.memocat.repository.MessageReactionRepository;
 import com.memocat.repository.MessageRepository;
+import com.memocat.repository.MojilabSentRepository;
+import com.memocat.mojilab.MojilabSentService;
+import com.memocat.domain.MojilabSent;
+import tools.jackson.databind.ObjectMapper;
+import java.time.Instant;
 import com.memocat.repository.UserRepository;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
@@ -37,13 +42,15 @@ class MessageReactionServiceTest {
     @Mock private UserRepository users;
     @Mock private ApplicationEventPublisher events;
     @Mock private CalmService calm; // 🕊️ off unless a test turns it on
+    @Mock private MojilabSentRepository sent;
     private MessageReactionService service;
     private User lou;
     private final User sam = new User("sam", "h", "Sam");
 
     @BeforeEach
     void setUp() {
-        service = new MessageReactionService(reactions, messages, users, events, calm);
+        MojilabSentService mojilab = new MojilabSentService(sent, messages, reactions, users, new ObjectMapper());
+        service = new MessageReactionService(reactions, messages, users, events, calm, mojilab);
         lou = new User("lou", "h", "Lou");
         ReflectionTestUtils.setField(lou, "id", 1L);
         ReflectionTestUtils.setField(sam, "id", 2L);
@@ -108,5 +115,31 @@ class MessageReactionServiceTest {
         assertThatThrownBy(() -> service.react("lou", 7L, "<b>")).isInstanceOf(ContentValidationException.class);
         assertThatThrownBy(() -> service.react("lou", 99L, "😂")).isInstanceOf(ResourceNotFoundException.class);
         verify(events, never()).publishEvent(any());
+    }
+
+    /** (⚗) Regression: reacting with another account's sticker code (⚗1, ⚗2…) is refused, nothing saved. */
+    @Test
+    void reactingWithSomeoneElsesStickerIsRefused() {
+        MojilabSent hers = new MojilabSent(sam, "{\"v\":1}", 1, Instant.parse("2026-12-06T13:00:00Z"));
+        ReflectionTestUtils.setField(hers, "id", 1L);
+        when(sent.findById(1L)).thenReturn(Optional.of(hers));
+
+        assertThatThrownBy(() -> service.react("lou", 7L, "⚗1")).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.react("lou", 7L, "⚗2")).isInstanceOf(ResourceNotFoundException.class);
+        verify(reactions, never()).save(any());
+    }
+
+    /** (⚗) One's own sticker code is a fine reaction, and its copy is then kept. */
+    @Test
+    void reactingWithMyOwnStickerIsKept() {
+        MojilabSent mine = new MojilabSent(lou, "{\"v\":1}", 1, Instant.parse("2026-12-06T13:00:00Z"));
+        ReflectionTestUtils.setField(mine, "id", 1L);
+        when(sent.findById(1L)).thenReturn(Optional.of(mine));
+        when(reactions.findByMessageIdAndUserId(7L, 1L)).thenReturn(Optional.empty());
+
+        service.react("lou", 7L, "⚗1");
+
+        verify(reactions).save(any());
+        assertThat(mine.getUsedAt()).isNotNull();
     }
 }

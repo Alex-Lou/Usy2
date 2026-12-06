@@ -9,30 +9,40 @@ import com.memocat.repository.MessageRepository;
 import com.memocat.repository.MojilabSentRepository;
 import com.memocat.repository.UserRepository;
 import com.memocat.web.CommonError;
+import com.memocat.web.ConflictException;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import com.memocat.web.TooSoonException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * (⚗) A Mojilab sticker sent into the conversation: its recipe is checked (MojilabRecipes), kept frozen,
- * and named by a short code (MojilabCode) that the message, or a reaction, carries. It can be read by the
- * one who sent it, and by anyone once its code is in the conversation (a message, a reaction): the two of
- * it. Anything else is « not found ». Logged: who, which one, its size; never what it shows.
+ * and named by a short code (MojilabCode) that the message, or a reaction, carries. Only the one who made
+ * the copy may put its code in a message or a reaction ({@link #requireOwn}); it can then be read by the one
+ * who made it, and by the other once its maker said it in a message still there, or reacted with it (there
+ * is one conversation, both accounts take part in it). Anything else is « not found ». Copies never put in
+ * the conversation are purged after {@link #KEEP_WAITING}, at most {@link #MAX_WAITING} per account.
+ * Logged: who, which one, its size; never what it shows.
  */
 @Service
 public class MojilabSentService {
 
     /** Stickers sent per account and per minute. */
     static final int SENDS_PER_MINUTE = 30;
+    /** Frozen copies per account not put in the conversation yet. */
+    static final int MAX_WAITING = 200;
+    /** How long a frozen copy never put in the conversation is kept. */
+    static final Duration KEEP_WAITING = Duration.ofDays(7);
 
     private static final Logger log = LoggerFactory.getLogger(MojilabSentService.class);
 
@@ -78,6 +88,10 @@ public class MojilabSentService {
             log.warn("mojilab.send.refused account={} reason=too_fast", me.getId());
             throw new TooSoonException(MojilabError.TOO_FAST);
         }
+        if (sent.countBySenderIdAndUsedAtIsNull(me.getId()) >= MAX_WAITING) {
+            log.warn("mojilab.send.refused account={} reason=too_many_waiting", me.getId());
+            throw new ConflictException(MojilabError.TOO_MANY_WAITING, MAX_WAITING);
+        }
         MojilabRecipes.Checked checked = recipes.check(recipe);
         if (!"sticker".equals(checked.kind())) {
             throw new ContentValidationException(MojilabError.RECIPE_INVALID); // a kaomoji is sent as its text
@@ -88,17 +102,56 @@ public class MojilabSentService {
         return new SentDto(code);
     }
 
-    /** A sent sticker's recipe, for the one who sent it or once it is in the conversation. */
+    /**
+     * A sent sticker's recipe, for the one who made it, or once its maker put it in the conversation:
+     * a message of theirs not deleted saying its code, or a reaction of theirs with it.
+     */
     @Transactional(readOnly = true)
     public SentRecipeDto read(String username, String code) {
         User me = user(username);
         long id = MojilabCode.idOf(code);
         MojilabSent s = id < 0 ? null : sent.findById(id).orElse(null);
-        boolean mine = s != null && s.getSender().getId().equals(me.getId());
-        if (s == null || !(mine || messages.existsByContent(code) || reactions.existsByEmoji(code))) {
+        if (s == null) {
+            throw new ResourceNotFoundException(MojilabError.NOT_FOUND);
+        }
+        Long maker = s.getSender().getId();
+        boolean shown = maker.equals(me.getId())
+                || messages.existsBySenderIdAndContentAndDeletedAtIsNull(maker, code)
+                || reactions.existsByUserIdAndEmoji(maker, code);
+        if (!shown) {
+            log.warn("mojilab.sticker.read.refused account={} code={}", me.getId(), code);
             throw new ResourceNotFoundException(MojilabError.NOT_FOUND);
         }
         return new SentRecipeDto(code, json.readTree(s.getRecipe()));
+    }
+
+    /**
+     * A message or a reaction about to say {@code text}: when it is a sticker's code (as the phone reads it,
+     * spaces around left out), it must be one {@code author} made, else « not found ». The copy is then kept.
+     */
+    @Transactional
+    public void requireOwn(User author, String text) {
+        String code = text == null ? null : text.strip();
+        if (!MojilabCode.isCode(code)) {
+            return;
+        }
+        long id = MojilabCode.idOf(code);
+        MojilabSent s = id < 0 ? null : sent.findById(id).orElse(null);
+        if (s == null || !s.getSender().getId().equals(author.getId())) {
+            log.warn("mojilab.code.refused account={} code={}", author.getId(), code);
+            throw new ResourceNotFoundException(MojilabError.NOT_FOUND);
+        }
+        s.markUsed(clock.instant());
+    }
+
+    /** Frozen copies never put in the conversation go after {@link #KEEP_WAITING}. */
+    @Scheduled(cron = "0 47 4 * * *")
+    @Transactional
+    public void purgeWaiting() {
+        int gone = sent.purgeUnusedBefore(clock.instant().minus(KEEP_WAITING));
+        if (gone > 0) {
+            log.info("mojilab.sent.purged count={}", gone);
+        }
     }
 
     private User user(String username) {
