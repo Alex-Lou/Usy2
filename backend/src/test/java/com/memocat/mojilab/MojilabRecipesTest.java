@@ -54,9 +54,55 @@ class MojilabRecipesTest {
 
     @Test
     void anotherVersionIsRefusedPolitely() throws Exception {
-        assertThatThrownBy(() -> recipes.check(read(STICKER.replace("'v':1", "'v':2"))))
+        assertThatThrownBy(() -> recipes.check(read(STICKER.replace("'v':1", "'v':3"))))
                 .isInstanceOf(ContentValidationException.class)
                 .extracting(e -> ((ApiException) e).code()).isEqualTo(MojilabError.RECIPE_VERSION);
+        assertThatThrownBy(() -> recipes.check(read(STICKER.replace("'v':1", "'v':0"))))
+                .isInstanceOf(ContentValidationException.class)
+                .extracting(e -> ((ApiException) e).code()).isEqualTo(MojilabError.RECIPE_VERSION);
+    }
+
+    /** Version 2: a material stroke with its own material and colour. */
+    private static final String STICKER2 = "{'v':2,'kind':'sticker','mat':'gummy','hue':345,'glow':false,'neon':false,'shadow':true,'anim':'none',"
+            + "'items':[{'k':'fill','l':'mat','p':[2048,1000,2200,1200,1900,1200],'w':0},"
+            + "{'k':'line','l':'mat','p':[100,100,900,900],'w':106,'m':'chrome','h':200},"
+            + "{'k':'line','l':'ink','p':[1600,2000,1700,2100],'w':90,'c':'ink','m':'glass','h':10}]}";
+
+    @Test
+    void aStrokeKeepsItsOwnMaterialAndColourInVersion2() throws Exception {
+        MojilabRecipes.Checked out = recipes.check(read(STICKER2));
+        assertThat(out.version()).isEqualTo(2);
+        JsonNode back = json.readTree(out.json());
+        assertThat(back.get("v").intValue()).isEqualTo(2);
+        JsonNode items = back.get("items");
+        assertThat(items.get(0).has("m")).isFalse();
+        assertThat(items.get(0).has("h")).isFalse();
+        assertThat(items.get(1).get("m").stringValue()).isEqualTo("chrome");
+        assertThat(items.get(1).get("h").intValue()).isEqualTo(200);
+        // Ink has no material: its m and h are not kept.
+        assertThat(items.get(2).has("m")).isFalse();
+        assertThat(items.get(2).has("h")).isFalse();
+    }
+
+    @Test
+    void aVersion1RecipeStaysVersion1WithoutItsStrokesOwnLook() throws Exception {
+        MojilabRecipes.Checked out = recipes.check(read(STICKER2.replace("'v':2", "'v':1")));
+        assertThat(out.version()).isEqualTo(1);
+        JsonNode back = json.readTree(out.json());
+        assertThat(back.get("v").intValue()).isEqualTo(1);
+        assertThat(back.get("items").get(1).has("m")).isFalse();
+        assertThat(back.get("items").get(1).has("h")).isFalse();
+        assertThat(recipes.check(read(STICKER)).version()).isEqualTo(1);
+    }
+
+    @Test
+    void aStrokesOwnLookComesFromTheSameLists() {
+        assertThatThrownBy(() -> recipes.check(read(STICKER2.replace("'m':'chrome'", "'m':'lava'")))).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> recipes.check(read(STICKER2.replace("'m':'chrome'", "'m':3")))).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> recipes.check(read(STICKER2.replace("'h':200", "'h':360")))).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> recipes.check(read(STICKER2.replace("'h':200", "'h':-1")))).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> recipes.check(read(STICKER2.replace("'h':200", "'h':'#fff'")))).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> recipes.check(read(STICKER2.replace("'h':200", "'h':20.5")))).isInstanceOf(ContentValidationException.class);
     }
 
     @Test

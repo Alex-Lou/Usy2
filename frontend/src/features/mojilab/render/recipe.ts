@@ -1,11 +1,14 @@
 /**
  * (⚗) A Mojilab creation is a recipe, never an image: what the phone draws (engine.ts) from a few
- * numbers and words. Version 1, the same lists as the server's (backend mojilab/MojilabRecipes,
- * which checks each value and keeps nothing else). Points are whole numbers on a 0..4095 grid;
- * widths are in 4096ths of the side.
+ * numbers and words. The same lists as the server's (backend mojilab/MojilabRecipes, which checks
+ * each value and keeps nothing else). Points are whole numbers on a 0..4095 grid; widths are in
+ * 4096ths of the side.
+ * Version 2: a material stroke may carry its own material and colour (m, h); without them it takes
+ * the sticker's (mat, hue), as every stroke of version 1 does. A recipe is written as version 1
+ * whenever none of its strokes has its own ({@link stamp}): older phones still draw it.
  */
 
-export const RECIPE_VERSION = 1;
+export const RECIPE_VERSION = 2;
 export const GRID = 4095;
 
 export const MATS = ["glass", "chrome", "brushed", "gummy", "nacre", "velvet", "holo", "chalk", "neon"] as const;
@@ -34,10 +37,14 @@ export interface Item {
   blur?: number;
   /** Opacity, in percent. */
   a?: number;
+  /** Material only (version 2): its own material, else the sticker's. */
+  m?: Mat;
+  /** Material only (version 2): its own colour (hue), else the sticker's. */
+  h?: number;
 }
 
 export interface StickerRecipe {
-  v: 1;
+  v: 1 | 2;
   kind: "sticker";
   mat: Mat;
   hue: number;
@@ -82,4 +89,25 @@ export function unpack(p: number[]): [number, number][] {
 }
 
 /** Whether this phone can draw it (a newer version: the phone says to update instead). */
-export const canDraw = (r: { v?: unknown }): boolean => r.v === RECIPE_VERSION;
+export const canDraw = (r: { v?: unknown }): boolean => r.v === 1 || r.v === RECIPE_VERSION;
+
+/** A material stroke's look: its own material and colour, or the sticker's. */
+export interface StrokeLook {
+  mat: Mat;
+  hue: number;
+}
+export const lookOf = (it: Item, r: { mat: Mat; hue: number }): StrokeLook => ({ mat: it.m ?? r.mat, hue: it.h ?? r.hue });
+
+/** The item given this look: only what differs from the sticker's is written. */
+export function withLook(it: Item, look: StrokeLook, r: { mat: Mat; hue: number }): Item {
+  const rest = { ...it };
+  delete rest.m;
+  delete rest.h;
+  return { ...rest, ...(look.mat !== r.mat ? { m: look.mat } : {}), ...(look.hue !== r.hue ? { h: look.hue } : {}) };
+}
+
+/** Written as version 1 when no stroke has its own look (older phones draw it), else 2. */
+export function stamp(r: StickerRecipe): StickerRecipe {
+  const v = r.items.some((it) => it.m != null || it.h != null) ? 2 : 1;
+  return r.v === v ? r : { ...r, v };
+}
