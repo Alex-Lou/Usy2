@@ -37,6 +37,10 @@ public class MojilabSent {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** When its sender first put its code in a message or a reaction (null: never; purged after a while). */
+    @Column(name = "used_at")
+    private Instant usedAt;
+
     protected MojilabSent() {
     }
 
@@ -57,5 +61,15 @@ public class MojilabSent {
 
     public String getRecipe() {
         return recipe;
+    }
+
+    public Instant getUsedAt() {
+        return usedAt;
+    }
+
+    public void markUsed(Instant at) {
+        if (usedAt == null) {
+            usedAt = at;
+        }
     }
 }

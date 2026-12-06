@@ -8,6 +8,7 @@ import com.memocat.domain.Message;
 import com.memocat.domain.MessageExtraAttachment;
 import com.memocat.domain.MessageReaction;
 import com.memocat.domain.User;
+import com.memocat.mojilab.MojilabSentService;
 import com.memocat.repository.AssetRepository;
 import com.memocat.repository.MessageExtraAttachmentRepository;
 import com.memocat.repository.MessageReactionRepository;
@@ -49,11 +50,13 @@ public class MessageService {
     private final ApplicationEventPublisher events;
     /** 🕊️ « Calmer le jeu »: while on, nobody writes in the conversation. */
     private final CalmService calm;
+    /** (⚗) A Mojilab sticker's code is said only by the one who made it. */
+    private final MojilabSentService mojilab;
 
     public MessageService(MessageRepository messageRepository, UserRepository userRepository,
                           AssetRepository assetRepository, MessageReactionRepository reactionRepository,
                           MessageExtraAttachmentRepository extraRepository, ApplicationEventPublisher events,
-                          CalmService calm) {
+                          CalmService calm, MojilabSentService mojilab) {
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
         this.assetRepository = assetRepository;
@@ -61,6 +64,7 @@ public class MessageService {
         this.extraRepository = extraRepository;
         this.events = events;
         this.calm = calm;
+        this.mojilab = mojilab;
     }
 
     @Transactional
@@ -97,6 +101,7 @@ public class MessageService {
         String screen = MessageLooks.effect(effect);
         User sender = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
+        mojilab.requireOwn(sender, content);
         List<Long> ids = assetIds == null ? List.of() : assetIds.stream().filter(Objects::nonNull).distinct().toList();
         if (ids.size() > MAX_FILES) {
             throw new ContentValidationException(ChatError.MESSAGE_TOO_MANY_FILES, MAX_FILES);
@@ -199,6 +204,7 @@ public class MessageService {
         if (message.getKind() != null || message.getDeletedAt() != null) {
             throw new ContentValidationException(ChatError.MESSAGE_NOT_EDITABLE);
         }
+        mojilab.requireOwn(me, content);
         message.edit(validateContent(content, message.getAttachment() != null), Instant.now());
         List<MessageReactionDto> reactions = reactionRepository.findByMessageIdInOrderByCreatedAtAsc(List.of(messageId))
                 .stream().map(MessageReactionDto::from).toList();

@@ -51,6 +51,7 @@ class MessageDeleteTest {
     @Mock private ApplicationEventPublisher events;
     @Mock private CalmService calm;
     @Mock private ChatMediaQueries media;
+    @Mock private com.memocat.mojilab.MojilabSentService mojilab;
     private MessageService service;
 
     private final User lou = user(1, "lou");
@@ -71,7 +72,7 @@ class MessageDeleteTest {
 
     @BeforeEach
     void setUp() {
-        service = new MessageService(messages, users, assets, reactions, extras, events, calm);
+        service = new MessageService(messages, users, assets, reactions, extras, events, calm, mojilab);
         lenient().when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
         lenient().when(users.findByUsername("sam")).thenReturn(Optional.of(sam));
     }
@@ -132,7 +133,7 @@ class MessageDeleteTest {
         when(messages.findById(40L)).thenReturn(Optional.of(m));
 
         assertThatThrownBy(() -> service.edit("lou", 40L, "autre chose")).isInstanceOf(ContentValidationException.class);
-        MessageReactionService reacting = new MessageReactionService(reactions, messages, users, events, calm);
+        MessageReactionService reacting = new MessageReactionService(reactions, messages, users, events, calm, mojilab);
         assertThatThrownBy(() -> reacting.react("sam", 40L, "❤️")).isInstanceOf(ContentValidationException.class);
     }
 
