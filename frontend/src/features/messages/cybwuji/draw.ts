@@ -154,6 +154,7 @@ export function mount(host: HTMLElement, who: Who, posed?: Gesture): void {
   host.style.setProperty("--blink", `${(-rnd(0, 4.8)).toFixed(2)}s`);
   host.innerHTML = `${svgOf(who)}<div class="cyb-fx"></div>`;
   if (posed) face(host, ...poseOf(who, posed));
+  liven(host);
 }
 
 /* ── What it gives off ── */
@@ -168,7 +169,7 @@ function emit(host: HTMLElement, html: string, from: Pt, to: Pt[], dur = 1200, c
   e.style.fontSize = `${Math.max(9, s * 0.2)}px`;
   fx.appendChild(e);
   const p = ([x, y, sc = 1, o = 1, r = 0]: Pt) => ({ transform: `translate(${(x / 120) * s}px, ${(y / 120) * s}px) translate(-50%, -50%) rotate(${r}deg) scale(${sc})`, opacity: o });
-  e.animate([p([from[0], from[1], 0.3, 0]), p(from), ...to.map(p)], { duration: dur, delay, easing: "cubic-bezier(.2,.7,.3,1)", fill: "both" }).finished.then(
+  drive(e.animate([p([from[0], from[1], 0.3, 0]), p(from), ...to.map(p)], { duration: dur, delay, easing: "cubic-bezier(.2,.7,.3,1)", fill: "both" })).finished.then(
     () => e.remove(),
     () => e.remove(),
   );
@@ -186,8 +187,51 @@ export function rest(host: HTMLElement): void {
   const c = CAST[host.dataset.who as Who];
   if (c) face(host, c.rest ?? "open", c.mouth.rest);
 }
+/* ── One clock for all of them, at 30 images a second at most (not the screen's rate) ──
+   Their animations (gestures, and the idle life of CSS) are paused and moved on by it; one that is
+   cancelled (its host gone, its idle life stopped) is let go. Nothing runs when none is driven. */
+const FRAME = 1000 / 30;
+const driven = new Set<Animation>();
+let last = 0;
+let ticking = false;
+function tick(now: number) {
+  const dt = now - last;
+  if (dt >= FRAME - 2) {
+    last = now;
+    for (const a of driven) {
+      if (a.playState === "idle" || a.playState === "finished") {
+        driven.delete(a);
+        continue;
+      }
+      const t = Number(a.currentTime ?? 0) + dt;
+      const end = a.effect?.getComputedTiming().endTime;
+      if (typeof end === "number" && Number.isFinite(end) && t >= end) {
+        driven.delete(a);
+        a.finish();
+      } else a.currentTime = t;
+    }
+  }
+  if (driven.size) requestAnimationFrame(tick);
+  else ticking = false;
+}
+function drive(a: Animation): Animation {
+  a.pause();
+  driven.add(a);
+  if (!ticking) {
+    ticking = true;
+    last = performance.now();
+    requestAnimationFrame(tick);
+  }
+  return a;
+}
+/** Its idle life (CSS, while data-live), on the clock too. */
+export function liven(host: HTMLElement): void {
+  if (!host.hasAttribute("data-live")) return;
+  for (const a of host.getAnimations({ subtree: true })) if (!driven.has(a) && a.playState === "running") drive(a);
+}
+
 function anim(el: Element | null, kf: Keyframe[], o: KeyframeAnimationOptions): Promise<void> {
-  return el ? el.animate(kf, o).finished.then(() => {}, () => {}) : Promise.resolve();
+  return el ? drive(el.animate(kf, o)).finished.then(() => {}, () => {}) : Promise.resolve();
 }
 
 /* ── The gestures, for those with no way of their own (W) ── */
@@ -282,7 +326,7 @@ function bit(h: HTMLElement, what: string | { svg: string }, pts: MPt[], dur = 1
   e.style.fontSize = `${size * Math.min(1, k * 1.6)}px`; // (a little bigger than the drawing on a small tile, to be seen)
   fx.appendChild(e);
   const kf = pts.map(([x, y, sc = 1, o = 1, r = 0]) => ({ transform: `translate(${x * k}px, ${y * k}px) translate(-50%, -50%) rotate(${r}deg) scale(${sc})`, opacity: o }));
-  return e.animate(kf, { duration: dur, delay, easing: "cubic-bezier(.2,.7,.3,1)", fill: "both" }).finished.then(
+  return drive(e.animate(kf, { duration: dur, delay, easing: "cubic-bezier(.2,.7,.3,1)", fill: "both" })).finished.then(
     () => e.remove(),
     () => e.remove(),
   );
@@ -292,8 +336,10 @@ const all = (h: HTMLElement) => part(h, ".cyb-all");
 const body = (h: HTMLElement) => part(h, ".cyb-breath");
 
 type Act = (h: HTMLElement) => Promise<void>;
+/** The gestures all of them make (codes.ts, SHARED): each must have its own way of them. */
+type Shared = "coucou" | "bisou" | "rire" | "surprise" | "dodo" | "danse";
 /** Each one's way with a gesture: its face (still), and how it plays it. */
-const W: Record<Who, Partial<Record<Gesture, [[string, string], Act]>>> = {
+const W: Record<Who, Record<Shared, [[string, string], Act]> & Partial<Record<Gesture, [[string, string], Act]>>> = {
   miko: {
     bisou: [["happy", "kiss"], async (h) => {
       face(h, "happy", "kiss");
@@ -336,6 +382,19 @@ const W: Record<Who, Partial<Record<Gesture, [[string, string], Act]>>> = {
       const [x, y] = C(60, 70);
       for (let i = 0; i < 3; i++) void bit(h, I("ring"), [[x, y, 0.4, 0.9], [x, y, 1.6, 0]], 900, "glow", i * 300);
       await anim(body(h), Array.from({ length: 13 }, (_, i) => ({ transform: `translateX(${i % 2 ? 0.8 : -0.8}px)` })), { duration: 1300 });
+    }],
+    coucou: [["wink", "cat"], async (h) => { // (ears up, a paw, a tilt of the head)
+      face(h, "wink", "cat");
+      void anim(part(h, ".cyb-ears"), [{ transform: "translateY(0)" }, { transform: "translateY(-4px)" }, { transform: "translateY(0)" }], { duration: 320, iterations: 2 });
+      void anim(all(h), [{ transform: "rotate(0)" }, { transform: "rotate(-7deg)" }, { transform: "rotate(-7deg)", offset: 0.75 }, { transform: "rotate(0)" }], { duration: 1200, easing: "ease-in-out" });
+      await anim(part(h, ".cyb-arm-l"), [0, 70, 35, 70, 35, 0].map((a) => ({ transform: `rotate(${a}deg)` })), { duration: 1200, easing: "ease-in-out" });
+    }],
+    danse: [["happy", "cat"], async (h) => { // (it sways its hips, the tail keeps the beat)
+      face(h, "happy", "cat");
+      void anim(part(h, ".cyb-tail"), [{ transform: "rotate(-18deg)" }, { transform: "rotate(26deg)" }, { transform: "rotate(-18deg)" }], { duration: 450, iterations: 4 });
+      const [x, y] = C(96, 80);
+      for (let i = 0; i < 3; i++) void bit(h, "♪", [[x, y, 0.5, 0], [x + 12, y - 24, 1, 1, 14], [x + 18, y - 42, 0.8, 0, 20]], 900, "glow", i * 600, 14);
+      await anim(all(h), [0, 1, 0, 1, 0, 1, 0, 1, 0].map((i, k) => ({ transform: k === 0 || k === 8 ? "none" : `translateX(${i ? 6 : -6}px) rotate(${i ? 8 : -8}deg)` })), { duration: 1800, easing: "ease-in-out" });
     }],
   },
   bulle: {
@@ -386,6 +445,13 @@ const W: Record<Who, Partial<Record<Gesture, [[string, string], Act]>>> = {
       void bit(h, "!", [[x, y, 0.3, 0], [x + 6, y - 14, 1.4, 1], [x + 8, y - 22, 1, 0]], 900, "glow", 0, 22);
       await anim(part(h, ".cyb-arm-r"), [{ transform: "rotate(0)" }, { transform: "rotate(-40deg)" }, { transform: "rotate(10deg)" }, { transform: "rotate(-40deg)" }, { transform: "rotate(0)" }], { duration: 1000 });
     }],
+    danse: [["star", "laugh"], async (h) => { // (it sings: the notes come out of it, one by one, on the beat)
+      face(h, "star", "laugh");
+      const [x, y] = C(60, 50);
+      for (let i = 0; i < 4; i++) void bit(h, i % 2 ? "♫" : "♪", [[x, y, 0.4, 0], [x + (i % 2 ? 14 : -14), y - 40, 1.2, 1, i % 2 ? 12 : -12], [x + (i % 2 ? 22 : -22), y - 60, 0.9, 0]], 900, "glow", i * 400, 16);
+      parts(h, ".cyb-arm").forEach((a, i) => void anim(a, [0, 30, 0].map((d) => ({ transform: `rotate(${i ? -d : d}deg)` })), { duration: 400, iterations: 4, delay: i * 200 }));
+      await anim(body(h), [{ transform: "scale(1)" }, { transform: "scale(1.08,.92)" }, { transform: "scale(.95,1.06)" }, { transform: "scale(1)" }], { duration: 400, iterations: 4 });
+    }],
   },
   mochi: {
     bisou: [["happy", "kiss"], async (h) => {
@@ -427,6 +493,21 @@ const W: Record<Who, Partial<Record<Gesture, [[string, string], Act]>>> = {
       const [x, y] = C(60, 40);
       void bit(h, I("heart"), [[x, y, 0.4, 0], [x, y - 20, 1.3, 1], [x, y - 20, 1.3, 1], [x, y - 30, 1, 0]], 1500);
       await anim(body(h), [{ transform: "scale(1)" }, { transform: "scale(1.25,.85)" }, { transform: "scale(1.25,.85)" }, { transform: "scale(1)" }], { duration: 1500 });
+    }],
+    coucou: [["open", "laugh"], async (h) => { // (a little hop, both arms up, a puff of dust)
+      face(h, "open", "laugh");
+      void anim(part(h, ".cyb-arm-l"), [{ transform: "rotate(0)" }, { transform: "rotate(40deg)" }, { transform: "rotate(40deg)" }, { transform: "rotate(0)" }], { duration: 900 });
+      void anim(part(h, ".cyb-arm-r"), [{ transform: "rotate(0)" }, { transform: "rotate(-40deg)" }, { transform: "rotate(-40deg)" }, { transform: "rotate(0)" }], { duration: 900 });
+      const [x, y] = C(60, 108);
+      for (const dx of [-30, 30]) void bit(h, "•", [[x + dx * 0.4, y, 0.5, 0.9], [x + dx, y - 6, 1.2, 0]], 500, "glow", 520, 10);
+      await anim(all(h), [{ transform: "none" }, { transform: "scale(1.12,.86)", offset: 0.2 }, { transform: "translateY(-18px) scale(.94,1.08)", offset: 0.5 }, { transform: "scale(1.1,.9)", offset: 0.62 }, { transform: "none" }], { duration: 900, easing: "ease-out" });
+    }],
+    danse: [["happy", "laugh"], async (h) => { // (a jelly: it wobbles from side to side)
+      face(h, "happy", "laugh");
+      parts(h, ".cyb-arm").forEach((a, i) => void anim(a, [0, 35, 0].map((d) => ({ transform: `rotate(${i ? -d : d}deg)` })), { duration: 450, iterations: 4, delay: i * 225 }));
+      const [x, y] = C(60, 40);
+      for (let i = 0; i < 3; i++) void bit(h, "♪", [[x, y, 0.4, 0], [x + (i % 2 ? 30 : -30), y - 26, 1.1, 1], [x + (i % 2 ? 40 : -40), y - 40, 0.8, 0]], 900, "glow", i * 600, 14);
+      await anim(body(h), [0, 1, 0, 1, 0, 1, 0, 1, 0].map((i, k) => ({ transform: k === 0 || k === 8 ? "none" : `skewX(${i ? 10 : -10}deg) scale(${i ? "1.06,.94" : ".96,1.04"})` })), { duration: 1800, easing: "ease-in-out" });
     }],
   },
   pip: {
@@ -470,8 +551,22 @@ const W: Record<Who, Partial<Record<Gesture, [[string, string], Act]>>> = {
       await bit(h, "•", [[x, y + 60, 0.6, 1], [x, y - 20, 1, 1]], 500, "glow", 0, 10);
       await Promise.all(Array.from({ length: 14 }, (_, i) => {
         const a = (i / 14) * Math.PI * 2;
-        return bit(h, "✦", [[x, y - 20, 0.4, 1], [x + Math.cos(a) * 60, y - 20 + Math.sin(a) * 60, 1, 1], [x + Math.cos(a) * 70, y + Math.sin(a) * 70, 0.3, 0]], 1100, `fire fire-${(i % 4) + 1}`, 0, 13);
+        return bit(h, "✦", [[x, y - 20, 0.4, 1], [x + Math.cos(a) * 60, y - 20 + Math.sin(a) * 60, 1, 1], [x + Math.cos(a) * 70, y + Math.sin(a) * 70, 0.3, 0]], 1100, `fire lite fire-${(i % 4) + 1}`, 0, 13);
       }));
+    }],
+    coucou: [["wink", "smile"], async (h) => { // (a bow of its top point, a twinkle)
+      face(h, "wink", "smile");
+      const [x, y] = C(60, 20);
+      void bit(h, "✧", [[x, y, 0.3, 0], [x + 4, y - 8, 1.4, 1, 30], [x + 6, y - 12, 0.6, 0, 60]], 900, "glow", 300, 16);
+      await anim(all(h), [{ transform: "rotate(0)" }, { transform: "rotate(-20deg) translateX(-4px)" }, { transform: "rotate(-20deg) translateX(-4px)", offset: 0.6 }, { transform: "rotate(0)" }], { duration: 1100, easing: "ease-in-out" });
+    }],
+    danse: [["star", "smile"], async (h) => { // (a pendulum, leaving a trail of little stars)
+      face(h, "star", "smile");
+      for (let i = 0; i < 4; i++) {
+        const [x, y] = C(i % 2 ? 84 : 36, 60);
+        void bit(h, "✦", [[x, y, 0.6, 1], [x + (i % 2 ? 10 : -10), y + 10, 0.3, 0]], 600, "glow", 300 + i * 450, 10);
+      }
+      await anim(all(h), [0, 1, 0, 1, 0].map((i, k) => ({ transform: k === 0 || k === 4 ? "none" : `translateX(${i ? 12 : -12}px) rotate(${i ? 24 : -24}deg)` })), { duration: 1800, easing: "ease-in-out" });
     }],
   },
   luna: {
@@ -500,7 +595,7 @@ const W: Record<Who, Partial<Record<Gesture, [[string, string], Act]>>> = {
       face(h, "happy", "smile");
       const [x, y] = C(62, 60);
       void bit(h, I("halo"), [[x, y, 0.6, 0], [x, y, 1.2, 1], [x, y, 1.4, 0]], 1600);
-      await anim(body(h), [{ filter: "brightness(1)" }, { filter: "brightness(1.9)" }, { filter: "brightness(1)" }], { duration: 1600 });
+      await anim(body(h), [{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }], { duration: 1600, easing: "ease-in-out" });
     }],
     phases: [["closed", "o"], async (h) => {
       face(h, "closed", "smile");
@@ -509,9 +604,23 @@ const W: Record<Who, Partial<Record<Gesture, [[string, string], Act]>>> = {
     nuit: [["star", "smile"], async (h) => {
       face(h, "closed", "smile");
       await Promise.all(Array.from({ length: 12 }, (_, i) => {
-        const x = rnd(-M * 0.3, M * 1.3), y = rnd(-M * 0.3, M * 0.5);
-        return bit(h, i % 3 ? "✦" : "·", [[x, y, 0.2, 0], [x, y, 1, 1], [x, y, 1, 1], [x, y, 0.2, 0]], 1800, "glow", i * 90, rnd(8, 15));
+        const x = rnd(M * 0.1, M * 0.9), y = rnd(M * 0.08, M * 0.55); // (within it: never on the tiles beside)
+        return bit(h, i % 3 ? "✦" : "·", [[x, y, 0.2, 0], [x, y, 1, 1], [x, y, 1, 1], [x, y, 0.2, 0]], 1800, "glow lite", i * 90, rnd(8, 13));
       }));
+    }],
+    coucou: [["open", "smile"], async (h) => { // (it opens its eyes, and its little star waves for it)
+      face(h, "open", "smile");
+      const [x, y] = C(82, 46);
+      void bit(h, "✧", [[x, y, 0.3, 0], [x + 8, y + 4, 1.2, 1], [x + 14, y + 8, 0.6, 0]], 900, "glow", 400, 13);
+      void anim(all(h), [{ transform: "rotate(0)" }, { transform: "rotate(6deg)" }, { transform: "rotate(6deg)", offset: 0.75 }, { transform: "rotate(0)" }], { duration: 1300, easing: "ease-in-out" });
+      await anim(part(h, ".cyb-hang"), [0, -34, 30, -34, 30, 0].map((a) => ({ transform: `rotate(${a}deg)` })), { duration: 1300, easing: "ease-in-out" });
+    }],
+    danse: [["closed", "smile"], async (h) => { // (a slow waltz, in a little circle)
+      face(h, "closed", "smile");
+      const [x, y] = C(70, 30);
+      for (let i = 0; i < 3; i++) void bit(h, "♫", [[x, y, 0.5, 0], [x + 10 + i * 6, y - 20, 1, 1, -10], [x + 16 + i * 8, y - 34, 0.8, 0, -16]], 1200, "glow", i * 650, 13);
+      void anim(part(h, ".cyb-hang"), [{ transform: "rotate(14deg)" }, { transform: "rotate(-14deg)" }, { transform: "rotate(14deg)" }], { duration: 1000, iterations: 2, easing: "ease-in-out" });
+      await anim(all(h), [{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(6px,-5px) rotate(5deg)" }, { transform: "translate(0,-10px) rotate(0)" }, { transform: "translate(-6px,-5px) rotate(-5deg)" }, { transform: "translate(0,0) rotate(0)" }], { duration: 1000, iterations: 2, easing: "ease-in-out" });
     }],
   },
   nuage: {
@@ -527,7 +636,8 @@ const W: Record<Who, Partial<Record<Gesture, [[string, string], Act]>>> = {
     surprise: [["wide", "o"], async (h) => { // (a flash of lightning)
       face(h, "wide", "o");
       const [x, y] = C(64, 96);
-      void anim(body(h), [{ filter: "brightness(1)" }, { filter: "brightness(2.2)" }, { filter: "brightness(1)" }], { duration: 400 });
+      const [cx, cy] = C(60, 58);
+      void bit(h, I("halo"), [[cx, cy, 0.8, 0], [cx, cy, 0.9, 1], [cx, cy, 1, 0]], 400, "flash"); // (a flash: a still layer, only its opacity)
       await bit(h, I("bolt"), [[x, y, 0.6, 0], [x, y + 14, 1.3, 1], [x, y + 16, 1.3, 1], [x, y + 18, 1.2, 0]], 800);
     }],
     dodo: [["closed", "flat"], async (h) => { // (a mist)
@@ -561,9 +671,26 @@ const W: Record<Who, Partial<Record<Gesture, [[string, string], Act]>>> = {
     orage: [["angry", "sad"], async (h) => {
       face(h, "angry", "sad");
       const [x, y] = C(60, 96);
-      void anim(body(h), Array.from({ length: 9 }, (_, i) => ({ transform: `translateX(${i % 2 ? 3 : -3}px)`, filter: `brightness(${i % 3 ? 0.7 : 1.8})` })), { duration: 1000 });
+      void anim(body(h), Array.from({ length: 9 }, (_, i) => ({ transform: `translateX(${i % 2 ? 3 : -3}px)` })), { duration: 1000 });
+      const [cx, cy] = C(60, 58);
+      for (const d of [100, 500]) void bit(h, I("halo"), [[cx, cy, 0.8, 0], [cx, cy, 0.9, 1], [cx, cy, 1, 0]], 300, "flash", d); // (the flashes)
       void bit(h, I("bolt"), [[x - 18, y, 0.6, 0], [x - 18, y + 14, 1.1, 1], [x - 18, y + 16, 1.1, 0]], 500, "glow", 100);
       await bit(h, I("bolt"), [[x + 16, y, 0.6, 0], [x + 16, y + 16, 1.2, 1], [x + 16, y + 18, 1.2, 0]], 600, "glow", 500);
+    }],
+    coucou: [["wink", "laugh"], async (h) => { // (it leans in and blows a little puff)
+      face(h, "wink", "laugh");
+      const [x, y] = C(104, 62);
+      for (let i = 0; i < 2; i++) void bit(h, "~", [[x - 6, y, 0.6, 0], [x + 8, y - 4, 1.3, 0.9], [x + 20, y - 8, 1.6, 0]], 900, "glow", 300 + i * 300, 18);
+      await anim(all(h), [{ transform: "none" }, { transform: "translateX(5px) rotate(6deg)" }, { transform: "translateX(-2px) rotate(-3deg)" }, { transform: "translateX(5px) rotate(6deg)" }, { transform: "none" }], { duration: 1300, easing: "ease-in-out" });
+    }],
+    danse: [["happy", "o"], async (h) => { // (a rain dance: it bounces, notes fall like rain)
+      face(h, "happy", "o");
+      const [x, y] = C(60, 84);
+      for (let i = 0; i < 5; i++) {
+        const dx = (i - 2) * 14;
+        void bit(h, i % 2 ? "♫" : "♪", [[x + dx, y, 0.6, 0], [x + dx, y + 10, 1, 1], [x + dx, y + 40, 0.9, 0]], 800, "glow", i * 300, 12);
+      }
+      await anim(all(h), [0, 1, 0, 1, 0, 1, 0, 1, 0].map((i, k) => ({ transform: k === 0 || k === 8 ? "none" : i ? `translateY(-8px) rotate(${k % 4 === 1 ? -5 : 5}deg)` : "translateY(1px) scale(1.06,.94)" })), { duration: 1800, easing: "ease-in-out" });
     }],
   },
 };

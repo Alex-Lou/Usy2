@@ -198,6 +198,16 @@
 .cyb-bit.fire {
   text-shadow: 0 0 8px currentColor;
 }
+/* Many at once (the fireworks, the starry night): one small glow each, lighter to draw. */
+.cyb-bit.fire.lite {
+  text-shadow: 0 0 3px currentColor;
+}
+.cyb-bit.glow.lite {
+  text-shadow: 0 0 3px hsl(var(--h, 155) 95% 55%);
+}
+.cyb-bit.flash svg {
+  filter: none;
+}
 .cyb-bit.fire-1, .cyb-bit .arc-1 { color: var(--cyb-arc-1); stroke: var(--cyb-arc-1); }
 .cyb-bit.fire-2, .cyb-bit .arc-2 { color: var(--cyb-arc-2); stroke: var(--cyb-arc-2); }
 .cyb-bit.fire-3, .cyb-bit .arc-3 { color: var(--cyb-arc-3); stroke: var(--cyb-arc-3); }
