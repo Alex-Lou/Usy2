@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../../../components/ui/Icon";
-import { CAST, codeOf, GESTURE_WORDS, gesturesOf, parseCybwuji, REACTION_ROW, type Who } from "./codes";
+import { CAST, codeOf, FACES, GESTURE_WORDS, gesturesOf, parseCybwuji, type Accent, type Who } from "./codes";
 import { CybwujiFace } from "./Cybwuji";
 
 /** One alive at a time among n (its turn every few seconds); none when the phone asks for less motion. */
@@ -14,28 +14,40 @@ function useTurn(n: number, ms: number): number {
   return turn;
 }
 
+/** A face's little shape (never words), in its colour or the theme's. */
+export function AccentMark({ accent, who, theme, size = 15, className = "" }: { accent: Accent; who: Who; theme: boolean; size?: number; className?: string }) {
+  const colour = theme ? "var(--msg-accent)" : `hsl(${CAST.find((c) => c.id === who)!.hue} 95% 70%)`;
+  const common = { width: size, height: size, "aria-hidden": true, className: "cyb-accent " + className, style: { color: colour } } as const;
+  if (accent === "heart") return <svg viewBox="0 0 24 24" {...common}><path d="M12 20s-7-4.6-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.4-7 10-7 10z" fill="currentColor" /></svg>;
+  if (accent === "spark") return <svg viewBox="0 0 24 24" {...common}><path d="M12 1l2.2 8.8L23 12l-8.8 2.2L12 23l-2.2-8.8L1 12l8.8-2.2z" fill="currentColor" /></svg>;
+  if (accent === "drop") return <svg viewBox="0 0 12 16" {...common}><path d="M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1z" fill="currentColor" /></svg>;
+  if (accent === "moon") return <svg viewBox="0 0 24 24" {...common}><path d="M15 3a9 9 0 1 0 6 13A7.5 7.5 0 0 1 15 3z" fill="currentColor" /></svg>;
+  return <svg viewBox="0 0 24 24" {...common}><path d="M5 14c2-5 4-9 7-9M9 17c2-4 5-8 9-9M14 20c2-3 4-5 7-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>;
+}
+
 /**
- * The row the little arrow unrolls under the emojis: the same moods as them (Miko's kiss, Mochi
- * laughing, Pip surprised, Nuage sad, Bulle waving), and Luna's good night.
+ * The row the little arrow unrolls under the emojis: our own emojis, my companion's faces (love,
+ * laughter, surprise, sadness, good night, hello), each with its little shape.
  */
-export function CybwujiRow({ current, theme, onPick }: { current: string | null; theme: boolean; onPick: (code: string) => void }) {
-  const turn = useTurn(REACTION_ROW.length, 2200);
+export function CybwujiRow({ who, current, theme, onPick }: { who: Who; current: string | null; theme: boolean; onPick: (code: string) => void }) {
+  const turn = useTurn(FACES.length, 2200);
+  const name = CAST.find((c) => c.id === who)!.name;
   return (
     <div className="flex h-16 items-start justify-between border-t border-dashed border-border px-2.5 pt-1">
-      {REACTION_ROW.map((r, i) => {
-        const code = codeOf(r.who, r.gesture);
-        const name = CAST.find((c) => c.id === r.who)!.name;
+      {FACES.map((f, i) => {
+        const code = codeOf(who, f.gesture);
         return (
           <button
             key={code}
             type="button"
             onClick={() => onPick(code)}
-            aria-label={`Réagir avec ${name}, ${GESTURE_WORDS[r.gesture]}`}
+            aria-label={`Réagir avec ${name}, ${GESTURE_WORDS[f.gesture]}`}
             aria-pressed={current === code}
-            className={"flex w-[46px] flex-col items-center rounded-[14px] press " + (current === code ? "bg-primary/20" : "")}
+            className={"relative flex w-[46px] flex-col items-center rounded-[14px] press " + (current === code ? "bg-primary/20" : "")}
           >
-            <CybwujiFace who={r.who} gesture={r.gesture} size={40} live={turn === i} theme={theme} />
-            <span className="-mt-0.5 text-[9.5px] font-semibold text-text-muted">{r.word}</span>
+            <CybwujiFace who={who} gesture={f.gesture} size={40} frame="head" live={turn === i} theme={theme} />
+            {f.accent && <AccentMark accent={f.accent} who={who} theme={theme} className="absolute right-0 top-0" />}
+            <span className="mt-0.5 text-[9.5px] font-semibold leading-none text-text-muted">{f.word}</span>
           </button>
         );
       })}
@@ -43,11 +55,11 @@ export function CybwujiRow({ current, theme, onPick }: { current: string | null;
   );
 }
 
-/** The arrow's little face (Bulle, still) and its chevron. */
-export function CybwujiArrow({ open, theme }: { open: boolean; theme: boolean }) {
+/** The arrow's little face (my companion, still) and its chevron. */
+export function CybwujiArrow({ who, open, theme }: { who: Who; open: boolean; theme: boolean }) {
   return (
     <span className="relative grid h-full w-full place-items-center">
-      <CybwujiFace who="bulle" size={24} theme={theme} className="-mt-1.5" />
+      <CybwujiFace who={who} size={24} frame="head" theme={theme} className="-mt-1.5" />
       <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" className={"absolute bottom-0.5 left-1/2 -ml-1.5 transition-transform duration-300 " + (open ? "rotate-180" : "")}>
         <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
       </svg>
@@ -109,6 +121,35 @@ export function CybwujiPane({ theme, onPick, recents, verb = "Réagir avec" }: {
           <p className="col-span-4 px-2 py-6 text-center text-[13px] text-text-muted">Tes derniers stickers viendront ici.</p>
         )}
       </div>
+    </>
+  );
+}
+
+/**
+ * Under a message, the Cybwuji that reacted: just their head, small, no pill (each code once; a
+ * little 2 when both chose the same). A touch opens the reactions, as the pill does.
+ */
+export function ReactionHeads({ codes, theme, onOpen }: { codes: string[]; theme: boolean; onOpen: () => void }) {
+  const counts = new Map<string, number>();
+  for (const c of codes) counts.set(c, (counts.get(c) ?? 0) + 1);
+  return (
+    <>
+      {[...counts].map(([code, n]) => {
+        const c = parseCybwuji(code);
+        if (!c) return null;
+        return (
+          <button
+            key={code}
+            type="button"
+            onClick={onOpen}
+            aria-label={`Réaction : ${CAST.find((x) => x.id === c.who)!.name}, ${GESTURE_WORDS[c.gesture]}${n > 1 ? ", deux fois" : ""}`}
+            className="cyb-head relative -mt-1.5 grid h-6 w-6 place-items-center press"
+          >
+            <CybwujiFace who={c.who} gesture={c.gesture} size={24} frame="mark" plays={3} theme={theme} />
+            {n > 1 && <span className="absolute -bottom-1 -right-1 text-[9.5px] font-bold text-text-muted">{n}</span>}
+          </button>
+        );
+      })}
     </>
   );
 }

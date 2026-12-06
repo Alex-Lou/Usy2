@@ -26,7 +26,7 @@ import { EmojiSheet } from "./EmojiSheet";
 import { FIXED_REACTIONS, readReactionRecents, rememberReaction } from "./reactionEmojis";
 import { cybwujiWords, isCybwuji, parseCybwuji } from "./cybwuji/codes";
 import { CybwujiFace } from "./cybwuji/Cybwuji";
-import { CybwujiArrow, CybwujiRow } from "./cybwuji/Pickers";
+import { CybwujiArrow, CybwujiRow, ReactionHeads } from "./cybwuji/Pickers";
 import { CybwujiSticker } from "./cybwuji/Stickers";
 import { rowStartsOpen, useCybwuji, writeRowOpen } from "./cybwuji/settings";
 import type { Message } from "../chat/types";
@@ -311,20 +311,29 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                     {mine && <Ticks m={m} />}
                   </span>
                 )}
-                {m.reactions.length > 0 && (
-                  <div className="mt-0.5 self-start px-1">
-                    <ReactionPills
-                      reactions={m.reactions}
-                      myId={myId}
-                      draw={drawReaction}
-                      say={(e) => (isMojilabCode(e) ? "sticker" : cybwujiWords(e))}
-                      onOpen={() => {
-                        const el = document.getElementById(`msg-${m.id}`);
-                        if (el) setMenu({ message: m, anchor: el.getBoundingClientRect() });
-                      }}
-                    />
-                  </div>
-                )}
+                {m.reactions.length > 0 && (() => {
+                  // (✦) The Cybwuji that reacted: their head alone; the emojis (and stickers) in their pill.
+                  const heads = m.reactions.filter((r) => isCybwuji(r.emoji));
+                  const others = m.reactions.filter((r) => !isCybwuji(r.emoji));
+                  const open = () => {
+                    const el = document.getElementById(`msg-${m.id}`);
+                    if (el) setMenu({ message: m, anchor: el.getBoundingClientRect() });
+                  };
+                  return (
+                    <div className="mt-0.5 flex items-start gap-0.5 self-start px-1">
+                      {heads.length > 0 && <span className="ml-2.5 flex gap-0.5"><ReactionHeads codes={heads.map((r) => r.emoji)} theme={theme} onOpen={open} /></span>}
+                      {others.length > 0 && (
+                        <ReactionPills
+                          reactions={others}
+                          myId={myId}
+                          draw={drawReaction}
+                          say={(e) => (isMojilabCode(e) ? "sticker" : cybwujiWords(e))}
+                          onOpen={open}
+                        />
+                      )}
+                    </div>
+                  );
+                })()}
                 {url && <LinkPreview url={url} className="mt-1 w-72 max-w-full" />}
               </div>
             </div>
@@ -362,9 +371,10 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                     setRowOpen(!rowIsOpen);
                     writeRowOpen(!rowIsOpen);
                   },
-                  arrow: <CybwujiArrow open={rowIsOpen} theme={theme} />,
+                  arrow: <CybwujiArrow who={cyb.companion} open={rowIsOpen} theme={theme} />,
                   row: (
                     <CybwujiRow
+                      who={cyb.companion}
                       current={myReaction(menu.message)}
                       theme={theme}
                       onPick={(code) => {

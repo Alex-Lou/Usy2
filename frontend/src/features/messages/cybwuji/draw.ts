@@ -139,16 +139,29 @@ function svgOf(who: Who): string {
 
 /** Its face for a gesture, still (a tile, a pill at rest). */
 const POSE: Record<Gesture, [string, string]> = {
-  coucou: ["happy", "laugh"], bisou: ["closed", "kiss"], rire: ["happy", "laugh"], dodo: ["closed", "snore"], surprise: ["wide", "o"], danse: ["happy", "smile"],
+  coucou: ["happy", "laugh"], bisou: ["heart", "kiss"], rire: ["happy", "laugh"], dodo: ["closed", "snore"], surprise: ["wide", "o"], danse: ["happy", "smile"], triste: ["closed", "sad"],
   chasse: ["wide", "cat"], ecrit: ["dots", "flat"], ecrase: ["closed", "cat"], etoile: ["star", "laugh"], brille: ["open", "smile"], pluie: ["closed", "sad"],
 };
 
-/** Puts a Cybwuji in a host (its drawing and a layer for what it gives off), at rest or posed. */
-export function mount(host: HTMLElement, who: Who, posed?: Gesture): void {
+/**
+ * Framings of each one (viewBox): « head », its face big (our emojis, in the row); « mark », its head
+ * alone, tight (a reaction under a message: small, it must stay legible).
+ */
+const FRAMES: Record<"head" | "mark", Record<Who, string>> = {
+  head: { miko: "24 14 72 74", bulle: "18 18 84 80", mochi: "12 34 96 76", pip: "20 18 80 78", luna: "14 18 86 86", nuage: "12 24 96 64" },
+  mark: { miko: "28 14 64 62", bulle: "20 20 80 64", mochi: "16 36 88 64", pip: "22 20 76 72", luna: "14 20 84 84", nuage: "12 26 96 60" },
+};
+
+/** Puts a Cybwuji in a host (its drawing and a layer for what it gives off), at rest or posed, whole or framed. */
+export function mount(host: HTMLElement, who: Who, posed?: Gesture, frame?: "head" | "mark"): void {
   host.dataset.who = who;
   host.style.setProperty("--h", String(CAST[who].hue));
   host.style.setProperty("--blink", `${(-rnd(0, 4.8)).toFixed(2)}s`);
   host.innerHTML = `${svgOf(who)}<div class="cyb-fx"></div>`;
+  if (frame) {
+    host.dataset.frame = frame;
+    host.querySelector("svg")?.setAttribute("viewBox", FRAMES[frame][who]);
+  }
   if (posed) face(host, ...POSE[posed]);
 }
 
@@ -222,6 +235,12 @@ const ACTS: Record<Gesture, (h: HTMLElement) => Promise<void>> = {
     emit(h, "!", [92, 24], [[100, 12, 1.3], [104, 6, 1, 0]], 900, "bang");
     await anim(part(h, ".cyb-all"), [{ transform: "none" }, { transform: "scale(1.08, .86)", offset: 0.2 }, { transform: "translateY(-18px) scale(.94, 1.1)", offset: 0.5 }, { transform: "scale(1.06, .92)", offset: 0.8 }, { transform: "none" }], { duration: 900, easing: "ease-out" });
     await wait(400);
+  },
+  async triste(h) {
+    face(h, "closed", "sad");
+    const c = CAST[h.dataset.who as Who];
+    emit(h, "", [c.eyes.l - 1, c.eyes.y + 4], [[c.eyes.l - 2, c.eyes.y + 14, 1], [c.eyes.l - 3, c.eyes.y + 26, 1, 0]], 900, "drop", 300);
+    await anim(part(h, ".cyb-all"), [{ transform: "none" }, { transform: "translateY(4px) scale(1.04, .94)" }, { transform: "translateY(4px) scale(1.04, .94)", offset: 0.8 }, { transform: "none" }], { duration: 1400, easing: "ease-in-out" });
   },
   async danse(h) {
     face(h, "happy", "smile");

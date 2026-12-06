@@ -26,7 +26,7 @@ class MessageEmojiTest {
             assertThat(MessageEmoji.isValid(c)).as(c).isTrue();
             assertThat(c.codePointCount(0, c.length())).as(c).isLessThanOrEqualTo(MessageEmoji.MAX_CODE_POINTS);
         }
-        assertThat(Cybwuji.count()).isEqualTo(6 * 7);
+        assertThat(Cybwuji.count()).isEqualTo(6 * 8);
     }
 
     @Test

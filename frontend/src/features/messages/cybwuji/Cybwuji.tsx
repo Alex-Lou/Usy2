@@ -34,8 +34,10 @@ let playing = 0;
  * its gesture again, {@code plays} times (a touch on a sticker: asked, so even if another plays).
  * Hidden from screen readers: what holds it says its name.
  */
-export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme = false, replay = 0, className = "" }: {
+export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme = false, replay = 0, frame, className = "" }: {
   who: Who;
+  /** « head »: its face big (our emojis); « mark »: its head alone (a reaction under a message). Whole by default. */
+  frame?: "head" | "mark";
   gesture?: Gesture;
   size: number;
   plays?: number;
@@ -77,7 +79,7 @@ export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme
         if (!alive) return;
         draw = d;
         drawn.current = d;
-        d.mount(host, who, gesture);
+        d.mount(host, who, gesture, frame);
         void go();
       })
       .catch(() => {}); // not fetched (offline): the round stays empty, nothing else breaks
@@ -86,7 +88,7 @@ export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme
       drawn.current = null;
       stop();
     };
-  }, [who, gesture, plays]);
+  }, [who, gesture, plays, frame]);
 
   useEffect(() => {
     const host = ref.current;

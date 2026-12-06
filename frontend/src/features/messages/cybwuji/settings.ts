@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { apiRequest } from "../../../lib/api/client";
-import { isCybwuji } from "./codes";
+import { isCybwuji, type Who } from "./codes";
 
 /**
  * (✦) My way with the Cybwuji, on my account (the same on all my devices): offered or not (in the
@@ -11,10 +11,12 @@ export interface CybwujiSettings {
   enabled: boolean;
   row: "last" | "open" | "closed";
   colours: "theirs" | "theme";
+  /** The one whose faces are my reactions (Options › Expression). */
+  companion: Who;
 }
 
 const PATH = "/api/me/cybwuji";
-export const CYBWUJI_DEFAULTS: CybwujiSettings = { enabled: true, row: "last", colours: "theirs" };
+export const CYBWUJI_DEFAULTS: CybwujiSettings = { enabled: true, row: "last", colours: "theirs", companion: "miko" };
 
 let current: CybwujiSettings = CYBWUJI_DEFAULTS;
 const listeners = new Set<() => void>();
@@ -26,7 +28,7 @@ const set = (next: CybwujiSettings) => {
 /** Read again from the server (MemoChat opening). Failed: the ones known stay. */
 export function refreshCybwuji(): Promise<void> {
   return apiRequest<CybwujiSettings>(PATH)
-    .then(set)
+    .then((s) => set({ ...CYBWUJI_DEFAULTS, ...s }))
     .catch(() => {});
 }
 

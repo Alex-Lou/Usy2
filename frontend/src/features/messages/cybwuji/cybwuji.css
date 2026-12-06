@@ -182,3 +182,25 @@
 :root.msg-light .cyb-bit.word {
   color: hsl(var(--h, 155) 70% 30%);
 }
+
+/* (✦) A reaction under a message: its head alone, 24 px. Thicker lines and a filled face, so that it
+   stays legible that small; no shadow under it (there is no ground). */
+.cyb-head .cyb .ln {
+  stroke-width: 4;
+}
+.cyb-head .cyb .gl {
+  fill: var(--msg-bg);
+}
+.cyb-head .cyb-shadow,
+.cyb-head .cheek {
+  display: none;
+}
+/* A face's little shape, by it (our emojis): a soft glow of its colour. */
+.cyb-accent {
+  filter: drop-shadow(0 0 3px currentColor);
+  pointer-events: none;
+}
+/* Framed (its head alone): nothing of it outside the frame; what it gives off still flies out. */
+.cyb-host[data-frame] .cyb {
+  overflow: hidden;
+}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Icon } from "../../../components/ui/Icon";
-import { CAST } from "./codes";
+import { CAST, FACES } from "./codes";
+import { AccentMark } from "./Pickers";
 import { CybwujiFace } from "./Cybwuji";
 import { saveCybwuji, useCybwuji, type CybwujiSettings } from "./settings";
 
@@ -17,7 +18,7 @@ const COLOURS: { v: CybwujiSettings["colours"]; label: string }[] = [
 /** What the closed section says. */
 export function cybwujiSummary(s: CybwujiSettings): string {
   if (!s.enabled) return "Non";
-  return `Oui · rangée ${s.row === "last" ? "comme la dernière fois" : s.row === "open" ? "toujours ouverte" : "fermée"}`;
+  return `${CAST.find((c) => c.id === s.companion)?.name ?? "Miko"} · rangée ${s.row === "last" ? "comme la dernière fois" : s.row === "open" ? "toujours ouverte" : "fermée"}`;
 }
 
 /**
@@ -45,6 +46,37 @@ export function CybwujiOptions({ partnerName }: { partnerName: string }) {
           <CybwujiFace key={c.id} who={c.id} size={44} live={turn === i} theme={s.colours === "theme"} />
         ))}
       </button>
+      {s.enabled && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-[13px] font-bold" id="cyb-companion">Ton compagnon</h3>
+          <p className="text-xs text-text-muted">Ses visages sont tes réactions : la rangée sous les émojis.</p>
+          <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="radiogroup" aria-labelledby="cyb-companion">
+            {CAST.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="radio"
+                aria-checked={s.companion === c.id}
+                onClick={() => s.companion !== c.id && change({ companion: c.id })}
+                className={"msg-field msg-count flex w-[78px] shrink-0 flex-col items-center rounded-[16px] pb-1.5 pt-1 text-[12px] font-bold press " + (s.companion === c.id ? "msg-count--on" : "")}
+              >
+                <CybwujiFace who={c.id} size={52} live={s.companion === c.id} theme={s.colours === "theme"} />
+                {c.name}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-text-muted">{CAST.find((c) => c.id === s.companion)!.name}, {CAST.find((c) => c.id === s.companion)!.theme}. Ses réactions :</p>
+          <div className="msg-field flex justify-between rounded-[16px] px-2 py-1.5" aria-hidden="true">
+            {FACES.map((f) => (
+              <span key={f.gesture} className="relative flex w-[44px] flex-col items-center">
+                <CybwujiFace who={s.companion} gesture={f.gesture} size={40} frame="head" theme={s.colours === "theme"} />
+                {f.accent && <AccentMark accent={f.accent} who={s.companion} theme={s.colours === "theme"} size={13} className="absolute right-0 top-0" />}
+                <span className="text-[9.5px] font-semibold text-text-muted">{f.word}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex flex-col gap-2">
         <h3 className="text-[13px] font-bold" id="cyb-on">Les Cybwuji</h3>
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="cyb-on">

@@ -30,6 +30,10 @@ public class CybwujiSettings {
     @Column(nullable = false, length = 8)
     private String colours = "theirs";
 
+    /** (✦) The one whose faces are this person's reactions. */
+    @Column(nullable = false, length = 8)
+    private String companion = "miko";
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -51,6 +55,14 @@ public class CybwujiSettings {
         this.enabled = enabled;
         this.rowMode = rowMode;
         this.colours = colours;
+    }
+
+    public void setCompanion(String companion) {
+        this.companion = companion;
+    }
+
+    public String getCompanion() {
+        return companion;
     }
 
     public Long getUserId() {

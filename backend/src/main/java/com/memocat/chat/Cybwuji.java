@@ -19,7 +19,8 @@ public final class Cybwuji {
 
     /** The gestures all of them make (code → words). */
     private static final Map<String, String> SHARED = Map.of(
-            "coucou", "coucou", "bisou", "bisou", "rire", "rire", "surprise", "surprise", "dodo", "dodo", "danse", "danse");
+            "coucou", "coucou", "bisou", "bisou", "rire", "rire", "surprise", "surprise", "dodo", "dodo", "danse", "danse",
+            "triste", "triste");
 
     /** Each one's own gesture (who → [code, words]). */
     private static final Map<String, String[]> OWN = Map.of(
@@ -42,6 +43,11 @@ public final class Cybwuji {
     }
 
     private Cybwuji() {
+    }
+
+    /** Whether it is one of them (« miko »…): a person's companion. */
+    public static boolean isWho(String who) {
+        return who != null && NAMES.containsKey(who);
     }
 
     /** Whether it is one of the Cybwuji's codes (never anything else that starts with ✦). */

@@ -13,6 +13,7 @@ public enum ProfileError implements ErrorCode {
     BIO_TOO_LONG("profile.bioTooLong"),
     CYBWUJI_COLOURS_UNKNOWN("profile.cybwujiColoursUnknown"),
     CYBWUJI_ROW_UNKNOWN("profile.cybwujiRowUnknown"),
+    CYBWUJI_COMPANION_UNKNOWN("profile.cybwujiCompanionUnknown"),
     COLOR_KEY_UNKNOWN("profile.colorKeyUnknown"),
     COLOR_MISSING("profile.colorMissing"),
     COLOR_MODE_UNKNOWN("profile.colorModeUnknown"),

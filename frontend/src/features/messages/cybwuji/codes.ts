@@ -8,35 +8,41 @@
 export const MARK = "✦";
 
 export type Who = "miko" | "bulle" | "mochi" | "pip" | "luna" | "nuage";
-export type Gesture = "coucou" | "bisou" | "rire" | "surprise" | "dodo" | "danse" | "chasse" | "ecrit" | "ecrase" | "etoile" | "brille" | "pluie";
+export type Gesture = "coucou" | "bisou" | "rire" | "surprise" | "dodo" | "danse" | "triste" | "chasse" | "ecrit" | "ecrase" | "etoile" | "brille" | "pluie";
 
 /** Who they are, in the order shown. */
-export const CAST: { id: Who; name: string; own: Gesture }[] = [
-  { id: "miko", name: "Miko", own: "chasse" },
-  { id: "bulle", name: "Bulle", own: "ecrit" },
-  { id: "mochi", name: "Mochi", own: "ecrase" },
-  { id: "pip", name: "Pip", own: "etoile" },
-  { id: "luna", name: "Luna", own: "brille" },
-  { id: "nuage", name: "Nuage", own: "pluie" },
+export const CAST: { id: Who; name: string; own: Gesture; hue: number; theme: string }[] = [
+  { id: "miko", name: "Miko", own: "chasse", hue: 330, theme: "le chat" },
+  { id: "bulle", name: "Bulle", own: "ecrit", hue: 155, theme: "la bulle de texte" },
+  { id: "mochi", name: "Mochi", own: "ecrase", hue: 38, theme: "le mochi tout doux" },
+  { id: "pip", name: "Pip", own: "etoile", hue: 50, theme: "l'étoile" },
+  { id: "luna", name: "Luna", own: "brille", hue: 265, theme: "la lune" },
+  { id: "nuage", name: "Nuage", own: "pluie", hue: 195, theme: "le nuage" },
 ];
 
 /** The gestures all of them make, in the order shown. */
-export const SHARED: Gesture[] = ["coucou", "bisou", "rire", "surprise", "dodo", "danse"];
+export const SHARED: Gesture[] = ["coucou", "bisou", "rire", "surprise", "dodo", "danse", "triste"];
 
 /** A gesture in words. */
 export const GESTURE_WORDS: Record<Gesture, string> = {
-  coucou: "coucou", bisou: "bisou", rire: "rire", surprise: "surprise", dodo: "dodo", danse: "danse",
+  coucou: "coucou", bisou: "bisou", rire: "rire", surprise: "surprise", dodo: "dodo", danse: "danse", triste: "triste",
   chasse: "la queue", ecrit: "écrit", ecrase: "écrasé", etoile: "étoile", brille: "brille", pluie: "pluie",
 };
 
-/** The row under the emojis: the same moods (❤️ 😂 😮 😢 👍), and good night. */
-export const REACTION_ROW: { who: Who; gesture: Gesture; word: string }[] = [
-  { who: "miko", gesture: "bisou", word: "Bisou" },
-  { who: "mochi", gesture: "rire", word: "Rit" },
-  { who: "pip", gesture: "surprise", word: "Oh !" },
-  { who: "nuage", gesture: "pluie", word: "Triste" },
-  { who: "bulle", gesture: "coucou", word: "Coucou" },
-  { who: "luna", gesture: "dodo", word: "Dodo" },
+/** A little shape by a face (never words): what it feels, at a glance. */
+export type Accent = "heart" | "spark" | "drop" | "moon" | "wave";
+
+/**
+ * Our own emojis: my companion's faces (the row under the emojis), each with its little shape.
+ * The same moods as the emojis (❤️ 😂 😮 😢), good night and hello.
+ */
+export const FACES: { gesture: Gesture; accent: Accent | null; word: string }[] = [
+  { gesture: "bisou", accent: "heart", word: "Bisou" },
+  { gesture: "rire", accent: null, word: "Rit" },
+  { gesture: "surprise", accent: "spark", word: "Oh !" },
+  { gesture: "triste", accent: "drop", word: "Triste" },
+  { gesture: "dodo", accent: "moon", word: "Dodo" },
+  { gesture: "coucou", accent: "wave", word: "Coucou" },
 ];
 
 export const codeOf = (who: Who, gesture: Gesture) => `${MARK}${who}.${gesture}`;
