@@ -3,9 +3,9 @@
 // Vérifie : 1. toutes différentes et non vides (plus de recettes que le cache de calques n'en garde) ;
 // 2. contexte WebGL perdu sans que l'événement soit encore arrivé : dessinées à plat, toujours
 // différentes (avant : toutes vides) ; 3. contexte rendu : à nouveau en matière.
-// Lancer : cd frontend && node scripts/mojilab-engine-check.mjs (demande playwright et son Chromium).
+// Lancer : cd frontend && npm run check:mojilab (Chromium : npx playwright install chromium). En CI (ci.yml).
 import { build } from "esbuild";
-import { createRequire } from "node:module";
+import { chromium } from "playwright";
 import { fileURLToPath } from "node:url";
 
 const src = fileURLToPath(new URL("../src/features/mojilab/", import.meta.url));
@@ -28,13 +28,6 @@ window.check = {
 };`;
 const out = await build({ stdin: { contents: entry, resolveDir: src, loader: "ts" }, bundle: true, write: false, format: "iife", logLevel: "warning" });
 
-let chromium;
-try {
-  ({ chromium } = createRequire(import.meta.url)("playwright")); // require: NODE_PATH counts
-} catch {
-  console.error("playwright introuvable : npm i -D playwright (ou NODE_PATH vers une installation globale)");
-  process.exit(2);
-}
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const page = await browser.newPage();
 await page.setContent("<body></body>");
