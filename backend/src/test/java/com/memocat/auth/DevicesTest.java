@@ -423,6 +423,7 @@ class DevicesTest {
     @Test
     void namesAndKeys() {
         assertThat(Devices.label("MemoChat", "Mozilla/5.0 (Linux; Android 15; wv) Chrome/131")).isEqualTo("MemoChat · Android");
+        assertThat(Devices.label("Mojilab", "Mozilla/5.0 (Linux; Android 15; wv) Chrome/131")).isEqualTo("Mojilab · Android");
         assertThat(Devices.label(null, "Mozilla/5.0 (Windows NT 10.0) Chrome/131")).isEqualTo("Chrome sur Windows");
         assertThat(Devices.label("WuOS · Pixel 8", "okhttp/4.12")).as("the name it gives itself").isEqualTo("WuOS · Pixel 8");
         assertThat(Devices.label(" a\n\tb ", null)).isEqualTo("a b");

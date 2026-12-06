@@ -1,26 +1,30 @@
-# Les apps Android « MemoChat » (android/messenger) et « MemoCat » (android/memocat) : de vraies
-# apps (Capacitor), sans Chrome. L'interface web (frontend/) est construite avec l'adresse du serveur
-# puis embarquée dans l'APK ; seule la page de départ change (voir frontend/capacitor.config.ts).
-#   - Sur une PR qui touche les apps : vérifie que les deux se construisent (APK non signées, non publiées).
+# Les apps Android « MemoChat » (android/messenger), « MemoCat » (android/memocat) et « Mojilab »
+# (android/mojilab) : de vraies apps (Capacitor), sans Chrome. L'interface web (frontend/) est
+# construite avec l'adresse du serveur puis embarquée dans l'APK ; seule la page de départ change
+# (voir frontend/capacitor.config.ts).
+#   - Sur une PR qui touche les apps : vérifie qu'elles se construisent (APK non signées, non publiées).
 #   - À la main (Actions → Apps Android → Run workflow, choisir l'app) : APK signée, publiée dans une
-#     pré-release « messenger-vN » (MemoChat) ou « memocat-vN » (MemoCat), et déposée sur apps.<domaine>
-#     (dossier memochat/ ou memocat/, avec latest.json : .github/scripts/apps-deposit.sh). Les apps y
-#     trouvent la plus récente, sinon par l'API de GitHub (frontend/src/lib/appUpdate.ts).
+#     pré-release « messenger-vN » (MemoChat), « memocat-vN » (MemoCat) ou « mojilab-vN » (Mojilab), et
+#     déposée sur apps.<domaine> (dossier memochat/, memocat/ ou mojilab/, avec latest.json :
+#     .github/scripts/apps-deposit.sh). Les apps y trouvent la plus récente, sinon par l'API de
+#     GitHub (frontend/src/lib/appUpdate.ts).
 #     N : le numéro de l'exécution, aussi le numéro de version de l'APK (il ne fait que monter : garder
 #     ce fichier, un nouveau fichier repartirait de 1).
 # Réglages (Settings → Secrets and variables → Actions ; voir deploy/README.md, « Les apps Android ») :
 #   Variable : MESSAGES_HOST = ton domaine (ex. memocat.fr)
 #   Secrets  : ANDROID_KEYSTORE_B64 (la clé, en base64), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
 #              ANDROID_KEY_PASSWORD, et GOOGLE_SERVICES_JSON : le fichier google-services.json de Firebase,
-#              où chaque app est déclarée (com.memocat.messenger, com.memocat.mobile) ;
+#              où chaque app à notifications est déclarée (com.memocat.messenger, com.memocat.mobile ;
+#              pas Mojilab, qui n'en a pas) ;
 #              APPS_DEPLOY_KEY et APPS_HOST_KEY : le dépôt sur apps.<domaine> (sans eux : GitHub seulement).
-name: Apps Android (MemoChat, MemoCat)
+name: Apps Android (MemoChat, MemoCat, Mojilab)
 
 on:
   pull_request:
     paths:
       - "android/messenger/**"
       - "android/memocat/**"
+      - "android/mojilab/**"
       - "frontend/capacitor.config.ts"
       - "frontend/package.json"
       - ".github/workflows/android-messenger.yml"
@@ -29,7 +33,7 @@ on:
       app:
         description: "L'app à publier"
         type: choice
-        options: [memochat, memocat]
+        options: [memochat, memocat, mojilab]
         default: memochat
 
 permissions:
@@ -46,20 +50,24 @@ jobs:
     timeout-minutes: 25
     strategy:
       matrix:
-        # À la main : l'app choisie ; sur une PR : les deux.
-        app: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.app) || '["memochat","memocat"]') }}
+        # À la main : l'app choisie ; sur une PR : toutes.
+        app: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.app) || '["memochat","memocat","mojilab"]') }}
     env:
       RELEASE: ${{ github.event_name == 'workflow_dispatch' }}
       MEMOCAT_APP: ${{ matrix.app }} # lu par frontend/capacitor.config.ts
     steps:
       - uses: actions/checkout@v4
       - name: L'app
+        # PUSH : l'app reçoit des notifications (Firebase) ; Mojilab n'en a pas.
         run: |
+          echo "PUSH=true" >> "$GITHUB_ENV"
           case "$MEMOCAT_APP" in
             memochat) echo "DIR=android/messenger" >> "$GITHUB_ENV"; echo "PACKAGE=com.memocat.messenger" >> "$GITHUB_ENV"
                       echo "APK=MemoChat-messenger-v${{ github.run_number }}.apk" >> "$GITHUB_ENV" ;;
             memocat)  echo "DIR=android/memocat" >> "$GITHUB_ENV"; echo "PACKAGE=com.memocat.mobile" >> "$GITHUB_ENV"
                       echo "APK=MemoCat-memocat-v${{ github.run_number }}.apk" >> "$GITHUB_ENV" ;;
+            mojilab)  echo "DIR=android/mojilab" >> "$GITHUB_ENV"; echo "PACKAGE=com.memocat.mojilab" >> "$GITHUB_ENV"
+                      echo "APK=Mojilab-mojilab-v${{ github.run_number }}.apk" >> "$GITHUB_ENV"; echo "PUSH=false" >> "$GITHUB_ENV" ;;
             *) echo "::error::App inconnue : $MEMOCAT_APP"; exit 1 ;;
           esac
       - name: Réglages présents
@@ -71,6 +79,7 @@ jobs:
         run: |
           [ -n "$HOST" ] || { echo "::error::Variable MESSAGES_HOST manquante (ton domaine)"; exit 1; }
           [ -n "$KEY" ] || { echo "::error::Secret ANDROID_KEYSTORE_B64 manquant (voir deploy/README.md)"; exit 1; }
+          [ "$PUSH" = true ] || exit 0 # sans notifications : pas de Firebase
           [ -n "$FIREBASE" ] || { echo "::error::Secret GOOGLE_SERVICES_JSON manquant (le fichier google-services.json de Firebase)"; exit 1; }
           grep -q "\"package_name\": *\"$PACKAGE\"" <<< "$FIREBASE" || {
             echo "::error::google-services.json ne connaît pas $PACKAGE : ajoute cette app Android dans Firebase, puis remets le nouveau fichier dans le secret GOOGLE_SERVICES_JSON"; exit 1; }
@@ -95,7 +104,7 @@ jobs:
           java-version: "21"
           cache: gradle
       - name: Firebase (notifications)
-        if: env.RELEASE == 'true'
+        if: env.RELEASE == 'true' && env.PUSH == 'true'
         env:
           FIREBASE: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: printf '%s' "$FIREBASE" > "$DIR/app/google-services.json"
@@ -172,6 +181,7 @@ jobs:
           case "$apk" in
             MemoCat-*) dir=memocat ;;
             MemoChat-*) dir=memochat ;;
+            Mojilab-*) dir=mojilab ;;
             *) echo "::error::APK inconnue : $apk"; exit 1 ;;
           esac
           build=${apk##*-v}; build=${build%.apk}
