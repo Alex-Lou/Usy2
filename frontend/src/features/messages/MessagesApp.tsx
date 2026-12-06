@@ -48,6 +48,7 @@ import { askWorkshop } from "./kaomoji";
 import { useOurs } from "./kaomojiOurs";
 import { loadAll, useCatalogueWhole } from "./kaomojiCatalogue";
 import { warmKaomoji } from "./KaomojiDrawer";
+import { useCybwuji } from "./cybwuji/settings";
 
 const SEEK_PAGES = 10; // how far back a search result or a link may send us (10 × 30 messages)
 
@@ -157,6 +158,7 @@ function ConversationScreen() {
   // Nothing of theirs counts as seen from the sandbox's address, even before his account is known.
   const chat = useConversation(user?.id, !wantsSandbox);
   useOurs(user?.id); // (◕ᴗ◕) « ★ Les nôtres »: known to the bubbles, in their colours
+  useCybwuji(user?.id); // (✦) my way with the Cybwuji, read again from my account
   // (◕ᴗ◕) The big catalogue: once the conversation is drawn and the phone idle, every kaomoji of it
   // known to the bubbles too (its colour, its life); they are read again when it comes (once: not
   // for each list the drawer asks for).

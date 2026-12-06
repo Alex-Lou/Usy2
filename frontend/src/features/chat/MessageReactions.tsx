@@ -124,6 +124,7 @@ export function ReactionBar({
   onClose,
   recents,
   onMore,
+  unroll,
 }: {
   anchor: DOMRect;
   mine: boolean;
@@ -141,6 +142,11 @@ export function ReactionBar({
   /** 🗑️ My own message: delete it (30 s to take it back). */
   onDelete?: () => void;
   onClose: () => void;
+  /**
+   * (✦) MemoChat: a little arrow at the end of the emojis ({@code arrow}: what it shows) that unrolls
+   * one more row under them ({@code row}), the emojis staying where they are. Elsewhere: none.
+   */
+  unroll?: { open: boolean; onToggle: () => void; label: string; arrow: ReactNode; row: ReactNode };
 }) {
   const [copied, setCopied] = useState(false);
   const openedAt = useRef(Date.now());
@@ -153,9 +159,9 @@ export function ReactionBar({
   // Emojis on one row (they are what one says); the actions (Répondre, Modifier, Copier) on a
   // second one, our icons in glass over their word, so they always fit on a phone.
   const extras = (copyText ? 1 : 0) + (onReply ? 1 : 0) + (onEdit ? 1 : 0) + (onDelete ? 1 : 0);
-  const barH = 52 + (extras ? 56 : 0);
-  const shown = emojis.length + Math.min(recents?.length ?? 0, 3) + (onMore ? 1 : 0);
-  const width = Math.min(window.innerWidth - 16, Math.max(shown * 44 + 16, extras * 76));
+  const barH = 52 + (unroll?.open ? 64 : 0) + (extras ? 56 : 0);
+  const shown = emojis.length + Math.min(recents?.length ?? 0, 3) + (onMore ? 1 : 0) + (unroll ? 1 : 0);
+  const width = Math.min(window.innerWidth - 16, Math.max(shown * 44 + 16, extras * 76, unroll ? 304 : 0));
   const emojiButton = (e: string) => (
     <button
       key={e}
@@ -183,7 +189,7 @@ export function ReactionBar({
         role="dialog"
         aria-label="Réagir au message"
         onClick={(e) => e.stopPropagation()}
-        className={"absolute flex flex-col border border-border bg-surface shadow-lg animate-pop " + (extras ? "rounded-[26px]" : "rounded-full")}
+        className={"absolute flex flex-col border border-border bg-surface shadow-lg animate-pop " + (extras || unroll?.open ? "rounded-[26px]" : "rounded-full")}
         style={{ top, left, width, height: barH }}
       >
         {onMore ? (
@@ -196,10 +202,22 @@ export function ReactionBar({
             <button type="button" onClick={onMore} aria-label="Plus d'emojis" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-text-muted press">
               <Icon name="plus" size={18} />
             </button>
+            {unroll && (
+              <button
+                type="button"
+                onClick={unroll.onToggle}
+                aria-label={unroll.label}
+                aria-expanded={unroll.open}
+                className="ml-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-primary/15 text-primary press"
+              >
+                {unroll.arrow}
+              </button>
+            )}
           </div>
         ) : (
           <div className="no-scrollbar flex h-[52px] shrink-0 items-center gap-0.5 overflow-x-auto px-2">{emojis.map(emojiButton)}</div>
         )}
+        {unroll?.open && unroll.row}
         {extras > 0 && (
           <div className="flex h-14 items-center justify-around gap-1 border-t border-border px-2">
             {onReply && (
@@ -265,7 +283,14 @@ function BarAction({ icon, label, onClick }: { icon: IconName; label: string; on
 }
 
 /** The emojis under a message, WhatsApp style (a count when both chose the same). */
-export function ReactionPills({ reactions, myId, onOpen }: { reactions: MessageReaction[]; myId: number | undefined; onOpen: () => void }) {
+export function ReactionPills({ reactions, myId, onOpen, draw, say }: {
+  reactions: MessageReaction[];
+  myId: number | undefined;
+  onOpen: () => void;
+  /** (✦) MemoChat: how a reaction is drawn (a Cybwuji alive) and said; elsewhere, the emoji itself. */
+  draw?: (emoji: string) => ReactNode;
+  say?: (emoji: string) => string;
+}) {
   if (reactions.length === 0) return null;
   const counts = new Map<string, number>();
   for (const r of reactions) counts.set(r.emoji, (counts.get(r.emoji) ?? 0) + 1);
@@ -274,12 +299,12 @@ export function ReactionPills({ reactions, myId, onOpen }: { reactions: MessageR
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`Réactions : ${reactions.map((r) => r.emoji).join(" ")}`}
+      aria-label={`Réactions : ${reactions.map((r) => (say ? say(r.emoji) : r.emoji)).join(" ")}`}
       className={`relative z-[1] mx-2.5 -mt-1.5 flex items-center gap-0.5 rounded-full border bg-surface px-1.5 py-0.5 text-sm leading-none shadow-sm press ${minePicked ? "border-primary/50" : "border-border"}`}
     >
       {[...counts].map(([emoji, n]) => (
         <span key={emoji} className="flex items-center">
-          {emoji}
+          {draw ? draw(emoji) : emoji}
           {n > 1 && <span className="ml-0.5 text-[10px] font-semibold text-text-muted">{n}</span>}
         </span>
       ))}

@@ -568,6 +568,16 @@
     hsl(180 95% 60% / 0.2) 60deg 72deg, transparent 72deg 100deg, hsl(50 95% 60% / 0.2) 100deg 112deg, transparent 112deg 140deg,
     hsl(140 95% 60% / 0.2) 140deg 152deg, transparent 152deg), hsl(200 40% 3% / 0.55);
 }
+/* (✦) The Cybwuji's touches (cybwuji/cybwuji.css): their cheeks, the shine in their eyes, a snore's z,
+   a raindrop and the sun after it (the rest: the kaomoji's, above, and their own hue). */
+:root {
+  --cyb-cheek: hsl(345 100% 72% / 0.55);
+  --cyb-shine: hsl(0 0% 100%);
+  --cyb-z: hsl(225 95% 84%);
+  --cyb-spark: hsl(48 100% 78%);
+  --cyb-drop: hsl(200 95% 80%);
+  --cyb-sun: hsl(48 100% 66% / 0.55);
+}
 /* Options › Fond, under the wheel (LumSlider "bg"): the background's own colours, deep to light
    (its tints set on the slider itself, so they are read there). */
 .msg-lum--bg {

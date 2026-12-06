@@ -1,0 +1,75 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { apiRequest } from "../../../lib/api/client";
+
+/**
+ * (✦) My way with the Cybwuji, on my account (the same on all my devices): offered or not (in the
+ * reactions and the « + »; those received always show), how their row under the emojis opens, and
+ * their colours. The row's last state ( « comme la dernière fois ») is kept on this phone.
+ */
+export interface CybwujiSettings {
+  enabled: boolean;
+  row: "last" | "open" | "closed";
+  colours: "theirs" | "theme";
+}
+
+const PATH = "/api/me/cybwuji";
+export const CYBWUJI_DEFAULTS: CybwujiSettings = { enabled: true, row: "last", colours: "theirs" };
+
+let current: CybwujiSettings = CYBWUJI_DEFAULTS;
+const listeners = new Set<() => void>();
+const set = (next: CybwujiSettings) => {
+  current = next;
+  listeners.forEach((l) => l());
+};
+
+/** Read again from the server (MemoChat opening). Failed: the ones known stay. */
+export function refreshCybwuji(): Promise<void> {
+  return apiRequest<CybwujiSettings>(PATH)
+    .then(set)
+    .catch(() => {});
+}
+
+/** Kept on my account; shown at once, back as before if the server says no. */
+export async function saveCybwuji(next: CybwujiSettings): Promise<void> {
+  const before = current;
+  set(next);
+  try {
+    set(await apiRequest<CybwujiSettings>(PATH, { method: "PUT", body: next }));
+  } catch (e) {
+    set(before);
+    throw e;
+  }
+}
+
+/** My settings, kept up to date; read again when MemoChat opens (one account at a time). */
+export function useCybwuji(userId?: number): CybwujiSettings {
+  useEffect(() => {
+    if (userId) void refreshCybwuji();
+  }, [userId]);
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => void listeners.delete(l);
+    },
+    () => current,
+  );
+}
+
+/* ── The row under the emojis, as I left it (this phone) ── */
+const ROW_KEY = "memochat.cybwuji.rowOpen";
+export function writeRowOpen(open: boolean): void {
+  try {
+    localStorage.setItem(ROW_KEY, open ? "1" : "0");
+  } catch {
+    /* private mode: it opens closed next time, nothing else lost */
+  }
+}
+function readRowOpen(): boolean {
+  try {
+    return localStorage.getItem(ROW_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+/** Whether the row starts open when the bar opens. */
+export const rowStartsOpen = (s: CybwujiSettings): boolean => s.enabled && (s.row === "open" || (s.row === "last" && readRowOpen()));

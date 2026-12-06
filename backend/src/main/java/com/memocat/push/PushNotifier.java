@@ -8,6 +8,7 @@ import com.memocat.call.CallChanged;
 import com.memocat.call.CallMissed;
 import com.memocat.call.CallRinging;
 import com.memocat.chat.ChatMessageSent;
+import com.memocat.chat.Cybwuji;
 import com.memocat.chat.ChatQuietService;
 import com.memocat.chat.ChatReceipts;
 import com.memocat.chat.ThoughtAnswered;
@@ -312,7 +313,9 @@ public class PushNotifier {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onReactionAdded(ReactionAdded r) {
         boolean message = ReactionAdded.MESSAGE.equals(r.target());
-        String body = r.actorName() + " a réagi " + r.emoji() + (message ? " à ton message" : " à ton commentaire");
+        // A Cybwuji says who and what (« avec Miko (bisou) »); an emoji, itself.
+        String how = Cybwuji.isCode(r.emoji()) ? "avec " + Cybwuji.words(r.emoji()) : r.emoji();
+        String body = r.actorName() + " a réagi " + how + (message ? " à ton message" : " à ton commentaire");
         String url = message ? "/chat?m=" + r.refId() : "/posts/" + r.postId() + "?comments=1&comment=" + r.refId();
         String excerpt = message ? previews.message(r.refId()) : previews.comment(r.refId());
         Alert alert = alert(body, excerpt, url, r.target() + "-reaction-" + r.refId());
