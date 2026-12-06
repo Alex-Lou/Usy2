@@ -32,6 +32,15 @@ class PreviewsTest {
     }
 
     @Test
+    void aCybwujiStickerReadsAsItsNameAndGesture() {
+        assertThat(Previews.shorten("✦miko.bisou")).isEqualTo("Miko (bisou)");
+        assertThat(Previews.shorten(" ✦luna.brille ", 140)).isEqualTo("Luna (brille)");
+        // Not one of their codes, or among words: the text as written.
+        assertThat(Previews.shorten("✦miko.vole")).isEqualTo("✦miko.vole");
+        assertThat(Previews.shorten("Coucou ✦miko.bisou")).isEqualTo("Coucou ✦miko.bisou");
+    }
+
+    @Test
     void theQuoteAboveAReplyHasItsOwnLength() {
         assertThat(Previews.shorten("😀".repeat(200), 140)).endsWith("😀…");
         assertThat(Previews.shorten("[[s:chat-coeur]]", 140)).isEqualTo("✨ Sticker");

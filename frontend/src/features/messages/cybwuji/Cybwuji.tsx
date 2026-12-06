@@ -30,22 +30,25 @@ let playing = 0;
  * One Cybwuji, drawn once its drawings are here (an empty round until then). {@code gesture}: its
  * face for it, still. {@code plays}: that many times its gesture, the first time it is seen (if no
  * other is playing), then still. {@code live}: its idle life (breathing, blinking) while seen.
- * {@code theme}: in MemoChat's accent instead of its own colour. Hidden from screen readers: what
- * holds it says its name.
+ * {@code theme}: in MemoChat's accent instead of its own colour. {@code replay}: each new value plays
+ * its gesture again, {@code plays} times (a touch on a sticker: asked, so even if another plays).
+ * Hidden from screen readers: what holds it says its name.
  */
-export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme = false, className = "" }: {
+export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme = false, replay = 0, className = "" }: {
   who: Who;
   gesture?: Gesture;
   size: number;
   plays?: number;
   live?: boolean;
   theme?: boolean;
+  replay?: number;
   className?: string;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const liveRef = useRef(live);
   liveRef.current = live;
   const seen = useRef(false);
+  const drawn = useRef<Draw | null>(null);
 
   useEffect(() => {
     const host = ref.current;
@@ -73,15 +76,36 @@ export function CybwujiFace({ who, gesture, size, plays = 0, live = false, theme
       .then((d) => {
         if (!alive) return;
         draw = d;
+        drawn.current = d;
         d.mount(host, who, gesture);
         void go();
       })
       .catch(() => {}); // not fetched (offline): the round stays empty, nothing else breaks
     return () => {
       alive = false;
+      drawn.current = null;
       stop();
     };
   }, [who, gesture, plays]);
+
+  useEffect(() => {
+    const host = ref.current;
+    const d = drawn.current;
+    if (!replay || !host || !d || !gesture) return;
+    let alive = true;
+    playing++;
+    void (async () => {
+      try {
+        for (let i = 0; i < Math.max(1, plays) && alive; i++) await d.play(host, gesture);
+      } finally {
+        playing--;
+        if (alive) d.pose(host, gesture);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [replay]); // (only a new touch plays again)
 
   useEffect(() => {
     ref.current?.toggleAttribute("data-live", live && seen.current);

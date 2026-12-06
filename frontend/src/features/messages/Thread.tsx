@@ -28,6 +28,7 @@ import { FIXED_REACTIONS, readReactionRecents, rememberReaction } from "./reacti
 import { cybwujiWords, isCybwuji, parseCybwuji } from "./cybwuji/codes";
 import { CybwujiFace } from "./cybwuji/Cybwuji";
 import { CybwujiArrow, CybwujiRow } from "./cybwuji/Pickers";
+import { CybwujiSticker } from "./cybwuji/Stickers";
 import { rowStartsOpen, useCybwuji, writeRowOpen } from "./cybwuji/settings";
 import type { Message } from "../chat/types";
 
@@ -168,6 +169,8 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
     if (!menu) setRowOpen(null);
   }, [menu]);
   const rowIsOpen = cyb.enabled && (rowOpen ?? rowStartsOpen(cyb));
+  /** Words to copy, select or rewrite (a sticker has none: its code is not for that). */
+  const wordy = (m: Message) => !!m.content.trim() && !isCybwuji(m.content.trim());
   const drawReaction = (e: string) => {
     const c = parseCybwuji(e);
     return c ? <CybwujiFace who={c.who} gesture={c.gesture} size={22} plays={2} theme={theme} className="-my-1" /> : e;
@@ -186,9 +189,10 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
         const photos = files.filter(isImage);
         const others = files.filter((f) => !isImage(f));
         const removed = removedLabel(m.removedMedia);
-        const kaoAlone = !!text && files.length === 0 && !removed && kaomojiAlone(m.content) !== null; // (◕ᴗ◕) alone: big, no bubble
-        const bare = !!text && files.length === 0 && !removed && (kaoAlone || isBare(m.content));
-        const url = text && files.length === 0 ? firstUrl(m.content) : null;
+        const sticker = text && files.length === 0 && !removed ? parseCybwuji(text) : null; // (✦) a Cybwuji alone: the sticker
+        const kaoAlone = !sticker && !!text && files.length === 0 && !removed && kaomojiAlone(m.content) !== null; // (◕ᴗ◕) alone: big, no bubble
+        const bare = !!text && files.length === 0 && !removed && (!!sticker || kaoAlone || isBare(m.content));
+        const url = text && files.length === 0 && !sticker ? firstUrl(m.content) : null;
         const photoOnly = !text && !removed && files.length > 0 && others.length === 0;
         const day = (!prev || dayKey(prev.createdAt) !== dayKey(m.createdAt)) && (
           <div className="my-3 flex justify-center">
@@ -300,7 +304,11 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                         {others.map((f) => <AttachmentView key={f.id} asset={f} mine={mine} onOpenImage={(a) => onOpenImage([a], 0)} />)}
                       </div>
                     )}
-                    {text && <RichBody text={m.content} className={kaoAlone ? `kao-solo ${soloSize(m.content)}` : "text-[14.5px]"} renderText={kaomojiText} />}
+                    {sticker ? (
+                      <CybwujiSticker id={m.id} code={text} who={sticker.who} gesture={sticker.gesture} theme={theme} />
+                    ) : (
+                      text && <RichBody text={m.content} className={kaoAlone ? `kao-solo ${soloSize(m.content)}` : "text-[14.5px]"} renderText={kaomojiText} />
+                    )}
                     {!bare && (
                       <span className="msg-meta float-right ml-4 mt-1 inline-flex items-center gap-1 leading-none">
                         {m.editedAt && <span className="italic">modifié</span>}
@@ -347,10 +355,10 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
             setMenu(null);
           }}
           current={myReaction(menu.message)}
-          copyText={menu.message.content.trim() ? menu.message.content : null}
-          onSelect={menu.message.content.trim() ? () => setSelecting(menu.message) : undefined}
+          copyText={wordy(menu.message) ? menu.message.content : null}
+          onSelect={wordy(menu.message) ? () => setSelecting(menu.message) : undefined}
           onReply={() => onReply(menu.message)}
-          onEdit={menu.message.sender.id === myId && menu.message.content.trim() ? () => onEdit(menu.message) : undefined}
+          onEdit={menu.message.sender.id === myId && wordy(menu.message) ? () => onEdit(menu.message) : undefined}
           onDelete={onDelete && menu.message.sender.id === myId && !menu.message.kind ? () => onDelete(menu.message) : undefined}
           onPick={(emoji) => {
             react(menu.message, emoji);

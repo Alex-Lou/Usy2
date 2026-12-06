@@ -1,12 +1,17 @@
 import { Icon, type IconName } from "../../components/ui/Icon";
+import { cybwujiWords, isCybwuji } from "../messages/cybwuji/codes";
 import type { Message, ReplyPreview } from "./types";
 
 const STICKER = /\[\[s:[a-z0-9-]+\]\]/g;
 
-/** Text as words: a lone sticker reads « ✨ Sticker », one among words « ✨ » (not its code). */
+/**
+ * Text as words: a lone sticker reads « ✨ Sticker », one among words « ✨ », a Cybwuji sticker its
+ * name and gesture (« Miko, bisou »), never their codes.
+ */
 export function plainText(text: string): string {
   const t = text.trim();
   if (/^\[\[s:[a-z0-9-]+\]\]$/.test(t)) return "✨ Sticker";
+  if (isCybwuji(t)) return cybwujiWords(t);
   return t.replace(STICKER, "✨");
 }
 
