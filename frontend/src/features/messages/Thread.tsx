@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useState } from "react";
 import { AssetImage } from "../../components/AssetImage";
 import { isBare, RichBody } from "../../components/rich/RichBody";
 import { LinkPreview } from "../../components/rich/LinkPreview";
@@ -23,7 +23,6 @@ import { MediaGrid } from "./MediaGrid";
 import { LongPress, ReactionBar, ReactionPills } from "../chat/MessageReactions";
 import { QuoteText } from "../chat/Quote";
 import { EmojiSheet } from "./EmojiSheet";
-import { SelectSheet } from "./SelectSheet";
 import { FIXED_REACTIONS, readReactionRecents, rememberReaction } from "./reactionEmojis";
 import { cybwujiWords, isCybwuji, parseCybwuji } from "./cybwuji/codes";
 import { CybwujiFace } from "./cybwuji/Cybwuji";
@@ -31,6 +30,11 @@ import { CybwujiArrow, CybwujiRow } from "./cybwuji/Pickers";
 import { CybwujiSticker } from "./cybwuji/Stickers";
 import { rowStartsOpen, useCybwuji, writeRowOpen } from "./cybwuji/settings";
 import type { Message } from "../chat/types";
+import { isMojilabCode, sentRecipe } from "../mojilab/sent";
+import type { StickerRecipe } from "../mojilab/render/recipe";
+
+/** (⚗) A Mojilab sticker sent into the conversation: loaded only when one shows (it brings the engine). */
+const SentSticker = lazy(() => import("../mojilab/SentSticker"));
 
 const RUN_GAP_MS = 5 * 60_000;
 
@@ -132,7 +136,7 @@ function UndoDelete({ m, onRestore }: { m: Message; onRestore: (m: Message) => P
   );
 }
 
-export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onReply, onEdit, onMeToo, onCall, actions = true, onDelete, onRestore }: {
+export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onReply, onEdit, onMeToo, onCall, actions = true, onDelete, onRestore, onKeepSticker }: {
   messages: Message[];
   myId: number | undefined;
   partnerName: string;
@@ -150,10 +154,11 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
   /** 🗑️ My own message: deleted (« Supprimer » after « Copier »), then taken back within 30 s. */
   onDelete?: (m: Message) => void;
   onRestore?: (m: Message) => Promise<boolean>;
+  /** (⚗) A received Mojilab sticker, kept among my creations (« Enregistrer »). */
+  onKeepSticker?: (recipe: StickerRecipe) => void;
 }) {
   const [menu, setMenu] = useState<{ message: Message; anchor: DOMRect } | null>(null);
   const [more, setMore] = useState<Message | null>(null); // every emoji, for this message
-  const [selecting, setSelecting] = useState<Message | null>(null); // « Sélectionner »: its text, free
   const myReaction = (m: Message) => m.reactions.find((r) => r.userId === myId)?.emoji ?? null;
   const react = (m: Message, emoji: string) => {
     const again = myReaction(m) === emoji; // the same one again takes it back
@@ -169,11 +174,22 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
     if (!menu) setRowOpen(null);
   }, [menu]);
   const rowIsOpen = cyb.enabled && (rowOpen ?? rowStartsOpen(cyb));
-  /** Words to copy, select or rewrite (a sticker has none: its code is not for that). */
-  const wordy = (m: Message) => !!m.content.trim() && !isCybwuji(m.content.trim());
+  /** Words to copy or rewrite (a sticker has none: its code is not for that). */
+  const wordy = (m: Message) => !!m.content.trim() && !isCybwuji(m.content.trim()) && !isMojilabCode(m.content);
   const drawReaction = (e: string) => {
+    if (isMojilabCode(e)) return <MojiMark code={e} />;
     const c = parseCybwuji(e);
     return c ? <CybwujiFace who={c.who} gesture={c.gesture} size={22} plays={2} theme={theme} className="-my-1" /> : e;
+  };
+
+  /** (⚗) A received Mojilab sticker, once drawn here: « Enregistrer » keeps it among mine. */
+  const keepable = (m: Message) => {
+    const code = m.content.trim();
+    const recipe = onKeepSticker && m.sender.id !== myId && isMojilabCode(code) ? sentRecipe(code) : undefined;
+    return recipe ? () => {
+      onKeepSticker!(recipe);
+      rememberReaction(code); // and ready to react with, among my last two
+    } : undefined;
   };
 
   return (
@@ -190,9 +206,10 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
         const others = files.filter((f) => !isImage(f));
         const removed = removedLabel(m.removedMedia);
         const sticker = text && files.length === 0 && !removed ? parseCybwuji(text) : null; // (✦) a Cybwuji alone: the sticker
-        const kaoAlone = !sticker && !!text && files.length === 0 && !removed && kaomojiAlone(m.content) !== null; // (◕ᴗ◕) alone: big, no bubble
-        const bare = !!text && files.length === 0 && !removed && (!!sticker || kaoAlone || isBare(m.content));
-        const url = text && files.length === 0 && !sticker ? firstUrl(m.content) : null;
+        const moji = !!text && files.length === 0 && !removed && isMojilabCode(text); // (⚗) a Mojilab sticker: alive, no bubble
+        const kaoAlone = !sticker && !moji && !!text && files.length === 0 && !removed && kaomojiAlone(m.content) !== null; // (◕ᴗ◕) alone: big, no bubble
+        const bare = !!text && files.length === 0 && !removed && (!!sticker || moji || kaoAlone || isBare(m.content));
+        const url = text && files.length === 0 && !sticker && !moji ? firstUrl(m.content) : null;
         const photoOnly = !text && !removed && files.length > 0 && others.length === 0;
         const day = (!prev || dayKey(prev.createdAt) !== dayKey(m.createdAt)) && (
           <div className="my-3 flex justify-center">
@@ -306,6 +323,10 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                     )}
                     {sticker ? (
                       <CybwujiSticker id={m.id} code={text} who={sticker.who} gesture={sticker.gesture} theme={theme} />
+                    ) : moji ? (
+                      <Suspense fallback={<span className="inline-block h-[132px] w-[132px]" aria-hidden="true" />}>
+                        <SentSticker code={text} size={132} />
+                      </Suspense>
                     ) : (
                       text && <RichBody text={m.content} className={kaoAlone ? `kao-solo ${soloSize(m.content)}` : "text-[14.5px]"} renderText={kaomojiText} />
                     )}
@@ -330,7 +351,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
                       reactions={m.reactions}
                       myId={myId}
                       draw={drawReaction}
-                      say={cybwujiWords}
+                      say={(e) => (isMojilabCode(e) ? "sticker" : cybwujiWords(e))}
                       onOpen={() => {
                         const el = document.getElementById(`msg-${m.id}`);
                         if (el) setMenu({ message: m, anchor: el.getBoundingClientRect() });
@@ -350,14 +371,15 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
           mine={menu.message.sender.id === myId}
           emojis={[...FIXED_REACTIONS]}
           recents={readReactionRecents()}
+          draw={(e) => (isMojilabCode(e) ? <MojiMark code={e} /> : e)}
           onMore={() => {
             setMore(menu.message);
             setMenu(null);
           }}
           current={myReaction(menu.message)}
           copyText={wordy(menu.message) ? menu.message.content : null}
-          onSelect={wordy(menu.message) ? () => setSelecting(menu.message) : undefined}
           onReply={() => onReply(menu.message)}
+          onKeep={keepable(menu.message)}
           onEdit={menu.message.sender.id === myId && wordy(menu.message) ? () => onEdit(menu.message) : undefined}
           onDelete={onDelete && menu.message.sender.id === myId && !menu.message.kind ? () => onDelete(menu.message) : undefined}
           onPick={(emoji) => {
@@ -390,7 +412,6 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
           }
         />
       )}
-      {selecting && <SelectSheet text={selecting.content} onClose={() => setSelecting(null)} />}
       {more && (
         <EmojiSheet
           onPick={(emoji) => {
@@ -402,5 +423,16 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
         />
       )}
     </div>
+  );
+}
+
+/** (⚗) A Mojilab sticker as a reaction: its small head, still (as the Cybwuji's). */
+function MojiMark({ code }: { code: string }) {
+  return (
+    <Suspense fallback={<span className="inline-block h-[22px] w-[22px]" aria-hidden="true" />}>
+      <span className="-my-1 inline-flex">
+        <SentSticker code={code} size={22} still />
+      </span>
+    </Suspense>
   );
 }

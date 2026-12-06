@@ -1,5 +1,6 @@
 import { Icon, type IconName } from "../../components/ui/Icon";
 import { cybwujiWords, isCybwuji } from "../messages/cybwuji/codes";
+import { isMojilabCode } from "../mojilab/sent";
 import type { Message, ReplyPreview } from "./types";
 
 const STICKER = /\[\[s:[a-z0-9-]+\]\]/g;
@@ -12,6 +13,7 @@ export function plainText(text: string): string {
   const t = text.trim();
   if (/^\[\[s:[a-z0-9-]+\]\]$/.test(t)) return "✨ Sticker";
   if (isCybwuji(t)) return cybwujiWords(t);
+  if (isMojilabCode(t)) return "✨ Sticker"; // (⚗) a Mojilab sticker
   return t.replace(STICKER, "✨");
 }
 

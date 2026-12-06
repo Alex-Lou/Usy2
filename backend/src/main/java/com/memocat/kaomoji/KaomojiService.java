@@ -32,10 +32,10 @@ public class KaomojiService {
     static final int MAX_CHARS = 64;
     static final int MAX_SIGNS = 40;
     /** Its way of living: "" is « Cligne » of before, "auto" read from what it shows (frontend kaomojiAnatomy.ts). */
-    static final Set<String> LIVES = Set.of("", "auto", "blink", "wink", "bounce", "sway", "dance", "beat", "float", "tremble", "spin", "hop",
+    public static final Set<String> LIVES = Set.of("", "auto", "blink", "wink", "bounce", "sway", "dance", "beat", "float", "tremble", "spin", "hop",
             "run", "wave", "cry", "sparkle", "sleep", "blush", "chew", "laugh", "hug", "kiss", "melt", "flex", "think", "peek");
     /** Its way out of the screen (frontend kaomojiExits.ts); none given: the one that goes with how it lives. */
-    static final Set<String> EXITS = Set.of("none", "draw", "traverse", "flip", "kiss", "hug", "hearts", "night", "disco", "rain", "shake",
+    public static final Set<String> EXITS = Set.of("none", "draw", "traverse", "flip", "kiss", "hug", "hearts", "night", "disco", "rain", "shake",
             "confetti", "peek", "hello", "wand", "paws", "fall", "bow", "flex", "jolt", "munch", "fly", "think");
     /** No line breaks nor invisible controls: one line of signs. */
     private static final Pattern CONTROL = Pattern.compile("[\\p{Cc}\\p{Zl}\\p{Zp}]");
