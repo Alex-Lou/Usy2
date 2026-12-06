@@ -852,6 +852,21 @@
 .kao-tile {
   border-color: hsl(var(--h) 80% 70% / 0.18);
   background: linear-gradient(180deg, hsl(var(--h) 80% 60% / 0.1), hsl(var(--h) 80% 40% / 0.04));
+  contain: layout style; /* a tile changing never makes the phone lay out the whole drawer again */
+}
+/* A tile's kaomoji is still; its turn (KaomojiDrawer: useTurns) shows it alive a moment, in its place. */
+.kao-turn {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  pointer-events: none;
+}
+.kao-tile--turn .kao-turn {
+  display: grid;
+}
+.kao-tile--turn .kao-still {
+  visibility: hidden;
 }
 .kao-tab--on {
   background: hsl(var(--h) 75% 55%);
