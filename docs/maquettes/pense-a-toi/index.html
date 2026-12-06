@@ -135,12 +135,12 @@ small { color: var(--p-muted); }
 .light .f-neon .cl, .light .f-neon .cl .puff { background: radial-gradient(100% 140% at 50% 120%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%), rgba(255,255,255,.6); }
 
 /* The replies: a small list unrolling from the cloud, in the same finish, text first. */
-.menu { position: absolute; left: 50%; width: 214px; margin-left: -107px; padding: 5px; border-radius: 16px; z-index: 5; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line), 0 14px 34px -8px var(--shadow); }
+.menu { position: absolute; left: 50%; width: 286px; margin-left: -143px; padding: 5px; border-radius: 16px; z-index: 5; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line), 0 14px 34px -8px var(--shadow); }
 .menu.down { top: calc(100% + 8px); transform-origin: 50% 0; }
 .menu.up { bottom: calc(100% + 8px); transform-origin: 50% 100%; }
 .f-glass .menu { background: color-mix(in srgb, var(--surface) 82%, var(--accent) 6%); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--hi) 30%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent), 0 14px 34px -8px var(--shadow); }
 .f-neon .menu { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 18%, transparent), 0 14px 34px -8px var(--shadow); }
-.menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border-radius: 11px; font-size: 14px; text-align: left; }
+.menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border-radius: 11px; font-size: 14px; line-height: 1.25; text-align: left; }
 .menu button:hover, .menu button:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: none; }
 .menu .sym { width: 14px; text-align: center; color: var(--accent); font-size: 13px; }
 .menu .sep { height: 1px; background: var(--line); margin: 3px 8px; }
@@ -148,7 +148,7 @@ small { color: var(--p-muted); }
 .menu input { width: 100%; padding: 8px 10px; border-radius: 10px; border: 0; outline: none; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; box-shadow: inset 0 0 0 1px var(--accent); }
 
 .answer { margin-top: 12px; display: flex; flex-direction: column; }
-.answer .cl { font-size: 13.5px; padding: 6px 13px; }
+.answer .cl { font-size: 13.5px; padding: 6px 13px; max-width: 250px; white-space: normal; line-height: 1.3; border-radius: 18px; }
 .moment > .meta, .answer .meta { margin-top: 16px; } /* clear of the puffs */
 .answer.mine { align-items: flex-end; transform: translateX(30px); }
 .answer.theirs { align-items: flex-start; transform: translateX(-30px); }
@@ -184,7 +184,8 @@ small { color: var(--p-muted); }
 
     <h2>4. Répondre</h2>
     <p>Toucher le nuage (ou sa petite flèche) déroule une liste discrète, de la même finition (vers le haut quand le nuage est en bas). Huit réponses et « Écrire… » (40 signes). La réponse se pose en plus petit, du côté de celui qui répond ; le nuage garde un petit ✓.</p>
-    <p><small>Moi aussi · Tu me manques · Je t'aime · Bisou · Câlin · Ça me fait sourire · Hâte de te voir · Appelle-moi ? · Écrire…</small></p>
+    <p>De vraies réponses à « … pense à toi », sans masculin ni féminin :</p>
+    <ol id="replyList" style="margin-top:6px"></ol>
 
     <h2>5. Le mouvement</h2>
     <ul>
@@ -196,6 +197,7 @@ small { color: var(--p-muted); }
     <ol>
       <li>Quelle finition : Verre, Nacre, Givre ou Néon fin (ou plusieurs au choix dans Options) ?</li>
       <li>Le symbole devant chaque réponse (♡ ✧ …) : on le garde, ou du texte seul ?</li>
+      <li>Les réponses : à garder, changer, ajouter ? (« On est deux à y penser 😉 » peut aussi s'écrire « Tu n'es pas le seul / la seule 😉 », accordé à qui l'envoie.)</li>
     </ol>
   </section>
 
@@ -224,15 +226,15 @@ const THEMES = [
   { name: "Graphite", s: [200, 0.12], g: [200, 0.12], w: [200, 0.12] },
 ];
 const REPLIES = [
-  { id: "metoo", label: "Moi aussi", sym: "☁" },
-  { id: "miss", label: "Tu me manques", sym: "✧" },
-  { id: "love", label: "Je t'aime", sym: "♡" },
-  { id: "kiss", label: "Bisou", sym: "❀" },
-  { id: "hug", label: "Câlin", sym: "◠" },
-  { id: "smile", label: "Ça me fait sourire", sym: "◡" },
-  { id: "soon", label: "Hâte de te voir", sym: "☆" },
-  { id: "call", label: "Appelle-moi ?", sym: "☏" },
-];
+  { id: "metoo", label: "Moi aussi, je pense à toi", sym: "☁" },
+  { id: "glad", label: "Ça me fait plaisir que tu penses à moi", sym: "♡" },
+  { id: "wink", label: "On est deux à y penser 😉", sym: "✧" },
+  { id: "timing", label: "Tu tombes bien, je pensais justement à toi", sym: "☆" },
+  { id: "smile", label: "Ça me donne le sourire", sym: "◡" },
+  { id: "miss", label: "Toi aussi, tu me manques", sym: "❀" },
+  { id: "soon", label: "J'ai hâte de te retrouver", sym: "◠" },
+  { id: "call", label: "Tu m'appelles quand tu peux ?", sym: "☏" },
+]
 const NOTES = {
   glass: "<b>Verre</b> — du verre fin teinté de ta couleur : un fil de lumière sur le haut, un bord net, un souffle de couleur dessous. Le plus proche d'aujourd'hui, en plus fini.",
   nacre: "<b>Nacre</b> — un satin nacré dont les reflets viennent des trois teintes de ton thème (la pierre, le verre, la lueur) : avec Aurore, il passe du rose au bleu.",
@@ -271,7 +273,7 @@ function render() {
   const cl = $("#moment > .cl");
   if (recv) cl.addEventListener("click", () => !state.answered && toggleMenu());
   settle(cl, 0);
-  if (!recv) setTimeout(() => answer(REPLIES[1], false), reduced ? 0 : 2000);
+  if (!recv) setTimeout(() => answer(REPLIES[2], false), reduced ? 0 : 2000);
 }
 
 /* Posed: its two puffs first, then it settles (a little weight), then still. */
@@ -345,6 +347,7 @@ function answer(r, mine) {
 }
 
 /* Controls */
+$("#replyList").innerHTML = REPLIES.map((r) => `<li>${r.label}</li>`).join("") + "<li>Écrire… (40 signes)</li>";
 $("#themes").innerHTML = THEMES.map((t) => `<button><i style="background: linear-gradient(135deg, hsl(${t.s[0]} ${t.s[1] * 66}% 50%), hsl(${t.g[0] + 9} ${t.g[1] * 52}% 51%) 55%, hsl(${t.w[0]} ${t.w[1] * 70}% 80%))"></i>${t.name}</button>`).join("");
 $("#themes").addEventListener("click", (e) => {
   const b = e.target.closest("button");
