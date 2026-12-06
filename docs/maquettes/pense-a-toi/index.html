@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Je pense à toi — maquette</title>
+<style>
+:root {
+  --bg: #0d1114;
+  --page: #0a0d10;
+  --surface: #151b20;
+  --elev: #1c242b;
+  --line: #26313a;
+  --text: #e8eef2;
+  --muted: #8a9aa6;
+  --accent: #3fb8c9;
+  --on-accent: #062228;
+  --love: #ff7aa8;
+  --warm: #ffd27a;
+  --out: #1f5e68;
+  --in: #1b232a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { min-height: 100vh; background: var(--page); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 16px 60px; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr) 390px; align-items: start; }
+@media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr); } .phone { margin: 0 auto; } }
+h1 { font-size: 26px; letter-spacing: -0.01em; }
+h2 { font-size: 17px; margin: 22px 0 8px; }
+p, li { color: #c6d1d8; }
+.lead { margin-top: 6px; color: var(--muted); }
+ul { padding-left: 18px; display: grid; gap: 4px; }
+small { color: var(--muted); }
+
+/* Controls */
+.seg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.seg button { padding: 9px 14px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-weight: 700; font-size: 14px; }
+.seg button[aria-pressed="true"] { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 25%, transparent); }
+.seg button small { display: block; font-weight: 500; font-size: 11.5px; }
+.card { background: var(--surface); border-radius: 18px; padding: 16px 18px; box-shadow: inset 0 0 0 1px var(--line); margin-top: 12px; }
+.replies-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.replies-list div { background: var(--elev); border-radius: 12px; padding: 8px 10px; font-size: 13.5px; }
+.replies-list b { display: block; }
+.q li { margin-bottom: 4px; }
+
+/* Phone */
+.phone { position: sticky; top: 20px; width: 390px; max-width: 100%; height: 780px; border-radius: 42px; background: var(--bg); box-shadow: 0 0 0 10px #05070a, 0 30px 80px rgba(0,0,0,.6); overflow: hidden; display: flex; flex-direction: column; }
+.bar { display: flex; align-items: center; gap: 10px; padding: 18px 16px 12px; border-bottom: 1px solid var(--line); }
+.av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: color-mix(in srgb, var(--accent) 30%, var(--elev)); }
+.bar b { font-size: 15px; }
+.bar small { display: block; font-size: 11.5px; }
+.thread { position: relative; flex: 1; overflow: hidden; padding: 14px 14px 10px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
+.bub { max-width: 78%; padding: 8px 12px; border-radius: 18px; font-size: 14.5px; }
+.bub.in { align-self: flex-start; background: var(--in); border-bottom-left-radius: 6px; }
+.bub.out { align-self: flex-end; background: var(--out); border-bottom-right-radius: 6px; }
+.when { display: block; font-size: 10.5px; color: var(--muted); text-align: right; margin-top: 2px; }
+.composer { margin: 8px 12px 18px; height: 46px; border-radius: 23px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; padding: 0 16px; color: var(--muted); font-size: 14px; }
+
+/* The « pense à toi » moment: centred, as today */
+.moment { position: relative; align-self: center; margin: 16px 0 6px; display: flex; flex-direction: column; align-items: center; }
+.meta { font-size: 11px; color: var(--muted); margin-top: 6px; }
+.thought { position: relative; display: flex; align-items: center; gap: 8px; padding: 9px 16px; font-size: 14px; color: var(--text); }
+.thought b { font-weight: 800; }
+.thought .ico { width: 18px; height: 18px; flex: none; color: var(--accent); }
+.thought .open { margin-left: 2px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.thought .open svg { transition: transform .25s; }
+.moment[data-open] .thought .open svg { transform: rotate(180deg); }
+.done-tick { margin-left: 4px; color: var(--accent); font-size: 12px; }
+
+/* A — Nuage: the cloud of today, softer, with its puffs */
+.d-cloud .thought { border-radius: 999px; background: color-mix(in srgb, var(--accent) 15%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); backdrop-filter: blur(4px); }
+.d-cloud .puff { position: absolute; border-radius: 50%; background: color-mix(in srgb, var(--accent) 15%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+.d-cloud .puff.p1 { width: 11px; height: 11px; left: 22px; bottom: -10px; }
+.d-cloud .puff.p2 { width: 6px; height: 6px; left: 13px; bottom: -18px; }
+
+/* B — Onde: glass with a thin neon edge, a heartbeat ring */
+.d-wave .thought { border-radius: 18px; background: color-mix(in srgb, var(--surface) 80%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 22%, transparent); }
+.ring { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 1.5px solid var(--accent); opacity: 0; pointer-events: none; }
+
+/* C — Luciole: a little light that flies in and blooms into the words */
+.d-fly .thought { border-radius: 999px; background: radial-gradient(120% 160% at 50% 0%, color-mix(in srgb, var(--warm) 16%, transparent), color-mix(in srgb, var(--surface) 85%, transparent) 70%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warm) 40%, transparent); }
+.d-fly .thought .ico { color: var(--warm); }
+.d-fly .thought .open { color: var(--warm); background: color-mix(in srgb, var(--warm) 14%, transparent); }
+.fly { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--warm); box-shadow: 0 0 12px 4px color-mix(in srgb, var(--warm) 60%, transparent); pointer-events: none; }
+
+/* Particles (all designs): little dots, made and removed by script */
+.dot { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); pointer-events: none; opacity: 0; }
+.heart { position: absolute; width: 12px; height: 12px; pointer-events: none; color: var(--love); opacity: 0; }
+
+/* The replies menu: unrolls under the cloud */
+.menu { position: absolute; top: calc(100% + 10px); left: 50%; width: 236px; margin-left: -118px; padding: 6px; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line), 0 16px 40px rgba(0,0,0,.5); z-index: 5; transform-origin: 50% 0; }
+.menu.up { top: auto; bottom: calc(100% + 10px); transform-origin: 50% 100%; }
+.menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 12px; font-size: 14px; text-align: left; }
+.menu button:hover, .menu button:focus-visible { background: var(--elev); outline: none; }
+.menu .mi { width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.menu .mi.love { background: color-mix(in srgb, var(--love) 16%, transparent); color: var(--love); }
+.menu .mi.warm { background: color-mix(in srgb, var(--warm) 16%, transparent); color: var(--warm); }
+.menu .sep { height: 1px; background: var(--line); margin: 4px 8px; }
+.menu .write { color: var(--muted); }
+.menu input { width: 100%; margin-top: 4px; padding: 9px 12px; border-radius: 12px; border: 0; outline: none; background: var(--elev); color: var(--text); font: inherit; font-size: 14px; box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* The answer: a smaller one, on the side of whoever answered */
+.answer { margin-top: 12px; display: flex; flex-direction: column; }
+.answer.mine { align-items: flex-end; transform: translateX(32px); }
+.answer.theirs { align-items: flex-start; transform: translateX(-32px); }
+.answer .thought { padding: 6px 13px; font-size: 13.5px; }
+.answer .puff.p1 { left: auto; right: 20px; }
+.answer .puff.p2 { left: auto; right: 12px; }
+.answer.theirs .puff.p1 { left: 20px; right: auto; }
+.answer.theirs .puff.p2 { left: 12px; right: auto; }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section>
+    <h1>💭 « Je pense à toi », revu</h1>
+    <p class="lead">Maquette à valider, rien n'est codé. Ce qui marche aujourd'hui reste : un toucher envoie, l'autre voit un petit nuage au milieu de la conversation. Ce qui change : <b>un design plus vivant</b> et <b>plusieurs réponses possibles</b>, pas seulement « Moi aussi ».</p>
+    <p class="lead">Le film <a href="film.mp4" style="color:var(--accent)">film.mp4</a> montre les trois designs, une réponse chacun, puis le côté de celui qui a envoyé.</p>
+
+    <h2>1. Le design du nuage reçu</h2>
+    <div class="seg" id="designs">
+      <button data-d="cloud" aria-pressed="true">A · Nuage<small>celui d'aujourd'hui, adouci</small></button>
+      <button data-d="wave" aria-pressed="false">B · Onde<small>verre et battement de cœur</small></button>
+      <button data-d="fly" aria-pressed="false">C · Luciole<small>une petite lumière arrive</small></button>
+    </div>
+    <div class="card" id="designNote"></div>
+
+    <h2>2. Qui regarde</h2>
+    <div class="seg" id="sides">
+      <button data-s="recv" aria-pressed="true">Je reçois<small>Ilya pense à moi</small></button>
+      <button data-s="sent" aria-pressed="false">J'ai envoyé<small>la réponse d'Anya arrive</small></button>
+      <button id="replay">↻ Rejouer l'arrivée</button>
+    </div>
+
+    <h2>3. Répondre : un petit menu qui se déroule</h2>
+    <p>On touche le nuage (ou sa petite flèche) : un menu se déroule (dessous, ou dessus quand le nuage est en bas de l'écran), les choix apparaissent l'un après l'autre. Un toucher sur un choix l'envoie. La réponse s'affiche en plus petit, du côté de celui qui répond, avec son propre petit effet.</p>
+    <div class="replies-list" id="repliesList"></div>
+    <p style="margin-top:8px"><small>« Écrire… » : une réponse à soi, courte (40 signes), dans le même petit nuage.</small></p>
+
+    <h2>4. Les animations</h2>
+    <ul>
+      <li>Seulement des fondus, des glissements et des agrandissements (rien qui fasse ramer le téléphone).</li>
+      <li>Une seule fois à l'arrivée, puis tout reste fixe. Rien quand le téléphone demande moins d'animations.</li>
+      <li>Peu de particules : 6 à 10 petits points ou cœurs, qui disparaissent en moins de 2 secondes.</li>
+      <li>Le menu des réponses : il se déroule en 200 ms, chaque choix apparaît 30 ms après le précédent.</li>
+    </ul>
+
+    <h2>5. À décider</h2>
+    <ol class="q" style="padding-left:18px">
+      <li>Quel design : A, B ou C (ou un mélange, par exemple la forme de A avec l'arrivée de C) ?</li>
+      <li>La liste des réponses te va ? Des choses à enlever ou à ajouter ?</li>
+      <li>« Écrire… » (une réponse libre) : oui, ou seulement les choix proposés ?</li>
+      <li>Une seule réponse par nuage (comme aujourd'hui), ou pouvoir répondre encore après ?</li>
+      <li>« Appelle-moi ? » : juste un mot, ou un bouton qui lance l'appel chez l'autre ?</li>
+    </ol>
+  </section>
+
+  <div class="phone" aria-label="Aperçu de MemoChat">
+    <div class="bar"><div class="av" id="av">I</div><div><b id="who">Ilya</b><small>en ligne</small></div></div>
+    <div class="thread" id="thread"></div>
+    <div class="composer">Message</div>
+  </div>
+</main>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const state = { design: "cloud", side: "recv", answered: null };
+
+const ICONS = {
+  thought: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 15a4 4 0 0 1-.6-7.96A5 5 0 0 1 16 6.5a3.5 3.5 0 0 1 1.5 6.7A3 3 0 0 1 15 15z"/><circle cx="8" cy="19" r="1.4"/><circle cx="5" cy="21.5" r=".8"/></svg>',
+  down: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3 1.7-1.8 3.2-3 5.3-3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>',
+};
+const svg = (name, extra = "") => `<span class="${extra}" aria-hidden="true">${ICONS[name]}</span>`;
+
+/* The replies: what is said, how it shows (its little effect). */
+const REPLIES = [
+  { id: "metoo", label: "Moi aussi", shown: "Moi aussi", icon: "💭", tone: "", fx: "merge", note: "les deux nuages se touchent" },
+  { id: "miss", label: "Tu me manques", shown: "Tu me manques", icon: "✧", tone: "", fx: "drift", note: "des points qui flottent doucement" },
+  { id: "love", label: "Je t'aime", shown: "Je t'aime", icon: "♥", tone: "love", fx: "hearts", note: "5 petits cœurs montent" },
+  { id: "kiss", label: "Bisou", shown: "Bisou", icon: "◡", tone: "love", fx: "ring", note: "une onde rose" },
+  { id: "smile", label: "Ça me fait sourire", shown: "Ça me fait sourire", icon: "☺", tone: "warm", fx: "sparkle", note: "une petite étincelle" },
+  { id: "call", label: "Appelle-moi ?", shown: "Appelle-moi ?", icon: "☏", tone: "", fx: "pulse", note: "le nuage bat deux fois" },
+];
+
+const NOTES = {
+  cloud: "<b>A · Nuage</b> — la forme d'aujourd'hui, que tu aimes bien, en plus doux. À l'arrivée, les deux petites bulles apparaissent d'abord, puis le nuage se forme (fondu + léger agrandissement), et quelques points montent et s'effacent.",
+  wave: "<b>B · Onde</b> — un rectangle de verre au bord néon, dans la couleur de ton thème. À l'arrivée, deux ondes partent du centre comme un battement de cœur, puis les mots apparaissent en fondu, l'un après l'autre.",
+  fly: "<b>C · Luciole</b> — une petite lumière chaude arrive en volant en haut de l'écran, laisse une traînée de points, se pose au milieu et s'ouvre en nuage doré. Le plus « vivant » des trois, toujours léger.",
+};
+
+function renderLists() {
+  $("#repliesList").innerHTML = REPLIES.map((r) => `<div><b>${r.icon} ${r.label}</b><small>${r.note}</small></div>`).join("");
+  $("#designNote").innerHTML = NOTES[state.design];
+}
+
+/* ---------- The conversation ---------- */
+function thoughtHtml(text, { open = false } = {}) {
+  const puffs = state.design === "cloud" ? '<span class="puff p1"></span><span class="puff p2"></span>' : "";
+  return `<div class="thought">${puffs}${svg("thought", "ico")}<span>${text}</span>${open ? `<button class="open" aria-label="Répondre" aria-expanded="false">${ICONS.down}</button>` : ""}</div>`;
+}
+
+function render() {
+  const th = $("#thread");
+  const recv = state.side === "recv";
+  $("#who").textContent = recv ? "Ilya" : "Anya";
+  $("#av").textContent = recv ? "I" : "A";
+  th.innerHTML = `
+    <div class="bub ${recv ? "in" : "out"}">Bonne journée au boulot ☀️<span class="when">08:12</span></div>
+    <div class="bub ${recv ? "out" : "in"}">Merci, toi aussi !<span class="when">08:14</span></div>
+    <div class="moment d-${state.design}" id="moment">
+      ${recv ? thoughtHtml("<b>Ilya</b> pense à toi", { open: true }) : thoughtHtml("Tu as pensé à <b>Anya</b>")}
+      <span class="meta">14:32</span>
+    </div>`;
+  const m = $("#moment");
+  if (recv) {
+    m.querySelector(".thought").addEventListener("click", (e) => { if (!state.answered) toggleMenu(); });
+  }
+  arrive(m.querySelector(".thought"), m);
+  if (!recv) setTimeout(() => answer(REPLIES[1], false), reduced ? 0 : 2200);
+}
+
+/* ---------- Arrivals, one per design ---------- */
+function arrive(el, host) {
+  if (reduced) return;
+  const d = state.design;
+  if (d === "cloud") {
+    el.querySelectorAll(".puff").forEach((p, i) => p.animate([{ transform: "scale(0)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 260, delay: i === 1 ? 0 : 140, easing: "cubic-bezier(.3,1.5,.5,1)", fill: "backwards" }));
+    el.animate([{ transform: "scale(.7)", opacity: 0, filter: "blur(6px)" }, { transform: "scale(1.04)", opacity: 1, filter: "blur(0)", offset: 0.7 }, { transform: "scale(1)", opacity: 1, filter: "blur(0)" }], { duration: 620, delay: 260, easing: "ease-out", fill: "backwards" });
+    setTimeout(() => particles(host, 8, "dot", { rise: 46, spread: 90 }), 600);
+  } else if (d === "wave") {
+    for (let i = 0; i < 2; i++) {
+      const r = document.createElement("span");
+      r.className = "ring";
+      host.appendChild(r);
+      r.animate([{ transform: "scale(.3)", opacity: 0.8 }, { transform: "scale(1.8)", opacity: 0 }], { duration: 900, delay: i * 380, easing: "ease-out" }).finished.then(() => r.remove());
+    }
+    el.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: 300, easing: "ease-out", fill: "backwards" });
+    const words = el.querySelector("span:not(.ico)");
+    words.innerHTML = words.innerHTML.split(/(\s+)/).map((w) => (w.trim() ? `<span class="w" style="display:inline-block">${w}</span>` : w)).join("");
+    words.querySelectorAll(".w").forEach((w, i) => w.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: 500 + i * 110, easing: "ease-out", fill: "backwards" }));
+  } else {
+    const fly = document.createElement("span");
+    fly.className = "fly";
+    host.appendChild(fly);
+    const path = [[-150, -260], [-40, -200], [90, -150], [40, -70], [0, 0]];
+    const box = { w: el.offsetWidth, h: el.offsetHeight };
+    const at = ([x, y]) => `translate(${box.w / 2 - 5 + x}px, ${box.h / 2 - 5 + y}px)`;
+    fly.animate(path.map((p, i) => ({ transform: at(p), offset: i / (path.length - 1) })), { duration: 1300, easing: "cubic-bezier(.4,0,.3,1)" }).finished.then(() => {
+      fly.animate([{ transform: at([0, 0]) + " scale(1)", opacity: 1 }, { transform: at([0, 0]) + " scale(6)", opacity: 0 }], { duration: 420, easing: "ease-out" }).finished.then(() => fly.remove());
+    });
+    // its trail: points left behind, fading
+    path.slice(1, -1).forEach((p, i) => setTimeout(() => trail(host, box, p), 260 * (i + 1)));
+    el.animate([{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1.05)", offset: 0.7 }, { opacity: 1, transform: "none" }], { duration: 520, delay: 1250, easing: "ease-out", fill: "backwards" });
+  }
+}
+
+function trail(host, box, [x, y]) {
+  for (let i = 0; i < 3; i++) {
+    const d = document.createElement("span");
+    d.className = "dot";
+    d.style.background = "var(--warm)";
+    d.style.left = `${box.w / 2 - 2 + x + (Math.random() - 0.5) * 16}px`;
+    d.style.top = `${box.h / 2 - 2 + y + (Math.random() - 0.5) * 16}px`;
+    host.appendChild(d);
+    d.animate([{ opacity: 0.9, transform: "scale(1)" }, { opacity: 0, transform: "translateY(10px) scale(.3)" }], { duration: 800, delay: i * 70, easing: "ease-out" }).finished.then(() => d.remove());
+  }
+}
+
+/* A few particles from the middle of an element. kind: dot | heart */
+function particles(host, n, kind, { rise = 40, spread = 80, color } = {}) {
+  if (reduced) return;
+  const w = host.offsetWidth, h = host.offsetHeight;
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement("span");
+    p.className = kind;
+    if (kind === "heart") p.innerHTML = ICONS.heart;
+    if (color) p.style[kind === "heart" ? "color" : "background"] = color;
+    p.style.left = `${w / 2 + (Math.random() - 0.5) * spread * 0.6}px`;
+    p.style.top = `${h / 2 - 6}px`;
+    host.appendChild(p);
+    const dx = (Math.random() - 0.5) * spread, dy = -(rise + Math.random() * rise * 0.6);
+    p.animate([{ opacity: 0, transform: "translate(0,0) scale(.4)" }, { opacity: 1, transform: `translate(${dx * 0.3}px, ${dy * 0.3}px) scale(1)`, offset: 0.25 }, { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(.6)` }], { duration: 1200 + Math.random() * 500, delay: i * 40, easing: "ease-out" }).finished.then(() => p.remove());
+  }
+}
+
+/* ---------- The menu of replies ---------- */
+function toggleMenu() {
+  const m = $("#moment");
+  const old = m.querySelector(".menu");
+  const btn = m.querySelector(".open");
+  if (old) {
+    m.removeAttribute("data-open");
+    btn?.setAttribute("aria-expanded", "false");
+    if (reduced) return old.remove();
+    old.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scaleY(.85) translateY(-6px)" }], { duration: 160, easing: "ease-in" }).finished.then(() => old.remove());
+    return;
+  }
+  m.setAttribute("data-open", "");
+  btn?.setAttribute("aria-expanded", "true");
+  const menu = document.createElement("div");
+  menu.className = "menu";
+  menu.setAttribute("role", "menu");
+  menu.innerHTML = REPLIES.map((r) => `<button role="menuitem" data-r="${r.id}"><span class="mi ${r.tone}">${r.icon}</span>${r.label}</button>`).join("")
+    + `<div class="sep"></div><button role="menuitem" class="write" data-r="write"><span class="mi">✎</span>Écrire…</button>`;
+  menu.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.r === "write") return writeOwn(menu);
+    pick(REPLIES.find((r) => r.id === b.dataset.r));
+  });
+  m.appendChild(menu);
+  // Unrolls downwards, or upwards when the cloud is low (it is usually the last thing said).
+  const room = $("#thread").getBoundingClientRect().bottom - m.querySelector(".thought").getBoundingClientRect().bottom;
+  const up = room < menu.offsetHeight + 16;
+  menu.classList.toggle("up", up);
+  if (reduced) return;
+  menu.animate([{ opacity: 0, transform: `scaleY(.8) translateY(${up ? 8 : -8}px)` }, { opacity: 1, transform: "none" }], { duration: 200, easing: "cubic-bezier(.2,.9,.3,1)" });
+  menu.querySelectorAll("button").forEach((b, i) => b.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: 220, delay: 60 + i * 30, easing: "ease-out", fill: "backwards" }));
+}
+
+function writeOwn(menu) {
+  menu.innerHTML = `<input maxlength="40" placeholder="Ta réponse (40 signes)" aria-label="Ta réponse"><small style="display:block;padding:6px 4px 2px">Entrée pour l'envoyer</small>`;
+  const input = menu.querySelector("input");
+  input.focus();
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && input.value.trim()) pick({ id: "own", shown: input.value.trim(), fx: "drift" });
+  });
+}
+
+function pick(r) {
+  toggleMenu();
+  state.answered = r;
+  const btn = $("#moment .open");
+  if (btn) btn.outerHTML = '<span class="done-tick" aria-label="Répondu">✓</span>';
+  setTimeout(() => answer(r, true), reduced ? 0 : 180);
+}
+
+/* The answer shows, on the side of whoever answered, with its little effect. */
+function answer(r, mine) {
+  const m = $("#moment");
+  m.querySelector(".answer")?.remove();
+  const a = document.createElement("div");
+  a.className = `answer ${mine ? "mine" : "theirs"} d-${state.design}`;
+  const text = mine ? r.shown : `<b>Anya</b> : ${r.shown}`;
+  a.innerHTML = thoughtHtml(text) + `<span class="meta">14:33</span>`;
+  m.appendChild(a);
+  if (reduced) return;
+  const t = a.querySelector(".thought");
+  const base = a.classList.contains("mine") ? "translateX(32px)" : "translateX(-32px)";
+  a.animate([{ opacity: 0, transform: `${base} translateY(-10px) scale(.8)` }, { opacity: 1, transform: base }], { duration: 380, easing: "cubic-bezier(.3,1.4,.5,1)" });
+  const fx = r.fx;
+  setTimeout(() => {
+    if (fx === "hearts") particles(t, 5, "heart", { rise: 44, spread: 70 });
+    else if (fx === "drift") particles(t, 7, "dot", { rise: 30, spread: 110 });
+    else if (fx === "sparkle") particles(t, 9, "dot", { rise: 22, spread: 60, color: "var(--warm)" });
+    else if (fx === "ring") {
+      const ring = document.createElement("span");
+      ring.className = "ring";
+      ring.style.borderColor = "var(--love)";
+      t.appendChild(ring);
+      ring.animate([{ transform: "scale(.3)", opacity: 0.9 }, { transform: "scale(1.6)", opacity: 0 }], { duration: 800, easing: "ease-out" }).finished.then(() => ring.remove());
+    } else if (fx === "pulse") {
+      t.animate([{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }], { duration: 900, easing: "ease-in-out" });
+    } else if (fx === "merge") {
+      const first = m.querySelector(".thought");
+      first.animate([{ transform: "none" }, { transform: `translate(${mine ? 6 : -6}px, 4px)` }, { transform: "none" }], { duration: 600, easing: "ease-in-out" });
+      t.animate([{ transform: "none" }, { transform: `translate(${mine ? -6 : 6}px, -4px)` }, { transform: "none" }], { duration: 600, easing: "ease-in-out" });
+      setTimeout(() => particles(t, 5, "dot", { rise: 20, spread: 50 }), 260);
+    }
+  }, 260);
+}
+
+/* ---------- Controls ---------- */
+function choose(group, attr, value) {
+  document.querySelectorAll(`#${group} button[data-${attr}]`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === value)));
+}
+$("#designs").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-d]");
+  if (!b) return;
+  state.design = b.dataset.d;
+  state.answered = null;
+  choose("designs", "d", state.design);
+  renderLists();
+  render();
+});
+$("#sides").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.id === "replay") { state.answered = null; return render(); }
+  state.side = b.dataset.s;
+  state.answered = null;
+  choose("sides", "s", state.side);
+  render();
+});
+
+renderLists();
+render();
+</script>
+</body>
+</html>
