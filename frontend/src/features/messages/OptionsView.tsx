@@ -15,6 +15,8 @@ import { CalmTools, type CalmControls } from "./CalmTools";
 import { OptionsGroup, OptionsSection } from "./OptionsSection";
 import { useOurs } from "./kaomojiOurs";
 import { readEcho } from "./sandbox";
+import { CybwujiOptions, cybwujiSummary } from "./cybwuji/CybwujiOptions";
+import { useCybwuji } from "./cybwuji/settings";
 import { applyColors, EMERALD, inUse, PALETTES, sameColors, sameLook, sampleStyle, type MessageColors, type Tint } from "./messageColors";
 import { SCENE_LIST, tryMessageFx, tryMessageScene, type SceneId } from "./scene/messageScene";
 import { emitScene } from "./scene/sceneBus";
@@ -139,6 +141,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (id: string) => () => setOpen((o) => (o === id ? null : id));
   const ours = useOurs();
+  const cyb = useCybwuji();
   const [echo, setEcho] = useState(readEcho); // the guardian's sandbox (its summary)
 
   const change = (next: MessageColors) => {
@@ -369,6 +372,10 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
             <button type="button" onClick={onOpenWorkshop} className="msg-cta self-start rounded-full px-4 py-2 text-[13px] font-bold press">
               ✎ Créer
             </button>
+          </OptionsSection>
+
+          <OptionsSection glyph={<span className="text-[17px] leading-none">✦</span>} title="Cybwuji" who="pour moi" summary={cybwujiSummary(cyb)} open={open === "cyb"} onToggle={toggle("cyb")}>
+            <CybwujiOptions partnerName={partnerName} />
           </OptionsSection>
 
           <OptionsGroup>Conversation</OptionsGroup>
