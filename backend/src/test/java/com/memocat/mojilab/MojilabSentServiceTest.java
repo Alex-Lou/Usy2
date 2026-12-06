@@ -22,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -126,22 +127,28 @@ class MojilabSentServiceTest {
         assertThatThrownBy(() -> service.requireOwn(lou, " ⚗lfls ")).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.requireOwn(lou, "⚗zzzz")).isInstanceOf(ResourceNotFoundException.class);
         service.requireOwn(lou, "Coucou ⚗lfls"); // words, not a sticker: nothing to check
-        MojilabSent s = stored();
-        when(sent.findById(1_000_000L)).thenReturn(Optional.of(s));
         service.requireOwn(sam, "⚗lfls");
-        assertThat(s.getUsedAt()).isNotNull();
     }
 
     @Test
-    void tooManyCopiesWaitingIsStopped() {
-        when(sent.countBySenderIdAndUsedAtIsNull(2L)).thenReturn((long) MojilabSentService.MAX_WAITING);
+    void tooManyCopiesInADayIsStopped() {
+        when(sent.countBySenderIdAndCreatedAtAfter(2L, Instant.parse("2026-12-05T14:00:00Z")))
+                .thenReturn((long) MojilabSentService.MAX_PER_DAY);
         assertThatThrownBy(() -> service.send("sam", sticker())).isInstanceOf(ConflictException.class);
     }
 
     @Test
     void copiesNeverSentGoAfterAWeek() {
+        MojilabSent never = stored();
+        MojilabSent shown = new MojilabSent(sam, "{\"v\":1}", 1, Instant.parse("2026-11-29T10:00:00Z"));
+        ReflectionTestUtils.setField(shown, "id", 2L);
+        when(sent.findByCreatedAtBetween(Instant.parse("2026-11-28T14:00:00Z"), Instant.parse("2026-11-29T14:00:00Z")))
+                .thenReturn(List.of(never, shown));
+        lenient().when(reactions.existsByUserIdAndEmoji(2L, "⚗2")).thenReturn(true);
+
         service.purgeWaiting();
-        verify(sent).purgeUnusedBefore(Instant.parse("2026-11-29T14:00:00Z"));
+
+        verify(sent).deleteAll(List.of(never));
     }
 
     @Test

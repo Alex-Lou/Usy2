@@ -129,7 +129,7 @@ class MessageReactionServiceTest {
         verify(reactions, never()).save(any());
     }
 
-    /** (⚗) One's own sticker code is a fine reaction, and its copy is then kept. */
+    /** (⚗) One's own sticker code is a fine reaction. */
     @Test
     void reactingWithMyOwnStickerIsKept() {
         MojilabSent mine = new MojilabSent(lou, "{\"v\":1}", 1, Instant.parse("2026-12-06T13:00:00Z"));
@@ -140,6 +140,5 @@ class MessageReactionServiceTest {
         service.react("lou", 7L, "⚗1");
 
         verify(reactions).save(any());
-        assertThat(mine.getUsedAt()).isNotNull();
     }
 }
