@@ -166,6 +166,36 @@
   border: 1px solid var(--msg-glass-line);
   box-shadow: var(--msg-glass-edge);
 }
+/* Options: a section that unfolds (OptionsSection); open, edged and lit in the accent. */
+.msg-opt {
+  transition: border-color 0.25s, background 0.25s;
+}
+.msg-opt-head {
+  scroll-margin-top: 8px;
+}
+.msg-opt--on {
+  border-color: color-mix(in srgb, var(--msg-accent) 60%, transparent);
+  background: linear-gradient(color-mix(in srgb, var(--msg-accent) 7%, transparent), color-mix(in srgb, var(--msg-accent) 7%, transparent)), var(--msg-glass);
+}
+.msg-opt-glyph {
+  background: color-mix(in srgb, var(--msg-accent) 16%, transparent);
+  color: var(--msg-accent);
+}
+.msg-opt-who {
+  border: 1px solid color-mix(in srgb, var(--msg-accent) 55%, transparent);
+  color: var(--msg-accent);
+}
+/* Options: « Annuler · Enregistrer », under the page while something tried is not kept. */
+.msg-savebar {
+  border-bottom: 0;
+  border-top: 1px solid var(--msg-line);
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+/* Options: the quick way in (the guardian's sandbox), first on the page. */
+.msg-quick {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--msg-accent) 24%, transparent), color-mix(in srgb, var(--msg-accent) 8%, transparent));
+  border: 1px solid color-mix(in srgb, var(--msg-accent) 45%, transparent);
+}
 .msg-cta {
   background: var(--msg-gem);
   color: var(--msg-on-gem);

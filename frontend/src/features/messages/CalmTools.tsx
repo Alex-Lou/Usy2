@@ -5,7 +5,7 @@ import { calmQuestion, calmQuiet, calmTime, type CalmView } from "./calm";
 export type CalmControls = { view: CalmView; start: (ask: boolean) => Promise<void>; reopen: () => Promise<void> };
 
 /**
- * 🕊️ « Calmer le jeu », in ⋮ › Options: Ilya's in « Rien que pour moi », Anya's among her options. Either
+ * 🕊️ « Calmer le jeu », in ⋮ › Options › Conversation (its section has the title), for both. Either
  * one pauses the conversation (asking the other or not) and reopens it; while the other one's pause
  * is on, it only says so. {@code partner}: « elle » (Ilya's screen) or « il » (Anya's), for the words.
  */
@@ -40,8 +40,7 @@ export function CalmTools({ partnerName, myName, partner, calm }: {
   return (
     <div className="flex flex-col gap-2.5">
       <div>
-        <h3 id="msg-calm" className="text-[15px] font-semibold">🕊️ Calmer le jeu</h3>
-        <p className="mt-0.5 text-xs text-text-muted">
+        <p className="text-xs text-text-muted">
           Le temps de souffler : la conversation se met en pause des deux côtés (ni message, ni réaction, ni appel), et {partnerName} ne te voit plus écrire ni lire.{" "}
           {she ? "Elle le voit en ouvrant MemoChat, sans notification." : "Il le voit en ouvrant MemoChat, et une notification le prévient."} Tu rouvres quand tu veux.
         </p>
