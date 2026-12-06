@@ -3,15 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Réactions vivantes</title>
-<!-- Maquette (ne pas fusionner) : chaque Cybwuji a sa personnalité ; les réactions voyagent, se posent
-     et laissent leur marque néon sur le message. Tout est dans ce fichier (SVG + Web Animations). -->
+<title>Compagnons vivants</title>
+<!-- Maquette v2 (ne pas fusionner) : nos propres emojis (les visages du compagnon, sans texte), un compagnon
+     qui vit tout seul (marche, se transforme, se dématérialise), joue avec chaque scène à sa façon, et se
+     choisit dans Options › Expression. Dessins : cybwuji/draw.ts. -->
 <style>
 :root {
   --bg: hsl(210 20% 7.8%); --surface: hsl(213 20% 10.8%); --elev: hsl(212 21% 13.9%); --line: hsl(212 19% 17.8%);
-  --text: #e6ebef; --muted: #8b97a3;
-  --th: 164; /* teinte du thème (Menthe) */
-  --accent: hsl(var(--th) 62% 55%);
+  --text: #e6ebef; --muted: #8b97a3; --th: 164; --accent: hsl(var(--th) 62% 55%);
   color-scheme: dark;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -19,87 +18,90 @@ html, body { margin: 0; background: #07090b; color: var(--text); font-family: In
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 .stage { min-height: 100vh; display: flex; gap: 36px; justify-content: center; align-items: flex-start; padding: 28px 16px; }
 .phone { position: relative; width: 390px; height: 844px; flex: none; overflow: hidden; border-radius: 46px; display: flex; flex-direction: column;
-  background: radial-gradient(140% 60% at 50% 110%, hsl(var(--th) 45% 14% / .7), transparent 60%), var(--bg);
-  box-shadow: 0 0 0 10px #15191e, 0 0 0 11px #2a3139, 0 30px 80px #000c; }
+  background: radial-gradient(140% 60% at 50% 110%, hsl(var(--th) 45% 14% / .7), transparent 60%), var(--bg); box-shadow: 0 0 0 10px #15191e, 0 0 0 11px #2a3139, 0 30px 80px #000c; }
 @media (max-width: 860px) { .stage { padding: 0; } .side { display: none; } }
 @media (max-width: 430px) { .phone { width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; } }
 .status { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 26px 0 30px; font-size: 13px; font-weight: 700; }
-.top { height: 56px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.view { flex: 1; min-height: 0; display: none; flex-direction: column; position: relative; }
+.view.on { display: flex; }
+.top { height: 56px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--line); position: relative; z-index: 5; background: var(--bg); }
 .top .av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: linear-gradient(135deg, hsl(300 60% 55%), hsl(200 70% 55%)); }
 .top b { font-size: 15.5px; } .top small { display: block; font-size: 11px; color: var(--accent); }
 .top .sp { flex: 1; }
-.top .tab { height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); }
-.top .tab.on { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 12px hsl(var(--th) 70% 50% / .4); }
-.view { flex: 1; min-height: 0; display: none; flex-direction: column; }
-.view.on { display: flex; }
+.top .ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; font-size: 20px; color: var(--text); }
 
-/* ── Conversation ── */
-.thread { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding: 14px 12px 18px; }
-.bub { position: relative; max-width: 76%; padding: 9px 13px; border-radius: 19px; font-size: 14.5px; line-height: 1.35; user-select: none; touch-action: manipulation; transition: transform .15s; }
+/* conversation */
+#scene { position: absolute; inset: 56px 0 0 0; width: 100%; height: calc(100% - 56px); pointer-events: none; }
+.thread { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding: 14px 12px 18px; position: relative; z-index: 3; pointer-events: none; }
+.thread .bub { pointer-events: auto; }
+.bub { position: relative; max-width: 74%; padding: 9px 13px; border-radius: 19px; font-size: 14.5px; line-height: 1.35; user-select: none; transition: transform .15s; }
 .bub.in { align-self: flex-start; background: hsl(212 21% 13.9%); box-shadow: inset 0 0 0 1px hsl(200 90% 80% / .07); border-bottom-left-radius: 6px; }
 .bub.out { align-self: flex-end; background: radial-gradient(140% 110% at 65% 128%, hsl(var(--th) 70% 30% / .6), transparent 60%), hsl(calc(var(--th) + 26) 42% 18%); border-bottom-right-radius: 6px; }
 .bub .when { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; text-align: right; }
 .bub.pressed { transform: scale(.97); }
-.marks { position: absolute; bottom: -15px; display: flex; gap: 2px; }
-.bub.in .marks { right: -10px; } .bub.out .marks { left: -10px; }
-.mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 2px var(--bg); }
-.mark svg { width: 26px; height: 26px; overflow: visible; filter: drop-shadow(0 0 2.5px var(--mc)) drop-shadow(0 0 7px var(--mc)); }
-.mark .k { font-size: 9.5px; font-weight: 800; white-space: nowrap; color: var(--mc2); text-shadow: 0 0 6px var(--mc); padding: 0 4px; }
-.mark.kao { width: auto; min-width: 30px; border-radius: 999px; padding: 0 3px; }
-.mark.wiggle { animation: wig .5s ease; }
-@keyframes wig { 30% { transform: scale(1.3) rotate(-10deg); } 60% { transform: scale(.95) rotate(6deg); } }
-.composer { flex: none; display: flex; gap: 8px; align-items: center; padding: 8px 12px 20px; border-top: 1px solid var(--line); }
+.marks { position: absolute; bottom: -17px; display: flex; gap: 3px; }
+.bub.in .marks { right: -12px; } .bub.out .marks { left: -12px; }
+.mark { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1px hsl(var(--mh) 70% 55% / .35); position: relative; }
+.mark .cyb { width: 32px; height: 32px; } .mark .cyb .ln { stroke-width: 3.4; }
+.mark .acc { position: absolute; right: -3px; top: -4px; width: 14px; height: 14px; }
+.mark.kao { width: auto; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; color: hsl(var(--mh) 90% 74%); text-shadow: 0 0 6px hsl(var(--mh) 90% 55%); white-space: nowrap; }
+.mark.wiggle { animation: wig .55s ease; }
+@keyframes wig { 30% { transform: scale(1.35) rotate(-10deg); } 60% { transform: scale(.95) rotate(6deg); } }
+.composer { flex: none; display: flex; gap: 8px; align-items: center; padding: 8px 12px 20px; border-top: 1px solid var(--line); position: relative; z-index: 3; background: var(--bg); }
 .composer .field { flex: 1; height: 40px; border-radius: 20px; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; padding: 0 14px; color: var(--muted); font-size: 14px; }
 .composer .r { width: 40px; height: 40px; border-radius: 50%; background: var(--elev); display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--line); }
+.typing { position: absolute; left: 16px; bottom: 74px; z-index: 2; font-size: 12px; color: var(--accent); opacity: 0; transition: opacity .3s; }
+.typing.on { opacity: 1; }
 
-/* la barre de réaction (appui long) */
+/* réagir : une rangée, nos emojis */
 .veil { position: absolute; inset: 0; z-index: 20; background: #000b; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .veil.on { opacity: 1; pointer-events: auto; }
-.picker { position: absolute; left: 10px; right: 10px; z-index: 21; display: none; flex-direction: column; gap: 8px; }
-.picker.on { display: flex; animation: up .28s cubic-bezier(.2,.9,.3,1.2); }
-@keyframes up { from { transform: translateY(14px) scale(.96); opacity: 0; } }
-.prow { display: flex; gap: 4px; padding: 6px; border-radius: 22px; background: #0f1418f5; box-shadow: inset 0 0 0 1px var(--line), 0 12px 40px #000c; overflow-x: auto; scrollbar-width: none; }
-.prow::-webkit-scrollbar { display: none; }
-.pc { flex: none; width: 50px; height: 54px; border-radius: 15px; display: grid; place-items: center; position: relative; }
-.pc.on { background: var(--elev); box-shadow: inset 0 0 0 1.5px var(--accent); }
-.pc svg { width: 46px; height: 46px; }
-.pk { flex: none; height: 46px; padding: 0 10px; border-radius: 14px; font-size: 15px; font-weight: 600; white-space: nowrap; color: hsl(var(--th) 90% 76%); text-shadow: 0 0 8px hsl(var(--th) 90% 55% / .8); }
-.pg { flex: none; height: 40px; padding: 0 12px; border-radius: 13px; font-size: 12.5px; font-weight: 800; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
-.pg.own { color: hsl(var(--ch) 90% 72%); box-shadow: inset 0 0 0 1px hsl(var(--ch) 80% 60% / .6); }
-.plabel { font-size: 10.5px; font-weight: 800; color: var(--muted); padding: 0 8px; letter-spacing: .06em; text-transform: uppercase; }
+.picker { position: absolute; left: 12px; right: 12px; z-index: 21; display: none; flex-direction: column; gap: 8px; }
+.picker.on { display: flex; animation: up .26s cubic-bezier(.2,.9,.3,1.2); }
+@keyframes up { from { transform: translateY(12px) scale(.96); opacity: 0; } }
+.prow { display: flex; gap: 2px; padding: 6px; border-radius: 26px; background: #0f1418f5; box-shadow: inset 0 0 0 1px var(--line), 0 12px 40px #000c; align-items: center; justify-content: space-between; }
+.pf { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; position: relative; transition: transform .12s; }
+.pf .cyb { width: 44px; height: 44px; } .pf .cyb .ln { stroke-width: 3.2; }
+.pf .acc { position: absolute; right: -2px; top: -3px; width: 17px; height: 17px; filter: drop-shadow(0 0 3px currentColor); }
+.pf:active { transform: scale(1.25); }
+.pplus { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; color: var(--muted); background: var(--elev); }
+.kaos { display: none; gap: 4px; padding: 6px; border-radius: 22px; background: #0f1418f5; box-shadow: inset 0 0 0 1px var(--line); overflow-x: auto; scrollbar-width: none; }
+.kaos.on { display: flex; }
+.kaos button { flex: none; height: 40px; padding: 0 10px; border-radius: 14px; font-size: 14.5px; font-weight: 600; white-space: nowrap; color: hsl(var(--th) 90% 76%); text-shadow: 0 0 8px hsl(var(--th) 90% 55% / .8); }
 .acts { display: flex; gap: 6px; }
 .acts button { flex: 1; height: 40px; border-radius: 13px; font-size: 12.5px; font-weight: 700; background: #0f1418f5; box-shadow: inset 0 0 0 1px var(--line); }
 
-/* ── Le compagnon et la scène ── */
-#scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#v-chat { position: relative; }
-#v-chat .thread, #v-chat .composer { position: relative; z-index: 1; }
-.pet { position: absolute; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
-#petHost { position: absolute; left: 0; top: 0; width: 60px; height: 60px; pointer-events: auto; touch-action: none; cursor: grab; }
-#petHost .fx { z-index: 2; }
-.typing { position: absolute; left: 14px; bottom: 74px; z-index: 2; font-size: 12px; color: var(--accent); opacity: 0; transition: opacity .3s; }
-.typing.on { opacity: 1; }
-.hero .adopt { position: absolute; right: 12px; top: 12px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--elev); box-shadow: inset 0 0 0 1.5px hsl(var(--ch) 80% 60% / .7); color: hsl(var(--ch) 90% 74%); z-index: 3; }
-.ctl { display: flex; flex-wrap: wrap; gap: 8px; }
-.ctl button { height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-.ctl button.on { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); }
+/* Options */
+.opts { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 24px; scrollbar-width: none; }
+.grp { margin: 14px 4px 6px; display: flex; align-items: center; justify-content: space-between; }
+.grp b { font-size: 11px; letter-spacing: .09em; color: var(--muted); } .grp small { display: block; font-size: 12px; color: var(--muted); opacity: .8; font-weight: 500; letter-spacing: 0; }
+.sec { border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 8px; }
+.sec.open { box-shadow: inset 0 0 0 1px hsl(var(--th) 60% 50% / .6); background: linear-gradient(hsl(var(--th) 60% 50% / .06), hsl(var(--th) 60% 50% / .06)), var(--surface); }
+.sech { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.sech .gly { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: hsl(var(--th) 60% 50% / .16); color: var(--accent); font-size: 15px; }
+.sech b { font-size: 14.5px; display: block; } .sech small { font-size: 12px; color: var(--muted); }
+.secb { padding: 0 14px 16px; }
+.carousel { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 10px; scrollbar-width: none; }
+.cc { flex: none; width: 82px; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 7px; border-radius: 18px; font-size: 12px; font-weight: 800; color: var(--muted); background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); }
+.cc .cyb { width: 58px; height: 58px; }
+.cc.on { color: hsl(var(--ch) 90% 74%); box-shadow: inset 0 0 0 1.5px hsl(var(--ch) 80% 60%), 0 0 16px hsl(var(--ch) 80% 50% / .35); }
+.trait { font-size: 12.5px; color: var(--muted); margin: 2px 2px 10px; line-height: 1.45; }
+.trait b { color: hsl(var(--ch) 90% 74%); }
+.row2 { display: flex; align-items: center; justify-content: space-between; padding: 6px 2px; font-size: 13.5px; font-weight: 600; }
+.sw { width: 46px; height: 28px; border-radius: 999px; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); position: relative; }
+.sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
+.sw.on { background: hsl(var(--th) 60% 50% / .35); } .sw.on::after { transform: translateX(18px); background: var(--accent); }
+.faces { display: flex; justify-content: space-between; padding: 4px 0 0; }
+.faces span { width: 44px; height: 44px; display: grid; place-items: center; position: relative; }
+.faces .cyb { width: 40px; height: 40px; } .faces .acc { position: absolute; right: 0; top: 0; width: 14px; height: 14px; }
+.lbl { font-size: 11px; font-weight: 800; color: var(--muted); margin: 10px 2px 2px; }
 
-/* ── La bande ── */
-.band { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px 20px; scrollbar-width: none; }
-.who { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
-.who button { flex: none; width: 58px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 0; border-radius: 14px; }
-.who button svg { width: 48px; height: 48px; }
-.who button.on { color: hsl(var(--ch) 90% 72%); background: var(--elev); box-shadow: inset 0 0 0 1.5px hsl(var(--ch) 80% 60% / .8); }
-.hero { position: relative; height: 300px; border-radius: 26px; margin: 4px 0 10px; overflow: hidden;
-  background: radial-gradient(70% 70% at 50% 75%, hsl(var(--ch) 60% 30% / .35), transparent 70%), var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-.hero .host { position: absolute; left: 50%; top: 52%; width: 170px; height: 170px; transform: translate(-50%, -50%); }
-.hero .who-name { position: absolute; left: 16px; top: 12px; font-size: 20px; font-weight: 800; color: hsl(var(--ch) 90% 74%); text-shadow: 0 0 12px hsl(var(--ch) 90% 50% / .6); }
-.hero .who-name small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); text-shadow: none; }
-.gl2 { font-size: 11px; font-weight: 800; color: var(--muted); padding: 8px 4px 6px; text-transform: uppercase; letter-spacing: .06em; }
-.gbtns { display: flex; flex-wrap: wrap; gap: 7px; }
-.gbtns button { height: 36px; padding: 0 13px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--elev); box-shadow: inset 0 0 0 1px var(--line); }
-.gbtns button.own { color: hsl(var(--ch) 90% 74%); box-shadow: inset 0 0 0 1.5px hsl(var(--ch) 80% 60% / .7), 0 0 10px hsl(var(--ch) 80% 50% / .25); }
-.gbtns button:active, .pg:active, .pc:active, .pk:active { transform: scale(.94); }
+/* compagnon */
+/* Everything alive lives behind the messages (they stay readable, always); only what is held passes in front. */
+.pet { position: absolute; left: 0; right: 0; top: 56px; bottom: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.pet.held { z-index: 25; }
+#petHost { position: absolute; left: 0; top: 0; width: 54px; height: 54px; pointer-events: auto; touch-action: none; cursor: grab; }
+.world { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 
 /* ── Les Cybwuji (dessins de cybwuji/draw.ts) ── */
 .cyb { overflow: visible; --l: hsl(var(--ch) 95% 68%); --g: hsl(var(--ch) 95% 58% / .7); --f: hsl(var(--ch) 95% 62% / .13); --e: hsl(var(--ch) 100% 93%);
@@ -122,21 +124,19 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .cyb .idle { animation: idle 2.6s ease-in-out infinite; transform-origin: 60px 104px; }
 @keyframes idle { 50% { transform: translateY(-2px) scale(1.015, .985); } }
 
-/* particules */
-.fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 5; }
-.bit { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform, opacity; font-weight: 800; white-space: nowrap; }
-.bit.glow { color: hsl(var(--ch) 95% 72%); text-shadow: 0 0 6px hsl(var(--ch) 95% 55%), 0 0 14px hsl(var(--ch) 95% 50% / .6); }
-.bit svg { overflow: visible; filter: drop-shadow(0 0 3px hsl(var(--ch) 95% 58%)); }
-.world { position: absolute; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
 
-.side { width: 400px; font-size: 14px; line-height: 1.5; color: #c7d0d8; }
+/* particules (formes, jamais de texte) */
+.fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 5; }
+.bit { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform, opacity; color: hsl(var(--ch) 95% 72%); }
+.bit svg { overflow: visible; filter: drop-shadow(0 0 3px hsl(var(--ch) 95% 58%)); }
+.dot { position: absolute; left: 0; top: 0; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: hsl(var(--ch) 95% 72%); box-shadow: 0 0 8px hsl(var(--ch) 95% 58%), 0 0 16px hsl(var(--ch) 95% 50% / .6); pointer-events: none; }
+
+.side { width: 380px; font-size: 14px; line-height: 1.5; color: #c7d0d8; }
 .side h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin: 22px 0 10px; }
 .side h2:first-child { margin-top: 4px; }
-.themes { display: flex; gap: 8px; flex-wrap: wrap; }
-.themes button { height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; gap: 6px; }
-.themes button i { width: 12px; height: 12px; border-radius: 50%; background: hsl(var(--t) 70% 58%); }
-.themes button.on { box-shadow: inset 0 0 0 1.5px var(--accent); }
-.side ul { padding-left: 18px; margin: 0; } .side li { margin-bottom: 6px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.ctl button { height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.ctl button.on { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); }
 .side .tiny { font-size: 12.5px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
 </style>
@@ -145,67 +145,58 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 <div class="stage">
   <div class="phone" id="phone">
     <div class="status"><span>9:41</span><span>●●●● ▮</span></div>
-    <div class="top">
-      <div class="av">A</div>
-      <div><b>Anya</b><small>en ligne</small></div>
-      <span class="sp"></span>
-      <button class="tab on" data-v="chat">Conversation</button>
-      <button class="tab" data-v="band">La bande</button>
-    </div>
 
     <section class="view on" id="v-chat">
+      <div class="top"><div class="av">A</div><div><b>Anya</b><small>en ligne</small></div><span class="sp"></span><button class="ic" id="optBtn" aria-label="Options">⋮</button></div>
       <canvas id="scene"></canvas>
-      <div class="typing" id="typing">Anya écrit…</div>
       <div class="thread" id="thread">
-        <div class="bub in" data-id="1">Tu rentres à quelle heure ce soir ?<span class="when">18:02</span><span class="marks"></span></div>
-        <div class="bub out" data-id="2">Vers 19h, je ramène le dessert 🍰<span class="when">18:03</span><span class="marks"></span></div>
-        <div class="bub in" data-id="3">Trop bien !! Je t'attends ♡<span class="when">18:03</span><span class="marks"></span></div>
-        <div class="bub in" data-id="4">Il pleut des cordes ici…<span class="when">18:05</span><span class="marks"></span></div>
+        <div class="bub in">Tu rentres à quelle heure ce soir ?<span class="when">18:02</span><span class="marks"></span></div>
+        <div class="bub out">Vers 19h, je ramène le dessert 🍰<span class="when">18:03</span><span class="marks"></span></div>
+        <div class="bub in">Trop bien !! Je t'attends ♡<span class="when">18:03</span><span class="marks"></span></div>
+        <div class="bub in">Il pleut des cordes ici…<span class="when">18:05</span><span class="marks"></span></div>
       </div>
+      <div class="typing" id="typing">Anya écrit…</div>
       <div class="composer"><div class="r">＋</div><div class="field">Message</div><div class="r">☺</div></div>
+      <div class="world" id="world"></div>
+      <div class="pet" id="pet"></div>
     </section>
 
-    <section class="view" id="v-band">
-      <div class="band">
-        <div class="who" id="who"></div>
-        <div class="hero" id="hero"><div class="who-name" id="whoName"></div><button class="adopt" id="adopt">Mon compagnon</button><div class="host" id="heroHost"></div></div>
-        <div class="gl2">Ses gestes à lui</div>
-        <div class="gbtns" id="ownBtns"></div>
-        <div class="gl2">Les gestes de tous, à sa façon</div>
-        <div class="gbtns" id="sharedBtns"></div>
+    <section class="view" id="v-opts">
+      <div class="top"><button class="ic" id="back" aria-label="Retour">‹</button><b>Options</b></div>
+      <div class="opts">
+        <div class="grp"><span><b>APPARENCE</b><small>Couleurs · Fond · Scène · Effets</small></span><i>⌄</i></div>
+        <div class="grp"><span><b>EXPRESSION</b></span><i>⌃</i></div>
+        <div class="sec open" id="secPet">
+          <div class="sech"><span class="gly">✦</span><span><b>Compagnon</b><small id="petSum"></small></span></div>
+          <div class="secb">
+            <div class="carousel" id="carousel"></div>
+            <p class="trait" id="trait"></p>
+            <div class="row2">Il vit dans la conversation <button class="sw on" id="petOn" aria-label="Compagnon visible"></button></div>
+            <p class="lbl">SES RÉACTIONS (NOS EMOJIS)</p>
+            <div class="faces" id="faces"></div>
+          </div>
+        </div>
+        <div class="sec"><div class="sech"><span class="gly">(◕ᴗ◕)</span><span><b>Kaomoji</b><small>Crée les tiens, pièce par pièce</small></span></div></div>
+        <div class="grp"><span><b>CONVERSATION</b><small>Calmer le jeu</small></span><i>⌄</i></div>
       </div>
     </section>
 
-    <div class="pet" id="pet"></div>
     <div class="veil" id="veil"></div>
     <div class="picker" id="picker">
-      <div class="prow" id="pCyb"></div>
-      <div class="prow" id="pGest" style="display:none"></div>
-      <div class="prow" id="pKao"></div>
+      <div class="prow" id="pFaces"></div>
+      <div class="kaos" id="pKao"></div>
       <div class="acts"><button>↩ Répondre</button><button>⧉ Copier</button></div>
     </div>
-    <div class="world" id="world"></div>
   </div>
 
   <aside class="side">
-    <h2>Thème de MemoChat</h2>
-    <div class="themes" id="themes"></div>
-    <p class="tiny">Les marques laissées sur les messages prennent la couleur du thème. « Leurs couleurs » : chacun garde la sienne.</p>
-    <h2>Compagnon</h2>
-    <div class="ctl" id="pets"></div>
     <h2>Scène vivante</h2>
     <div class="ctl" id="scenes"></div>
+    <h2>Thème</h2>
+    <div class="ctl" id="themes"></div>
     <h2>Faire vivre</h2>
-    <div class="ctl"><button id="bMsg">Recevoir un message</button><button id="bType">L'autre écrit…</button><button id="bSleep">Le laisser s'endormir</button></div>
-    <p class="tiny">Touche-le : il rit. Prends-le au doigt et pose-le sur un message : il y réagit. Secoue-le : il a le tournis.</p>
-    <h2>Essayer</h2>
-    <ul>
-      <li><b>Conversation</b> : reste appuyé sur un message, choisis un Cybwuji, puis un de ses gestes ; ou un kaomoji. Il voyage, se pose, et laisse sa marque.</li>
-      <li>Touche une marque : elle se réveille un instant.</li>
-      <li><b>La bande</b> : chaque Cybwuji, ses gestes à lui et les gestes de tous joués à sa façon.</li>
-    </ul>
-    <h2>Pour l'autre</h2>
-    <p class="tiny">À l'ouverture de la conversation, la réaction reçue fait son voyage une fois, puis reste en marque. Moins d'animations demandées : la marque apparaît, simplement.</p>
+    <div class="ctl"><button id="bMsg">Recevoir un message</button><button id="bType">L'autre écrit…</button><button id="bSleep">Le laisser s'endormir</button><button id="bPlay">Jouer avec la scène</button></div>
+    <p class="tiny">Il vit tout seul : il se promène, se transforme, se dématérialise et réapparaît ailleurs, joue avec la scène. Appui long sur un message : nos emojis, c'est lui qui va réagir. Touche-le, porte-le, secoue-le. ⋮ : le choisir dans Options › Expression.</p>
   </aside>
 </div>
 
@@ -312,447 +303,362 @@ const SVGI = {
   note: () => "♪",
 };
 
-/* ═══ Les gestes : chacun à sa façon ═══
-   Each gesture: (h) => Promise, with h = { svg, host (its box), fx, w, who, part(sel) }.
-   « kind » says what it means (its mark on a message): love, laugh, wow, sad, sleep, hi, own. */
 const P = (h, s) => h.svg.querySelector(s);
-const C = (h, x, y) => [h.w * x / 120, h.w * y / 120]; // drawing coords → host px
-const G = {
-  miko: {
-    bisou: { name: "bisou", kind: "love", run: async (h) => { face(h.svg, "happy", "kiss"); const [x, y] = C(h, 74, 64); anim(P(h, ".arm-r"), [{ transform: "rotate(0)" }, { transform: "rotate(-70deg)" }, { transform: "rotate(-60deg)" }, { transform: "rotate(0)" }], { duration: 900 });
-      await emit(h.fx, SVGI.paw(), [[x, y, .4, 0], [x + 30, y - 30, 1.1, 1, -10], [x + 64, y - 66, .8, 0, 12]], 1100); } },
-    rire: { name: "rire", kind: "laugh", run: async (h) => { face(h.svg, "happy", "laugh"); await anim(P(h, ".all"), [{ transform: "rotate(0)" }, { transform: "rotate(-90deg) translateX(-6px)" }, { transform: "rotate(-200deg) translateY(-4px)" }, { transform: "rotate(-360deg)" }], { duration: 1100, easing: "ease-in-out" }); } },
-    surprise: { name: "surprise", kind: "wow", run: async (h) => { face(h.svg, "wide", "o"); anim(P(h, ".ears"), [{ transform: "translateY(0)" }, { transform: "translateY(-5px)" }, { transform: "translateY(0)" }], { duration: 700 }); const [x, y] = C(h, 60, 26);
-      for (const dx of [-26, 0, 26]) emit(h.fx, "|", [[x + dx * .5, y + 4, .6, 0], [x + dx, y - 14, 1.2, 1], [x + dx * 1.2, y - 22, 1, 0]], 600, "glow", 0, 18);
-      await anim(P(h, ".body-g"), [{ transform: "scale(1)" }, { transform: "scale(.9,1.18) translateY(-8px)" }, { transform: "scale(1)" }], { duration: 750, easing: "cubic-bezier(.3,1.6,.5,1)" }); } },
-    dodo: { name: "dodo", kind: "sleep", run: async (h) => { face(h.svg, "closed", "cat"); const [x, y] = C(h, 84, 40);
-      for (let i = 0; i < 3; i++) emit(h.fx, i % 2 ? "Z" : "z", [[x, y, .6, 0], [x + 14 + i * 5, y - 26 - i * 6, 1 + i * .25, 1], [x + 22 + i * 6, y - 44 - i * 8, 1.2, 0]], 1400, "glow", i * 450);
-      await anim(P(h, ".all"), [{ transform: "scale(1)" }, { transform: "scale(1.12,.8) translateY(6px)" }, { transform: "scale(1.12,.8) translateY(6px)", offset: .85 }, { transform: "scale(1)" }], { duration: 2200 }); } },
-    chasse: { name: "chasse sa queue", kind: "own", run: async (h) => { face(h.svg, "wide", "cat"); anim(P(h, ".tail"), [{ transform: "rotate(0)" }, { transform: "rotate(30deg)" }, { transform: "rotate(-20deg)" }, { transform: "rotate(0)" }], { duration: 350, iterations: 4 });
-      await anim(P(h, ".all"), [{ transform: "rotate(0)" }, { transform: "rotate(360deg)" }, { transform: "rotate(720deg)" }], { duration: 1400, easing: "ease-in-out" }); face(h.svg, "happy", "cat"); await wait(300); } },
-    griffe: { name: "griffe", kind: "own", mark: "scratch", run: async (h) => { face(h.svg, "angry", "flat"); anim(P(h, ".arm-r"), [{ transform: "rotate(0)" }, { transform: "rotate(-110deg)" }, { transform: "rotate(10deg)" }, { transform: "rotate(0)" }], { duration: 600 }); const [x, y] = C(h, 96, 70);
-      await emit(h.fx, SVGI.scratch(), [[x, y, .5, 0, -10], [x + 4, y, 1.2, 1, -10], [x + 4, y, 1.2, 1, -10], [x + 4, y + 4, 1, 0, -10]], 1000); } },
-    ronronne: { name: "ronronne", kind: "own", run: async (h) => { face(h.svg, "closed", "cat"); const [x, y] = C(h, 60, 70);
-      for (let i = 0; i < 3; i++) emit(h.fx, SVGI.ring(), [[x, y, .4, .9], [x, y, 1.6, 0]], 900, "glow", i * 300);
-      await anim(P(h, ".body-g"), Array.from({ length: 13 }, (_, i) => ({ transform: `translateX(${i % 2 ? .8 : -.8}px)` })), { duration: 1300 }); } },
-  },
-  bulle: {
-    bisou: { name: "bisou", kind: "love", run: async (h) => { face(h.svg, "happy", "kiss"); const [x, y] = C(h, 60, 34);
-      await emit(h.fx, "♡", [[x, y, .3, 0], [x, y - 22, 1.4, 1], [x + 10, y - 40, 1.1, 0]], 1000, "glow", 0, 26); } },
-    rire: { name: "rire", kind: "laugh", run: async (h) => { face(h.svg, "happy", "laugh"); const [x, y] = C(h, 60, 30);
-      anim(P(h, ".body-g"), [{ transform: "scale(1)" }, { transform: "scale(1.06,.94)" }, { transform: "scale(.96,1.05)" }, { transform: "scale(1)" }], { duration: 300, iterations: 3 });
-      emit(h.fx, "HA", [[x - 10, y, .5, 0], [x - 26, y - 26, 1.2, 1, -12], [x - 36, y - 40, 1, 0, -16]], 1000, "glow", 0, 15);
-      await emit(h.fx, "HA", [[x + 10, y, .5, 0], [x + 28, y - 30, 1.3, 1, 10], [x + 36, y - 46, 1, 0, 14]], 1000, "glow", 260, 18); } },
-    surprise: { name: "surprise", kind: "wow", run: async (h) => { face(h.svg, "wide", "o"); const [x, y] = C(h, 60, 24);
-      anim(P(h, ".body-g"), [{ transform: "scale(1)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], { duration: 500, easing: "cubic-bezier(.3,1.8,.5,1)" });
-      await emit(h.fx, "?!", [[x, y, .2, 0], [x, y - 22, 1.6, 1], [x, y - 26, 1.5, 1], [x, y - 30, 1.3, 0]], 1100, "glow", 0, 22); } },
-    dodo: { name: "dodo", kind: "sleep", run: async (h) => { face(h.svg, "closed", "flat"); const [x, y] = C(h, 60, 26);
-      for (let i = 0; i < 3; i++) emit(h.fx, "•", [[x - 14 + i * 14, y, .4, 0], [x - 14 + i * 14, y - 6, 1.4, 1], [x - 14 + i * 14, y - 6, 1.4, 1], [x - 14 + i * 14, y - 10, 1, 0]], 1600, "glow", i * 300, 22);
-      await anim(P(h, ".all"), [{ transform: "rotate(0)" }, { transform: "rotate(-8deg) translateY(3px)" }, { transform: "rotate(-8deg) translateY(3px)", offset: .8 }, { transform: "rotate(0)" }], { duration: 2200 }); } },
-    ecrit: { name: "écrit", kind: "own", mark: "bubble", run: async (h) => { face(h.svg, "open", "flat"); const [x, y] = C(h, 60, 52);
-      for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) emit(h.fx, "•", [[x - 14 + i * 14, y, 1, .3], [x - 14 + i * 14, y - 5, 1.3, 1], [x - 14 + i * 14, y, 1, .3]], 600, "glow", r * 700 + i * 160, 24);
-      await anim(P(h, ".arm-l"), [{ transform: "rotate(0)" }, { transform: "rotate(18deg)" }, { transform: "rotate(0)" }], { duration: 200, iterations: 7 }); face(h.svg, "happy", "smile"); await wait(300); } },
-    crie: { name: "crie", kind: "own", run: async (h) => { face(h.svg, "angry", "laugh"); const [x, y] = C(h, 60, 52);
-      for (const a of [-60, -20, 20, 60, 160, 200]) { const r = a * Math.PI / 180; emit(h.fx, "—", [[x + Math.cos(r) * 46, y + Math.sin(r) * 40, .8, 0, a], [x + Math.cos(r) * 66, y + Math.sin(r) * 56, 1.2, 1, a], [x + Math.cos(r) * 76, y + Math.sin(r) * 64, 1, 0, a]], 700); }
-      await anim(P(h, ".body-g"), [{ transform: "scale(1)" }, { transform: "scale(1.35)" }, { transform: "scale(1.3) rotate(2deg)" }, { transform: "scale(1)" }], { duration: 900, easing: "cubic-bezier(.3,1.5,.5,1)" }); } },
-    coucou: { name: "coucou", kind: "hi", run: async (h) => { face(h.svg, "happy", "smile"); const [x, y] = C(h, 104, 40); emit(h.fx, "!", [[x, y, .3, 0], [x + 6, y - 14, 1.4, 1], [x + 8, y - 22, 1, 0]], 900, "glow", 0, 22);
-      await anim(P(h, ".arm-r"), [{ transform: "rotate(0)" }, { transform: "rotate(-40deg)" }, { transform: "rotate(10deg)" }, { transform: "rotate(-40deg)" }, { transform: "rotate(0)" }], { duration: 1000 }); } },
-  },
-  mochi: {
-    bisou: { name: "bisou", kind: "love", run: async (h) => { face(h.svg, "happy", "kiss"); anim(P(h, ".body-g"), [{ transform: "scale(1)" }, { transform: "scale(1.08,.9)" }, { transform: "scale(.94,1.08) translateY(-6px)" }, { transform: "scale(1)" }], { duration: 800 }); const [x, y] = C(h, 60, 60);
-      await emit(h.fx, SVGI.heart(), [[x, y, .3, 0], [x, y - 40, 1.6, 1], [x, y - 70, 1.1, 0]], 1200); } },
-    rire: { name: "rire", kind: "laugh", run: async (h) => { face(h.svg, "happy", "laugh");
-      await anim(P(h, ".all"), [{ transform: "translateY(0) scale(1)" }, { transform: "translateY(-26px) scale(.92,1.1)" }, { transform: "translateY(0) scale(1.3,.7)" }, { transform: "translateY(-14px) scale(.96,1.05)" }, { transform: "translateY(0) scale(1.18,.84)" }, { transform: "translateY(0) scale(1)" }], { duration: 1200, easing: "ease-in-out" }); } },
-    surprise: { name: "surprise", kind: "wow", run: async (h) => { face(h.svg, "wide", "o");
-      await anim(P(h, ".body-g"), [{ transform: "scale(1)" }, { transform: "scale(.75,1.4)" }, { transform: "scale(.8,1.35)", offset: .6 }, { transform: "scale(1)" }], { duration: 1000, easing: "cubic-bezier(.3,1.5,.5,1)" }); } },
-    dodo: { name: "dodo", kind: "sleep", run: async (h) => { face(h.svg, "closed", "flat"); const [x, y] = C(h, 84, 52);
-      for (let i = 0; i < 3; i++) emit(h.fx, "z", [[x, y, .6, 0], [x + 16, y - 28 - i * 6, 1.2, 1], [x + 24, y - 44, 1, 0]], 1300, "glow", i * 450);
-      await anim(P(h, ".body-g"), [{ transform: "scale(1)" }, { transform: "scale(1.3,.62)" }, { transform: "scale(1.32,.6)", offset: .85 }, { transform: "scale(1)" }], { duration: 2400, easing: "ease-in-out" }); } },
-    ecrase: { name: "s'écrase", kind: "own", run: async (h) => { face(h.svg, "closed", "cat");
-      await anim(P(h, ".all"), [{ transform: "translateY(-40px)" }, { transform: "translateY(0) scale(1.5,.45)" }, { transform: "scale(1.45,.5)", offset: .7 }, { transform: "scale(1)" }], { duration: 1200, easing: "cubic-bezier(.5,0,.5,1)" }); } },
-    miam: { name: "miam", kind: "own", run: async (h) => { face(h.svg, "happy", "chomp"); const [x, y] = C(h, 60, 84);
-      for (let i = 0; i < 6; i++) emit(h.fx, "•", [[x, y, .6, 1], [x + rnd(-30, 30), y + rnd(10, 30), .4, 0]], 700, "glow", i * 120, 10);
-      await anim(P(h, ".mouth"), [{ transform: "scaleY(1)" }, { transform: "scaleY(.4)" }, { transform: "scaleY(1)" }], { duration: 220, iterations: 5 }); face(h.svg, "happy", "smile"); await wait(250); } },
-    calin: { name: "câlin tout mou", kind: "own", mark: "blob", run: async (h) => { face(h.svg, "happy", "smile");
-      anim(P(h, ".arm-l"), [{ transform: "rotate(0)" }, { transform: "rotate(-50deg)" }, { transform: "rotate(-50deg)" }, { transform: "rotate(0)" }], { duration: 1500 });
-      anim(P(h, ".arm-r"), [{ transform: "rotate(0)" }, { transform: "rotate(50deg)" }, { transform: "rotate(50deg)" }, { transform: "rotate(0)" }], { duration: 1500 });
-      const [x, y] = C(h, 60, 40); emit(h.fx, SVGI.heart(), [[x, y, .4, 0], [x, y - 20, 1.3, 1], [x, y - 20, 1.3, 1], [x, y - 30, 1, 0]], 1500);
-      await anim(P(h, ".body-g"), [{ transform: "scale(1)" }, { transform: "scale(1.25,.85)" }, { transform: "scale(1.25,.85)" }, { transform: "scale(1)" }], { duration: 1500 }); } },
-  },
-  pip: {
-    bisou: { name: "étoile filante", kind: "love", run: async (h) => { face(h.svg, "happy", "kiss"); const [x, y] = C(h, 60, 56);
-      for (let i = 0; i < 6; i++) emit(h.fx, "✦", [[x, y, .5, 0], [x + 30 + i * 9, y - 30 - i * 7, .8, 1], [x + 50 + i * 10, y - 50 - i * 8, .3, 0]], 900, "glow", i * 60, 12);
-      await anim(P(h, ".all"), [{ transform: "translate(0,0)" }, { transform: "translate(34px,-34px) scale(.8) rotate(30deg)" }, { transform: "translate(0,0)" }], { duration: 1000, easing: "cubic-bezier(.5,0,.3,1)" }); } },
-    rire: { name: "rire", kind: "laugh", run: async (h) => { face(h.svg, "happy", "laugh"); await anim(P(h, ".all"), [{ transform: "rotate(0)" }, { transform: "rotate(144deg)" }, { transform: "rotate(288deg)" }, { transform: "rotate(360deg)" }], { duration: 1000, easing: "ease-in-out" }); } },
-    surprise: { name: "flash", kind: "wow", run: async (h) => { face(h.svg, "wide", "o"); const [x, y] = C(h, 60, 56);
-      for (let a = 0; a < 360; a += 45) { const r = a * Math.PI / 180; emit(h.fx, "|", [[x + Math.cos(r) * 30, y + Math.sin(r) * 30, .5, 0, a + 90], [x + Math.cos(r) * 52, y + Math.sin(r) * 52, 1.3, 1, a + 90], [x + Math.cos(r) * 62, y + Math.sin(r) * 62, 1, 0, a + 90]], 600); }
-      await anim(P(h, ".body-g"), [{ opacity: 1 }, { opacity: .3 }, { opacity: 1 }, { opacity: .4 }, { opacity: 1 }], { duration: 700 }); } },
-    dodo: { name: "s'éteint", kind: "sleep", run: async (h) => { face(h.svg, "closed", "flat"); await anim(P(h, ".all"), [{ opacity: 1 }, { opacity: .35, transform: "scale(.92)" }, { opacity: .35, transform: "scale(.92)", offset: .8 }, { opacity: 1 }], { duration: 2200 }); } },
-    voeu: { name: "fait un vœu", kind: "own", mark: "star", run: async (h) => { face(h.svg, "closed", "smile"); const [x, y] = C(h, 60, 30);
-      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; emit(h.fx, "✧", [[x, y + 30, .3, 0], [x + Math.cos(a) * 50, y + 30 + Math.sin(a) * 50, 1, 1], [x + Math.cos(a) * 60, y + Math.sin(a) * 60 - 20, .4, 0]], 1500, "glow", i * 70, 13); }
-      await anim(P(h, ".all"), [{ transform: "translateY(0)" }, { transform: "translateY(-12px) scale(1.06)" }, { transform: "translateY(0)" }], { duration: 1500 }); face(h.svg, "star", "smile"); await wait(500); } },
-    artifice: { name: "feu d'artifice", kind: "own", run: async (h) => { face(h.svg, "star", "laugh"); const [x, y] = C(h, 60, 0);
-      await emit(h.fx, "•", [[x, y + 60, .6, 1], [x, y - 20, 1, 1]], 500, "glow", 0, 10);
-      const hues = [50, 330, 190, 120];
-      await Promise.all(Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2; return emit(h.fx, `<span style="color:hsl(${hues[i % 4]} 95% 70%);text-shadow:0 0 8px hsl(${hues[i % 4]} 95% 55%)">✦</span>`, [[x, y - 20, .4, 1], [x + Math.cos(a) * 60, y - 20 + Math.sin(a) * 60, 1, 1], [x + Math.cos(a) * 70, y + Math.sin(a) * 70, .3, 0]], 1100, "", 0, 13); })); } },
-  },
-  luna: {
-    bisou: { name: "bisou de nuit", kind: "love", run: async (h) => { face(h.svg, "happy", "kiss"); const [x, y] = C(h, 40, 74);
-      await emit(h.fx, SVGI.heart(), [[x, y, .3, 0], [x - 20, y - 40, 1.2, 1], [x - 30, y - 70, .9, 0]], 1300); } },
-    rire: { name: "rire doux", kind: "laugh", run: async (h) => { face(h.svg, "happy", "smile");
-      await anim(P(h, ".all"), [{ transform: "rotate(0)" }, { transform: "rotate(-14deg)" }, { transform: "rotate(10deg)" }, { transform: "rotate(-8deg)" }, { transform: "rotate(0)" }], { duration: 1300, easing: "ease-in-out" }); } },
-    surprise: { name: "éclipse", kind: "wow", run: async (h) => { face(h.svg, "wide", "o"); const [x, y] = C(h, 62, 60);
-      await emit(h.fx, `<svg width="80" height="80" viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" fill="hsl(250 40% 8%)" stroke="hsl(265 95% 70%)" stroke-width="1.6"/></svg>`, [[x - 90, y, 1, 0], [x - 10, y, 1, .95], [x + 10, y, 1, .95], [x + 90, y, 1, 0]], 1500, ""); } },
-    dodo: { name: "berceuse", kind: "sleep", run: async (h) => { face(h.svg, "closed", "smile"); const [x, y] = C(h, 70, 40);
-      for (let i = 0; i < 5; i++) emit(h.fx, i % 2 ? "♪" : "✧", [[x, y, .5, 0], [x + rnd(-30, 40), y - 30 - i * 8, 1.1, 1], [x + rnd(-40, 50), y - 60, .8, 0]], 1600, "glow", i * 300);
-      anim(P(h, ".hang"), [{ transform: "rotate(-16deg)" }, { transform: "rotate(16deg)" }, { transform: "rotate(-16deg)" }], { duration: 1200, iterations: 2 });
-      await anim(P(h, ".all"), [{ transform: "rotate(-6deg)" }, { transform: "rotate(6deg)" }, { transform: "rotate(-6deg)" }], { duration: 1200, iterations: 2, easing: "ease-in-out" }); } },
-    brille: { name: "brille", kind: "own", mark: "moon", run: async (h) => { face(h.svg, "happy", "smile"); const [x, y] = C(h, 62, 60);
-      emit(h.fx, `<svg width="160" height="160" viewBox="0 0 160 160"><circle cx="80" cy="80" r="60" fill="hsl(265 95% 70% / .14)"/></svg>`, [[x, y, .6, 0], [x, y, 1.2, 1], [x, y, 1.4, 0]], 1600, "");
-      await anim(P(h, ".body-g"), [{ filter: "brightness(1)" }, { filter: "brightness(1.9)" }, { filter: "brightness(1)" }], { duration: 1600 }); } },
-    phases: { name: "change de phase", kind: "own", run: async (h) => { face(h.svg, "closed", "smile");
-      await anim(P(h, ".body-g"), [{ transform: "scaleX(1)" }, { transform: "scaleX(.25)" }, { transform: "scaleX(-1)" }, { transform: "scaleX(.25)" }, { transform: "scaleX(1)" }], { duration: 1800, easing: "ease-in-out" }); } },
-    nuit: { name: "nuit étoilée", kind: "own", run: async (h) => { face(h.svg, "closed", "smile"); const W = h.w;
-      await Promise.all(Array.from({ length: 12 }, (_, i) => { const x = rnd(-W * .3, W * 1.3), y = rnd(-W * .3, W * .5); return emit(h.fx, i % 3 ? "✦" : "·", [[x, y, .2, 0], [x, y, 1, 1], [x, y, 1, 1], [x, y, .2, 0]], 1800, "glow", i * 90, rnd(8, 15)); })); } },
-  },
-  nuage: {
-    bisou: { name: "arc-en-ciel", kind: "love", run: async (h) => { face(h.svg, "happy", "smile"); const [x, y] = C(h, 60, 30);
-      await emit(h.fx, SVGI.rainbow(), [[x, y, .4, 0], [x, y - 10, 1.2, 1], [x, y - 10, 1.2, 1], [x, y - 14, 1.1, 0]], 1600, ""); } },
-    rire: { name: "rire", kind: "laugh", run: async (h) => { face(h.svg, "happy", "laugh"); await anim(P(h, ".body-g"), [{ transform: "scale(1)" }, { transform: "scale(1.1,.92)" }, { transform: "scale(.95,1.06)" }, { transform: "scale(1.06,.95)" }, { transform: "scale(1)" }], { duration: 900 }); } },
-    surprise: { name: "éclair", kind: "wow", run: async (h) => { face(h.svg, "wide", "o"); const [x, y] = C(h, 64, 96);
-      anim(P(h, ".body-g"), [{ filter: "brightness(1)" }, { filter: "brightness(2.2)" }, { filter: "brightness(1)" }], { duration: 400 });
-      await emit(h.fx, SVGI.bolt(), [[x, y, .6, 0], [x, y + 14, 1.3, 1], [x, y + 16, 1.3, 1], [x, y + 18, 1.2, 0]], 800); } },
-    dodo: { name: "brume", kind: "sleep", run: async (h) => { face(h.svg, "closed", "flat"); const [x, y] = C(h, 60, 60);
-      for (let i = 0; i < 4; i++) emit(h.fx, "~", [[x - 30 + i * 18, y + 20, .8, 0], [x - 40 + i * 22, y - 10, 1.6, .8], [x - 50 + i * 26, y - 30, 2, 0]], 1800, "glow", i * 250, 22);
-      await anim(P(h, ".all"), [{ opacity: 1 }, { opacity: .55, transform: "translateY(4px)" }, { opacity: .55, transform: "translateY(4px)", offset: .8 }, { opacity: 1 }], { duration: 2200 }); } },
-    triste: { name: "pluie", kind: "sad", run: async (h) => { face(h.svg, "closed", "sad"); const [x, y] = C(h, 60, 84);
-      await Promise.all(Array.from({ length: 9 }, (_, i) => { const dx = rnd(-34, 34); return emit(h.fx, SVGI.drop(), [[x + dx, y, .8, 0], [x + dx, y + 10, 1, 1], [x + dx, y + 60, 1, 0]], 900, "glow", i * 160); })); } },
-    soleil: { name: "soleil", kind: "own", mark: "cloud", run: async (h) => { face(h.svg, "happy", "smile"); const [x, y] = C(h, 92, 34);
-      emit(h.fx, SVGI.sun(`hsl(48 95% 65%)`), [[x - 20, y + 20, .4, 0], [x, y, 1.2, 1, 40], [x, y, 1.2, 1, 120], [x - 10, y + 10, .6, 0, 160]], 1800, "");
-      await anim(P(h, ".all"), [{ transform: "translateX(0)" }, { transform: "translateX(-14px)" }, { transform: "translateX(-14px)" }, { transform: "translateX(0)" }], { duration: 1800 }); } },
-    neige: { name: "neige", kind: "own", run: async (h) => { face(h.svg, "happy", "o"); const [x, y] = C(h, 60, 84);
-      await Promise.all(Array.from({ length: 10 }, (_, i) => { const dx = rnd(-36, 36); return emit(h.fx, SVGI.flake(), [[x + dx, y, .6, 0, 0], [x + dx + 6, y + 20, 1, 1, 90], [x + dx - 6, y + 60, .8, 0, 200]], 1600, "glow", i * 150); })); } },
-    orage: { name: "orage", kind: "own", run: async (h) => { face(h.svg, "angry", "sad"); const [x, y] = C(h, 60, 96);
-      anim(P(h, ".body-g"), Array.from({ length: 9 }, (_, i) => ({ transform: `translateX(${i % 2 ? 3 : -3}px)`, filter: `brightness(${i % 3 ? .7 : 1.8})` })), { duration: 1000 });
-      emit(h.fx, SVGI.bolt(), [[x - 18, y, .6, 0], [x - 18, y + 14, 1.1, 1], [x - 18, y + 16, 1.1, 0]], 500, "glow", 100);
-      await emit(h.fx, SVGI.bolt(), [[x + 16, y, .6, 0], [x + 16, y + 16, 1.2, 1], [x + 16, y + 18, 1.2, 0]], 600, "glow", 500); } },
-  },
-};
-/* the shared ones, in the same order for all; then each one's own */
-const SHARED = ["bisou", "rire", "surprise", "dodo"];
-const SHARED_NAME = { bisou: "bisou", rire: "rire", surprise: "surprise", dodo: "dodo", triste: "triste", coucou: "coucou" };
-const OWN = { miko: ["chasse", "griffe", "ronronne"], bulle: ["ecrit", "crie", "coucou"], mochi: ["ecrase", "miam", "calin"], pip: ["voeu", "artifice"], luna: ["brille", "phases", "nuit"], nuage: ["triste", "soleil", "neige", "orage"] };
-
 /** A Cybwuji in a host element (its fx layer inside). */
 function mount(host, who) {
   host.innerHTML = cybSvg(who) + '<div class="fx"></div>';
   const svg = host.querySelector("svg"); svg.style.width = svg.style.height = "100%";
-  return { svg, host, fx: host.querySelector(".fx"), w: host.getBoundingClientRect().width || 120, who };
-}
-let busy = false;
-async function perform(h, key) {
-  const g = G[h.who][key]; if (!g) return;
-  h.w = h.host.getBoundingClientRect().width;
-  await g.run(h);
-  restFace(h.svg, h.who);
+  return { svg, host, fx: host.querySelector(".fx"), w: host.getBoundingClientRect().width || 54, who };
 }
 
-/* ═══ La bande ═══ */
-let cur = "miko", hero = null;
-function renderBand() {
-  $("#who").innerHTML = WHO.map((w) => `<button data-w="${w}" class="${w === cur ? "on" : ""}" style="--ch:${CAST[w].hue}">${cybSvg(w)}${CAST[w].name}</button>`).join("");
-  $("#who").querySelectorAll("button").forEach((b) => (b.onclick = () => { cur = b.dataset.w; renderBand(); }));
-  $("#hero").style.setProperty("--ch", CAST[cur].hue);
-  $("#whoName").innerHTML = `${CAST[cur].name}<small>${CAST[cur].theme}</small>`;
-  hero = mount($("#heroHost"), cur);
-  const btn = (k, own) => `<button class="${own ? "own" : ""}" data-k="${k}" style="--ch:${CAST[cur].hue}">${G[cur][k].name}</button>`;
-  $("#ownBtns").innerHTML = OWN[cur].map((k) => btn(k, true)).join("");
-  $("#sharedBtns").innerHTML = SHARED.map((k) => btn(k, false)).join("");
-  document.querySelectorAll("#ownBtns button, #sharedBtns button").forEach((b) => (b.onclick = async () => { if (busy) return; busy = true; await perform(hero, b.dataset.k); busy = false; }));
-}
 
-/* ═══ La conversation : réagir ═══ */
-const KAOS = [["(◕‿◕)♡", "love", "fly"], ["ヽ(>∀<☆)ノ", "laugh", "hop"], ["(°ロ°) !", "wow", "jolt"], ["(｡•́︿•̀｡)", "sad", "drip"], ["ʕ•ᴥ•ʔ", "own", "walk"], ["(˘ω˘)zz", "sleep", "drift"]];
-let target = null, pickWho = null;
-function openPicker(bub) {
-  target = bub; pickWho = null;
-  const r = bub.getBoundingClientRect(), ph = $("#phone").getBoundingClientRect();
-  $("#veil").classList.add("on"); const p = $("#picker"); p.classList.add("on");
-  bub.classList.add("pressed"); bub.style.zIndex = 22; bub.style.position = "relative";
-  $("#pCyb").innerHTML = WHO.map((w) => `<button class="pc" data-w="${w}" style="--ch:${CAST[w].hue}" aria-label="${CAST[w].name}">${cybSvg(w)}</button>`).join("");
-  $("#pGest").style.display = "none";
-  $("#pKao").innerHTML = KAOS.map(([k], i) => `<button class="pk" data-i="${i}">${k}</button>`).join("");
-  $("#pCyb").querySelectorAll(".pc").forEach((b) => (b.onclick = () => {
-    pickWho = b.dataset.w; $("#pCyb").querySelectorAll(".pc").forEach((x) => x.classList.toggle("on", x === b));
-    const keys = [...SHARED, ...OWN[pickWho].filter((k) => !SHARED.includes(k))];
-    const g = $("#pGest"); g.style.display = "flex"; g.style.setProperty("--ch", CAST[pickWho].hue);
-    g.innerHTML = keys.map((k) => `<button class="pg ${OWN[pickWho].includes(k) ? "own" : ""}" data-k="${k}">${G[pickWho][k].name}</button>`).join("");
-    g.querySelectorAll(".pg").forEach((x) => (x.onclick = () => react({ who: pickWho, key: x.dataset.k }, b)));
-  }));
-  $("#pKao").querySelectorAll(".pk").forEach((b) => (b.onclick = () => react({ kao: KAOS[+b.dataset.i] }, b)));
-  place();
-}
-/** Above the message (below it when there is no room), never over it. */
-function place() {
-  const p = $("#picker"), ph = $("#phone").getBoundingClientRect(), r = target.getBoundingClientRect();
-  const hgt = p.offsetHeight + 56, above = r.top - ph.top - hgt - 12;
-  p.style.top = (above > 90 ? above : r.bottom - ph.top + 24) + "px";
-}
-function closePicker() { $("#veil").classList.remove("on"); $("#picker").classList.remove("on"); if (target) { target.classList.remove("pressed"); target.style.zIndex = ""; } }
-$("#veil").onclick = closePicker;
-function wireBubble(b) {
-  let t = 0;
-  b.addEventListener("pointerdown", () => { b.classList.add("pressed"); t = setTimeout(() => openPicker(b), 420); });
-  ["pointerup", "pointerleave", "pointercancel"].forEach((n) => b.addEventListener(n, () => { clearTimeout(t); if (!$("#picker").classList.contains("on")) b.classList.remove("pressed"); }));
-  b.addEventListener("contextmenu", (e) => e.preventDefault());
-}
-document.querySelectorAll(".bub").forEach(wireBubble);
-
-/* Marks: what a reaction leaves on the message, in the theme's colour (or the character's). */
-const KIND_MARK = { love: "heart", laugh: "ha", wow: "!", sad: "drop", sleep: "z", hi: "!" };
-const OWN_MARK = { miko: "paw", bulle: "bubble", mochi: "blob", pip: "star", luna: "moon", nuage: "cloud" };
+/* ═══ Nos emojis : le visage du compagnon, et une petite forme (jamais de texte) ═══ */
+const KINDS = [
+  { id: "love", eyes: "heart", mouth: "kiss", acc: "heart" },
+  { id: "laugh", eyes: "happy", mouth: "laugh", acc: null },
+  { id: "wow", eyes: "wide", mouth: "o", acc: "spark" },
+  { id: "sad", eyes: "closed", mouth: "sad", acc: "drop" },
+  { id: "sleep", eyes: "closed", mouth: "flat", acc: "moon" },
+  { id: "hi", eyes: "happy", mouth: "smile", acc: "wave" },
+];
+const ACC = {
+  heart: (c) => `<svg class="acc" viewBox="0 0 24 24"><path d="M12 20s-7-4.6-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.4-7 10-7 10z" fill="${c}"/></svg>`,
+  spark: (c) => `<svg class="acc" viewBox="0 0 24 24"><path d="M12 1l2.2 8.8L23 12l-8.8 2.2L12 23l-2.2-8.8L1 12l8.8-2.2z" fill="${c}"/></svg>`,
+  drop: (c) => `<svg class="acc" viewBox="0 0 12 16"><path d="M6 1C6 1 1 7.5 1 10.5a5 5 0 0 0 10 0C11 7.5 6 1 6 1z" fill="${c}"/></svg>`,
+  moon: (c) => `<svg class="acc" viewBox="0 0 24 24"><path d="M15 3a9 9 0 1 0 6 13A7.5 7.5 0 0 1 15 3z" fill="${c}"/></svg>`,
+  wave: (c) => `<svg class="acc" viewBox="0 0 24 24"><path d="M5 14c2-5 4-9 7-9M9 17c2-4 5-8 9-9M14 20c2-3 4-5 7-6" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+};
+/** Each one's head, framed: our emojis are its face, big. */
+const HEAD = { miko: "24 14 72 74", bulle: "18 18 84 80", mochi: "12 34 96 76", pip: "20 18 80 78", luna: "14 18 86 86", nuage: "12 24 96 64" };
 let theirColours = false;
-function markHtml(r) {
-  const hue = theirColours && r.who ? CAST[r.who].hue : null;
-  const c1 = hue != null ? `hsl(${hue} 95% 70%)` : `hsl(var(--th) 90% 70%)`, c2 = hue != null ? `hsl(${hue} 95% 58%)` : `hsl(var(--th) 90% 55%)`;
-  const style = `--mc:${c2};--mc2:${c1}`;
-  if (r.kao) return { cls: "mark kao", style, html: `<span class="k">${r.kao[0]}</span>` };
-  const g = G[r.who][r.key];
-  const m = g.mark || (g.kind === "own" ? OWN_MARK[r.who] : KIND_MARK[g.kind]);
-  if (m === "ha" || m === "!" || m === "z") return { cls: "mark", style, html: `<span class="k" style="font-size:13px">${m === "ha" ? "ha" : m}</span>` };
-  return { cls: "mark", style, html: (SVGI[m] || SVGI.heart)(c1) };
+const hueFor = (who) => (theirColours ? CAST[who].hue : +getComputedStyle(document.documentElement).getPropertyValue("--th"));
+/** One of our emojis: the companion's own face, expressing it (rendered in the theme's colour or its own). */
+function emoji(who, kind) {
+  const k = KINDS.find((x) => x.id === kind), h = hueFor(who);
+  return cybSvg(who).replace('viewBox="0 0 120 120"', `viewBox="${HEAD[who]}"`).replace(/style="--ch:\d+"/, `style="--ch:${h}"`).replace(/data-eyes="\w+"/, `data-eyes="${k.eyes}"`).replace(/data-mouth="\w+"/, `data-mouth="${k.mouth}"`).replace('class="eyes blink"', 'class="eyes"').replace('class="idle"', 'class=""')
+    + (k.acc ? ACC[k.acc](`hsl(${h} 95% 70%)`) : "");
 }
 
-/* the journey: each one its way, from the picker to the message */
-const WAYS = {
-  miko: (a, b) => { const k = []; for (let i = 0; i <= 3; i++) { const t = i / 3, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; k.push([x, y, 1, 0, 0]); if (i < 3) k.push([x + (b[0] - a[0]) / 6, Math.min(y, a[1] + (b[1] - a[1]) * (t + 1 / 6)) - 60, 1, 0, -8]); } return { pts: k, dur: 1300, ease: "ease-in-out" }; },
-  bulle: (a, b) => { const k = []; for (let i = 0; i <= 5; i++) { const t = i / 5; k.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - (i % 2 ? 22 : 0), 1, 0, 0]); } return { pts: k, dur: 1100, ease: "linear" }; },
-  mochi: (a, b) => ({ pts: [[a[0], a[1], 1, 0, 0], [a[0], b[1], 1, 0, 0], [(a[0] + b[0]) / 2, b[1], 1, 0, (b[0] > a[0] ? 1 : -1) * 360], [b[0], b[1], 1, 0, (b[0] > a[0] ? 1 : -1) * 720]], dur: 1400, ease: "ease-in-out", trail: null }),
-  pip: (a, b) => ({ pts: [[a[0], a[1], .8, 0, 0], [(a[0] + b[0]) / 2 + 40, Math.min(a[1], b[1]) - 120, .9, 0, 200], [b[0], b[1], 1, 0, 360]], dur: 900, ease: "cubic-bezier(.4,0,.2,1)", trail: "✦" }),
-  luna: (a, b) => { const k = []; for (let i = 0; i <= 8; i++) { const t = i / 8; k.push([a[0] + (b[0] - a[0]) * t + Math.sin(t * Math.PI * 2) * 40, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * 50, 1, 0, Math.sin(t * 6) * 10]); } return { pts: k, dur: 1800, ease: "linear", trail: "·" }; },
-  nuage: (a, b) => { const k = []; for (let i = 0; i <= 6; i++) { const t = i / 6; k.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + Math.sin(t * 9) * 8, 1, 0, 0]); } return { pts: k, dur: 2000, ease: "linear", trail: "drop" }; },
-};
-const KAO_WAYS = {
-  fly: (a, b) => ({ pts: [[a[0], a[1]], [a[0] + 60, a[1] - 140], [b[0] - 40, b[1] - 120], [b[0], b[1]]], dur: 1400, trail: "♡" }),
-  hop: (a, b) => ({ pts: Array.from({ length: 7 }, (_, i) => [a[0] + (b[0] - a[0]) * i / 6, a[1] + (b[1] - a[1]) * i / 6 - (i % 2 ? 40 : 0)]), dur: 1300 }),
-  jolt: (a, b) => ({ pts: [[a[0], a[1]], [a[0] + 8, a[1] - 6], [a[0] - 8, a[1] + 4], [b[0], b[1] - 30], [b[0], b[1]]], dur: 800 }),
-  drip: (a, b) => ({ pts: [[a[0], a[1]], [a[0], a[1] + 20], [b[0], b[1] - 60], [b[0], b[1]]], dur: 1800, trail: "drop" }),
-  walk: (a, b) => ({ pts: Array.from({ length: 11 }, (_, i) => [a[0] + (b[0] - a[0]) * i / 10, a[1] + (b[1] - a[1]) * i / 10 - (i % 2 ? 6 : 0)]), dur: 1600 }),
-  drift: (a, b) => ({ pts: Array.from({ length: 7 }, (_, i) => [a[0] + (b[0] - a[0]) * i / 6 + Math.sin(i) * 30, a[1] + (b[1] - a[1]) * i / 6]), dur: 2100, trail: "z" }),
-};
-
-async function react(r, fromEl) {
-  const bub = target; closePicker(); if (!bub) return;
-  const world = $("#world"), ph = $("#phone").getBoundingClientRect();
-  const fr = fromEl.getBoundingClientRect(), slot = bub.querySelector(".marks"), br = bub.getBoundingClientRect();
-  const a = [fr.left - ph.left + fr.width / 2, fr.top - ph.top + fr.height / 2];
-  const b = [bub.classList.contains("in") ? br.right - ph.left - 6 : br.left - ph.left + 6, br.bottom - ph.top];
-  const traveller = document.createElement("div"); traveller.style.cssText = "position:absolute;left:0;top:0;width:64px;height:64px;"; world.appendChild(traveller);
-  const fxw = document.createElement("div"); fxw.className = "fx"; world.appendChild(fxw);
-  let h = null;
-  if (r.who) { h = mount(traveller, r.who); h.w = 64; traveller.style.setProperty("--ch", CAST[r.who].hue); fxw.style.setProperty("--ch", CAST[r.who].hue); }
-  else { traveller.innerHTML = `<span class="bit glow" style="position:static;font-size:19px;--ch:var(--th);display:grid;place-items:center;width:64px;height:64px">${r.kao[0]}</span>`; fxw.style.setProperty("--ch", "var(--th)"); }
-  if (!REDUCED) {
-    // 1. a little of its gesture where it leaves from
-    if (h) { traveller.style.transform = `translate(${a[0] - 32}px,${a[1] - 32}px)`; perform(h, r.key); await wait(Math.min(900, 400)); }
-    // 2. its journey
-    const way = r.who ? WAYS[r.who](a, b) : KAO_WAYS[r.kao[2]](a, b);
-    const kf = way.pts.map(([x, y, s = 1, , rot = 0]) => ({ transform: `translate(${x - 32}px,${y - 32}px) rotate(${rot}deg) scale(${s * (r.who ? 1 : 1)})` }));
-    const go = traveller.animate(kf, { duration: way.dur, easing: way.ease || "ease-in-out", fill: "forwards" });
-    if (way.trail) { const n = 8; for (let i = 1; i < n; i++) setTimeout(() => { const m = traveller.getBoundingClientRect(); const x = m.left - ph.left + 32, y = m.top - ph.top + 40; const t = way.trail === "drop" ? SVGI.drop() : way.trail; emit(fxw, t, [[x, y, .8, .9], [x + rnd(-6, 6), y + (way.trail === "drop" ? 30 : -10), .3, 0]], 700, "glow", 0, 12); }, way.dur * i / n); }
-    await go.finished;
-    // 3. boum on the message
-    bub.animate([{ transform: "scale(1)" }, { transform: "scale(1.05) rotate(-1deg)" }, { transform: "scale(.98)" }, { transform: "scale(1)" }], { duration: 420 });
-    emit(fxw, SVGI.ring(), [[b[0], b[1], .2, 1], [b[0], b[1], 1.3, 0]], 600, "glow");
-    for (let i = 0; i < 6; i++) { const ang = i / 6 * Math.PI * 2; emit(fxw, "✦", [[b[0], b[1], .5, 1], [b[0] + Math.cos(ang) * 34, b[1] + Math.sin(ang) * 30, .4, 0]], 650, "glow", 0, 10); }
-    await traveller.animate([{ transform: kf[kf.length - 1].transform, opacity: 1 }, { transform: `translate(${b[0] - 32}px,${b[1] - 32}px) scale(.25)`, opacity: 0 }], { duration: 350, easing: "ease-in", fill: "forwards" }).finished;
-  }
-  traveller.remove(); setTimeout(() => fxw.remove(), 900);
-  // 4. its mark stays
-  const m = markHtml(r), el = document.createElement("button");
-  el.className = m.cls; el.setAttribute("style", m.style); el.innerHTML = m.html; el.dataset.r = JSON.stringify(r);
-  el.onclick = () => { el.classList.remove("wiggle"); void el.offsetWidth; el.classList.add("wiggle"); };
-  if (!REDUCED) el.animate([{ transform: "scale(0)" }, { transform: "scale(1.4)" }, { transform: "scale(1)" }], { duration: 420, easing: "cubic-bezier(.3,1.6,.5,1)" });
-  slot.appendChild(el);
-}
-
-/* ═══ Thème ═══ */
-const THEMES = [["Menthe", 164], ["Rose", 330], ["Violet", 265], ["Or", 45], ["Leurs couleurs", null]];
-function renderThemes() {
-  $("#themes").innerHTML = THEMES.map(([n, t]) => `<button data-t="${t}" style="--t:${t ?? 200}" class="${(t === null ? theirColours : !theirColours && +getComputedStyle(document.documentElement).getPropertyValue("--th") === t) ? "on" : ""}"><i ${t === null ? 'style="background:conic-gradient(hsl(330 80% 60%),hsl(50 80% 60%),hsl(155 80% 55%),hsl(195 80% 60%),hsl(265 80% 65%),hsl(330 80% 60%))"' : ""}></i>${n}</button>`).join("");
-  $("#themes").querySelectorAll("button").forEach((b) => (b.onclick = () => {
-    if (b.dataset.t === "null") theirColours = true; else { theirColours = false; document.documentElement.style.setProperty("--th", b.dataset.t); }
-    document.querySelectorAll(".mark").forEach((el) => { const m = markHtml(JSON.parse(el.dataset.r)); el.setAttribute("style", m.style); el.innerHTML = m.html; });
-    renderThemes();
-  }));
-}
-
-/* ═══ La scène vivante (MemoChat : Constellation, Nuée, Abysse), où le compagnon joue ═══ */
-const scene = { type: "constellation", stars: [], flies: [], specks: [], lines: [], t0: performance.now() };
+/* ═══ La scène vivante, et ce qui s'y trouve (étoiles, lucioles, plancton) ═══ */
+const scene = { type: "constellation", stars: [], flies: [], specks: [], lines: [], rings: [], t0: performance.now() };
 const sc = $("#scene"), sx = sc.getContext("2d");
-function sizeScene() { const r = sc.getBoundingClientRect(); sc.width = r.width * 2; sc.height = r.height * 2; }
+const W = 390, H = 758;
 function seedScene() {
-  const W = 390, H = 700;
-  scene.stars = Array.from({ length: 46 }, () => ({ x: rnd(10, W - 10), y: rnd(10, H * .62), r: rnd(.6, 1.7), ph: rnd(0, 6), lit: 0 }));
-  scene.flies = Array.from({ length: 20 }, () => ({ x: rnd(20, W - 20), y: rnd(40, H - 120), ph: rnd(0, 6), sp: rnd(.4, 1) }));
-  scene.specks = Array.from({ length: 40 }, () => ({ x: rnd(0, W), y: rnd(0, H), sp: rnd(.15, .5), r: rnd(.6, 2) }));
-  scene.lines = [];
+  scene.stars = Array.from({ length: 52 }, () => ({ x: rnd(10, W - 10), y: rnd(10, 520), r: rnd(.6, 1.7), ph: rnd(0, 6), lit: 0 }));
+  scene.flies = Array.from({ length: 22 }, () => ({ x: rnd(20, W - 20), y: rnd(30, 600), ph: rnd(0, 6), sp: rnd(.4, 1), tx: null }));
+  scene.specks = Array.from({ length: 46 }, () => ({ x: rnd(0, W), y: rnd(0, H), sp: rnd(.15, .5), r: rnd(.6, 2.2), glow: 0 }));
+  scene.lines = []; scene.rings = [];
 }
+const ease = (e, k = .08) => { if (e.tx == null) return; e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; };
 let sceneLast = 0;
 function drawScene(now) {
   requestAnimationFrame(drawScene);
   if (document.hidden || !$("#v-chat").classList.contains("on") || now - sceneLast < 33) return;
   sceneLast = now;
   const t = (now - scene.t0) / 1000, th = getComputedStyle(document.documentElement).getPropertyValue("--th").trim();
-  sx.setTransform(2, 0, 0, 2, 0, 0); sx.clearRect(0, 0, sc.width, sc.height);
+  sc.width !== 780 && ((sc.width = 780), (sc.height = H * 2));
+  sx.setTransform(2, 0, 0, 2, 0, 0); sx.clearRect(0, 0, W, H);
   if (scene.type === "constellation") {
-    for (const s of scene.stars) { const a = .35 + .35 * Math.sin(t * 1.3 + s.ph) + s.lit; sx.fillStyle = `hsla(${th},80%,85%,${Math.min(1, a)})`; sx.beginPath(); sx.arc(s.x, s.y, s.r + s.lit * 1.6, 0, 7); sx.fill(); s.lit *= .97; }
+    for (const s of scene.stars) { ease(s, .06); const a = .3 + .35 * Math.sin(t * 1.3 + s.ph) + s.lit; sx.fillStyle = `hsla(${th},80%,86%,${Math.min(1, a)})`; sx.beginPath(); sx.arc(s.x, s.y, s.r + s.lit * 1.8, 0, 7); sx.fill(); s.lit *= .975; }
+    scene.lines = scene.lines.filter((l) => (l.life -= .0045) > 0);
     sx.lineCap = "round";
-    scene.lines = scene.lines.filter((l) => (l.life -= .004) > 0);
-    for (const l of scene.lines) { sx.strokeStyle = `hsla(${th},90%,70%,${l.life})`; sx.shadowColor = `hsla(${th},90%,60%,${l.life})`; sx.shadowBlur = 10; sx.lineWidth = 2.2; sx.beginPath(); sx.moveTo(l.a.x, l.a.y); sx.lineTo(l.a.x + (l.b.x - l.a.x) * Math.min(1, l.p += .06), l.a.y + (l.b.y - l.a.y) * Math.min(1, l.p)); sx.stroke(); }
+    for (const l of scene.lines) { l.p = Math.min(1, l.p + .08); sx.strokeStyle = `hsla(${th},90%,72%,${l.life})`; sx.shadowColor = `hsla(${th},90%,60%,${l.life})`; sx.shadowBlur = 10; sx.lineWidth = 2; sx.beginPath(); sx.moveTo(l.a[0], l.a[1]); sx.lineTo(l.a[0] + (l.b[0] - l.a[0]) * l.p, l.a[1] + (l.b[1] - l.a[1]) * l.p); sx.stroke(); }
     sx.shadowBlur = 0;
   } else if (scene.type === "nuee") {
-    for (const f of scene.flies) { if (f.gone) continue; f.x += Math.sin(t * f.sp + f.ph) * .5; f.y += Math.cos(t * f.sp * .8 + f.ph) * .4; const a = .45 + .45 * Math.sin(t * 2 + f.ph);
-      const g = sx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 9); g.addColorStop(0, `hsla(${th},95%,75%,${a})`); g.addColorStop(1, `hsla(${th},95%,60%,0)`); sx.fillStyle = g; sx.beginPath(); sx.arc(f.x, f.y, 9, 0, 7); sx.fill(); }
+    for (const f of scene.flies) { if (f.tx != null) ease(f, .07); else { f.x += Math.sin(t * f.sp + f.ph) * .55; f.y += Math.cos(t * f.sp * .8 + f.ph) * .45; }
+      if (f.gone) continue; const a = .5 + .45 * Math.sin(t * 2 + f.ph), g = sx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 10); g.addColorStop(0, `hsla(${th},95%,78%,${a})`); g.addColorStop(1, `hsla(${th},95%,60%,0)`); sx.fillStyle = g; sx.beginPath(); sx.arc(f.x, f.y, 10, 0, 7); sx.fill(); }
   } else if (scene.type === "abysse") {
-    for (const p of scene.specks) { p.y -= p.sp; if (p.y < -4) { p.y = 704; p.x = rnd(0, 390); } sx.fillStyle = `hsla(${th},70%,70%,.35)`; sx.beginPath(); sx.arc(p.x + Math.sin(t + p.y * .02) * 3, p.y, p.r, 0, 7); sx.fill(); }
+    for (const p of scene.specks) { p.y -= p.sp; if (p.y < -4) { p.y = H + 4; p.x = rnd(0, W); } p.glow *= .97; sx.fillStyle = `hsla(${th},80%,${70 + p.glow * 25}%,${.3 + p.glow * .7})`; if (p.glow > .05) { sx.shadowColor = `hsla(${th},95%,60%,${p.glow})`; sx.shadowBlur = 10; } sx.beginPath(); sx.arc(p.x + Math.sin(t + p.y * .02) * 3, p.y, p.r + p.glow * 2, 0, 7); sx.fill(); sx.shadowBlur = 0; }
   }
+  scene.rings = scene.rings.filter((r) => (r.life -= .02) > 0);
+  for (const r of scene.rings) { sx.strokeStyle = `hsla(${th},90%,70%,${r.life})`; sx.lineWidth = 2; sx.beginPath(); sx.arc(r.x, r.y, r.r += r.sp, 0, 7); sx.stroke(); }
 }
+/* shapes the companions make with what is in the scene */
+const heartPts = (cx, cy, s, n) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, x = 16 * Math.sin(a) ** 3, y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a); return [cx + x * s / 17, cy - y * s / 17]; });
+const starPts = (cx, cy, r, n) => Array.from({ length: n }, (_, i) => { const k = i / n * 10, j = Math.floor(k), f = k - j, a0 = j / 10 * Math.PI * 2 - Math.PI / 2, a1 = (j + 1) / 10 * Math.PI * 2 - Math.PI / 2, r0 = j % 2 ? r * .45 : r, r1 = (j + 1) % 2 ? r * .45 : r; return [cx + (Math.cos(a0) * r0) * (1 - f) + Math.cos(a1) * r1 * f, cy + Math.sin(a0) * r0 * (1 - f) + Math.sin(a1) * r1 * f]; });
+const ringPts = (cx, cy, r, n) => Array.from({ length: n }, (_, i) => [cx + Math.cos(i / n * Math.PI * 2) * r, cy + Math.sin(i / n * Math.PI * 2) * r]);
 
 /* ═══ Le compagnon ═══ */
-let pet = null, petWho = "miko", petPos = [300, 400], petBusy = false, lastTouch = Date.now(), asleep = false, zTimer = 0;
-const rel = (el) => { const r = el.getBoundingClientRect(), ph = $("#phone").getBoundingClientRect(); return { x: r.left - ph.left, y: r.top - ph.top, w: r.width, h: r.height }; };
+const PETY = 86; // its layer starts under the top bar
+let petWho = "miko", pet = null, petPos = [320, 600], busy = false, lastTouch = Date.now(), asleep = false, zT = 0, petOn = true;
+const relp = (el) => { const r = el.getBoundingClientRect(), ph = $("#phone").getBoundingClientRect(); return { x: r.left - ph.left, y: r.top - ph.top - PETY, w: r.width, h: r.height }; };
 const bubs = () => [...document.querySelectorAll("#thread .bub")];
-/** Beside the message, sitting at its height (never over another one). */
-function perchOf(bub) { const r = rel(bub), y = r.y + r.h - 30; return bub.classList.contains("in") ? [Math.min(r.x + r.w + 30, 360), y] : [Math.max(r.x - 30, 30), y]; }
-function host() { return $("#petHost"); }
-function setPos(x, y) { petPos = [x, y]; host().style.transform = `translate(${x - 30}px,${y - 30}px)`; }
-async function hopTo(x, y, o = {}) {
-  const [x0, y0] = petPos, d = Math.hypot(x - x0, y - y0); if (d < 2) return;
+const FLOATS = { pip: 1, luna: 1, nuage: 1, bulle: 1 };
+function perchOf(b) { const r = relp(b), y = r.y + r.h - 26; return b.classList.contains("in") ? [Math.min(r.x + r.w + 30, 362), y] : [Math.max(r.x - 30, 28), y]; }
+function free(x, y) { return bubs().every((b) => { const r = relp(b); return x < r.x - 24 || x > r.x + r.w + 24 || y < r.y - 24 || y > r.y + r.h + 24; }); }
+function spot() { for (let i = 0; i < 40; i++) { const x = rnd(30, 360), y = rnd(30, relp($(".composer")).y - 30); if (free(x, y)) return [x, y]; } return perchOf(bubs().at(-1)); }
+const hostEl = () => $("#petHost");
+function setPos(x, y) { petPos = [x, y]; hostEl().style.transform = `translate(${x - 27}px,${y - 27}px)`; }
+const at = (x, y) => [x, y + 56]; // pet layer → the chat view (the world layer, behind the messages)
+function spawn(who) {
+  petWho = who; $("#pet").innerHTML = petOn ? '<div id="petHost"></div>' : ""; if (!petOn) { pet = null; return; }
+  pet = mount(hostEl(), who); pet.w = 54; hostEl().style.setProperty("--ch", CAST[who].hue);
+  setPos(...perchOf(bubs().at(-1))); asleep = false; wireTouch();
+  if (!REDUCED) materialize();
+}
+async function doing(fn) { if (busy || !pet) return; busy = true; try { await fn(); } catch (e) { console.warn(e); } finally { busy = false; } }
+
+/* moving: walking (steps), gliding (the floating ones), dematerialized */
+async function walkTo(x, y) {
+  const [x0, y0] = petPos, d = Math.hypot(x - x0, y - y0); if (d < 3) return; if (REDUCED) return setPos(x, y);
+  const steps = Math.max(2, Math.round(d / 34)), kf = [];
+  for (let i = 0; i <= steps * 2; i++) { const t = i / (steps * 2), xx = x0 + (x - x0) * t, yy = y0 + (y - y0) * t - (FLOATS[petWho] ? Math.sin(t * Math.PI * 3) * 6 : (i % 2 ? 7 : 0)); kf.push({ transform: `translate(${xx - 27}px,${yy - 27}px) rotate(${FLOATS[petWho] ? Math.sin(t * 9) * 6 : (i % 2 ? -5 : 5)}deg)` }); }
+  const a = hostEl().animate(kf, { duration: d * (FLOATS[petWho] ? 9 : 7) + 200, easing: "linear", fill: "forwards" }); await a.finished; setPos(x, y); a.cancel();
+}
+/** It comes apart in light, the light flies, and it comes back together there. */
+async function warp(x, y) {
   if (REDUCED) return setPos(x, y);
-  const lift = o.lift ?? Math.min(90, 30 + d * .25), n = 12, kf = [];
-  for (let i = 0; i <= n; i++) { const t = i / n, xx = x0 + (x - x0) * t, yy = y0 + (y - y0) * t - Math.sin(t * Math.PI) * lift; kf.push({ transform: `translate(${xx - 30}px,${yy - 30}px) rotate(${(o.spin || 0) * t}deg) scale(${i === 0 || i === n ? 1 : (o.small ?? 1)})` }); }
-  const a = host().animate(kf, { duration: o.dur ?? Math.max(450, d * 2.2), easing: o.ease ?? "ease-in-out", fill: "forwards" });
-  await a.finished; setPos(x, y); a.cancel();
-  anim(P(pet, ".all"), [{ transform: "scale(1.15,.82)" }, { transform: "scale(.95,1.06)" }, { transform: "scale(1)" }], { duration: 300 });
+  const [x0, y0] = petPos, all = P(pet, ".all"), world = $("#world"), hue = CAST[petWho].hue;
+  face(pet.svg, "closed", null);
+  await all.animate([{ transform: "scale(1)", opacity: 1, filter: "brightness(1)" }, { transform: "scale(1.15,.85)", opacity: 1, filter: "brightness(2.2)" }, { transform: "scale(.2,1.6)", opacity: 0, filter: "brightness(3)" }], { duration: 420, fill: "forwards" }).finished;
+  const parts = Array.from({ length: 16 }, () => { const d = document.createElement("i"); d.className = "dot"; d.style.setProperty("--ch", hue); world.appendChild(d); return d; });
+  const [X0, Y0] = at(x0, y0), [X1, Y1] = at(x, y);
+  await Promise.all(parts.map((d, i) => { const ox = rnd(-18, 18), oy = rnd(-18, 18), mx = (X0 + X1) / 2 + rnd(-70, 70), my = Math.min(Y0, Y1) - rnd(30, 110);
+    return d.animate([{ transform: `translate(${X0 + ox}px,${Y0 + oy}px) scale(1)`, opacity: 1 }, { transform: `translate(${mx}px,${my}px) scale(.7)`, opacity: .9 }, { transform: `translate(${X1 + ox * .3}px,${Y1 + oy * .3}px) scale(.4)`, opacity: 1 }], { duration: 760, delay: i * 18, easing: "cubic-bezier(.5,0,.3,1)", fill: "forwards" }).finished.then(() => d.remove()); }));
+  setPos(x, y); await materialize(); all.getAnimations().forEach((a) => a.cancel());
 }
-function spawnPet(who) {
-  petWho = who; $("#pet").innerHTML = '<div id="petHost"></div>';
-  pet = mount(host(), who); pet.w = 60; host().style.setProperty("--ch", CAST[who].hue);
-  const last = bubs().at(-1); setPos(...perchOf(last)); asleep = false; wireTouch(); renderPets();
+async function materialize() {
+  if (!pet || REDUCED) return;
+  const all = P(pet, ".all"), [X, Y] = at(...petPos);
+  emitWorld(SVGI.ring(`hsl(${CAST[petWho].hue} 95% 70%)`), [[X, Y, .2, 1], [X, Y, 1.1, 0]], 500);
+  await all.animate([{ transform: "scale(.2,1.6)", opacity: 0, filter: "brightness(3)" }, { transform: "scale(1.2,.8)", opacity: 1, filter: "brightness(1.6)" }, { transform: "scale(1)", opacity: 1, filter: "brightness(1)" }], { duration: 480, easing: "cubic-bezier(.3,1.5,.5,1)" }).finished;
+  restFace(pet.svg, petWho);
 }
-async function doing(fn) { if (petBusy) return; petBusy = true; try { await fn(); } finally { petBusy = false; } }
-const g = (k) => perform(pet, k);
+function emitWorld(html, pts, dur, delay = 0, hue = CAST[petWho].hue) { const fx = $("#world"); fx.style.setProperty("--ch", hue); return emit(fx, html, pts, dur, "", delay); }
 
-/* its little things while waiting, each its own */
-const IDLE = {
-  miko: async () => { anim(P(pet, ".tail"), [{ transform: "rotate(0)" }, { transform: "rotate(25deg)" }, { transform: "rotate(-15deg)" }, { transform: "rotate(0)" }], { duration: 900 }); face(pet.svg, "happy", "cat"); await anim(P(pet, ".arm-r"), [{ transform: "rotate(0)" }, { transform: "rotate(-60deg)" }, { transform: "rotate(-40deg)" }, { transform: "rotate(-60deg)" }, { transform: "rotate(0)" }], { duration: 1100 }); },
-  bulle: async () => { face(pet.svg, "happy", "smile"); await emit(pet.fx, "♪", [[45, 5, .6, 0], [60, -20, 1.1, 1], [70, -36, .9, 0]], 1100, "glow", 0, 16); },
-  mochi: async () => { await anim(P(pet, ".body-g"), [{ transform: "scale(1)" }, { transform: "scale(1.1,.9)" }, { transform: "scale(.94,1.06)" }, { transform: "scale(1.04,.96)" }, { transform: "scale(1)" }], { duration: 1000 }); },
-  pip: async () => { await anim(P(pet, ".all"), [{ transform: "rotate(0)" }, { transform: "rotate(72deg)" }], { duration: 600, easing: "ease-in-out" }); },
-  luna: async () => { await anim(P(pet, ".hang"), [{ transform: "rotate(-20deg)" }, { transform: "rotate(20deg)" }, { transform: "rotate(0)" }], { duration: 1200 }); },
-  nuage: async () => { for (let i = 0; i < 3; i++) emit(pet.fx, SVGI.drop(), [[25 + i * 6, 46, .6, 0], [25 + i * 6, 52, .8, 1], [25 + i * 6, 80, .8, 0]], 700, "glow", i * 200); await wait(1000); },
+/* its transformations, each its own (it is these things) */
+const MORPH = {
+  miko: async () => { const [x, y] = spot(); face(pet.svg, "closed", "cat"); const all = P(pet, ".all");
+    await all.animate([{ transform: "scale(1)" }, { transform: "scale(.7) rotate(0)" }], { duration: 300, fill: "forwards" }).finished;
+    const [x0, y0] = petPos, d = Math.hypot(x - x0, y - y0), turns = (x > x0 ? 1 : -1) * d / 50 * 120;
+    const a = hostEl().animate([{ transform: `translate(${x0 - 27}px,${y0 - 27}px) rotate(0)` }, { transform: `translate(${x - 27}px,${y - 27}px) rotate(${turns}deg)` }], { duration: d * 4 + 300, easing: "ease-in-out", fill: "forwards" });
+    await a.finished; setPos(x, y); a.cancel(); await all.animate([{ transform: "scale(.7)" }, { transform: "scale(1.15,.85)" }, { transform: "scale(1)" }], { duration: 400 }).finished; all.getAnimations().forEach((q) => q.cancel()); face(pet.svg, "happy", "cat"); await wait(400); },
+  bulle: async () => { const b = P(pet, ".body-g"), [X, Y] = at(...petPos);
+    await b.animate([{ transform: "scale(1)" }, { transform: "scale(1.2,.15)", opacity: .3 }], { duration: 400, fill: "forwards" }).finished;
+    await Promise.all([0, 1, 2].map((i) => emitWorld('<i class="dot" style="position:static;display:block;width:9px;height:9px;margin:0"></i>', [[X - 12 + i * 12, Y, 1, 1], [X - 12 + i * 12, Y - 16, 1.2, 1], [X - 12 + i * 12, Y, 1, 1], [X - 12 + i * 12, Y - 10, 1.1, 1], [X - 12 + i * 12, Y, 1, 1]], 1300, i * 140)));
+    await b.animate([{ transform: "scale(1.2,.15)", opacity: .3 }, { transform: "scale(.9,1.25)", opacity: 1 }, { transform: "scale(1)" }], { duration: 450, easing: "cubic-bezier(.3,1.6,.5,1)" }).finished; b.getAnimations().forEach((q) => q.cancel()); },
+  mochi: async () => { const [x, y] = spot(), all = P(pet, ".all"); face(pet.svg, "closed", "flat");
+    await all.animate([{ transform: "scale(1)" }, { transform: "scale(1.7,.3) translateY(40px)" }], { duration: 600, fill: "forwards" }).finished;
+    await walkTo(x, y); face(pet.svg, "happy", "smile");
+    await all.animate([{ transform: "scale(1.7,.3) translateY(40px)" }, { transform: "scale(.8,1.3) translateY(-8px)" }, { transform: "scale(1.1,.9)" }, { transform: "scale(1)" }], { duration: 700, easing: "ease-out" }).finished; all.getAnimations().forEach((q) => q.cancel()); },
+  pip: async () => { const [x, y] = spot(), [x0, y0] = petPos; const all = P(pet, ".all"); face(pet.svg, "star", "smile");
+    all.animate([{ transform: "scale(1) rotate(0)" }, { transform: "scale(.55) rotate(360deg)" }], { duration: 300, fill: "forwards" });
+    const n = 10; for (let i = 0; i < n; i++) setTimeout(() => { const t = i / n, [X, Y] = at(x0 + (x - x0) * t, y0 + (y - y0) * t - Math.sin(t * Math.PI) * 90); emitWorld(ACC.spark(`hsl(50 95% 72%)`).replace('class="acc"', 'width="10" height="10"'), [[X, Y, 1, 1], [X + rnd(-8, 8), Y + 14, .2, 0]], 600); }, 70 * i);
+    const kf = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return { transform: `translate(${x0 + (x - x0) * t - 27}px,${y0 + (y - y0) * t - Math.sin(t * Math.PI) * 90 - 27}px)` }; });
+    const a = hostEl().animate(kf, { duration: 700, easing: "ease-in-out", fill: "forwards" }); await a.finished; setPos(x, y); a.cancel();
+    const [X, Y] = at(x, y); for (let i = 0; i < 8; i++) { const ang = i / 8 * Math.PI * 2; emitWorld(ACC.spark(`hsl(50 95% 72%)`).replace('class="acc"', 'width="10" height="10"'), [[X, Y, 1, 1], [X + Math.cos(ang) * 34, Y + Math.sin(ang) * 34, .3, 0]], 600); }
+    await all.animate([{ transform: "scale(.55) rotate(360deg)" }, { transform: "scale(1.2) rotate(380deg)" }, { transform: "scale(1) rotate(360deg)" }], { duration: 420 }).finished; all.getAnimations().forEach((q) => q.cancel()); },
+  luna: async () => { const b = P(pet, ".body-g"); face(pet.svg, "closed", "smile");
+    await b.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(.15)" }, { transform: "scaleX(-1)" }, { transform: "scaleX(.15)" }, { transform: "scaleX(1)" }], { duration: 2000, easing: "ease-in-out" }).finished;
+    const [x0, y0] = petPos; await walkTo(x0, 40); const all = P(pet, ".all"); // hangs from the top, on its thread
+    await all.animate([{ transform: "rotate(-18deg)" }, { transform: "rotate(18deg)" }, { transform: "rotate(-12deg)" }, { transform: "rotate(0)" }], { duration: 1800, easing: "ease-in-out" }).finished; await walkTo(x0, y0); },
+  nuage: async () => { const all = P(pet, ".all"), [x, y] = spot(), [X, Y] = at(...petPos); face(pet.svg, "closed", "flat");
+    for (let i = 0; i < 12; i++) { const dx = rnd(-20, 20); emitWorld(ACC.drop(`hsl(195 95% 72%)`).replace('class="acc"', 'width="9" height="12"'), [[X + dx, Y, 1, 1], [X + dx, Y + 70, 1, 0]], 700, i * 60, 195); }
+    await all.animate([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.3,.6) translateY(20px)" }], { duration: 800, fill: "forwards" }).finished;
+    setPos(x, y); const [X2, Y2] = at(x, y);
+    for (let i = 0; i < 5; i++) emitWorld(`<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="10" fill="hsl(195 80% 70% / .25)"/></svg>`, [[X2 + rnd(-30, 30), Y2 + rnd(-20, 20), .4, 0], [X2, Y2, 1, .8], [X2, Y2, 1.4, 0]], 800, i * 80, 195);
+    await all.animate([{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "scale(1.1)" }, { opacity: 1, transform: "scale(1)" }], { duration: 700 }).finished; all.getAnimations().forEach((q) => q.cancel()); restFace(pet.svg, petWho); },
 };
-/* how each uses the screen: the bubbles, the living scene */
-const EXPLORE = {
-  miko: async () => {
-    if (scene.type === "nuee") { const f = scene.flies.filter((x) => !x.gone && x.y > 80 && x.y < 640).sort((a, b) => Math.hypot(a.x - petPos[0], a.y - petPos[1]) - Math.hypot(b.x - petPos[0], b.y - petPos[1]))[0];
-      if (f) { face(pet.svg, "wide", "cat"); await anim(P(pet, ".all"), [{ transform: "scale(1)" }, { transform: "scale(1.1,.8) translateY(4px)" }, { transform: "scale(1.1,.8) translateY(4px)" }], { duration: 500 });
-        await hopTo(f.x, f.y + 26, { lift: 60, dur: 450 }); f.gone = true; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; emit($("#world"), "✦", [[f.x, f.y, .5, 1], [f.x + Math.cos(a) * 30, f.y + Math.sin(a) * 30, .3, 0]], 600, "glow", 0, 10); }
-        face(pet.svg, "happy", "laugh"); await wait(600); setTimeout(() => { f.gone = false; f.x = rnd(20, 370); f.y = rnd(60, 560); }, 4000); await hopTo(...perchOf(bubs().at(-1))); return; } }
-    const b = bubs()[Math.floor(rnd(0, bubs().length))]; await hopTo(...perchOf(b)); face(pet.svg, "happy", "cat");
-    await anim(P(pet, ".arm-r"), [{ transform: "rotate(0)" }, { transform: "rotate(-80deg)" }, { transform: "rotate(10deg)" }], { duration: 400 }); b.animate([{ transform: "rotate(0)" }, { transform: "rotate(-2deg) translateX(-3px)" }, { transform: "rotate(1deg)" }, { transform: "rotate(0)" }], { duration: 450 });
-  },
-  bulle: async () => { const b = bubs()[Math.floor(rnd(0, bubs().length))]; await hopTo(...perchOf(b)); face(pet.svg, "happy", "smile"); await emit(pet.fx, "!", [[44, 6, .4, 0], [50, -12, 1.4, 1], [52, -20, 1, 0]], 800, "glow", 0, 20); },
-  mochi: async () => { for (const b of bubs().slice(-3)) { await hopTo(...perchOf(b), { lift: 70 }); b.animate([{ transform: "scale(1)" }, { transform: "scale(1.04,.9) translateY(3px)" }, { transform: "scale(1)" }], { duration: 380, easing: "cubic-bezier(.3,1.6,.5,1)" }); await wait(150); } },
-  pip: async () => {
-    if (scene.type === "constellation") { const st = scene.stars.filter((s) => s.y < 420).sort(() => Math.random() - .5).slice(0, 4);
-      for (let i = 0; i < st.length; i++) { await hopTo(st[i].x, st[i].y, { lift: 20, dur: 520, small: .8 }); st[i].lit = 1; if (i) scene.lines.push({ a: st[i - 1], b: st[i], p: 0, life: 1 }); }
-      face(pet.svg, "star", "smile"); await wait(500); await hopTo(...perchOf(bubs().at(-1))); return; }
-    const [x, y] = petPos; await hopTo(x - 140, y - 160, { lift: 0, spin: 360 }); await hopTo(x, y, { lift: 0, spin: -360 });
-  },
-  luna: async () => { const [x, y] = petPos; await hopTo(200, 110, { lift: 20, dur: 1200, ease: "ease-in-out" }); face(pet.svg, "closed", "smile");
-    if (scene.type === "constellation") for (const s of scene.stars) s.lit = rnd(.3, 1);
-    await anim(P(pet, ".all"), [{ transform: "rotate(-12deg)" }, { transform: "rotate(12deg)" }, { transform: "rotate(-12deg)" }], { duration: 1600 }); await hopTo(x, y, { lift: 10, dur: 1200 }); },
-  nuage: async () => { const [x, y] = petPos; await hopTo(195, 150, { lift: 10, dur: 1300 }); face(pet.svg, "closed", "sad");
-    const ph = $("#phone").getBoundingClientRect();
-    for (let i = 0; i < 14; i++) { const dx = rnd(-30, 30), X = 195 + dx; const hit = bubs().find((b) => { const r = rel(b); return X > r.x && X < r.x + r.w; }); const Y = hit ? rel(hit).y : 700;
-      emit($("#world"), SVGI.drop(), [[X, 180, .8, 0], [X, 190, .9, 1], [X, Y, .9, 1]], (Y - 180) * 3, "glow", i * 130).then(() => emit($("#world"), SVGI.ring(), [[X, Y, .1, 1], [X, Y, .35, 0]], 400, "glow")); }
-    await wait(2300); face(pet.svg, "happy", "smile"); await hopTo(x, y, { lift: 10, dur: 1100 }); },
-};
-/* a new message: each its way of welcoming it */
-const ARRIVE = { miko: "ronronne", bulle: "coucou", mochi: "calin", pip: "voeu", luna: "brille", nuage: "bisou" };
-async function newMessage(text = "Coucou toi 🌙") {
-  const th = $("#thread"); const b = document.createElement("div"); b.className = "bub in"; b.innerHTML = `${text}<span class="when">18:07</span><span class="marks"></span>`; wireBubble(b);
-  $("#typing").classList.remove("on"); th.appendChild(b); th.firstElementChild.remove();
-  b.animate([{ transform: "translateY(20px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 300 });
-  await doing(async () => { wake(); face(pet.svg, "wide", "o"); await anim(P(pet, ".all"), [{ transform: "translateY(0)" }, { transform: "translateY(-14px)" }, { transform: "translateY(0)" }], { duration: 350 });
-    await wait(150); await hopTo(...perchOf(b)); await g(ARRIVE[petWho]); });
-}
-async function typing() {
-  $("#typing").classList.add("on");
-  await doing(async () => { wake(); const c = rel($(".composer")); await hopTo(petWho === "bulle" ? 300 : 60, c.y - 28);
-    if (petWho === "bulle") await g("ecrit"); else { face(pet.svg, "wide", "o"); for (let i = 0; i < 3; i++) emit(pet.fx, "•", [[18 + i * 12, -4, 1, .3], [18 + i * 12, -10, 1.3, 1], [18 + i * 12, -4, 1, .3]], 600, "glow", i * 160, 20); await wait(1600); restFace(pet.svg, petWho); } });
-}
-function sleep() { if (asleep || petBusy) return; asleep = true; face(pet.svg, "closed", petWho === "pip" ? "flat" : CAST[petWho].mouth[2]);
-  anim(P(pet, ".all"), [{ transform: "scale(1)" }, { transform: "scale(1.06,.9) translateY(3px)" }], { duration: 800, fill: "forwards" });
-  const zz = () => { if (!asleep) return; emit(pet.fx, "z", [[46, 10, .6, 0], [58, -10, 1, 1], [66, -26, 1.2, 0]], 1500, "glow", 0, 14); zTimer = setTimeout(zz, 1100); }; zz(); }
-function wake() { lastTouch = Date.now(); if (!asleep) return; asleep = false; clearTimeout(zTimer); pet.svg.querySelector(".all").getAnimations().forEach((a) => a.cancel()); restFace(pet.svg, petWho); }
 
-/* touch: tickle, carry, drop on a message, shake */
-function wireTouch() {
-  const el = host(); let down = null, path = [], dragging = false;
-  el.onpointerdown = (e) => { el.setPointerCapture(e.pointerId); down = [e.clientX, e.clientY]; path = [[e.clientX, e.clientY, performance.now()]]; dragging = false; };
-  el.onpointermove = (e) => { if (!down) return; const ph = $("#phone").getBoundingClientRect(); path.push([e.clientX, e.clientY, performance.now()]);
-    if (!dragging && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) { dragging = true; wake(); face(pet.svg, "wide", "o"); }
-    if (dragging) setPos(e.clientX - ph.left, e.clientY - ph.top + 10); };
-  el.onpointerup = async (e) => {
-    const was = dragging; down = null; dragging = false; if (petBusy && !was) return;
-    if (!was) { if (asleep) { wake(); return doing(() => g("surprise")); } return doing(() => g("rire")); }
-    let turns = 0; for (let i = 2; i < path.length; i++) { const a = path[i - 1][0] - path[i - 2][0], b = path[i][0] - path[i - 1][0]; if (a * b < 0 && Math.abs(b) > 4) turns++; }
-    if (turns >= 4) return doing(async () => { face(pet.svg, "wide", "o"); await anim(P(pet, ".all"), [{ transform: "rotate(0)" }, { transform: "rotate(25deg)" }, { transform: "rotate(-20deg)" }, { transform: "rotate(15deg)" }, { transform: "rotate(0)" }], { duration: 1200 });
-      for (let i = 0; i < 4; i++) emit(pet.fx, "✦", [[30 + Math.cos(i * 1.6) * 24, 0 + Math.sin(i * 1.6) * 8, .8, 1], [30 + Math.cos(i * 1.6 + 3) * 24, Math.sin(i * 1.6 + 3) * 8, .8, 0]], 1000, "glow", 0, 11);
-      await wait(400); await hopTo(...perchOf(bubs().at(-1))); });
-    const hit = bubs().find((b) => { const r = b.getBoundingClientRect(); return e.clientX > r.left - 10 && e.clientX < r.right + 10 && e.clientY > r.top - 40 && e.clientY < r.bottom + 10; });
-    if (hit) return doing(async () => { await hopTo(...perchOf(hit), { lift: 10, dur: 250 }); const key = G[petWho].bisou ? "bisou" : "rire"; await g(key);
-      hit.animate([{ transform: "scale(1)" }, { transform: "scale(1.05)" }, { transform: "scale(1)" }], { duration: 300 });
-      const m = markHtml({ who: petWho, key }), mk = document.createElement("button"); mk.className = m.cls; mk.setAttribute("style", m.style); mk.innerHTML = m.html; mk.dataset.r = JSON.stringify({ who: petWho, key });
-      mk.onclick = () => { mk.classList.remove("wiggle"); void mk.offsetWidth; mk.classList.add("wiggle"); }; mk.animate([{ transform: "scale(0)" }, { transform: "scale(1.4)" }, { transform: "scale(1)" }], { duration: 420 }); hit.querySelector(".marks").appendChild(mk); });
-    return doing(() => hopTo(...perchOf(bubs().at(-1))));
-  };
+/* with the living scene: each one, each scene, its own way */
+const nearest = (list, x, y, ok = () => true) => list.filter(ok).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+const toScene = (x, y) => [x, y]; // the pet layer and the scene start at the same place
+const fromScene = (x, y) => [x, y];
+async function form(list, pts, hold = 2200) { const used = list.slice().sort(() => Math.random() - .5).slice(0, pts.length); used.forEach((e, i) => { e.ox = e.x; e.oy = e.y; e.tx = pts[i][0]; e.ty = pts[i][1]; e.lit = 1; }); await wait(hold); used.forEach((e) => { e.tx = null; }); }
+const PLAY = {
+  constellation: {
+    pip: async () => { face(pet.svg, "star", "smile"); const [cx, cy] = [rnd(130, 260), rnd(140, 260)], pts = heartPts(cx, cy, 60, 14);
+      for (let i = 0; i < pts.length; i++) { await walkTo(...fromScene(...pts[i])); scene.stars.push({ x: pts[i][0], y: pts[i][1], r: 1.6, ph: 0, lit: 1 }); if (i) scene.lines.push({ a: pts[i - 1], b: pts[i], p: 0, life: 1 }); }
+      scene.lines.push({ a: pts.at(-1), b: pts[0], p: 0, life: 1 }); await walkTo(...perchOf(bubs().at(-1))); },
+    luna: async () => { face(pet.svg, "closed", "smile"); const [x, y] = [195, 150]; await walkTo(...fromScene(x, y)); await form(scene.stars, ringPts(x, y, 62, 22), 2600); await walkTo(...perchOf(bubs().at(-1))); },
+    miko: async () => { face(pet.svg, "wide", "cat"); const sy = rnd(80, 200); const shoot = { x: 400, y: sy, r: 2, ph: 0, lit: 1 }; scene.stars.push(shoot);
+      for (let i = 0; i < 30; i++) setTimeout(() => { shoot.x -= 14; shoot.y += 4; scene.lines.push({ a: [shoot.x + 14, shoot.y - 4], b: [shoot.x, shoot.y], p: 1, life: .6 }); }, i * 33);
+      await wait(500); await walkTo(...fromScene(200, sy + 60)); face(pet.svg, "happy", "laugh"); await anim(P(pet, ".arm-r"), [{ transform: "rotate(0)" }, { transform: "rotate(-110deg)" }, { transform: "rotate(0)" }], { duration: 400 }); await wait(500); await walkTo(...perchOf(bubs().at(-1))); },
+    mochi: async () => { face(pet.svg, "happy", "laugh"); const [x, y] = toScene(...petPos);
+      for (let k = 0; k < 2; k++) { await anim(P(pet, ".all"), [{ transform: "translateY(0)" }, { transform: "translateY(-50px) scale(.9,1.1)" }, { transform: "translateY(0) scale(1.3,.7)" }, { transform: "scale(1)" }], { duration: 700 });
+        scene.rings.push({ x, y, r: 10, sp: 5, life: 1 }); for (const s of scene.stars) { const d = Math.hypot(s.x - x, s.y - y); if (d < 240) { s.lit = .8; s.tx = s.x + (s.x - x) / d * 30; s.ty = s.y + (s.y - y) / d * 30; setTimeout(() => (s.tx = null), 500); } } } },
+    nuage: async () => { face(pet.svg, "closed", "smile"); const y = 120; await walkTo(40, ...[fromScene(0, y)[1]]); const all = scene.stars;
+      const go = hostEl().animate([{ transform: `translate(13px,${fromScene(0, y)[1] - 27}px)` }, { transform: `translate(323px,${fromScene(0, y)[1] - 27}px)` }], { duration: 3500, fill: "forwards" });
+      const iv = setInterval(() => { const [px] = [hostEl().getBoundingClientRect().left - $("#phone").getBoundingClientRect().left + 27]; for (const s of all) if (Math.abs(s.x - px) < 40) s.lit = -0.3; }, 60);
+      await go.finished; clearInterval(iv); setPos(350, fromScene(0, y)[1]); go.cancel(); face(pet.svg, "happy", "smile"); await walkTo(...perchOf(bubs().at(-1))); },
+    bulle: async () => { face(pet.svg, "happy", "smile"); const [cx, cy] = [rnd(130, 250), rnd(140, 240)];
+      const pts = [[cx - 50, cy - 30], [cx + 50, cy - 30], [cx + 60, cy + 10], [cx + 50, cy + 30], [cx - 10, cy + 30], [cx - 30, cy + 50], [cx - 26, cy + 30], [cx - 50, cy + 30], [cx - 60, cy]];
+      for (let i = 0; i < pts.length; i++) { await walkTo(...fromScene(...pts[i])); scene.stars.push({ x: pts[i][0], y: pts[i][1], r: 1.6, ph: 0, lit: 1 }); if (i) scene.lines.push({ a: pts[i - 1], b: pts[i], p: 0, life: 1 }); }
+      scene.lines.push({ a: pts.at(-1), b: pts[0], p: 0, life: 1 }); await walkTo(...perchOf(bubs().at(-1))); },
+  },
+  nuee: {
+    miko: async () => { const [sx0, sy0] = toScene(...petPos), f = nearest(scene.flies, sx0, sy0, (q) => !q.gone && q.y > 40 && q.y < 600); if (!f) return;
+      face(pet.svg, "wide", "cat"); await anim(P(pet, ".all"), [{ transform: "scale(1)" }, { transform: "scale(1.15,.75) translateY(5px)" }], { duration: 500, fill: "forwards" });
+      const [x, y] = fromScene(f.x, f.y); const [x0, y0] = petPos; const a = hostEl().animate([{ transform: `translate(${x0 - 27}px,${y0 - 27}px)` }, { transform: `translate(${(x0 + x) / 2 - 27}px,${Math.min(y0, y) - 70 - 27}px)` }, { transform: `translate(${x - 27}px,${y - 27}px)` }], { duration: 500, fill: "forwards" });
+      await a.finished; setPos(x, y); a.cancel(); P(pet, ".all").getAnimations().forEach((q) => q.cancel()); f.gone = true; const [X, Y] = at(x, y);
+      for (let i = 0; i < 8; i++) { const ang = i / 8 * Math.PI * 2; emitWorld('<i class="dot" style="position:static;display:block;margin:0"></i>', [[X, Y, 1, 1], [X + Math.cos(ang) * 30, Y + Math.sin(ang) * 30, .3, 0]], 600); }
+      face(pet.svg, "happy", "laugh"); await wait(700); setTimeout(() => { f.gone = false; f.x = rnd(20, 370); f.y = rnd(40, 560); }, 3000); await walkTo(...perchOf(bubs().at(-1))); },
+    pip: async () => { const [x, y] = toScene(...petPos); face(pet.svg, "star", "laugh"); await form(scene.flies.filter((f) => !f.gone), starPts(x, y, 70, 20), 2400); },
+    luna: async () => { const [x, y] = toScene(...petPos); face(pet.svg, "closed", "smile"); const used = scene.flies.slice(0, 14);
+      const t0 = performance.now(); const iv = setInterval(() => { const t = (performance.now() - t0) / 1000; used.forEach((f, i) => { const a = t * 1.4 + i / used.length * Math.PI * 2; f.tx = x + Math.cos(a) * 60; f.ty = y + Math.sin(a) * 36; }); }, 33);
+      await anim(P(pet, ".all"), [{ transform: "rotate(-8deg)" }, { transform: "rotate(8deg)" }, { transform: "rotate(-8deg)" }], { duration: 1500, iterations: 2 }); clearInterval(iv); used.forEach((f) => (f.tx = null)); },
+    nuage: async () => { const [x0, y0] = toScene(...petPos); face(pet.svg, "closed", "sad"); const [X, Y] = at(...petPos);
+      for (let i = 0; i < 14; i++) { const dx = rnd(-22, 22); emitWorld(ACC.drop(`hsl(195 95% 72%)`).replace('class="acc"', 'width="9" height="12"'), [[X + dx, Y + 10, 1, 1], [X + dx, Y + 120, 1, 0]], 800, i * 70, 195); }
+      scene.flies.forEach((f) => { const d = Math.hypot(f.x - x0, f.y - y0); if (d < 200) { f.tx = f.x + (f.x - x0) / d * 120; f.ty = f.y + (f.y - y0) / d * 120; } }); await wait(1600); scene.flies.forEach((f) => (f.tx = null)); restFace(pet.svg, petWho); },
+    mochi: async () => { const [x0, y0] = toScene(...petPos), f = nearest(scene.flies, x0, y0, (q) => !q.gone); if (!f) return; face(pet.svg, "wide", "chomp"); f.tx = x0; f.ty = y0 - 6; await wait(900); f.gone = true;
+      face(pet.svg, "happy", "smile"); await anim(P(pet, ".body-g"), [{ filter: "brightness(1)" }, { filter: "brightness(2.4)" }, { filter: "brightness(1.6)" }, { filter: "brightness(2.2)" }, { filter: "brightness(1)" }], { duration: 1600 }); setTimeout(() => { f.gone = false; f.tx = null; f.x = rnd(20, 370); f.y = rnd(40, 560); }, 2000); },
+    bulle: async () => { const [x, y] = toScene(...petPos); face(pet.svg, "happy", "kiss"); await form(scene.flies.filter((f) => !f.gone), heartPts(x - 20, y - 80, 50, 18), 2400); },
+  },
+  abysse: {
+    bulle: async () => { const [X, Y] = at(...petPos); face(pet.svg, "happy", "o"); for (let i = 0; i < 7; i++) { const s = rnd(10, 22); emitWorld(`<svg width="${s}" height="${s}" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="hsl(155 95% 72%)" stroke-width="1.6"/><circle cx="7" cy="7" r="2" fill="#fff8"/></svg>`, [[X, Y - 14, .4, 1], [X + rnd(-30, 30), Y - 120, 1, 1], [X + rnd(-40, 40), Y - 260, 1.2, 0]], 2200, i * 220, 155); } await wait(2200); restFace(pet.svg, petWho); },
+    mochi: async () => { face(pet.svg, "happy", "o"); const [x, y] = petPos; await walkTo(x, Math.max(40, y - 260)); await anim(P(pet, ".all"), [{ transform: "rotate(-6deg)" }, { transform: "rotate(6deg)" }, { transform: "rotate(0)" }], { duration: 1200 }); await walkTo(x, y); },
+    pip: async () => { face(pet.svg, "closed", "smile"); const [x, y] = petPos; const all = P(pet, ".all"); all.animate([{ transform: "rotate(0)" }, { transform: "rotate(540deg)" }], { duration: 2600 }); await walkTo(x, 40); await walkTo(x, y); },
+    luna: async () => { const [x, y] = toScene(...petPos); face(pet.svg, "happy", "smile"); scene.rings.push({ x, y, r: 10, sp: 3, life: 1 }); for (const p of scene.specks) { const d = Math.hypot(p.x - x, p.y - y); if (d < 260) setTimeout(() => (p.glow = 1), d * 6); }
+      await anim(P(pet, ".body-g"), [{ filter: "brightness(1)" }, { filter: "brightness(2)" }, { filter: "brightness(1)" }], { duration: 1600 }); },
+    miko: async () => { face(pet.svg, "wide", "cat"); const [X, Y] = at(...petPos); for (let i = 0; i < 3; i++) { await emitWorld(`<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="hsl(330 95% 72%)" stroke-width="1.6"/></svg>`, [[X + 30, Y + 30, .6, 1], [X + 6, Y - 20, 1, 1]], 600, 0, 330);
+        anim(P(pet, ".arm-r"), [{ transform: "rotate(0)" }, { transform: "rotate(-100deg)" }, { transform: "rotate(0)" }], { duration: 300 }); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; emitWorld('<i class="dot" style="position:static;display:block;margin:0;width:4px;height:4px"></i>', [[X + 6, Y - 20, 1, 1], [X + 6 + Math.cos(a) * 16, Y - 20 + Math.sin(a) * 16, .3, 0]], 400, 0, 330); } }
+      face(pet.svg, "happy", "laugh"); await wait(500); },
+    nuage: async () => { face(pet.svg, "happy", "o"); const [X, Y] = at(...petPos); for (let i = 0; i < 5; i++) emitWorld(`<svg width="8" height="40" viewBox="0 0 8 40"><path d="M4 2 q4 8 0 18 q-4 10 0 18" fill="none" stroke="hsl(195 95% 72%)" stroke-width="1.6" stroke-linecap="round"/></svg>`, [[X - 20 + i * 10, Y + 30, 1, .9], [X - 20 + i * 10, Y + 40, 1, .9], [X - 20 + i * 10, Y + 30, 1, .9], [X - 20 + i * 10, Y + 42, 1, 0]], 2400, 0, 195);
+      const [x, y] = petPos; await walkTo(x, y - 80); await walkTo(x, y); },
+  },
+};
+const MICRO = {
+  miko: () => anim(P(pet, ".tail"), [{ transform: "rotate(0)" }, { transform: "rotate(25deg)" }, { transform: "rotate(-15deg)" }, { transform: "rotate(0)" }], { duration: 900 }),
+  bulle: () => anim(P(pet, ".body-g"), [{ transform: "scale(1)" }, { transform: "scale(1.06,.94)" }, { transform: "scale(1)" }], { duration: 500 }),
+  mochi: () => anim(P(pet, ".body-g"), [{ transform: "scale(1)" }, { transform: "scale(1.1,.9)" }, { transform: "scale(.95,1.05)" }, { transform: "scale(1)" }], { duration: 800 }),
+  pip: () => anim(P(pet, ".all"), [{ transform: "rotate(0)" }, { transform: "rotate(72deg)" }], { duration: 500 }),
+  luna: () => anim(P(pet, ".hang"), [{ transform: "rotate(-20deg)" }, { transform: "rotate(20deg)" }, { transform: "rotate(0)" }], { duration: 1200 }),
+  nuage: () => anim(P(pet, ".all"), [{ transform: "translateX(0)" }, { transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "translateX(0)" }], { duration: 1400 }),
+};
+/* its life: on its own, all the time (never the same thing twice in a row) */
+let lastDo = "";
+async function liveOnce() {
+  const opts = [["walk", 3], ["warp", 2], ["morph", 2.5], ["play", scene.type === "none" ? 0 : 3], ["micro", 1.5]].filter(([k, w]) => w && k !== lastDo);
+  let r = Math.random() * opts.reduce((a, [, w]) => a + w, 0), pick = opts[0][0]; for (const [k, w] of opts) { if ((r -= w) < 0) { pick = k; break; } }
+  lastDo = pick;
+  if (pick === "walk") { const p = Math.random() < .5 ? perchOf(bubs()[Math.floor(rnd(0, bubs().length))]) : spot(); await walkTo(...p); }
+  else if (pick === "warp") await warp(...spot());
+  else if (pick === "morph") await MORPH[petWho]();
+  else if (pick === "play") await PLAY[scene.type][petWho]();
+  else await MICRO[petWho]();
+  restFace(pet.svg, petWho);
 }
-/* its life: now and then a little thing of its own, or off to play with the screen; asleep after a while */
 setInterval(() => {
-  if (!pet || petBusy || asleep || REDUCED || document.hidden || !$("#v-chat").classList.contains("on") || $("#picker").classList.contains("on")) return;
-  if (Date.now() - lastTouch > 26000) return sleep();
-  doing(() => (Math.random() < .45 ? EXPLORE : IDLE)[petWho]());
-}, 5200);
+  if (window.__noauto || !pet || busy || asleep || REDUCED || document.hidden || !$("#v-chat").classList.contains("on") || $("#picker").classList.contains("on")) return;
+  if (Date.now() - lastTouch > 50000) return sleep();
+  doing(liveOnce);
+}, 3400);
 
-function renderPets() {
-  $("#pets").innerHTML = WHO.map((w) => `<button data-w="${w}" class="${w === petWho ? "on" : ""}">${CAST[w].name}</button>`).join("");
-  $("#pets").querySelectorAll("button").forEach((b) => (b.onclick = () => spawnPet(b.dataset.w)));
-  $("#scenes").innerHTML = [["constellation", "Constellation"], ["nuee", "Nuée"], ["abysse", "Abysse"], ["none", "Aucune"]].map(([id, n]) => `<button data-s="${id}" class="${scene.type === id ? "on" : ""}">${n}</button>`).join("");
-  $("#scenes").querySelectorAll("button").forEach((b) => (b.onclick = () => { scene.type = b.dataset.s; seedScene(); renderPets(); }));
+/* ═══ Ce qu'il fait des messages ═══ */
+async function express(kind) {
+  const k = KINDS.find((x) => x.id === kind); face(pet.svg, k.eyes, k.mouth); const all = P(pet, ".all"), body = P(pet, ".body-g"), [X, Y] = at(...petPos), hue = hueFor(petWho);
+  const shape = (n) => ACC[n](`hsl(${hue} 95% 70%)`).replace('class="acc"', 'width="16" height="16"');
+  if (kind === "love") { emitWorld(shape("heart"), [[X, Y - 20, .4, 0], [X, Y - 60, 1.4, 1], [X + 10, Y - 90, 1, 0]], 1300, 0, hue); await anim(all, [{ transform: "translateY(0)" }, { transform: "translateY(-12px) scale(1.08)" }, { transform: "translateY(0)" }], { duration: 700 }); }
+  if (kind === "laugh") await ({ miko: () => anim(all, [{ transform: "rotate(0)" }, { transform: "rotate(-360deg)" }], { duration: 900 }), pip: () => anim(all, [{ transform: "rotate(0)" }, { transform: "rotate(360deg)" }], { duration: 900 }) }[petWho] ?? (() => anim(all, [{ transform: "translateY(0)" }, { transform: "translateY(-18px) scale(.95,1.08)" }, { transform: "translateY(0) scale(1.2,.8)" }, { transform: "scale(1)" }], { duration: 800 })))();
+  if (kind === "wow") { for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; emitWorld(shape("spark"), [[X, Y, .3, 1], [X + Math.cos(a) * 40, Y + Math.sin(a) * 40, .8, 0]], 600, 0, hue); } await anim(body, [{ transform: "scale(1)" }, { transform: "scale(.85,1.25)" }, { transform: "scale(1)" }], { duration: 600, easing: "cubic-bezier(.3,1.6,.5,1)" }); }
+  if (kind === "sad") { for (let i = 0; i < 4; i++) emitWorld(shape("drop"), [[X - 6 + i * 4, Y, .6, 0], [X - 6 + i * 4, Y + 8, .8, 1], [X - 6 + i * 4, Y + 40, .8, 0]], 800, i * 200, hue); await anim(all, [{ transform: "translateY(0)" }, { transform: "translateY(5px) scale(1.04,.94)" }, { transform: "translateY(5px)", offset: .8 }, { transform: "translateY(0)" }], { duration: 1300 }); }
+  if (kind === "sleep") { emitWorld(shape("moon"), [[X + 16, Y - 16, .4, 0], [X + 24, Y - 40, 1.1, 1], [X + 30, Y - 56, .9, 0]], 1400, 0, hue); await anim(all, [{ transform: "scale(1)" }, { transform: "scale(1.1,.85) translateY(4px)" }, { transform: "scale(1.1,.85) translateY(4px)", offset: .8 }, { transform: "scale(1)" }], { duration: 1500 }); }
+  if (kind === "hi") { const arm = P(pet, ".arm-r"); await (arm ? anim(arm, [{ transform: "rotate(0)" }, { transform: "rotate(-50deg)" }, { transform: "rotate(10deg)" }, { transform: "rotate(-50deg)" }, { transform: "rotate(0)" }], { duration: 1000 }) : anim(all, [{ transform: "rotate(0)" }, { transform: "rotate(-14deg)" }, { transform: "rotate(14deg)" }, { transform: "rotate(0)" }], { duration: 900 })); }
 }
-$("#bMsg").onclick = () => newMessage();
+function addMark(bub, html, cls, hue) { const m = document.createElement("button"); m.className = "mark " + cls; m.style.setProperty("--mh", hue); m.innerHTML = html; m.onclick = () => { m.classList.remove("wiggle"); void m.offsetWidth; m.classList.add("wiggle"); };
+  if (!REDUCED) m.animate([{ transform: "scale(0)" }, { transform: "scale(1.4)" }, { transform: "scale(1)" }], { duration: 420, easing: "cubic-bezier(.3,1.6,.5,1)" }); bub.querySelector(".marks").appendChild(m); }
+/** A reaction: it is the companion who goes, reacts, and leaves its face there. */
+async function react(bub, kind, kao) {
+  closePicker(); wake();
+  const hue = hueFor(petWho);
+  if (!pet) { addMark(bub, kao ? kao : emoji(petWho, kind), kao ? "kao" : "", hue); return; }
+  await doing(async () => {
+    await warp(...perchOf(bub));
+    if (kao) { face(pet.svg, "happy", "smile"); const [X, Y] = at(...petPos); await emit($("#world"), `<span style="font-size:16px;font-weight:700;white-space:nowrap;color:hsl(${hue} 90% 76%);text-shadow:0 0 8px hsl(${hue} 90% 55%)">${kao}</span>`, [[X, Y - 20, .5, 0], [X, Y - 46, 1.2, 1], [X - 10, Y, .6, .4]], 1000, ""); }
+    else await express(kind);
+    bub.animate([{ transform: "scale(1)" }, { transform: "scale(1.04) rotate(-1deg)" }, { transform: "scale(1)" }], { duration: 360 });
+    addMark(bub, kao ? kao : emoji(petWho, kind), kao ? "kao" : "", hue); restFace(pet.svg, petWho);
+  });
+}
+let target = null;
+const KAOS = ["(◕‿◕)♡", "ヽ(>∀<☆)ノ", "(°ロ°) !", "(｡•́︿•̀｡)", "ʕ•ᴥ•ʔ", "(˘ω˘)"];
+function openPicker(bub) {
+  target = bub; $("#veil").classList.add("on"); const p = $("#picker"); p.classList.add("on"); bub.style.zIndex = 22;
+  $("#pFaces").innerHTML = KINDS.map((k) => `<button class="pf" data-k="${k.id}" aria-label="${k.id}">${emoji(petWho, k.id)}</button>`).join("") + '<button class="pplus" id="pPlus" aria-label="Plus">＋</button>';
+  $("#pKao").classList.remove("on"); $("#pKao").innerHTML = KAOS.map((k) => `<button>${k}</button>`).join("");
+  $("#pFaces").querySelectorAll(".pf").forEach((b) => (b.onclick = () => react(bub, b.dataset.k)));
+  $("#pPlus").onclick = () => $("#pKao").classList.toggle("on");
+  $("#pKao").querySelectorAll("button").forEach((b) => (b.onclick = () => react(bub, null, b.textContent)));
+  const ph = $("#phone").getBoundingClientRect(), r = bub.getBoundingClientRect(), hgt = p.offsetHeight + 56, above = r.top - ph.top - hgt - 12;
+  p.style.top = (above > 90 ? above : r.bottom - ph.top + 26) + "px";
+}
+function closePicker() { $("#veil").classList.remove("on"); $("#picker").classList.remove("on"); if (target) { target.style.zIndex = ""; target.classList.remove("pressed"); } }
+$("#veil").onclick = closePicker;
+function wireBubble(b) { let t = 0; b.addEventListener("pointerdown", () => { b.classList.add("pressed"); t = setTimeout(() => openPicker(b), 420); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((n) => b.addEventListener(n, () => { clearTimeout(t); if (!$("#picker").classList.contains("on")) b.classList.remove("pressed"); })); b.addEventListener("contextmenu", (e) => e.preventDefault()); }
+document.querySelectorAll(".bub").forEach(wireBubble);
+
+async function newMessage(text) {
+  const b = document.createElement("div"); b.className = "bub in"; b.innerHTML = `${text}<span class="when">18:07</span><span class="marks"></span>`; wireBubble(b);
+  $("#typing").classList.remove("on"); $("#thread").appendChild(b); $("#thread").firstElementChild.remove();
+  b.animate([{ transform: "translateY(20px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 300 });
+  if (!pet) return; wake();
+  await doing(async () => { face(pet.svg, "wide", "o"); await anim(P(pet, ".all"), [{ transform: "translateY(0)" }, { transform: "translateY(-16px)" }, { transform: "translateY(0)" }], { duration: 380 }); await warp(...perchOf(b)); await express("hi"); });
+}
+async function typing() { $("#typing").classList.add("on"); if (!pet) return; wake();
+  await doing(async () => { const c = relp($(".composer")); await walkTo(60, c.y - 30); face(pet.svg, "wide", "o"); const [X, Y] = at(...petPos);
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) emitWorld('<i class="dot" style="position:static;display:block;margin:0"></i>', [[X - 12 + i * 12, Y - 34, 1, .3], [X - 12 + i * 12, Y - 40, 1.3, 1], [X - 12 + i * 12, Y - 34, 1, .3]], 600, r * 700 + i * 160); await wait(1600); }); }
+function sleep() { if (!pet || asleep || busy) return; asleep = true; face(pet.svg, "closed", "flat"); anim(P(pet, ".all"), [{ transform: "scale(1)" }, { transform: "scale(1.06,.9) translateY(3px)" }], { duration: 800, fill: "forwards" });
+  const zz = () => { if (!asleep) return; const [X, Y] = at(...petPos); emitWorld(ACC.moon(`hsl(${CAST[petWho].hue} 95% 72%)`).replace('class="acc"', 'width="12" height="12"'), [[X + 14, Y - 18, .6, 0], [X + 22, Y - 36, 1, 1], [X + 28, Y - 52, 1.2, 0]], 1500); zT = setTimeout(zz, 1200); }; zz(); }
+function wake() { lastTouch = Date.now(); if (!asleep || !pet) return; asleep = false; clearTimeout(zT); P(pet, ".all").getAnimations().forEach((a) => a.cancel()); restFace(pet.svg, petWho); }
+
+/* touch: tickle, carry, shake */
+function wireTouch() {
+  const el = hostEl(); let down = null, path = [], drag = false;
+  el.onpointerdown = (e) => { el.setPointerCapture(e.pointerId); down = [e.clientX, e.clientY]; path = [[e.clientX, e.clientY]]; drag = false; };
+  el.onpointermove = (e) => { if (!down) return; path.push([e.clientX, e.clientY]); const ph = $("#phone").getBoundingClientRect();
+    if (!drag && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) { drag = true; $("#pet").classList.add("held"); wake(); face(pet.svg, "wide", "o"); hostEl().getAnimations().forEach((a) => a.cancel()); }
+    if (drag) setPos(e.clientX - ph.left, e.clientY - ph.top - PETY + 8); };
+  el.onpointerup = async () => { const was = drag; down = null; drag = false; $("#pet").classList.remove("held");
+    if (!was) { if (busy) return; if (asleep) { wake(); return doing(() => express("wow")); } return doing(() => express("laugh")); }
+    let turns = 0; for (let i = 2; i < path.length; i++) { const a = path[i - 1][0] - path[i - 2][0], b = path[i][0] - path[i - 1][0]; if (a * b < 0 && Math.abs(b) > 4) turns++; }
+    if (turns >= 4) return doing(async () => { face(pet.svg, "wide", "o"); const [X, Y] = at(...petPos); for (let i = 0; i < 5; i++) emitWorld(ACC.spark(`hsl(${CAST[petWho].hue} 95% 72%)`).replace('class="acc"', 'width="10" height="10"'), [[X + Math.cos(i * 1.3) * 26, Y - 26 + Math.sin(i * 1.3) * 6, 1, 1], [X + Math.cos(i * 1.3 + 3) * 26, Y - 26 + Math.sin(i * 1.3 + 3) * 6, 1, 0]], 1100);
+      await anim(P(pet, ".all"), [{ transform: "rotate(0)" }, { transform: "rotate(25deg)" }, { transform: "rotate(-20deg)" }, { transform: "rotate(12deg)" }, { transform: "rotate(0)" }], { duration: 1200 }); restFace(pet.svg, petWho); });
+    if (!free(...petPos)) doing(() => walkTo(...spot())); };
+}
+
+/* ═══ Options › Expression › Compagnon ═══ */
+const TRAITS = {
+  miko: "se met en boule et roule, chasse les lucioles, attrape les étoiles filantes",
+  bulle: "se dégonfle en trois petits points, dessine des bulles d'étoiles, souffle des cœurs",
+  mochi: "fond comme une flaque et reprend forme, fait trembler le ciel, avale une luciole et brille",
+  pip: "file en étoile filante, dessine des constellations en cœur, rassemble les lucioles en étoile",
+  luna: "change de phase, se suspend en haut de l'écran, fait danser les lucioles, rallume l'abysse",
+  nuage: "se change en pluie et se reforme, voile les étoiles, devient méduse dans l'abysse",
+};
+function renderOptions() {
+  $("#carousel").innerHTML = WHO.map((w) => `<button class="cc ${w === petWho ? "on" : ""}" data-w="${w}" style="--ch:${CAST[w].hue}">${cybSvg(w)}${CAST[w].name}</button>`).join("");
+  $("#carousel").querySelectorAll(".cc").forEach((b) => (b.onclick = () => { petWho = b.dataset.w; renderOptions(); }));
+  $("#secPet").style.setProperty("--ch", CAST[petWho].hue);
+  $("#trait").innerHTML = `<b>${CAST[petWho].name}</b>, ${CAST[petWho].theme} : ${TRAITS[petWho]}.`;
+  $("#petSum").textContent = petOn ? `${CAST[petWho].name} vit dans la conversation` : "Caché";
+  $("#faces").innerHTML = KINDS.map((k) => `<span>${emoji(petWho, k.id)}</span>`).join("");
+  $("#petOn").classList.toggle("on", petOn);
+}
+$("#petOn").onclick = () => { petOn = !petOn; renderOptions(); };
+function show(v) { document.querySelectorAll(".view").forEach((x) => x.classList.toggle("on", x.id === "v-" + v)); if (v === "opts") renderOptions(); else spawn(petWho); }
+$("#optBtn").onclick = () => show("opts");
+$("#back").onclick = () => show("chat");
+
+/* ═══ Côté maquette ═══ */
+const SCENES = [["constellation", "Constellation"], ["nuee", "Nuée"], ["abysse", "Abysse"], ["none", "Aucune"]];
+function renderSide() {
+  $("#scenes").innerHTML = SCENES.map(([id, n]) => `<button data-s="${id}" class="${scene.type === id ? "on" : ""}">${n}</button>`).join("");
+  $("#scenes").querySelectorAll("button").forEach((b) => (b.onclick = () => { scene.type = b.dataset.s; seedScene(); renderSide(); }));
+  const TH = [["Menthe", 164], ["Rose", 330], ["Violet", 265], ["Or", 45], ["Leurs couleurs", null]];
+  $("#themes").innerHTML = TH.map(([n, t]) => `<button data-t="${t}">${n}</button>`).join("");
+  $("#themes").querySelectorAll("button").forEach((b) => (b.onclick = () => { if (b.dataset.t === "null") theirColours = true; else { theirColours = false; document.documentElement.style.setProperty("--th", b.dataset.t); } }));
+}
+$("#bMsg").onclick = () => newMessage("Coucou toi 🌙");
 $("#bType").onclick = () => typing();
 $("#bSleep").onclick = () => { lastTouch = 0; sleep(); };
-$("#adopt").onclick = () => { spawnPet(cur); $('.top .tab[data-v="chat"]').click(); };
-
-/* ═══ Navigation ═══ */
-document.querySelectorAll(".top .tab").forEach((b) => (b.onclick = () => {
-  document.querySelectorAll(".top .tab").forEach((x) => x.classList.toggle("on", x === b));
-  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "v-" + b.dataset.v));
-  if (b.dataset.v === "band") renderBand();
-}));
+$("#bPlay").onclick = () => scene.type !== "none" && doing(() => PLAY[scene.type][petWho]());
 const qs = new URLSearchParams(location.search);
-if (qs.get("v") === "band") $('.top .tab[data-v="band"]').click();
-renderThemes();
-sizeScene(); seedScene(); requestAnimationFrame(drawScene);
-spawnPet(qs.get("pet") || "miko");
-if (qs.get("scene")) { scene.type = qs.get("scene"); seedScene(); renderPets(); }
-window.__pet = { newMessage, typing, sleep: () => { lastTouch = 0; sleep(); }, explore: () => doing(() => EXPLORE[petWho]()), spawn: spawnPet, scene: (t) => { scene.type = t; seedScene(); renderPets(); }, pos: () => petPos };
-window.__api = { react: (bubIdx, r) => { const bub = document.querySelectorAll(".bub")[bubIdx]; openPicker(bub); const el = r.who ? $(`#pCyb .pc[data-w="${r.who}"]`) : $(`#pKao .pk[data-i="${r.kaoIdx}"]`); return react(r.who ? r : { kao: KAOS[r.kaoIdx] }, el); } };
+if (qs.get("scene")) scene.type = qs.get("scene");
+seedScene(); requestAnimationFrame(drawScene); renderSide();
+spawn(qs.get("pet") || "miko");
+window.__m = { newMessage, typing, sleep: () => { lastTouch = 0; sleep(); }, play: () => doing(() => PLAY[scene.type][petWho]()), morph: () => doing(() => MORPH[petWho]()), warp: () => doing(() => warp(...spot())), walk: () => doing(() => walkTo(...spot())),
+  spawn, scene: (t) => { scene.type = t; seedScene(); renderSide(); }, react: (i, k) => react(bubs()[i], k), busy: () => busy, pos: () => petPos, auto: (on) => (window.__noauto = !on) };
 </script>
 </body>
 </html>
