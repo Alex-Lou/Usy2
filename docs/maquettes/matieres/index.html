@@ -88,12 +88,23 @@ footer h2{color:var(--text);font-size:22px;margin:0 0 8px}
 footer ul{margin:6px 0;padding-left:20px;max-width:80ch}
 footer code{color:var(--text)}
 @media(max-width:600px){.perf{margin-left:0;width:100%}.bar .wrap{gap:8px 12px}}
+.bsel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px;font-size:14px;font-weight:700;color:var(--muted)}
+select{font:inherit;font-size:16px;color:var(--text);background:var(--elev);border:1px solid var(--line);border-radius:10px;height:40px;padding:0 10px}
+.pad{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:20px;align-items:start;background:var(--surface);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line);padding:14px;margin-bottom:8px}
+.pad canvas{width:100%;aspect-ratio:1;display:block;border-radius:12px;background:var(--night);box-shadow:inset 0 0 0 1px #1c252d;touch-action:none;cursor:crosshair}
+body[data-bg=light] .pad canvas{background:var(--paper)}
+.pad h3{margin:4px 0 4px;font-size:22px;font-weight:800}
+.bchips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.padbtn{display:flex;gap:8px;flex-wrap:wrap}
+.bgrp>h3{font-size:18px;font-weight:800;margin:22px 0 2px}
+.bgrp>p{margin:0 0 12px;color:var(--muted);font-size:14px}
+@media(max-width:720px){.pad{grid-template-columns:1fr}}
 </style>
 </head>
 <body data-bg="both">
 <header class="band"><div class="wrap">
   <h1>Nouvelles matières pour Mojilab</h1>
-  <p class="lead">Le même sticker (un <b>cœur</b>, un <b>trait libre</b>, un <b>petit visage</b>) tiré dans 29 matières, <b>rendu en direct</b> avec la méthode du moteur actuel : masque, carte de hauteur floutée, puis un shader WebGL. La lumière suit la souris (ou l'inclinaison du téléphone). Coût et tenue en image fixe sont des estimations, à confirmer sur un vrai téléphone.</p>
+  <p class="lead">Le même sticker (un <b>cœur</b>, un <b>trait libre</b>, un <b>petit visage</b>) tiré dans 29 matières, puis 17 <b>brushes</b> qui changent la forme du trait (avec une zone pour dessiner soi-même), <b>rendu en direct</b> avec la méthode du moteur actuel : masque, carte de hauteur floutée, puis un shader WebGL. La lumière suit la souris (ou l'inclinaison du téléphone). Coût et tenue en image fixe sont des estimations, à confirmer sur un vrai téléphone.</p>
   <nav class="nav" id="nav"></nav>
   <div class="legend"><span><b class="c-léger">léger</b> / <b class="c-moyen">moyen</b> / <b class="c-lourd">lourd</b> : coût estimé sur téléphone</span><span><b class="s-belle">belle</b> / <b class="s-correcte">correcte</b> / <b class="s-perd">perd l'effet</b> : en image fixe (« moins d'animations »)</span><span><b style="color:var(--pink)">★</b> recommandée</span></div>
 </div></header>
@@ -109,11 +120,28 @@ footer code{color:var(--text)}
 
 <main id="families"></main>
 
+<section class="band fam" id="brushes"><div class="wrap">
+  <h2>Brushes</h2>
+  <p class="sub">Un brush change la forme du trait (le masque) ; la matière s'applique ensuite par-dessus, n'importe laquelle. Aucun coût en plus à chaque image : le trait n'est recalculé que lorsqu'on dessine.</p>
+  <div class="bsel"><label for="bmat">Matière appliquée aux brushes</label><select id="bmat"></select></div>
+  <div class="pad">
+    <canvas id="padcv" aria-label="Zone de dessin"></canvas>
+    <div>
+      <h3>À toi de dessiner</h3>
+      <p class="note">Trace au doigt ou à la souris. Chaque trait garde le brush choisi au moment où tu le traces ; la matière, elle, s'applique à tout le dessin.</p>
+      <div class="bchips" id="bchips" role="group" aria-label="Brush du prochain trait"></div>
+      <div class="padbtn"><button class="chip" id="padUndo">Annuler le dernier trait</button><button class="chip" id="padClear">Tout effacer</button></div>
+    </div>
+  </div>
+  <div id="bgroups"></div>
+</div></section>
+
 <footer class="band"><div class="wrap">
   <h2>Pour aller plus loin</h2>
   <ul>
     <li>Chaque matière est une branche du même shader (plus une couche de particules en Canvas2D pour 7 d'entre elles) : rien n'est une image ni une vidéo, comme aujourd'hui.</li>
     <li>Côté serveur, il suffirait d'ajouter les nouveaux mots à <code>MATS</code> (et un nouveau champ <code>fx</code> pour les particules), avec un passage du format en version 2 : détails dans <code>README.md</code>, à côté de cette page.</li>
+    <li>Les brushes ne changent que le masque du trait : ils ne coûtent rien à chaque image, seulement au moment où l'on dessine. Côté recette, un mot de plus par trait (<code>b</code>).</li>
     <li>Les estimations de coût viennent du nombre de bruits et d'échantillons par pixel ; elles sont à mesurer sur un téléphone d'entrée de gamme avant de choisir.</li>
   </ul>
 </div></footer>
@@ -169,6 +197,34 @@ const M = [
   { k: "inkflow", n: "Encre qui se diffuse", f: "vivants", sh: 27, hue: 235, cost: "lourd", still: "belle", note: "Trois gouttes d'encre s'étalent dans la forme (cycle de 7 s). L'image fixe montre l'encre à mi-chemin." },
   { k: "galaxy", n: "Galaxie", f: "vivants", sh: 28, hue: 270, cost: "moyen", ink: "#ffffff", still: "belle", star: 1, note: "Bras spiraux qui tournent lentement, nébuleuse, étoiles qui scintillent." },
 ];
+
+// ── Brushes : la forme du trait (le masque), avant la matière ───────────────
+const BG = [
+  ["Formes de pointe", "L'épaisseur change avec la direction, la position dans le trait ou la vitesse."],
+  ["Texturés", "Le trait n'est plus plein : grain, poils, spray, éponge."],
+  ["Tampons", "Le trait devient une suite de petites formes, tournées dans le sens du geste."],
+  ["Spéciaux", "Des traits qui racontent quelque chose : torsion, double tube, couture, vitesse."],
+];
+const B = [
+  { k: "round", n: "Rond", g: 0, small: "lisible", note: "Le trait d'aujourd'hui : épaisseur constante, bouts ronds." },
+  { k: "flat", n: "Plat biseauté", g: 0, small: "lisible", note: "Pointe tenue à 45° : fin dans un sens, large dans l'autre, comme une plume de calligraphie." },
+  { k: "taper", n: "Effilé", g: 0, small: "lisible", note: "Fin au départ et à l'arrivée, plein au milieu." },
+  { k: "square", n: "Marqueur carré", g: 0, small: "lisible", note: "Pointe carrée qui ne tourne pas : bords droits, coins nets." },
+  { k: "chalk", n: "Craie / fusain", g: 1, small: "moyen", note: "Grain cassé et manques là où la pointe saute sur le papier." },
+  { k: "bristle", n: "Pinceau à poils", g: 1, small: "moyen", note: "Neuf poils parallèles ; certains se vident avant la fin du trait." },
+  { k: "airbrush", n: "Aérographe", g: 1, small: "perd", note: "Un nuage de points autour d'un cœur plus doux." },
+  { k: "sponge", n: "Éponge", g: 1, small: "moyen", note: "Des tampons poreux qui se chevauchent." },
+  { k: "stars", n: "Étoiles", g: 2, small: "lisible", note: "Une étoile à chaque pas, tournée dans le sens du geste." },
+  { k: "hearts", n: "Cœurs", g: 2, small: "lisible", note: "Une file de petits cœurs qui suivent la courbe." },
+  { k: "dots", n: "Pois", g: 2, small: "lisible", note: "Des pois réguliers, comme un collier." },
+  { k: "petals", n: "Pétales", g: 2, small: "moyen", note: "Une guirlande : pétales alternés de part et d'autre du trait." },
+  { k: "scales", n: "Écailles", g: 2, small: "moyen", note: "Des disques qui se recouvrent, séparés par un fin sillon." },
+  { k: "ribbon", n: "Ruban", g: 3, small: "lisible", note: "Se tord en avançant : il s'amincit, se retourne et montre son envers, plus sombre." },
+  { k: "double", n: "Néon double", g: 3, small: "moyen", note: "Deux tubes parallèles qui suivent le geste." },
+  { k: "stitch", n: "Couture", g: 3, small: "lisible", note: "Des points de couture inclinés, réguliers." },
+  { k: "speed", n: "Vitesse", g: 3, small: "lisible", note: "Plus fin quand on va vite, plus épais quand on ralentit. Aucune donnée en plus : l'écart entre les points suffit." },
+];
+const smallLabel = { lisible: ["belle", "lisible"], moyen: ["correcte", "moyen"], perd: ["perd", "se perd"] };
 
 // ── Le shader ──────────────────────────────────────────────────────────────
 const VS = `attribute vec2 p; varying vec2 v; void main(){ v = p*.5+.5; v.y = 1.-v.y; gl_Position = vec4(p,0.,1.); }`;
@@ -512,34 +568,52 @@ function drawSticker() {
   for (const x of [.41, .59]) { k.beginPath(); k.ellipse(x, .47, .028, .04, 0, 0, 7); k.fill(); }
   k.lineWidth = .022; k.lineCap = "round";
   k.beginPath(); k.arc(.5, .53, .075, .2 * Math.PI, .8 * Math.PI); k.stroke();
-  const md = m.getImageData(0, 0, T, T).data, kd = k.getImageData(0, 0, T, T).data;
-  const mask = new Float32Array(T * T), ink = new Float32Array(T * T);
-  for (let i = 0; i < T * T; i++) { mask[i] = md[i * 4 + 3] / 255; ink[i] = kd[i * 4 + 3] / 255; }
-  return { mask, ink, cm, ci };
+  return { cm, ci };
 }
 
-function pass(s, d, r, horiz) {
+function pass(s, d, r, horiz, N) {
   const w = 2 * r + 1;
-  for (let j = 0; j < T; j++) {
-    const at = i => horiz ? j * T + Math.min(T - 1, Math.max(0, i)) : Math.min(T - 1, Math.max(0, i)) * T + j;
+  for (let j = 0; j < N; j++) {
+    const at = i => horiz ? j * N + Math.min(N - 1, Math.max(0, i)) : Math.min(N - 1, Math.max(0, i)) * N + j;
     let acc = 0;
     for (let i = -r; i <= r; i++) acc += s[at(i)];
-    for (let i = 0; i < T; i++) { d[at(i)] = acc / w; acc += s[at(i + r + 1)] - s[at(i - r)]; }
+    for (let i = 0; i < N; i++) { d[at(i)] = acc / w; acc += s[at(i + r + 1)] - s[at(i - r)]; }
   }
 }
-function blur(src, r) {
-  const a = Float32Array.from(src), b = new Float32Array(T * T);
-  for (let k = 0; k < 3; k++) { pass(a, b, r, true); pass(b, a, r, false); }
+function blur(src, r, N = T) {
+  const a = Float32Array.from(src), b = new Float32Array(N * N);
+  for (let k = 0; k < 3; k++) { pass(a, b, r, true, N); pass(b, a, r, false, N); }
   return a;
 }
+/** The three blurs (fine, middle, wide). Fast: computed on a half-size grid, then enlarged (they are smooth). */
+function blurs(mask, fast) {
+  if (!fast) return [blur(mask, 6), blur(mask, 16), blur(mask, 30)];
+  const H = T / 2, small = new Float32Array(H * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < H; x++) { const i = 2 * y * T + 2 * x; small[y * H + x] = (mask[i] + mask[i + 1] + mask[i + T] + mask[i + T + 1]) / 4; }
+  return [3, 8, 15].map(r => {
+    const b = blur(small, r, H), out = new Float32Array(T * T);
+    for (let y = 0; y < T; y++) {
+      const fy = Math.max(0, Math.min(H - 1.001, (y + .5) / 2 - .5)), y0 = fy | 0, ty = fy - y0;
+      for (let x = 0; x < T; x++) {
+        const fx = Math.max(0, Math.min(H - 1.001, (x + .5) / 2 - .5)), x0 = fx | 0, tx = fx - x0, i = y0 * H + x0;
+        out[y * T + x] = (b[i] * (1 - tx) + b[i + 1] * tx) * (1 - ty) + (b[i + H] * (1 - tx) + b[i + H + 1] * tx) * ty;
+      }
+    }
+    return out;
+  });
+}
 
-const shape = drawSticker();
-const bS = blur(shape.mask, 6), bM = blur(shape.mask, 16), bW = blur(shape.mask, 30);
-
-// Points for the particles: inside, on the edge, on the top surfaces (0..1).
-const pts = { inside: [], edge: [], top: [] };
-{
-  const at = (x, y) => shape.mask[Math.min(T - 1, Math.max(0, y)) * T + Math.min(T - 1, Math.max(0, x))];
+/**
+ * A shape: what the shader reads (mask, its blurs, the ink) and the points the particles start from.
+ * Made once for the sticker and each brush, again after each stroke in the drawing area.
+ */
+function buildShape(cm, ci, fast, shp = {}) {
+  const md = cm.getContext("2d").getImageData(0, 0, T, T).data, kd = ci.getContext("2d").getImageData(0, 0, T, T).data;
+  const mask = new Float32Array(T * T);
+  for (let i = 0; i < T * T; i++) mask[i] = md[i * 4 + 3] / 255;
+  const [bS, bM, bW] = blurs(mask, fast);
+  const pts = { inside: [], edge: [], top: [] };
+  const at = (x, y) => mask[Math.min(T - 1, Math.max(0, y)) * T + Math.min(T - 1, Math.max(0, x))];
   for (let y = 2; y < T; y += 4) for (let x = 2; x < T; x += 4) {
     if (at(x, y) < .5) continue;
     const p = [x / T, y / T];
@@ -547,6 +621,14 @@ const pts = { inside: [], edge: [], top: [] };
     if (at(x - 5, y) < .5 || at(x + 5, y) < .5 || at(x, y - 5) < .5 || at(x, y + 5) < .5) pts.edge.push(p);
     if (at(x, y - 6) < .5) pts.top.push(p);
   }
+  if (!pts.edge.length) pts.edge.push([.5, .5]);
+  if (!pts.top.length) pts.top = pts.edge;
+  const a = new Uint8Array(T * T * 4), b = new Uint8Array(T * T * 4);
+  for (let i = 0; i < T * T; i++) {
+    a[i * 4] = mask[i] * 255; a[i * 4 + 1] = bS[i] * 255; a[i * 4 + 2] = bM[i] * 255; a[i * 4 + 3] = kd[i * 4 + 3];
+    b[i * 4] = bW[i] * 255; b[i * 4 + 3] = 255;
+  }
+  return Object.assign(shp, { cm, ci, pts, a, b, sent: false });
 }
 
 // ── WebGL : un seul contexte pour toutes les vignettes ──────────────────────
@@ -564,21 +646,24 @@ try {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     for (const n of ["tA", "tB", "col", "inkc", "mat", "t", "px", "still", "lp"]) U[n] = gl.getUniformLocation(pr, n);
-    const tex = (unit, data) => {
-      const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tx);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, T, T, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-      for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
-    };
-    const a = new Uint8Array(T * T * 4), b = new Uint8Array(T * T * 4);
-    for (let i = 0; i < T * T; i++) {
-      a[i * 4] = shape.mask[i] * 255; a[i * 4 + 1] = bS[i] * 255; a[i * 4 + 2] = bM[i] * 255; a[i * 4 + 3] = shape.ink[i] * 255;
-      b[i * 4] = bW[i] * 255; b[i * 4 + 3] = 255;
-    }
-    tex(0, a); tex(1, b);
     gl.uniform1i(U.tA, 0); gl.uniform1i(U.tB, 1); gl.uniform1f(U.px, 1 / T);
   }
 } catch (err) { console.warn("Matières : WebGL indisponible, rendu plat.", err); gl = null; }
 if (!gl) console.warn("Matières : pas de WebGL, chaque vignette est un aplat de la même couleur.");
+
+/** Sends a shape's layers to the GPU (once, or again after it changed), then binds them. */
+function bindShape(shp) {
+  for (const [unit, key, data] of [[0, "tA", shp.a], [1, "tB", shp.b]]) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    if (!shp[key]) {
+      shp[key] = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, shp[key]);
+      for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
+    } else gl.bindTexture(gl.TEXTURE_2D, shp[key]);
+    if (!shp.sent) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, T, T, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  }
+  shp.sent = true;
+}
+const sticker = (() => { const d = drawSticker(); return buildShape(d.cm, d.ci, false); })();
 
 // ── Couleurs ─────────────────────────────────────────────────────────────
 function hsl(h, s, l) { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l); const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return [f(0), f(8), f(4)]; }
@@ -598,10 +683,10 @@ function sprite(color) {
 }
 
 class Fx {
-  constructor(kind, seed) { this.kind = kind; this.r = rng(seed); this.list = []; this.acc = 0; }
+  constructor(kind, seed, pts) { this.kind = kind; this.r = rng(seed); this.pts = pts; this.list = []; this.acc = 0; }
   spawn(n, make) { this.acc += n; while (this.acc >= 1) { this.acc--; this.list.push(make()); } }
   step(dt, t) {
-    const r = this.r, L = this.list;
+    const r = this.r, L = this.list, pts = this.pts;
     if (this.kind === "stardust") this.spawn(dt * 34, () => { const p = pick(r, pts.edge), dx = p[0] - .5, dy = p[1] - .5, l = Math.hypot(dx, dy) || 1, s = .04 + r() * .08; return { x: p[0], y: p[1], vx: dx / l * s, vy: dy / l * s - .05, age: 0, life: 1.2 + r() * 1.2, s: .004 + r() * .006, ph: r() * 9 }; });
     if (this.kind === "embers") this.spawn(dt * 24, () => { const p = pick(r, r() < .7 ? pts.top : pts.edge); return { x: p[0], y: p[1], vx: (r() - .5) * .05, vy: -.1 - r() * .16, age: 0, life: .7 + r() * .9, s: .003 + r() * .004, ph: r() * 9 }; });
     if (this.kind === "bubbles") this.spawn(dt * 3.2, () => { const p = pick(r, pts.top); return { x: p[0], y: p[1], vx: 0, vy: -.07 - r() * .07, age: 0, life: 9, s: .012 + r() * .018, ph: r() * 9, pop: 0 }; });
@@ -665,7 +750,7 @@ function sparkles(x, W, t, hue, fx) {
   for (let i = 0; i < 9; i++) {
     const sp = 1.1 + (i % 4) * .35, ph = i * 2.3, a = t * sp + ph, cyc = Math.floor(a / (Math.PI * 2));
     const v = Math.max(0, Math.sin(a)) ** 6; if (v < .02) continue;
-    const r = rng(cyc * 97 + i * 13 + 7), p = pick(r, pts.inside.length ? pts.inside : pts.edge), s = (.03 + r() * .03) * W * v;
+    const r = rng(cyc * 97 + i * 13 + 7), p = pick(r, fx.pts.inside.length ? fx.pts.inside : fx.pts.edge), s = (.03 + r() * .03) * W * v;
     const X = p[0] * W, Y = p[1] * W;
     x.globalAlpha = v;
     for (const [dx, dy] of [[1, 0], [0, 1]]) {
@@ -678,6 +763,127 @@ function sparkles(x, W, t, hue, fx) {
   x.restore();
 }
 
+
+// ── Brushes : échantillonnage du geste, puis dessin du masque ─────────────────
+/** A gesture ({x, y, t in ms} in 0..1) → a point every 2 px, with its direction, place in the stroke and speed. */
+function sample(raw) {
+  if (raw.length < 2) return raw.map(p => ({ x: p.x, y: p.y, a: 0, s: 0, v: 0 }));
+  const segs = []; let L = 0, sp = 0;
+  for (let i = 1; i < raw.length; i++) {
+    const p = raw[i - 1], q = raw[i], d = Math.hypot(q.x - p.x, q.y - p.y);
+    const v = d / Math.max(4, q.t - p.t) * 1000;
+    sp = i === 1 ? v : sp * .7 + v * .3;
+    segs.push({ p, q, d, v: sp }); L += d;
+  }
+  const out = [], step = .004; let along = 0, next = 0;
+  for (const g of segs) {
+    while (next <= along + g.d && g.d > 0) {
+      const f = (next - along) / g.d;
+      out.push({ x: g.p.x + (g.q.x - g.p.x) * f, y: g.p.y + (g.q.y - g.p.y) * f, a: Math.atan2(g.q.y - g.p.y, g.q.x - g.p.x), s: next / L, v: Math.min(1, g.v / 1.6) });
+      next += step;
+    }
+    along += g.d;
+  }
+  return out;
+}
+/** The example gesture: a looping signature, faster in places. */
+function demoRaw(sx = 1, sy = 1, ox = 0, oy = 0) {
+  const raw = []; let t = 0, prev = null;
+  for (let i = 0; i <= 500; i++) {
+    const u = i / 500, th = u * 4 * Math.PI;
+    const x = .22 + .56 / (4 * Math.PI) * th - .16 * Math.sin(th), y = .5 + .17 * Math.cos(th) - .2 * (u - .5);
+    const p = { x: ox + x * sx, y: oy + y * sy };
+    if (prev) t += Math.hypot(p.x - prev.x, p.y - prev.y) / ((.12 + .88 * Math.sin(Math.PI * u * 3) ** 2) * 1.7) * 1000;
+    p.t = t; raw.push(p); prev = p;
+  }
+  return raw;
+}
+function stamps(P, w, spacing, fn) { let d = spacing, i = 0, last = null; for (const p of P) { if (last) d += Math.hypot(p.x - last.x, p.y - last.y) * T; last = p; if (d >= spacing) { d = 0; fn(p.x * T, p.y * T, p.a, i++, p); } } }
+function starPath(c, x, y, R, a) { for (let k = 0; k <= 10; k++) { const r = k % 2 ? R * .45 : R, b = a + k * Math.PI / 5 - Math.PI / 2; k ? c.lineTo(x + Math.cos(b) * r, y + Math.sin(b) * r) : c.moveTo(x + Math.cos(b) * r, y + Math.sin(b) * r); } c.closePath(); }
+function heartPath(c, x, y, R, a) {
+  c.save(); c.translate(x, y); c.rotate(a + Math.PI / 2); c.scale(R, R);
+  c.moveTo(0, .9); c.bezierCurveTo(-1.3, 0, -.75, -1.1, 0, -.45); c.bezierCurveTo(.75, -1.1, 1.3, 0, 0, .9); c.restore();
+}
+const BRUSH = {
+  round(c, k, P, w) { c.lineWidth = w; c.lineCap = c.lineJoin = "round"; c.beginPath(); P.forEach((p, i) => i ? c.lineTo(p.x * T, p.y * T) : c.moveTo(p.x * T, p.y * T)); c.stroke(); },
+  flat(c, k, P, w) { const nx = Math.cos(-Math.PI / 4) * w * .8, ny = Math.sin(-Math.PI / 4) * w * .8; c.lineWidth = 3; c.lineCap = "round"; c.beginPath(); for (const p of P) { c.moveTo(p.x * T - nx, p.y * T - ny); c.lineTo(p.x * T + nx, p.y * T + ny); } c.stroke(); },
+  taper(c, k, P, w) { c.beginPath(); for (const p of P) { const r = Math.max(1, w * .55 * Math.sin(Math.PI * p.s) ** .7); c.moveTo(p.x * T + r, p.y * T); c.arc(p.x * T, p.y * T, r, 0, 7); } c.fill(); },
+  square(c, k, P, w) { c.beginPath(); for (const p of P) c.rect(p.x * T - w / 2, p.y * T - w / 2, w, w); c.fill(); },
+  chalk(c, k, P, w, r) {
+    for (const p of P) {
+      if (Math.sin(p.s * 41) + Math.sin(p.s * 97 + 1) > 1.25) continue;
+      c.globalAlpha = .75;
+      for (let j = 0; j < 9; j++) { const a = r() * 6.3, d = Math.sqrt(r()) * w * .5; c.fillRect(p.x * T + Math.cos(a) * d, p.y * T + Math.sin(a) * d, 1.6 + r() * 1.6, 1.6 + r() * 1.6); }
+    }
+    c.globalAlpha = 1;
+  },
+  bristle(c, k, P, w, r) {
+    c.lineCap = "round";
+    for (let b = 0; b < 9; b++) {
+      const off = (b / 8 - .5) * w * 1.05, lw = w * (.07 + r() * .08), s0 = r() * .05, s1 = .72 + r() * .28;
+      c.lineWidth = lw; c.beginPath(); let on = false;
+      for (const p of P) { if (p.s < s0 || p.s > s1) continue; const x = p.x * T - Math.sin(p.a) * off, y = p.y * T + Math.cos(p.a) * off; on ? c.lineTo(x, y) : c.moveTo(x, y); on = true; }
+      c.stroke();
+    }
+  },
+  airbrush(c, k, P, w, r) {
+    c.globalAlpha = .45; c.lineWidth = w * .35; c.lineCap = c.lineJoin = "round";
+    c.beginPath(); P.forEach((p, i) => i ? c.lineTo(p.x * T, p.y * T) : c.moveTo(p.x * T, p.y * T)); c.stroke(); c.globalAlpha = 1;
+    c.beginPath();
+    for (const p of P) for (let j = 0; j < 5; j++) {
+      const g = Math.sqrt(-2 * Math.log(r() + 1e-6)) * Math.cos(6.283 * r()) * w * .5, h = Math.sqrt(-2 * Math.log(r() + 1e-6)) * Math.cos(6.283 * r()) * w * .5, rr = .9 + r() * .9;
+      c.moveTo(p.x * T + g + rr, p.y * T + h); c.arc(p.x * T + g, p.y * T + h, rr, 0, 7);
+    }
+    c.fill();
+  },
+  sponge(c, k, P, w, r) { c.beginPath(); stamps(P, w, w * .45, (x, y) => { for (let j = 0; j < 16; j++) { const a = r() * 6.3, d = Math.sqrt(r()) * w * .7, rr = w * (.04 + r() * .11); c.moveTo(x + Math.cos(a) * d + rr, y + Math.sin(a) * d); c.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, rr, 0, 7); } }); c.fill(); },
+  stars(c, k, P, w, r) { c.beginPath(); stamps(P, w, w * 1.35, (x, y, a) => starPath(c, x, y, w * (.72 + r() * .2), a)); c.fill(); },
+  hearts(c, k, P, w) { c.beginPath(); stamps(P, w, w * 1.6, (x, y, a) => heartPath(c, x, y, w * .8, a)); c.fill(); },
+  dots(c, k, P, w) { c.beginPath(); stamps(P, w, w * 1.35, (x, y) => { c.moveTo(x + w * .5, y); c.arc(x, y, w * .5, 0, 7); }); c.fill(); },
+  petals(c, k, P, w) {
+    stamps(P, w, w * .75, (x, y, a, i) => {
+      const side = i % 2 ? 1 : -1, b = a + side * .65;
+      c.save(); c.translate(x - Math.sin(a) * side * w * .3, y + Math.cos(a) * side * w * .3); c.rotate(b); c.scale(w * .95, w * .42);
+      c.beginPath(); c.moveTo(-1, 0); c.bezierCurveTo(-.3, -1.1, .6, -.8, 1, 0); c.bezierCurveTo(.6, .8, -.3, 1.1, -1, 0); c.fill(); c.restore();
+    });
+  },
+  scales(c, k, P, w) {
+    stamps(P, w, w * .55, (x, y) => {
+      c.globalCompositeOperation = "destination-out"; c.beginPath(); c.arc(x, y, w * .6 + 2.5, 0, 7); c.fill();
+      c.globalCompositeOperation = "source-over"; c.beginPath(); c.arc(x, y, w * .6, 0, 7); c.fill();
+    });
+  },
+  ribbon(c, k, P, w) {
+    c.lineWidth = 3; c.lineCap = "round"; c.beginPath(); k.lineWidth = 3; k.lineCap = "round"; k.globalAlpha = .4; k.beginPath();
+    for (const p of P) {
+      const tw = Math.cos(p.s * Math.PI * 5 + .3), hw = w * .75 * Math.abs(tw) + 1.5, nx = -Math.sin(p.a) * hw, ny = Math.cos(p.a) * hw;
+      c.moveTo(p.x * T - nx, p.y * T - ny); c.lineTo(p.x * T + nx, p.y * T + ny);
+      if (tw < 0) { k.moveTo(p.x * T - nx, p.y * T - ny); k.lineTo(p.x * T + nx, p.y * T + ny); }
+    }
+    c.stroke(); k.stroke(); k.globalAlpha = 1;
+  },
+  double(c, k, P, w) {
+    c.lineWidth = w * .26; c.lineCap = c.lineJoin = "round";
+    for (const o of [-1, 1]) { c.beginPath(); P.forEach((p, i) => { const x = p.x * T - Math.sin(p.a) * o * w * .42, y = p.y * T + Math.cos(p.a) * o * w * .42; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); }
+  },
+  stitch(c, k, P, w) {
+    c.lineWidth = w * .38; c.lineCap = "round"; c.beginPath();
+    stamps(P, w, w * 1.6, (x, y, a) => { const b = a + .35; c.moveTo(x - Math.cos(b) * w * .5, y - Math.sin(b) * w * .5); c.lineTo(x + Math.cos(b) * w * .5, y + Math.sin(b) * w * .5); });
+    c.stroke();
+  },
+  speed(c, k, P, w) { c.beginPath(); for (const p of P) { const r = Math.max(w * .12, w * (.85 - .7 * p.v)); c.moveTo(p.x * T + r, p.y * T); c.arc(p.x * T, p.y * T, r, 0, 7); } c.fill(); },
+};
+/** Strokes ({b, raw}) → the mask and ink canvases. */
+function drawStrokes(strokes, cv = { cm: mk(T), ci: mk(T) }) {
+  const c = cv.cm.getContext("2d"), k = cv.ci.getContext("2d");
+  c.clearRect(0, 0, T, T); k.clearRect(0, 0, T, T);
+  strokes.forEach((st, i) => {
+    c.fillStyle = c.strokeStyle = "#fff"; k.strokeStyle = "#000";
+    BRUSH[st.b](c, k, sample(st.raw), .052 * T, rng(i * 7717 + st.raw.length));
+  });
+  return cv;
+}
+
 // ── État de la page ──────────────────────────────────────────────────────
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const state = { hue: null, motion: !reduce.matches, sel: new Set(["gold", "crystal", "jelly", "aurora"]), cbg: "dark" };
@@ -685,11 +891,12 @@ const pointer = { x: 0, y: 0, at: -1e9 }, tilt = { x: 0, y: 0, on: false };
 let clock = 0;
 
 class Tile {
-  constructor(m, canvases, box) {
-    this.m = m; this.cv = canvases; this.box = box; this.cx = canvases.map(c => c.getContext("2d"));
-    this.fx = m.fx ? new Fx(m.fx, m.k.length * 7919 + 11) : null; this.fxT = -1; this.W = 0; this.dirty = true;
-    this.resize();
+  constructor(m, canvases, box, shp = sticker) {
+    this.cv = canvases; this.box = box; this.cx = canvases.map(c => c.getContext("2d")); this.shp = shp; this.W = 0;
+    this.setMat(m); this.resize();
   }
+  setMat(m) { this.m = m; this.fx = m.fx ? new Fx(m.fx, m.k.length * 7919 + 11, this.shp.pts) : null; this.fxT = -1; this.dirty = true; }
+  setShape(shp) { this.shp = shp; if (this.fx) this.fx.pts = shp.pts; this.dirty = true; }
   resize() {
     const css = this.cv.find(c => c.offsetParent)?.clientWidth || this.cv[0].clientWidth || 160;
     const W = Math.max(64, Math.min(GLS, Math.round(css * Math.min(2, devicePixelRatio || 1))));
@@ -708,9 +915,11 @@ class Tile {
     return [Math.cos(t * .5) * .6, .4 + Math.sin(t * .5) * .35];
   }
   render(t) {
+    if (this.make) { this.setShape(this.make()); this.make = null; }
     const W = this.W, x = this.cx[0], hue = this.hue();
     x.clearRect(0, 0, W, W);
     if (gl) {
+      bindShape(this.shp);
       gl.viewport(0, GLS - W, W, W); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform3fv(U.col, hsl(hue, 75, 58)); gl.uniform3fv(U.inkc, hexRgb(this.m.ink || "#1a1022"));
       gl.uniform1i(U.mat, this.m.sh); gl.uniform1f(U.t, t); gl.uniform1f(U.still, state.motion ? 0 : 1);
@@ -718,11 +927,11 @@ class Tile {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       x.drawImage(glc, 0, 0, W, W, 0, 0, W, W);
     } else {
-      x.drawImage(shape.cm, 0, 0, W, W); x.globalCompositeOperation = "source-in"; x.fillStyle = `hsl(${hue} 75% 58%)`; x.fillRect(0, 0, W, W);
-      x.globalCompositeOperation = "source-over"; x.drawImage(shape.ci, 0, 0, W, W);
+      x.drawImage(this.shp.cm, 0, 0, W, W); x.globalCompositeOperation = "source-in"; x.fillStyle = `hsl(${hue} 75% 58%)`; x.fillRect(0, 0, W, W);
+      x.globalCompositeOperation = "source-over"; x.drawImage(this.shp.ci, 0, 0, W, W);
     }
     if (this.fx) {
-      if (!state.motion) { if (this.fxT !== -2) { this.fx = new Fx(this.m.fx, 4242); for (let i = 0; i < 90; i++) this.fx.step(1 / 30, i / 30); this.fxT = -2; } }
+      if (!state.motion) { if (this.fxT !== -2) { this.fx = new Fx(this.m.fx, 4242, this.shp.pts); for (let i = 0; i < 90; i++) this.fx.step(1 / 30, i / 30); this.fxT = -2; } }
       else { const dt = this.fxT < 0 ? 1 / 30 : Math.min(.1, t - this.fxT); this.fx.step(dt, t); this.fxT = t; }
       this.fx.draw(x, W, state.motion ? t : STILL_T, hue);
     }
@@ -762,11 +971,61 @@ for (const card of document.querySelectorAll(".card")) {
 const ro = new ResizeObserver(() => { for (const t of tiles.values()) t.resize(); for (const t of cmpTiles) t.resize(); if (!state.motion) drawStill(); });
 ro.observe(document.body);
 
+// ── Brushes : grille, matière, zone de dessin ──────────────────────────────
+document.getElementById("nav").insertAdjacentHTML("beforeend", `<a href="#brushes">Brushes<span>${B.length}</span></a>`);
+const bmat = document.getElementById("bmat");
+bmat.innerHTML = FAMS.map(f => `<optgroup label="${f.name}">${M.filter(m => m.f === f.id).map(m => `<option value="${m.k}"${m.k === "gold" ? " selected" : ""}>${esc(m.n)}</option>`).join("")}</optgroup>`).join("");
+const bMat = () => M.find(m => m.k === bmat.value);
+document.getElementById("bgroups").innerHTML = BG.map(([name, sub], g) => `
+  <div class="bgrp"><h3>${name}</h3><p>${sub}</p><div class="grid">${B.filter(b => b.g === g).map(b => `
+    <article class="card" data-b="${b.k}">
+      <div class="head"><h3>${esc(b.n)}</h3><code>${b.k}</code></div>
+      <div class="vis"><canvas class="lt" aria-label="${esc(b.n)} sur fond clair"></canvas><canvas class="dk" aria-label="${esc(b.n)} sur fond sombre"></canvas></div>
+      <p class="note">${esc(b.note)}</p>
+      <div class="tags"><span class="tag s-${smallLabel[b.small][0]}">En petit : ${smallLabel[b.small][1]}</span></div>
+    </article>`).join("")}</div></div>`).join("");
+const brushTiles = [];
+for (const card of document.querySelectorAll("[data-b]")) {
+  const vis = card.querySelector(".vis"), tile = new Tile(bMat(), [...vis.querySelectorAll("canvas")], vis);
+  tile.make = () => { const d = drawStrokes([{ b: card.dataset.b, raw: demoRaw() }]); return buildShape(d.cm, d.ci, true); };
+  tiles.set(card, tile); io.observe(card); brushTiles.push(tile);
+}
+// The drawing area: its strokes are the source of truth; the shape is made again from them after each change.
+const padCv = document.getElementById("padcv");
+const pad = { b: "round", strokes: [], cur: null, canv: { cm: mk(T), ci: mk(T) }, shp: null, timer: 0 };
+pad.strokes.push({ b: "ribbon", raw: demoRaw(.9, .8, .05, -.12) });
+pad.strokes.push({ b: "stars", raw: Array.from({ length: 60 }, (_, i) => { const a = Math.PI * (.15 + .7 * i / 59); return { x: .5 - Math.cos(a) * .32, y: .6 + Math.sin(a) * .22, t: i * 16 }; }) });
+pad.shp = buildShape(...Object.values(drawStrokes(pad.strokes, pad.canv)), true);
+const padTile = new Tile(bMat(), [padCv], padCv, pad.shp);
+tiles.set(padCv, padTile); io.observe(padCv);
+function padRebuild() {
+  pad.timer = 0;
+  const all = pad.cur ? [...pad.strokes, pad.cur] : pad.strokes;
+  drawStrokes(all, pad.canv); buildShape(pad.canv.cm, pad.canv.ci, true, pad.shp); padTile.setShape(pad.shp);
+  if (!state.motion) drawStill();
+}
+const padSoon = () => { if (!pad.timer) pad.timer = setTimeout(padRebuild, 70); };
+const padAt = e => { const r = padCv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, t: e.timeStamp }; };
+padCv.addEventListener("pointerdown", e => { padCv.setPointerCapture(e.pointerId); pad.cur = { b: pad.b, raw: [padAt(e)] }; padSoon(); });
+padCv.addEventListener("pointermove", e => {
+  if (!pad.cur) return;
+  const p = padAt(e), q = pad.cur.raw[pad.cur.raw.length - 1];
+  if (Math.hypot(p.x - q.x, p.y - q.y) > .003) { pad.cur.raw.push(p); padSoon(); }
+});
+const padEnd = () => { if (!pad.cur) return; pad.strokes.push(pad.cur); pad.cur = null; clearTimeout(pad.timer); padRebuild(); };
+padCv.addEventListener("pointerup", padEnd); padCv.addEventListener("pointercancel", padEnd);
+document.getElementById("padUndo").onclick = () => { pad.strokes.pop(); padRebuild(); };
+document.getElementById("padClear").onclick = () => { pad.strokes = []; padRebuild(); };
+const bchips = document.getElementById("bchips");
+bchips.innerHTML = B.map(b => `<button class="chip" data-pb="${b.k}" aria-pressed="${b.k === pad.b}">${esc(b.n)}</button>`).join("");
+bchips.onclick = e => { const b = e.target.closest("[data-pb]"); if (!b) return; pad.b = b.dataset.pb; for (const o of bchips.children) o.setAttribute("aria-pressed", o === b); };
+bmat.onchange = () => { const m = bMat(); for (const t of brushTiles) t.setMat(m); padTile.setMat(m); if (!state.motion) drawStill(); };
+
 // ── Comparer ────────────────────────────────────────────────────────────
 let cmpTiles = [];
 const cmp = document.getElementById("cmp"), dock = document.getElementById("dock");
 function syncSel() {
-  for (const [card] of tiles) { const on = state.sel.has(card.dataset.k); card.classList.toggle("sel", on); const b = card.querySelector(".add"); b.setAttribute("aria-pressed", on); b.textContent = on ? "✓ Comparée" : "＋ Comparer"; }
+  for (const [card] of tiles) { const b = card.querySelector?.(".add"); if (!b) continue; const on = state.sel.has(card.dataset.k); card.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); b.textContent = on ? "✓ Comparée" : "＋ Comparer"; }
   dock.hidden = !state.sel.size;
   document.getElementById("dockNames").textContent = [...state.sel].map(k => M.find(m => m.k === k).n).join(" · ");
 }
@@ -849,7 +1108,7 @@ function frame(now) {
   if (++frames % 15 === 0) perf.textContent = `${n} à l'écran · ${avg.toFixed(1)} ms par image · 30 i/s max`;
 }
 requestAnimationFrame(frame);
-window.__matieres = { M, state, setMotion, openCmp, closeCmp, toggleSel };
+window.__matieres = { M, B, state, setMotion, openCmp, closeCmp, toggleSel, pad, padRebuild };
 }
 </script>
 </body>
