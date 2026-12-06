@@ -191,12 +191,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* « Sélectionner » (SelectSheet): there, the text is selected like any text, handles and all. */
-.msg-select {
-  -webkit-user-select: text;
-  user-select: text;
-  -webkit-touch-callout: default;
-}
 /* Options: a section that unfolds (OptionsSection); open, edged and lit in the accent. */
 .msg-opt {
   transition: border-color 0.25s, background 0.25s;
