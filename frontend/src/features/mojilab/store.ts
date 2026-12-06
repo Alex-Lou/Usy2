@@ -10,7 +10,8 @@ import type { Recipe } from "./render/recipe";
  * - Each change made here is marked « to send » ({@code pending}) and sent in order of arrival; one
  *   that fails is tried again later (2 s, then longer, up to a minute), never lost.
  * - One the server refuses (not readable, too big…) stays here, marked, and is not sent again.
- * - What changed elsewhere comes with the server's cursor; a change of mine not sent yet wins.
+ * - What changed elsewhere comes a page at a time after the server's cursor; a change of mine not
+ *   sent yet wins. A cursor too old for the server: everything read again (« reset »).
  * One store per account (its own database), read once per app start.
  */
 
@@ -59,6 +60,7 @@ function readCursor(userId: number): string | null {
 function writeCursor(userId: number, cursor: string | null) {
   try {
     if (cursor) localStorage.setItem(CURSOR(userId), cursor);
+    else localStorage.removeItem(CURSOR(userId));
   } catch {
     /* private mode: everything is read again next time */
   }
@@ -164,14 +166,24 @@ class Store {
           throw e;
         }
       }
-      const changes = await fetchChanges(readCursor(this.userId));
-      for (const c of changes.creations) {
-        const local = this.items.get(c.id);
-        if (local?.pending) continue; // mine, not sent yet: it wins
-        if (c.removed || !c.recipe) await this.forget(c.id);
-        else await this.keep({ id: c.id, recipe: c.recipe, at: Date.parse(c.updatedAt), pending: null });
+      // What changed elsewhere, a page at a time (at most 50 pages in one go).
+      let cursor = readCursor(this.userId);
+      for (let n = 0; n < 50; n++) {
+        const changes = await fetchChanges(cursor);
+        if (changes.reset) {
+          // The cursor was too old: what is held here and was sent is forgotten, the server's taken.
+          for (const m of [...this.items.values()]) if (!m.pending) await this.forget(m.id);
+        }
+        for (const c of changes.creations) {
+          const local = this.items.get(c.id);
+          if (local?.pending) continue; // mine, not sent yet: it wins
+          if (c.removed || !c.recipe) await this.forget(c.id);
+          else await this.keep({ id: c.id, recipe: c.recipe, at: Date.parse(c.updatedAt), pending: null });
+        }
+        cursor = changes.cursor;
+        writeCursor(this.userId, cursor);
+        if (!changes.more) break;
       }
-      writeCursor(this.userId, changes.cursor);
       this.retry = 0;
       this.online = true;
     } catch (e) {

@@ -1,6 +1,6 @@
 /* ══ (⚗) Mojilab, inside MemoChat: its tools, tabs and sheets, in MemoChat's own colours (--msg-*).
-   Loaded with MojilabScreen only. Animations: transform and opacity; none when the phone asks for
-   less motion. ══ */
+   Loaded with MojilabScreen only. No CSS animation of its own: what moves is the kaomoji's own life
+   (messages.css) and the stickers' canvas (StickerView). ══ */
 .mojilab {
   background: var(--msg-bg);
   color: var(--msg-text);
@@ -286,15 +286,10 @@
 }
 .mojilab-look--holo :is(.kao, .kao i) {
   background-image: linear-gradient(110deg, hsl(320 100% 77%), hsl(48 100% 74%), hsl(145 100% 74%), hsl(199 100% 74%), hsl(270 100% 77%), hsl(320 100% 77%));
-  background-size: 300% 100%;
-  animation: mojilab-holo 4s linear infinite;
 }
 .mojilab-look--chalk :is(.kao, .kao i) {
   color: hsl(var(--h) 60% 86%);
   text-shadow: 0 0 1px hsl(var(--h) 30% 95% / 0.6), 1px 1px 0 hsl(var(--h) 30% 60% / 0.25);
-}
-@keyframes mojilab-holo {
-  to { background-position: 300% 0; }
 }
 .mojilab-actions {
   display: flex;
@@ -405,7 +400,4 @@
   background: var(--msg-surface);
   box-shadow: inset 0 0 0 1px var(--msg-accent), 0 0 18px color-mix(in srgb, var(--msg-accent) 45%, transparent);
   pointer-events: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .mojilab-look--holo :is(.kao, .kao i) { animation: none; }
 }
