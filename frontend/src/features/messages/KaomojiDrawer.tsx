@@ -1,6 +1,8 @@
 import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { linkPills } from "./linkPills";
+import { Icon } from "../../components/ui/Icon";
+import { useBackCloses } from "../../lib/useBackCloses";
 import { ApiError } from "../../lib/api/client";
 import {
   buildKao, catalogueLook, chosenFor, HUES2, kaomojiSpans, LIVES2, lookOf, PIECES, readFavourites, readRecent, recognition,
@@ -232,7 +234,14 @@ export async function warmKaomoji(): Promise<void> {
  * drawn a page at a time. « ✎ Créer » (first, so it is seen): the workshop; « ★ Les nôtres »: what
  * either of the two made there. {@code startTab} "atelier": opened on it, tall (« ✎ Créer » in Options).
  */
-export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPick: (k: string) => void; onClose: () => void; partnerName: string; startTab?: "atelier" }) {
+export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: {
+  onPick: (k: string) => void;
+  /** {@code typing}: closed by its ✕, back to writing (the keyboard comes back); else by a touch beside it, the back button, a swipe. */
+  onClose: (typing?: boolean) => void;
+  partnerName: string;
+  startTab?: "atelier";
+}) {
+  useBackCloses(true, () => onClose()); // the phone's back button closes it (never leaves the conversation)
   const ours = useOurs();
   useEffect(() => void refreshOurs(), []);
   useCatalogue(); // drawn again as lists come
@@ -438,10 +447,16 @@ export function KaomojiDrawer({ onPick, onClose, partnerName, startTab }: { onPi
         style={{ height: dragH ?? (tall ? "92dvh" : "52dvh") }}
         className={"msg-sheet flex w-full max-w-lg flex-col rounded-t-3xl pb-[env(safe-area-inset-bottom,0px)] shadow-lg animate-pop " + (dragH === null ? "kao-sheet-settle" : "")}
       >
-        <button type="button" {...grab} aria-label={tall ? "Redescendre le tiroir" : "Agrandir le tiroir"} className="flex shrink-0 touch-none flex-col items-center gap-1 pb-1.5 pt-2">
-          <span className="h-1.5 w-11 rounded-full bg-border" aria-hidden="true" />
-          {!tall && <span className="text-[10.5px] text-text-muted">Tire vers le haut</span>}
-        </button>
+        <div className="relative shrink-0">
+          <button type="button" {...grab} aria-label={tall ? "Redescendre le tiroir" : "Agrandir le tiroir"} className="flex w-full touch-none flex-col items-center gap-1 pb-1.5 pt-2">
+            <span className="h-1.5 w-11 rounded-full bg-border" aria-hidden="true" />
+            {!tall && <span className="text-[10.5px] text-text-muted">Tire vers le haut</span>}
+          </button>
+          {/* Always there, small or tall: closes it, and the keyboard comes back. */}
+          <button type="button" onClick={() => onClose(true)} aria-label="Fermer les kaomoji" className="msg-field absolute right-3 top-1.5 grid h-8 w-8 place-items-center rounded-full text-text-muted press">
+            <Icon name="x" size={16} />
+          </button>
+        </div>
         {tall && !special && (
           <label className="msg-field mx-3 mb-2 flex shrink-0 items-center gap-2 rounded-[14px] px-3 py-2 text-[13.5px]">
             <span aria-hidden="true" className="text-text-muted">⌕</span>
