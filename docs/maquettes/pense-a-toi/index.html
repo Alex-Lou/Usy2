@@ -5,125 +5,153 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Je pense à toi — maquette</title>
 <style>
+/* The page around the phone (fixed). */
 :root {
   --page: #090c0f;
-  --bg: #0d1114;
-  --surface: #151b20;
-  --elev: #1c242b;
-  --line: #26313a;
-  --text: #e8eef2;
-  --muted: #8a9aa6;
-  --accent: #3fb8c9;
-  --out: #1f5e68;
-  --in: #1b232a;
-  --ink: #2a2118;
-  --paper: #f4ecdc;
+  --p-surface: #151b20;
+  --p-line: #26313a;
+  --p-text: #e8eef2;
+  --p-muted: #8a9aa6;
+  --p-accent: #3fb8c9;
+}
+/* The phone: MemoChat's own colours, from its three hues (the same formulas as styles/tokens.css). */
+.phone {
+  --hs: 156; --ss: 1; --hg: 177; --sg: 1; --hw: 177; --sw: 1;
+  --accent: hsl(calc(var(--hg) + 9.4) calc(52.4% * var(--sg)) 50.8%);
+  --glow: hsl(var(--hw) calc(70% * var(--sw)) 84%);
+  --stone: hsl(calc(var(--hs) - 1.6) calc(66.3% * var(--ss)) 50%);
+  --bg: hsl(210 20% 7.8%);
+  --surface: hsl(212.7 20% 10.8%);
+  --line: hsl(212 18% 18%);
+  --text: hsl(200 30% 94%);
+  --muted: hsl(205 12% 60%);
+  --in: hsl(calc(var(--hg) + 5) calc(22% * var(--sg)) 13%);
+  --out: hsl(calc(var(--hg) - 5) calc(45% * var(--sg)) 21%);
+  --shadow: rgba(0, 0, 0, .45);
+  --hi: rgba(255, 255, 255, .5);
+}
+.phone.light {
+  --accent: hsl(calc(var(--hg) + 9.4) calc(62% * var(--sg)) 33%);
+  --glow: hsl(var(--hw) calc(70% * var(--sw)) 50%);
+  --bg: hsl(var(--hg) calc(30% * var(--sg)) 94%);
+  --surface: hsl(var(--hg) calc(28% * var(--sg)) 96.5%);
+  --line: hsl(var(--hg) calc(22% * var(--sg)) 86%);
+  --text: hsl(var(--hg) calc(35% * var(--sg)) 11%);
+  --muted: hsl(var(--hg) calc(12% * var(--sg)) 40%);
+  --in: hsl(var(--hg) calc(30% * var(--sg)) 97.5%);
+  --out: hsl(calc(var(--hg) - 5) calc(45% * var(--sg)) 88%);
+  --shadow: hsla(var(--hg), 40%, 20%, .18);
+  --hi: rgba(255, 255, 255, .95);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { min-height: 100vh; background: var(--page); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { min-height: 100vh; background: var(--page); color: var(--p-text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 16px 60px; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr) 390px; align-items: start; }
 @media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr); } .phone { margin: 0 auto; position: relative !important; top: 0 !important; } }
 h1 { font-size: 26px; letter-spacing: -0.01em; }
 h2 { font-size: 17px; margin: 24px 0 8px; }
 p, li { color: #c6d1d8; }
-.lead { margin-top: 6px; color: var(--muted); }
-a { color: var(--accent); }
+.lead { margin-top: 6px; color: var(--p-muted); }
+a { color: var(--p-accent); }
 ul, ol { padding-left: 18px; display: grid; gap: 4px; }
-small { color: var(--muted); }
-
+small { color: var(--p-muted); }
 .seg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.seg button { padding: 9px 14px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-weight: 700; font-size: 14px; text-align: left; }
-.seg button[aria-pressed="true"] { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 25%, transparent); }
+.seg button { padding: 9px 14px; border-radius: 12px; background: var(--p-surface); box-shadow: inset 0 0 0 1px var(--p-line); font-weight: 700; font-size: 14px; text-align: left; }
+.seg button[aria-pressed="true"] { color: var(--p-accent); box-shadow: inset 0 0 0 1.5px var(--p-accent), 0 0 18px color-mix(in srgb, var(--p-accent) 25%, transparent); }
 .seg button small { display: block; font-weight: 500; font-size: 11.5px; }
-.swatches { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
-.swatches[hidden] { display: none; }
-.swatches button { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 5px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 700; }
-.swatches button img { width: 34px; height: 22px; object-fit: contain; }
-.swatches button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); }
-.card { background: var(--surface); border-radius: 18px; padding: 14px 16px; box-shadow: inset 0 0 0 1px var(--line); margin-top: 12px; }
-.tokens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.tokens div { display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 12px; padding: 8px; font-size: 13.5px; box-shadow: inset 0 0 0 1px var(--line); }
-.tokens img { width: 34px; height: 34px; object-fit: contain; flex: none; }
-.tokens small { display: block; font-size: 11px; }
+.themes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.themes button { display: flex; align-items: center; gap: 7px; padding: 6px 11px 6px 6px; border-radius: 999px; background: var(--p-surface); box-shadow: inset 0 0 0 1px var(--p-line); font-size: 13px; font-weight: 700; }
+.themes button i { width: 20px; height: 20px; border-radius: 50%; }
+.themes button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--p-accent); }
+.card { background: var(--p-surface); border-radius: 18px; padding: 14px 16px; box-shadow: inset 0 0 0 1px var(--p-line); margin-top: 12px; }
 
-/* ── The phone, with a soft living backdrop (so glass has something to blur) ── */
-.phone { position: sticky; top: 20px; width: 390px; max-width: 100%; height: 780px; border-radius: 42px; background: var(--bg); box-shadow: 0 0 0 10px #05070a, 0 30px 80px rgba(0,0,0,.6); overflow: hidden; display: flex; flex-direction: column; isolation: isolate; }
-.scene { position: absolute; inset: 0; z-index: -1; background:
-  radial-gradient(40% 30% at 20% 65%, rgba(63,184,201,.22), transparent 70%),
-  radial-gradient(35% 28% at 85% 45%, rgba(255,122,168,.16), transparent 70%),
-  radial-gradient(50% 35% at 60% 95%, rgba(130,110,255,.14), transparent 70%), var(--bg); }
-.bar { display: flex; align-items: center; gap: 10px; padding: 18px 16px 12px; background: rgba(13,17,20,.72); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
-.av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: color-mix(in srgb, var(--accent) 30%, var(--elev)); }
+/* ── The phone ── */
+.phone { position: sticky; top: 20px; width: 390px; max-width: 100%; height: 780px; border-radius: 42px; background: var(--bg); color: var(--text); box-shadow: 0 0 0 10px #05070a, 0 30px 80px rgba(0,0,0,.6); overflow: hidden; display: flex; flex-direction: column; isolation: isolate; transition: background .3s; }
+.scene { position: absolute; inset: 0; z-index: -1; pointer-events: none; background:
+  radial-gradient(42% 30% at 18% 66%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+  radial-gradient(36% 26% at 86% 42%, color-mix(in srgb, var(--glow) 9%, transparent), transparent 70%); }
+.bar { display: flex; align-items: center; gap: 10px; padding: 18px 16px 12px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 75%, transparent); backdrop-filter: blur(12px); }
+.av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: var(--bg); background: var(--stone); }
 .bar b { font-size: 15px; }
-.bar small { display: block; font-size: 11.5px; }
+.bar small { display: block; font-size: 11.5px; color: var(--muted); }
 .thread { position: relative; flex: 1; overflow: hidden; padding: 14px 14px 10px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
 .bub { max-width: 78%; padding: 8px 12px; border-radius: 18px; font-size: 14.5px; }
-.bub.in { align-self: flex-start; background: var(--in); border-bottom-left-radius: 6px; }
+.bub.in { align-self: flex-start; background: var(--in); border-bottom-left-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); }
 .bub.out { align-self: flex-end; background: var(--out); border-bottom-right-radius: 6px; }
 .when { display: block; font-size: 10.5px; color: var(--muted); text-align: right; margin-top: 2px; }
-.composer { margin: 8px 12px 18px; height: 46px; border-radius: 23px; background: rgba(21,27,32,.8); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; padding: 0 16px; color: var(--muted); font-size: 14px; }
+.composer { margin: 8px 12px 18px; height: 46px; border-radius: 23px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; padding: 0 16px; color: var(--muted); font-size: 14px; }
 
-.moment { position: relative; align-self: center; margin: 18px 0 6px; display: flex; flex-direction: column; align-items: center; }
-.meta { font-size: 11px; color: var(--muted); margin-top: 6px; }
+.moment { position: relative; align-self: center; margin: 14px 0 6px; display: flex; flex-direction: column; align-items: center; }
+.meta { font-size: 11px; color: var(--muted); margin-top: 7px; }
 
-/* The object: what is said sits on it. Three renderings share this frame. */
-.obj { position: relative; display: grid; place-items: center; cursor: default; }
-.obj[data-tap] { cursor: pointer; }
-.obj .say { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; font-size: 14.5px; white-space: nowrap; }
-.obj .say img { width: 28px; height: 28px; object-fit: contain; flex: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
-.obj .chev { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; }
-.obj .done { font-size: 12px; opacity: .8; }
+/* The little cloud: the size of today's, a pill and its two puffs. Four finishes share it. */
+.cl { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 7px 8px 7px 15px; border-radius: 999px; font-size: 14px; white-space: nowrap; color: var(--text); }
+.cl.plain { padding-right: 15px; }
+.cl b { font-weight: 700; }
+.cl .sym { font-size: 13px; color: var(--accent); width: 14px; text-align: center; }
+.cl .open { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); }
+.cl .open svg { transition: transform .2s; }
+.moment[data-open] > .cl .open svg { transform: rotate(180deg); }
+.cl .tick { font-size: 11.5px; color: var(--accent); margin-left: 2px; }
+.cl .puff { position: absolute; border-radius: 50%; }
+.cl .puff.p1 { width: 10px; height: 10px; left: 20px; bottom: -9px; }
+.cl .puff.p2 { width: 5.5px; height: 5.5px; left: 13px; bottom: -16px; }
+.answer.mine .cl .puff.p1 { left: auto; right: 20px; }
+.answer.mine .cl .puff.p2 { left: auto; right: 13px; }
 
-/* 1 · Mojilab matter: the engine's cloud (verre, gelée, nacre) */
-.r-matter .obj { width: 262px; height: 112px; }
-.r-matter .obj > .plate { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; }
-.r-matter .obj .say { padding-top: 10px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
-.r-matter.m-nacre .obj .say { color: #2b2a36; text-shadow: 0 1px 0 rgba(255,255,255,.5); }
-.r-matter .obj .chev { background: rgba(255,255,255,.25); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 1px 3px rgba(0,0,0,.25); }
-.r-matter .answer .obj { width: 196px; height: 84px; }
-.r-matter .answer .obj .say { font-size: 13.5px; padding-top: 8px; }
+/* 1 · Verre: thin tinted glass, a light rim on top, a breath of colour under it. */
+.f-glass .cl, .f-glass .cl .puff {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 10%, transparent));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--hi) 55%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent), 0 4px 14px -4px color-mix(in srgb, var(--accent) 45%, transparent);
+  backdrop-filter: blur(6px);
+}
+.f-glass .cl .puff { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent); }
 
-/* 2 · Paper: a little card, fibre and fold, a material seal */
-.r-paper .obj { padding: 14px 20px 14px 18px; border-radius: 6px; color: var(--ink);
-  background-color: var(--paper);
-  background-image:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .28  0 0 0 0 .18  0 0 0 .22 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
-    linear-gradient(170deg, rgba(255,255,255,.55), rgba(255,255,255,0) 40%, rgba(120,90,50,.08));
-  box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 10px 22px rgba(0,0,0,.45), 0 2px 4px rgba(0,0,0,.35);
-  transform: rotate(-1.2deg); }
-.r-paper .obj::before { content: ""; position: absolute; right: 0; top: 0; width: 22px; height: 22px; background: linear-gradient(225deg, var(--bg) 50%, #d9ccb2 50%, #efe4cf 100%); border-bottom-left-radius: 4px; box-shadow: -2px 2px 3px rgba(0,0,0,.18); }
-.r-paper .obj .say { font: italic 600 16px/1.2 Georgia, "Times New Roman", serif; letter-spacing: .01em; }
-.r-paper .obj .seal { position: absolute; left: -14px; top: -12px; width: 34px; height: 34px; z-index: 3; filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); transform: rotate(-12deg); }
-.r-paper .obj .chev { color: var(--ink); background: rgba(42,33,24,.08); box-shadow: inset 0 0 0 1px rgba(42,33,24,.18); }
-.r-paper .answer .obj { transform: rotate(1.4deg); padding: 10px 16px; }
-.r-paper .answer .obj .say { font-size: 14.5px; }
+/* 2 · Nacre: satin, its sheen drawn from the theme's three hues (stone, glass, glow). */
+.f-nacre .cl, .f-nacre .cl .puff {
+  background:
+    radial-gradient(120% 140% at 15% 0%, hsla(var(--hw), calc(70% * var(--sw)), 80%, .30), transparent 55%),
+    radial-gradient(120% 160% at 95% 110%, hsla(var(--hs), calc(70% * var(--ss)), 62%, .26), transparent 60%),
+    linear-gradient(100deg, hsla(var(--hg), calc(45% * var(--sg)), 55%, .20), hsla(calc(var(--hg) + 40), calc(45% * var(--sg)), 60%, .16));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--hi) 70%, transparent), inset 0 0 0 1px hsla(var(--hw), 40%, 80%, .22), 0 5px 16px -6px var(--shadow);
+}
+.light .f-nacre .cl, .light .f-nacre .cl .puff { box-shadow: inset 0 1px 0 var(--hi), inset 0 0 0 1px hsla(var(--hg), 30%, 45%, .2), 0 5px 14px -6px var(--shadow); }
 
-/* 3 · Frosted glass: a thick pane, bevel and blur */
-.r-frost .obj { padding: 14px 18px; border-radius: 22px; color: #fff;
-  background: linear-gradient(160deg, rgba(255,255,255,.20), rgba(255,255,255,.06) 55%, rgba(255,255,255,.10));
-  backdrop-filter: blur(16px) saturate(1.5);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.12), inset 1px 0 0 rgba(255,255,255,.18), inset -1px 0 0 rgba(255,255,255,.08), 0 12px 28px rgba(0,0,0,.45); }
-.r-frost .obj::before { content: ""; position: absolute; inset: 3px; border-radius: 19px; pointer-events: none; background: linear-gradient(180deg, rgba(255,255,255,.18), transparent 45%); }
-.r-frost .obj .chev { background: rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.45); }
-.r-frost .answer .obj { padding: 10px 14px; border-radius: 18px; }
-.r-frost .answer .obj::before { border-radius: 15px; }
+/* 3 · Givre: frosted, a fine grain, an edge of the theme's colour. */
+.f-frost .cl, .f-frost .cl .puff {
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    linear-gradient(180deg, color-mix(in srgb, var(--hi) 16%, transparent), color-mix(in srgb, var(--hi) 6%, transparent));
+  backdrop-filter: blur(10px) saturate(1.3);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hi) 22%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--accent) 50%, transparent), 0 6px 16px -8px var(--shadow);
+}
+.light .f-frost .cl, .light .f-frost .cl .puff { background-color: rgba(255,255,255,.55); }
 
-/* The replies menu: a pane of frosted glass, each reply its material token */
-.menu { position: absolute; left: 50%; width: 252px; margin-left: -126px; padding: 6px; border-radius: 20px; z-index: 5;
-  background: linear-gradient(160deg, rgba(40,50,58,.82), rgba(22,28,33,.88)); backdrop-filter: blur(18px) saturate(1.4);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 18px 44px rgba(0,0,0,.55); }
-.menu.down { top: calc(100% + 10px); transform-origin: 50% 0; }
-.menu.up { bottom: calc(100% + 10px); transform-origin: 50% 100%; }
-.menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 8px; border-radius: 13px; font-size: 14.5px; text-align: left; }
-.menu button:hover, .menu button:focus-visible { background: rgba(255,255,255,.07); outline: none; }
-.menu img { width: 34px; height: 34px; object-fit: contain; flex: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
-.menu .sep { height: 1px; background: rgba(255,255,255,.08); margin: 4px 8px; }
-.menu input { width: 100%; padding: 10px 12px; border-radius: 12px; border: 0; outline: none; background: rgba(255,255,255,.08); color: var(--text); font: inherit; box-shadow: inset 0 0 0 1px var(--accent); }
+/* 4 · Néon fin: dark glass, one lit thread of the theme's colour, a soft glow inside. */
+.f-neon .cl, .f-neon .cl .puff {
+  background: radial-gradient(100% 140% at 50% 120%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%), color-mix(in srgb, var(--bg) 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 85%, transparent), inset 0 0 10px color-mix(in srgb, var(--accent) 20%, transparent), 0 0 12px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.light .f-neon .cl, .light .f-neon .cl .puff { background: radial-gradient(100% 140% at 50% 120%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%), rgba(255,255,255,.6); }
+
+/* The replies: a small list unrolling from the cloud, in the same finish, text first. */
+.menu { position: absolute; left: 50%; width: 214px; margin-left: -107px; padding: 5px; border-radius: 16px; z-index: 5; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line), 0 14px 34px -8px var(--shadow); }
+.menu.down { top: calc(100% + 8px); transform-origin: 50% 0; }
+.menu.up { bottom: calc(100% + 8px); transform-origin: 50% 100%; }
+.f-glass .menu { background: color-mix(in srgb, var(--surface) 82%, var(--accent) 6%); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--hi) 30%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent), 0 14px 34px -8px var(--shadow); }
+.f-neon .menu { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 18%, transparent), 0 14px 34px -8px var(--shadow); }
+.menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border-radius: 11px; font-size: 14px; text-align: left; }
+.menu button:hover, .menu button:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: none; }
+.menu .sym { width: 14px; text-align: center; color: var(--accent); font-size: 13px; }
+.menu .sep { height: 1px; background: var(--line); margin: 3px 8px; }
+.menu .write { color: var(--muted); }
+.menu input { width: 100%; padding: 8px 10px; border-radius: 10px; border: 0; outline: none; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; box-shadow: inset 0 0 0 1px var(--accent); }
 
 .answer { margin-top: 12px; display: flex; flex-direction: column; }
-.answer.mine { align-items: flex-end; transform: translateX(34px); }
-.answer.theirs { align-items: flex-start; transform: translateX(-34px); }
+.answer .cl { font-size: 13.5px; padding: 6px 13px; }
+.moment > .meta, .answer .meta { margin-top: 16px; } /* clear of the puffs */
+.answer.mine { align-items: flex-end; transform: translateX(30px); }
+.answer.theirs { align-items: flex-start; transform: translateX(-30px); }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
@@ -131,51 +159,47 @@ small { color: var(--muted); }
 <body>
 <main class="wrap">
   <section>
-    <h1>💭 « Je pense à toi », version 2</h1>
-    <p class="lead">Maquette à valider, rien n'est codé. On garde ce qui marche (un toucher envoie, l'autre le voit au milieu de la conversation) ; on le rend <b>matériel</b> : de vrais objets, avec relief, lumière et ombre, <b>posés puis fixes</b>. Et on peut répondre par <b>8 réponses + « Écrire… »</b>, une seule fois par nuage.</p>
-    <p class="lead">Les nuages et les petits objets des réponses sont <b>rendus par le moteur de Mojilab</b> (le même que tes stickers), pas dessinés à la main. Film : <a href="film.mp4">film.mp4</a>.</p>
+    <h1>💭 « Je pense à toi », version 3</h1>
+    <p class="lead">Maquette à valider, rien n'est codé. Retour à la <b>taille fine d'avant</b> (la petite bulle et ses deux nuages), mais travaillée : quatre finitions, <b>toutes teintées par ton thème</b> (essaie les couleurs et le clair). Posée, puis fixe. On répond par un petit menu, une seule fois. Film : <a href="film.mp4">film.mp4</a>.</p>
 
-    <h2>1. Le rendu (les trois, en option)</h2>
-    <div class="seg" id="renders">
-      <button data-r="matter" aria-pressed="true">Matière Mojilab<small>verre, gelée ou nacre</small></button>
-      <button data-r="paper" aria-pressed="false">Papier<small>une petite carte, son sceau</small></button>
-      <button data-r="frost" aria-pressed="false">Verre dépoli<small>une plaque épaisse</small></button>
+    <h2>1. La finition</h2>
+    <div class="seg" id="finishes">
+      <button data-f="glass" aria-pressed="true">Verre<small>teinté, un fil de lumière</small></button>
+      <button data-f="nacre" aria-pressed="false">Nacre<small>satin aux 3 teintes du thème</small></button>
+      <button data-f="frost" aria-pressed="false">Givre<small>dépoli, grain fin</small></button>
+      <button data-f="neon" aria-pressed="false">Néon fin<small>un seul fil allumé</small></button>
     </div>
-    <div class="swatches" id="mats">
-      <button data-m="glass" aria-pressed="false"><img src="img/plate-glass.png" alt="">Verre</button>
-      <button data-m="gummy" aria-pressed="true"><img src="img/plate-gummy.png" alt="">Gelée</button>
-      <button data-m="nacre" aria-pressed="false"><img src="img/plate-nacre.png" alt="">Nacre</button>
-    </div>
-    <div class="card" id="renderNote"></div>
+    <div class="card" id="note"></div>
 
-    <h2>2. Qui regarde</h2>
+    <h2>2. Le thème (celui de MemoChat)</h2>
+    <div class="themes" id="themes"></div>
+    <div class="seg"><button id="light" aria-pressed="false">☀ Clair<small>la barre de clarté</small></button></div>
+
+    <h2>3. Qui regarde</h2>
     <div class="seg" id="sides">
       <button data-s="recv" aria-pressed="true">Je reçois<small>Ilya pense à moi</small></button>
-      <button data-s="sent" aria-pressed="false">J'ai envoyé<small>la réponse d'Anya arrive</small></button>
+      <button data-s="sent" aria-pressed="false">J'ai envoyé<small>la réponse arrive</small></button>
       <button id="replay">↻ Rejouer</button>
     </div>
 
-    <h2>3. Les réponses (8 + Écrire)</h2>
-    <p>On touche le nuage : un panneau de verre se déroule (vers le haut quand le nuage est en bas), chaque réponse avec son petit objet. Un toucher l'envoie ; la réponse se pose, plus petite, du côté de celui qui répond. Une seule réponse par nuage.</p>
-    <div class="tokens" id="tokens"></div>
+    <h2>4. Répondre</h2>
+    <p>Toucher le nuage (ou sa petite flèche) déroule une liste discrète, de la même finition (vers le haut quand le nuage est en bas). Huit réponses et « Écrire… » (40 signes). La réponse se pose en plus petit, du côté de celui qui répond ; le nuage garde un petit ✓.</p>
+    <p><small>Moi aussi · Tu me manques · Je t'aime · Bisou · Câlin · Ça me fait sourire · Hâte de te voir · Appelle-moi ? · Écrire…</small></p>
 
-    <h2>4. Le mouvement</h2>
+    <h2>5. Le mouvement</h2>
     <ul>
-      <li><b>Posé</b> : l'objet descend un peu et se pose avec un petit rebond, comme s'il avait du poids (0,5 s).</li>
-      <li>Puis tout reste <b>fixe</b> : pas de reflet qui passe, aucune particule.</li>
-      <li>Le panneau des réponses se déroule en 0,2 s. Rien de tout ça quand le téléphone demande moins d'animations.</li>
-      <li>Dans l'appli, les objets sont des images faites une fois par le moteur (comme une icône) : rien à calculer à l'affichage.</li>
+      <li>Les deux petits nuages apparaissent, puis la bulle se pose (fondu, 6 px de descente, un léger tassement) : 0,45 s.</li>
+      <li>Puis tout reste <b>fixe</b> : pas de reflet, pas de particule. Rien en mode « moins d'animations ».</li>
     </ul>
 
-    <h2>5. À décider</h2>
+    <h2>6. À décider</h2>
     <ol>
-      <li>« Les trois en option » : un réglage dans Options › Expression (chacun choisit son rendu pour ce qu'il reçoit) ? Et lequel par défaut ?</li>
-      <li>Matière Mojilab : verre, gelée ou nacre, ou les trois au choix aussi ?</li>
-      <li>Les 8 réponses et leurs objets te vont ? (Moi aussi · Tu me manques · Je t'aime · Bisou · Câlin · Ça me fait sourire · Hâte de te voir · Appelle-moi ?)</li>
+      <li>Quelle finition : Verre, Nacre, Givre ou Néon fin (ou plusieurs au choix dans Options) ?</li>
+      <li>Le symbole devant chaque réponse (♡ ✧ …) : on le garde, ou du texte seul ?</li>
     </ol>
   </section>
 
-  <div class="phone" aria-label="Aperçu de MemoChat">
+  <div class="phone" id="phone" aria-label="Aperçu de MemoChat">
     <div class="scene"></div>
     <div class="bar"><div class="av" id="av">I</div><div><b id="who">Ilya</b><small>en ligne</small></div></div>
     <div class="thread" id="thread"></div>
@@ -187,89 +211,97 @@ small { color: var(--muted); }
 "use strict";
 const $ = (s, r = document) => r.querySelector(s);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const state = { render: "matter", mat: "gummy", side: "recv", answered: null };
+const state = { finish: "glass", theme: 0, light: false, side: "recv", answered: false };
 
-const REPLIES = [
-  { id: "metoo", label: "Moi aussi", img: "t-metoo", what: "un petit nuage de nacre" },
-  { id: "miss", label: "Tu me manques", img: "t-miss", what: "une goutte de verre" },
-  { id: "love", label: "Je t'aime", img: "t-love", what: "un cœur en gelée" },
-  { id: "kiss", label: "Bisou", img: "t-kiss", what: "des cœurs qui s'envolent" },
-  { id: "hug", label: "Câlin", img: "t-hug", what: "un mochi de velours" },
-  { id: "smile", label: "Ça me fait sourire", img: "t-smile", what: "un soleil en gelée" },
-  { id: "soon", label: "Hâte de te voir", img: "t-soon", what: "une étoile holo" },
-  { id: "call", label: "Appelle-moi ?", img: "t-call", what: "une bulle de verre" },
+/* MemoChat's palettes (features/messages/messageColors.ts): stone, glass, glow. */
+const THEMES = [
+  { name: "Émeraude", s: [156, 1], g: [177, 1], w: [177, 1] },
+  { name: "Saphir", s: [218, 1], g: [206, 1], w: [206, 1] },
+  { name: "Améthyste", s: [272, 1], g: [262, 1], w: [262, 1] },
+  { name: "Rubis", s: [350, 1], g: [342, 1], w: [342, 1] },
+  { name: "Ambre", s: [32, 1], g: [26, 1], w: [26, 1] },
+  { name: "Aurore", s: [318, 1], g: [196, 1], w: [268, 1] },
+  { name: "Graphite", s: [200, 0.12], g: [200, 0.12], w: [200, 0.12] },
 ];
-const WRITE = { id: "write", label: "Écrire…", img: "t-write", what: "une bulle chromée, 40 signes" };
-
+const REPLIES = [
+  { id: "metoo", label: "Moi aussi", sym: "☁" },
+  { id: "miss", label: "Tu me manques", sym: "✧" },
+  { id: "love", label: "Je t'aime", sym: "♡" },
+  { id: "kiss", label: "Bisou", sym: "❀" },
+  { id: "hug", label: "Câlin", sym: "◠" },
+  { id: "smile", label: "Ça me fait sourire", sym: "◡" },
+  { id: "soon", label: "Hâte de te voir", sym: "☆" },
+  { id: "call", label: "Appelle-moi ?", sym: "☏" },
+];
 const NOTES = {
-  matter: "<b>Matière Mojilab</b> — le nuage est un vrai objet du moteur de Mojilab, en verre, en gelée ou en nacre : relief, reflets, ombre. Les mots sont posés dessus. Le plus « MemoChat vivant », en cohérence avec tes stickers.",
-  paper: "<b>Papier</b> — une petite carte de papier à grain, le coin replié, posée un peu de travers avec son ombre, scellée par un petit cœur en gelée. Les mots en italique, comme écrits. Le plus doux et le plus « objet ».",
-  frost: "<b>Verre dépoli</b> — une plaque de verre épaisse, biseautée, qui floute ce qu'il y a derrière (la scène vivante). Le plus sobre et le plus « posé ».",
+  glass: "<b>Verre</b> — du verre fin teinté de ta couleur : un fil de lumière sur le haut, un bord net, un souffle de couleur dessous. Le plus proche d'aujourd'hui, en plus fini.",
+  nacre: "<b>Nacre</b> — un satin nacré dont les reflets viennent des trois teintes de ton thème (la pierre, le verre, la lueur) : avec Aurore, il passe du rose au bleu.",
+  frost: "<b>Givre</b> — un verre dépoli au grain très fin, qui floute doucement ce qu'il y a derrière ; un trait de ta couleur souligne le bas.",
+  neon: "<b>Néon fin</b> — un verre sombre traversé d'un seul fil lumineux de ta couleur, une lueur douce à l'intérieur. Dans l'esprit des thèmes néon.",
 };
+const CHEV = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
 
-function renderSide() {
-  $("#tokens").innerHTML = [...REPLIES, WRITE].map((r) => `<div><img src="img/${r.img}.png" alt=""><span>${r.label}<small>${r.what}</small></span></div>`).join("");
-  $("#renderNote").innerHTML = NOTES[state.render];
-  $("#mats").hidden = state.render !== "matter";
+function applyTheme() {
+  const t = THEMES[state.theme], ph = $("#phone");
+  [["hs", "ss", t.s], ["hg", "sg", t.g], ["hw", "sw", t.w]].forEach(([h, s, v]) => { ph.style.setProperty(`--${h}`, v[0]); ph.style.setProperty(`--${s}`, v[1]); });
+  ph.classList.toggle("light", state.light);
+  document.querySelectorAll("#themes button").forEach((b, i) => b.setAttribute("aria-pressed", String(i === state.theme)));
+  $("#light").setAttribute("aria-pressed", String(state.light));
 }
 
-/* The object, in the chosen rendering. */
-function objHtml(sayHtml, { tap = false, token = null, small = false } = {}) {
-  const img = token ? `<img src="img/${token}.png" alt="">` : "";
-  const chev = tap ? `<span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>` : "";
-  const plate = state.render === "matter" ? `<img class="plate" src="img/plate-${state.mat}.png" alt="">` : "";
-  const seal = state.render === "paper" && !small ? `<img class="seal" src="img/t-love.png" alt="">` : "";
-  return `<div class="obj"${tap ? ' data-tap role="button" tabindex="0" aria-label="Répondre"' : ""}>${plate}${seal}<span class="say">${img}<span>${sayHtml}</span>${chev}</span></div>`;
+function cloudHtml(inner, { open = false } = {}) {
+  return `<div class="cl${open ? "" : " plain"}"><span class="puff p1"></span><span class="puff p2"></span>${inner}${open ? `<button class="open" aria-label="Répondre" aria-expanded="false">${CHEV}</button>` : ""}</div>`;
 }
 
 function render() {
   const recv = state.side === "recv";
-  state.answered = null;
+  state.answered = false;
   $("#who").textContent = recv ? "Ilya" : "Anya";
   $("#av").textContent = recv ? "I" : "A";
+  $("#note").innerHTML = NOTES[state.finish];
   const th = $("#thread");
-  th.className = `thread r-${state.render} m-${state.mat}`;
+  th.className = `thread f-${state.finish}`;
   th.innerHTML = `
     <div class="bub ${recv ? "in" : "out"}">Bonne journée au boulot ☀️<span class="when">08:12</span></div>
     <div class="bub ${recv ? "out" : "in"}">Merci, toi aussi !<span class="when">08:14</span></div>
     <div class="moment" id="moment">
-      ${recv ? objHtml("<b>Ilya</b> pense à toi", { tap: true }) : objHtml("Tu as pensé à <b>Anya</b>")}
+      ${recv ? cloudHtml('<span class="sym">☁</span><span><b>Ilya</b> pense à toi</span>', { open: true }) : cloudHtml('<span class="sym">☁</span><span>Tu as pensé à <b>Anya</b></span>')}
       <span class="meta">14:32</span>
     </div>`;
-  const obj = $("#moment .obj");
-  if (recv) {
-    obj.addEventListener("click", () => !state.answered && toggleMenu());
-    obj.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && !state.answered && toggleMenu());
-  }
-  land(obj, 0);
-  if (!recv) setTimeout(() => answer(REPLIES[1], false), reduced ? 0 : 2300);
+  const cl = $("#moment > .cl");
+  if (recv) cl.addEventListener("click", () => !state.answered && toggleMenu());
+  settle(cl, 0);
+  if (!recv) setTimeout(() => answer(REPLIES[1], false), reduced ? 0 : 2000);
 }
 
-/* Posed: comes down a little, lands with weight; then still. */
-function land(obj, delay) {
+/* Posed: its two puffs first, then it settles (a little weight), then still. */
+function settle(cl, delay) {
   if (reduced) return;
-  const base = getComputedStyle(obj).transform;
-  const t = base === "none" ? "" : base;
-  obj.animate([
-    { opacity: 0, transform: `${t} translateY(-16px) scale(.96)` },
-    { opacity: 1, transform: `${t} translateY(2px) scale(1.01)`, offset: 0.7 },
-    { opacity: 1, transform: `${t} translateY(0) scale(1)` },
-  ], { duration: 520, delay, easing: "cubic-bezier(.3,.7,.4,1)", fill: "backwards" });
+  cl.querySelectorAll(".puff").forEach((p, i) => p.animate([{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "none" }], { duration: 220, delay: delay + (i ? 0 : 90), easing: "ease-out", fill: "backwards" }));
+  cl.animate([
+    { opacity: 0, transform: "translateY(-6px)" },
+    { opacity: 1, transform: "translateY(1px) scale(1.005, .99)", offset: 0.75 },
+    { opacity: 1, transform: "none" },
+  ], { duration: 450, delay: delay + 140, easing: "cubic-bezier(.3,.7,.4,1)", fill: "backwards" });
 }
 
-/* ── The replies ── */
 function toggleMenu() {
   const m = $("#moment");
   const old = m.querySelector(".menu");
+  const btn = m.querySelector(".open");
   if (old) {
+    m.removeAttribute("data-open");
+    btn?.setAttribute("aria-expanded", "false");
     if (reduced) return old.remove();
-    return old.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(.96)" }], { duration: 140, easing: "ease-in" }).finished.then(() => old.remove());
+    return old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 }).finished.then(() => old.remove());
   }
+  m.setAttribute("data-open", "");
+  btn?.setAttribute("aria-expanded", "true");
   const menu = document.createElement("div");
   menu.className = "menu";
   menu.setAttribute("role", "menu");
-  menu.innerHTML = REPLIES.map((r) => `<button role="menuitem" data-r="${r.id}"><img src="img/${r.img}.png" alt="">${r.label}</button>`).join("")
-    + `<div class="sep"></div><button role="menuitem" data-r="write"><img src="img/${WRITE.img}.png" alt="">${WRITE.label}</button>`;
+  menu.innerHTML = REPLIES.map((r) => `<button role="menuitem" data-r="${r.id}"><span class="sym">${r.sym}</span>${r.label}</button>`).join("")
+    + `<div class="sep"></div><button role="menuitem" class="write" data-r="write"><span class="sym">✎</span>Écrire…</button>`;
   menu.addEventListener("click", (e) => {
     e.stopPropagation();
     const b = e.target.closest("button");
@@ -278,32 +310,28 @@ function toggleMenu() {
     pick(REPLIES.find((r) => r.id === b.dataset.r));
   });
   m.appendChild(menu);
-  const room = $("#thread").getBoundingClientRect().bottom - m.querySelector(".obj").getBoundingClientRect().bottom;
-  const up = room < menu.offsetHeight + 16;
+  const room = $("#thread").getBoundingClientRect().bottom - m.querySelector(".cl").getBoundingClientRect().bottom;
+  const up = room < menu.offsetHeight + 14;
   menu.classList.add(up ? "up" : "down");
   if (reduced) return;
-  menu.animate([{ opacity: 0, transform: `scaleY(.86) translateY(${up ? 8 : -8}px)` }, { opacity: 1, transform: "none" }], { duration: 200, easing: "cubic-bezier(.2,.9,.3,1)" });
-  menu.querySelectorAll("button").forEach((b, i) => b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: 50 + i * 25, fill: "backwards" }));
+  menu.animate([{ opacity: 0, transform: `scaleY(.9) translateY(${up ? 6 : -6}px)` }, { opacity: 1, transform: "none" }], { duration: 180, easing: "cubic-bezier(.2,.9,.3,1)" });
 }
 
 function writeOwn(menu) {
-  menu.innerHTML = `<input maxlength="40" placeholder="Ta réponse (40 signes)" aria-label="Ta réponse"><small style="display:block;padding:6px 6px 2px">Entrée pour l'envoyer</small>`;
+  menu.innerHTML = `<input maxlength="40" placeholder="Ta réponse (40 signes)" aria-label="Ta réponse">`;
   const input = menu.querySelector("input");
   input.focus();
   input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && input.value.trim()) pick({ ...WRITE, label: input.value.trim() });
+    if (e.key === "Enter" && input.value.trim()) pick({ label: input.value.trim(), sym: "✎" });
   });
 }
 
 function pick(r) {
   toggleMenu();
-  state.answered = r;
-  const obj = $("#moment .obj");
-  obj.removeAttribute("data-tap");
-  obj.removeAttribute("role");
-  const chev = obj.querySelector(".chev");
-  if (chev) chev.outerHTML = '<span class="done" aria-label="Répondu">✓</span>';
-  setTimeout(() => answer(r, true), reduced ? 0 : 160);
+  state.answered = true;
+  const btn = $("#moment .open");
+  if (btn) btn.outerHTML = '<span class="tick" aria-label="Répondu">✓</span>';
+  setTimeout(() => answer(r, true), reduced ? 0 : 140);
 }
 
 function answer(r, mine) {
@@ -311,28 +339,26 @@ function answer(r, mine) {
   m.querySelector(".answer")?.remove();
   const a = document.createElement("div");
   a.className = `answer ${mine ? "mine" : "theirs"}`;
-  a.innerHTML = objHtml(mine ? r.label : `<b>Anya</b> · ${r.label}`, { token: r.img, small: true }) + `<span class="meta">14:33</span>`;
+  a.innerHTML = cloudHtml(`<span class="sym">${r.sym}</span><span>${mine ? r.label : `<b>Anya</b> · ${r.label}`}</span>`) + `<span class="meta">14:33</span>`;
   m.appendChild(a);
-  land(a.querySelector(".obj"), 0);
+  settle(a.querySelector(".cl"), 0);
 }
 
-/* ── Controls ── */
-function press(group, attr, value) {
-  document.querySelectorAll(`#${group} button[data-${attr}]`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === value)));
-}
-$("#renders").addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-r]");
+/* Controls */
+$("#themes").innerHTML = THEMES.map((t) => `<button><i style="background: linear-gradient(135deg, hsl(${t.s[0]} ${t.s[1] * 66}% 50%), hsl(${t.g[0] + 9} ${t.g[1] * 52}% 51%) 55%, hsl(${t.w[0]} ${t.w[1] * 70}% 80%))"></i>${t.name}</button>`).join("");
+$("#themes").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
   if (!b) return;
-  state.render = b.dataset.r;
-  press("renders", "r", state.render);
-  renderSide();
+  state.theme = [...b.parentNode.children].indexOf(b);
+  applyTheme();
   render();
 });
-$("#mats").addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-m]");
+$("#light").addEventListener("click", () => { state.light = !state.light; applyTheme(); render(); });
+$("#finishes").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-f]");
   if (!b) return;
-  state.mat = b.dataset.m;
-  press("mats", "m", state.mat);
+  state.finish = b.dataset.f;
+  document.querySelectorAll("#finishes button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   render();
 });
 $("#sides").addEventListener("click", (e) => {
@@ -340,12 +366,12 @@ $("#sides").addEventListener("click", (e) => {
   if (!b) return;
   if (b.id !== "replay") {
     state.side = b.dataset.s;
-    press("sides", "s", state.side);
+    document.querySelectorAll("#sides button[data-s]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   }
   render();
 });
 
-renderSide();
+applyTheme();
 render();
 </script>
 </body>
