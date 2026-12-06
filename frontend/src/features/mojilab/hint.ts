@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
  * Mojilab, the creation workshop (docs/maquettes/atelier). Its screens come in a later step: until
  * then its entry in MemoChat's Options, and the hint that leads to it, stay hidden.
  */
-export const MOJILAB_READY = false;
+export const MOJILAB_READY = true;
 
 /**
  * The very first time only, on this phone and for this account: MemoChat's ⋮ pulses until Options
