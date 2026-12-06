@@ -310,7 +310,8 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
       )}
 
       <div className="flex items-end gap-1.5">
-        <div className="msg-field flex min-h-11 flex-1 items-end rounded-[22px] pl-1">
+        {/* min-w-0: on a narrow phone the text gives room, never the buttons (nothing past the screen's edge). */}
+        <div className="msg-field flex min-h-11 min-w-0 flex-1 items-end rounded-[22px] pl-1">
           {!editing && (
             <button type="button" onClick={() => setMenu((o) => !o)} aria-expanded={menu} aria-label="Joindre" className="grid h-11 w-10 shrink-0 place-items-center text-text-muted press">
               <Icon name="plus" size={22} className={menu ? "rotate-45 transition-transform" : "transition-transform"} />
