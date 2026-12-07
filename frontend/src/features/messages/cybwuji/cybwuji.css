@@ -462,19 +462,6 @@
   fill: var(--pe) !important;
   stroke: none !important;
 }
-/* « Pip en voyage »: at the edge mine went out by, the time it has left there (a ring that empties). */
-.cyb-away-ring {
-  background: conic-gradient(var(--msg-accent) calc(var(--turn) * 360deg), color-mix(in srgb, var(--msg-accent) 18%, transparent) 0);
-}
-.cyb-away-ring > svg {
-  box-sizing: content-box;
-  padding: 3.5px;
-  border-radius: 50%;
-  background: var(--msg-elev);
-}
-.cyb-away-star {
-  fill: var(--msg-accent);
-}
 .cyb-pet-bit {
   position: absolute;
   pointer-events: none;
