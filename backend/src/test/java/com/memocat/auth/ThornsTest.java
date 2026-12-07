@@ -245,12 +245,12 @@ class ThornsTest {
     }
 
     @Test
-    void anAddressOnTheWorldsBlocklistsIsBannedAtItsFirstTry() throws Exception {
+    void anAddressOnTheWorldsBlocklistsIsBannedAtItsFirstApiCall() throws Exception {
         when(bad.contains("198.51.100.99")).thenReturn(true);
         when(bans.ban(any(ClientInfo.class), eq("liste noire mondiale"), eq(Duration.ofDays(1)), eq(1)))
                 .thenReturn(new com.memocat.domain.IpBan("198.51.100.99", Instant.now(),
                         Instant.now().plus(Duration.ofDays(7)), 1, "liste noire mondiale"));
-        MockHttpServletRequest request = request("/", "198.51.100.99");
+        MockHttpServletRequest request = request("/api/messages", "198.51.100.99");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         thorns.doFilter(request, response, chain);
@@ -260,9 +260,68 @@ class ThornsTest {
     }
 
     @Test
+    void theAppsPublicFilesNeverBanAListedAddress() throws Exception {
+        when(bad.contains("198.51.100.94")).thenReturn(true);
+        for (String file : new String[] {"/", "/messages", "/assets/index-abc.js", "/icons/icon-192.png"}) {
+            MockHttpServletRequest request = request(file, "198.51.100.94");
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            thorns.doFilter(request, response, chain);
+
+            verify(chain).doFilter(request, response);
+        }
+        verify(bans, never()).ban(any(), anyString(), any(), org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
+    void ourAppConnectedMakesItsAddressOurs() throws Exception {
+        when(bad.contains("198.51.100.93")).thenReturn(true);
+        when(tokens.authenticate("good")).thenReturn(Optional.of("sam"));
+        MockHttpServletRequest request = request("/api/messages", "198.51.100.93");
+        request.addHeader("Authorization", "Bearer good");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        thorns.doFilter(request, response, chain);
+
+        verify(chain).doFilter(request, response);
+        verify(bans).seenOurs("198.51.100.93");
+    }
+
+    @Test
+    void ourTokenRunOutButRenewableIsNotBannedByAList() throws Exception {
+        when(bad.contains("198.51.100.92")).thenReturn(true);
+        when(tokens.authenticate("old")).thenReturn(Optional.empty());
+        when(tokens.renewable("old", AuthService.RENEW_WITHIN))
+                .thenReturn(Optional.of(new com.memocat.security.JwtService.Verified("sam", Instant.now(), 1L)));
+        MockHttpServletRequest request = request("/api/messages", "198.51.100.92");
+        request.addHeader("Authorization", "Bearer old");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        thorns.doFilter(request, response, chain);
+
+        verify(chain).doFilter(request, response);
+        verify(bans, never()).ban(any(), anyString(), any(), org.mockito.ArgumentMatchers.anyInt());
+        verify(bans, never()).seenOurs(anyString()); // not connected: its address is not made ours
+    }
+
+    @Test
+    void aForgedTokenIsBannedByAListLikeAnyone() throws Exception {
+        when(bad.contains("198.51.100.91")).thenReturn(true);
+        when(tokens.authenticate("forged")).thenReturn(Optional.empty());
+        when(tokens.renewable("forged", AuthService.RENEW_WITHIN)).thenReturn(Optional.empty());
+        MockHttpServletRequest request = request("/api/messages", "198.51.100.91");
+        request.addHeader("Authorization", "Bearer forged");
+
+        thorns.doFilter(request, new MockHttpServletResponse(), chain);
+
+        verify(bans).ban(any(ClientInfo.class), eq("liste noire mondiale"), eq(Duration.ofDays(1)), eq(1));
+        verify(bans, never()).seenOurs(anyString());
+    }
+
+    @Test
     void butNeverOneOfOursEvenIfListed() throws Exception {
         when(bad.contains("198.51.100.98")).thenReturn(true); // ban() says no: ours, or private
-        MockHttpServletRequest request = request("/", "198.51.100.98");
+        MockHttpServletRequest request = request("/api/messages", "198.51.100.98");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         thorns.doFilter(request, response, chain);

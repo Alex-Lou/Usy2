@@ -90,7 +90,7 @@ class LoginThrottleTest {
             }
         };
         SecurityJournal journalWriter = new SecurityJournal(events, e -> { });
-        ipBans = new IpBans(bans, events, journalWriter, said::add, clock);
+        ipBans = new IpBans(bans, events, mock(com.memocat.repository.OurAddressRepository.class), journalWriter, said::add, clock);
         throttle = new LoginThrottle(events, journalWriter, ipBans, clock);
     }
 

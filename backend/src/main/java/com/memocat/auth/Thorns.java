@@ -43,9 +43,13 @@ import java.util.regex.Pattern;
  * address a week at least (see IpBans). It answers a fake page of the endless maze (Maze), or for a
  * « .env », a « config.php », AWS credentials, a fake file holding fake credentials (Honeytokens):
  * whoever then uses one is banned a year;</li>
- * <li>an address on the world's lists of bad addresses (BadAddresses) is banned at its first try,
- * unless the request carries a valid connection token or a trusted device's key (one of our apps,
- * logged in or logging in again: a list's mistake must never lock us out);</li>
+ * <li>a request of one of our apps, connected (a valid connection token), always passes, and its
+ * address becomes ours (IpBans#seenOurs: a VPN's exit, never banned, never shut at the firewall);</li>
+ * <li>an address on the world's lists of bad addresses (BadAddresses) is banned at its first API
+ * call, unless the request carries a connection token of ours (even run out, still renewable) or
+ * a trusted device's key (one of our apps, logged in or logging in again: a list's mistake must
+ * never lock us out). Never for the app's public files (the page, its scripts, its icons: anyone
+ * may have them), so our app can load and then show its token;</li>
  * <li>a login stopped here, before its password, is told to the console when the name typed is one
  * of ours (IpBans#held): one of us held at the door must show;</li>
  * <li>without a connection token, an address may call the API {@link #ANONYMOUS_PER_MINUTE} times
@@ -146,8 +150,13 @@ public class Thorns extends OncePerRequestFilter {
                     bait != null ? "text/plain" : "text/html");
             return;
         }
+        if (ours(request)) {
+            bans.seenOurs(ip); // one of our devices, connected: its address is ours (a VPN's exit)
+            chain.doFilter(request, response);
+            return;
+        }
         if (bans.isBanned(ip)) {
-            if (ours(request) || trustedDevice(request)) {
+            if (trustedDevice(request)) {
                 chain.doFilter(request, response); // one of our devices, from an address a robot shares
                 return;
             }
@@ -161,7 +170,7 @@ public class Thorns extends OncePerRequestFilter {
             return;
         }
         // Never one of our devices, even one whose connection ran out: a list's mistake must never lock us out.
-        if (bad.contains(ip) && !ours(request) && !trustedDevice(request)
+        if (path.startsWith("/api/") && bad.contains(ip) && !renewable(request) && !trustedDevice(request)
                 && bans.ban(ClientInfo.from(request), "liste noire mondiale", Duration.ofDays(1), 1) != null) {
             HttpServletRequest login = held(request, "liste noire mondiale");
             if (login != null) {
@@ -296,6 +305,13 @@ public class Thorns extends OncePerRequestFilter {
     private boolean ours(HttpServletRequest request) {
         String header = request.getHeader("Authorization");
         return header != null && header.startsWith("Bearer ") && tokens.authenticate(header.substring(7)).isPresent();
+    }
+
+    /** The request carries a token of ours that ran out but may still be renewed (our app, before it renews). */
+    private boolean renewable(HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        return header != null && header.startsWith("Bearer ")
+                && tokens.renewable(header.substring(7), AuthService.RENEW_WITHIN).isPresent();
     }
 
     /** The request carries one of our trusted devices' key (our apps send it when logging in again). */

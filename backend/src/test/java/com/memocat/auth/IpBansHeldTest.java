@@ -24,7 +24,7 @@ class IpBansHeldTest {
     private final Instant now = Instant.parse("2026-12-04T16:00:00Z");
     private final LoginEventRepository events = mock(LoginEventRepository.class);
     private final SecurityJournal journal = mock(SecurityJournal.class);
-    private final IpBans bans = new IpBans(mock(IpBanRepository.class), events, journal,
+    private final IpBans bans = new IpBans(mock(IpBanRepository.class), events, mock(com.memocat.repository.OurAddressRepository.class), journal,
             mock(ApplicationEventPublisher.class), Clock.fixed(now, ZoneOffset.UTC));
     private final ClientInfo client = new ClientInfo("31.221.245.41", "MemoCat/32 (Android)");
 

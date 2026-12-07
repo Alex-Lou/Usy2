@@ -4,6 +4,7 @@ import com.memocat.domain.IpBan;
 import com.memocat.domain.LoginEvent.Kind;
 import com.memocat.repository.IpBanRepository;
 import com.memocat.repository.LoginEventRepository;
+import com.memocat.repository.OurAddressRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -22,9 +23,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * before for the same address: a week, then a month, then a year; a fake credential used, a year
  * at once (Honeytokens).
  * Never a private address (a proxy wrongly seen as the visitor must not lock everyone out), nor
- * one of ours: an address one of us logged in from within the last 30 days (a trap opened by
- * mistake from home is written down, never a week locked out). The bans in force are also kept in
- * memory: every request asks.
+ * one of ours: an address one of us logged in from, or one of our connected devices was seen at
+ * (a VPN's exit, see {@link #seenOurs}), within the last 30 days (a trap opened by mistake from
+ * home is written down, never a week locked out). The bans in force are also kept in memory: every
+ * request asks.
  */
 @Component
 public class IpBans {
@@ -36,6 +38,8 @@ public class IpBans {
     static final Duration REMEMBERED = Duration.ofDays(90);
     /** An address one of us logged in from this recently is ours: never banned. */
     static final Duration OURS = Duration.ofDays(30);
+    /** One of our devices seen at an address: written down at most this often (not each request). */
+    static final Duration NOTE_EVERY = Duration.ofHours(1);
 
     /** A ban given or lifted. */
     public record Changed(IpBan ban, boolean banned) {
@@ -47,22 +51,26 @@ public class IpBans {
 
     private final IpBanRepository bans;
     private final LoginEventRepository events;
+    private final OurAddressRepository ours;
     private final SecurityJournal journal;
     private final ApplicationEventPublisher publisher;
     private final Clock clock;
     private final Map<String, Instant> inForce = new ConcurrentHashMap<>();
+    /** Our addresses, when last written down (memory: each request of ours asks). */
+    private final Map<String, Instant> oursNoted = new ConcurrentHashMap<>();
     private volatile boolean loaded;
 
     @Autowired
-    public IpBans(IpBanRepository bans, LoginEventRepository events, SecurityJournal journal,
-                  ApplicationEventPublisher publisher) {
-        this(bans, events, journal, publisher, Clock.systemUTC());
+    public IpBans(IpBanRepository bans, LoginEventRepository events, OurAddressRepository ours,
+                  SecurityJournal journal, ApplicationEventPublisher publisher) {
+        this(bans, events, ours, journal, publisher, Clock.systemUTC());
     }
 
-    IpBans(IpBanRepository bans, LoginEventRepository events, SecurityJournal journal,
+    IpBans(IpBanRepository bans, LoginEventRepository events, OurAddressRepository ours, SecurityJournal journal,
            ApplicationEventPublisher publisher, Clock clock) {
         this.bans = bans;
         this.events = events;
+        this.ours = ours;
         this.journal = journal;
         this.publisher = publisher;
         this.clock = clock;
@@ -82,6 +90,34 @@ public class IpBans {
         }
         inForce.remove(ip, until);
         return false;
+    }
+
+    /**
+     * One of our devices, connected (a valid token), is at this address: it is ours for 30 days, and
+     * a ban on it ends now (a robot sharing a VPN's exit got it banned: the app keeps refusing that
+     * robot by itself, everything of ours asks to be connected). Written at most once an hour per
+     * address; nothing (and no database) otherwise. A failure is only missed: tried again next time.
+     */
+    public void seenOurs(String ip) {
+        if (!isPublic(ip)) {
+            return;
+        }
+        Instant now = clock.instant();
+        Instant noted = oursNoted.get(ip);
+        if (noted != null && noted.isAfter(now.minus(NOTE_EVERY))) {
+            return;
+        }
+        ours.seen(ip, now);
+        oursNoted.put(ip, now);
+        if (isBanned(ip)) {
+            lift(ip);
+        }
+    }
+
+    /** An address one of us logged in from, or one of our devices was seen at, within the last 30 days. */
+    boolean isOurs(String ip, Instant now) {
+        Instant after = now.minus(OURS);
+        return events.existsByIpAndKindAndAtAfter(ip, Kind.LOGIN_OK, after) || ours.existsByIpAndLastSeenAfter(ip, after);
     }
 
     /** One more try refused from a banned address: counted on its ban, and said to the console. */
@@ -150,7 +186,7 @@ public class IpBans {
     public IpBan ban(ClientInfo client, String reason, Duration minimum, int failures) {
         String ip = client.ip();
         Instant now = clock.instant();
-        if (!isPublic(ip) || events.existsByIpAndKindAndAtAfter(ip, Kind.LOGIN_OK, now.minus(OURS))) {
+        if (!isPublic(ip) || isOurs(ip, now)) {
             return null;
         }
         IpBan ban = bans.findById(ip).orElse(null);
@@ -187,10 +223,15 @@ public class IpBans {
         return true;
     }
 
-    /** Ended bans forgotten after 90 days (a later comeback is then a first time again). */
+    /**
+     * Ended bans forgotten after 90 days (a later comeback is then a first time again); our addresses
+     * not seen for 30 days, too.
+     */
     @Transactional
     public void forgetOld() {
         bans.deleteEndedBefore(clock.instant().minus(REMEMBERED));
+        ours.forgetBefore(clock.instant().minus(OURS));
+        oursNoted.clear();
     }
 
     static Duration forStrike(int strikes) {
