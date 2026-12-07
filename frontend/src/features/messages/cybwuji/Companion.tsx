@@ -16,7 +16,7 @@ import { cybwujiOn, useCybwuji } from "./settings";
  */
 export function CybwujiCompanion({ hidden, me, partner, partnerName }: { hidden: boolean; me?: number; partner?: number; partnerName: string }) {
   const s = useCybwuji();
-  const able = cybwujiOn(s) && !hidden && !lessMotion();
+  const able = s.companionAllowed && cybwujiOn(s) && !hidden && !lessMotion();
   const v = useVoyage();
   const own = able && s.companion !== "none" ? s.companion : null;
   const mineHere = own && !(v.away && v.away.who === own) ? own : null;

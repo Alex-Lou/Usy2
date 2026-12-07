@@ -14,10 +14,12 @@ export interface CybwujiSettings {
   colours: "theirs" | "theme";
   /** The one that lives in my conversation (Options › Expression), or none. */
   companion: Who | "none";
+  /** Whether my account may have one at all (the server says: account n°1 alone). */
+  companionAllowed: boolean;
 }
 
 const PATH = "/api/me/cybwuji";
-export const CYBWUJI_DEFAULTS: CybwujiSettings = { enabled: true, row: "last", colours: "theirs", companion: "none" };
+export const CYBWUJI_DEFAULTS: CybwujiSettings = { enabled: true, row: "last", colours: "theirs", companion: "none", companionAllowed: false };
 
 let current: CybwujiSettings = CYBWUJI_DEFAULTS;
 const listeners = new Set<() => void>();
