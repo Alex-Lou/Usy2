@@ -14,6 +14,7 @@ import { Steps, ThemePicker } from "./parts";
 import { Placer } from "./Placer";
 import { SoloGame } from "./SoloGame";
 import { themeOf } from "./themes";
+import { Neon, type NeonName } from "../../components/ui/Neon";
 
 type Run = (call: () => Promise<NavalView | void>) => Promise<boolean>;
 type Mode = "home" | "solo" | "duo";
@@ -108,7 +109,7 @@ export function NavalPage() {
           <Link to="/jeux" aria-label="Retour aux jeux" className="chip press text-sm">←</Link>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-2xl font-bold">🚢 Bataille navale</h1>
+          <h1 className="font-display text-2xl font-bold"><Neon name="bataille" size={32} className="mr-1.5" />Bataille navale</h1>
           <p className="text-sm text-text-muted">
             {mode === "duo" && game ? <>Victoires : toi <b>{game.myWins}</b> · {other} <b>{game.theirWins}</b></> : mode === "solo" ? "Contre l'IA" : "Contre l'IA, ou à deux tour par tour."}
           </p>
@@ -152,25 +153,26 @@ function Home({ game, other, failed, onRetry, onSolo, onDuo }: {
   const solo = Object.values(loadMemory().wins).reduce((s, w) => ({ me: s.me + w.me, ai: s.ai + w.ai }), { me: 0, ai: 0 });
   const who = other || "l'autre";
   const duo = !game
-    ? { title: "👥 À deux", text: "Défie l'autre : chacun place sa flotte, puis un tir chacun. La partie nous attend." }
+    ? { title: "À deux", text: "Défie l'autre : chacun place sa flotte, puis un tir chacun. La partie nous attend.", sign: undefined as NeonName | undefined }
     : game.status === "done"
-      ? { title: `👥 Nouvelle bataille avec ${who}`, text: `Thème : ${themeOf(game.nextTheme).emoji} ${themeOf(game.nextTheme).label} · Victoires : toi ${game.myWins} · ${who} ${game.theirWins}` }
+      ? { title: `Nouvelle bataille avec ${who}`, sign: undefined, text: `Thème : ${themeOf(game.nextTheme).emoji} ${themeOf(game.nextTheme).label} · Victoires : toi ${game.myWins} · ${who} ${game.theirWins}` }
       : {
-          title: `👥 Reprendre avec ${who}`,
+          title: `Reprendre avec ${who}`,
           text: game.status === "placing"
-            ? game.mePlaced ? `${who} place sa flotte…` : "⚓ Place ta flotte !"
-            : game.turnId === game.meId ? "🎯 À toi de tirer !" : `⏳ Au tour de ${who}`,
+            ? game.mePlaced ? `${who} place sa flotte…` : "Place ta flotte !"
+            : game.turnId === game.meId ? "À toi de tirer !" : `Au tour de ${who}`,
+          sign: (game.status === "placing" ? (game.mePlaced ? undefined : "flotte") : game.turnId === game.meId ? "cible" : "attente") as NeonName | undefined,
         };
   return (
     <section className="grid gap-3 animate-fade-up" aria-label="Choisir une partie">
       <button type="button" onClick={onSolo} className="nv-mode press">
-        <span className="nv-mode-title">🤖 Contre l'IA</span>
+        <span className="nv-mode-title"><Neon name="ia" size={28} className="mr-1.5" />Contre l'IA</span>
         <span className="text-sm">Trois niveaux : Moussaillon, Capitaine, Amiral. L'Amiral retient tes habitudes.</span>
         {solo.me + solo.ai > 0 && <span className="text-xs text-text-muted">Toi {solo.me} · IA {solo.ai}</span>}
       </button>
       <button type="button" onClick={onDuo} disabled={failed && !game} className="nv-mode press disabled:opacity-50">
-        <span className="nv-mode-title">{duo.title}</span>
-        <span className="text-sm">{duo.text}</span>
+        <span className="nv-mode-title"><Neon name="adeux" size={28} className="mr-1.5" />{duo.title}</span>
+        <span className="text-sm">{duo.sign && <Neon name={duo.sign} size={18} className="mr-1" />}{duo.text}</span>
       </button>
       {failed && <p className="text-sm text-text-muted">La partie à deux ne répond pas. <button type="button" onClick={onRetry} className="underline">Réessayer</button></p>}
     </section>
@@ -185,7 +187,7 @@ function Start({ run }: { run: Run }) {
       <p className="text-sm">Première bataille à deux : choisis le thème. Ensuite, c'est le gagnant de chaque partie qui choisira celui de la suivante.</p>
       <ThemePicker value={theme} onPick={setTheme} />
       <button type="button" onClick={() => void run(() => createNaval(theme))} className="btn-brand press self-end rounded-token px-5 py-2 font-semibold">
-        ⚓ Lancer et placer ma flotte →
+        <Neon name="flotte" size={20} className="mr-1.5" />Lancer et placer ma flotte →
       </button>
     </section>
   );
@@ -197,7 +199,7 @@ function Placing({ g, other, run }: { g: NavalView; other: string; run: Run }) {
   const [busy, setBusy] = useState(false);
   return (
     <section className="flex flex-col gap-3 animate-fade-up" aria-label="Placer la flotte">
-      <p className="nv-banner">{g.themPlaced ? `✓ ${other} est prêt·e : à toi de placer ta flotte` : `⚓ Place ta flotte · ${other} place la sienne en même temps`}</p>
+      <p className="nv-banner">{g.themPlaced ? `✓ ${other} est prêt·e : à toi de placer ta flotte` : <><Neon name="flotte" size={18} className="mr-1" />Place ta flotte · {other} place la sienne en même temps</>}</p>
       <Placer
         theme={g.theme}
         captain={companion}
@@ -217,7 +219,7 @@ function Waiting({ g, other, run }: { g: NavalView; other: string; run: Run }) {
   const { companion } = useCompanion();
   return (
     <section className="flex flex-col gap-3 animate-fade-up" aria-label="En attente">
-      <p className="nv-banner">✓ Ta flotte est prête · ⏳ {other} place la sienne<span className="nv-dots" /></p>
+      <p className="nv-banner">✓ Ta flotte est prête · <Neon name="attente" size={18} className="mr-1" />{other} place la sienne<span className="nv-dots" /></p>
       <p className="text-center text-sm text-text-muted">Le combat commence dès que {other} a fini. Tu peux fermer : une notif te dira quand c'est à toi de tirer.</p>
       <Board theme={g.theme} label="Ta flotte" ships={g.myFleet} shots={[]} small captain={companion} />
       <Quit g={g} run={run} />
@@ -244,7 +246,7 @@ function Playing({ g, other, effect, run }: { g: NavalView; other: string; effec
   return (
     <section className="flex flex-col gap-3" aria-label="Bataille">
       <p className={`nv-banner ${myTurn ? "nv-banner--turn" : ""}`} aria-live="polite">
-        {myTurn ? `🎯 À toi ! ${t.fire}` : <>🔭 {other} vise<span className="nv-dots" /></>}
+        {myTurn ? <><Neon name="cible" size={22} className="mr-1.5" />À toi ! {t.fire}</> : <><Neon name="vise" size={22} className="mr-1.5" />{other} vise<span className="nv-dots" /></>}
       </p>
       <div className="flex items-center justify-between text-xs text-text-muted">
         <span>Mer de {other} · encore <b>{theirLeft}</b> bateau{theirLeft > 1 ? "x" : ""}</span>
@@ -298,7 +300,7 @@ function Final({ g, other, run }: { g: NavalView; other: string; run: Run }) {
       {won && <Confetti />}
       <div className="card flex flex-col items-center gap-2 p-5 text-center">
         <p className="nv-result font-display text-3xl font-bold">
-          {abandoned ? "🏳️ Bataille abandonnée" : won ? "🏆 Victoire !" : `⚓ ${other} gagne !`}
+          <Neon name={abandoned ? "abandon" : won ? "victoire" : "flotte"} size={36} className="mr-2" />{abandoned ? "Bataille abandonnée" : won ? "Victoire !" : `${other} gagne !`}
         </p>
         {!abandoned && <p className="text-sm text-text-muted">{won ? `Toute la flotte de ${other} est au fond.` : "Ta flotte a coulé… revanche ?"}</p>}
         {won ? (
@@ -313,7 +315,7 @@ function Final({ g, other, run }: { g: NavalView; other: string; run: Run }) {
           <p className="text-sm">Prochaine bataille : {next.emoji} {next.label}{!abandoned && ` (au choix de ${other})`}</p>
         )}
         <button type="button" onClick={() => void run(() => createNaval(g.nextTheme))} className="btn-brand press mt-2 rounded-token px-5 py-2 font-semibold">
-          ⚓ Nouvelle bataille
+          <Neon name="flotte" size={20} className="mr-1.5" />Nouvelle bataille
         </button>
       </div>
       <div className="grid grid-cols-2 gap-2">

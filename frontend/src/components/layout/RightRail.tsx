@@ -5,6 +5,7 @@ import { useDates } from "../../features/couple/useDates";
 import { CoupleStrip } from "../../features/feed/CoupleStrip";
 import { HomeWidgets } from "../../features/feed/HomeWidgets";
 import { Icon } from "../ui/Icon";
+import { Neon } from "../ui/Neon";
 
 /**
  * 🖥️ The desktop right rail: on the home page our « Nous » block (moods,
@@ -53,7 +54,7 @@ function NextDates() {
         <Link to="/dates" className="text-xs text-text-muted hover:text-primary">Calendrier →</Link>
       </div>
       {next.length === 0 ? (
-        <Link to="/dates" className="card press p-3 text-sm text-text-muted">Rien de prévu : ajoute une date 📅</Link>
+        <Link to="/dates" className="card press p-3 text-sm text-text-muted">Rien de prévu : ajoute une date <Neon name="rienprevu" size={16} /></Link>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {next.map(({ e, day }) => {
@@ -65,7 +66,7 @@ function NextDates() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{e.title}</span>
                     <span className="block text-xs text-text-muted">
-                      {n === 0 ? "Aujourd'hui 🎉" : n === 1 ? "Demain" : `Dans ${n} jours`} · {day.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
+                      {n === 0 ? <>Aujourd'hui <Neon name="gagne" size={14} /></> : n === 1 ? "Demain" : `Dans ${n} jours`} · {day.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
                     </span>
                   </span>
                 </Link>

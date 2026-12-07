@@ -2,6 +2,7 @@ import { useState } from "react";
 import { SaveButton, useSaving } from "../../components/ui/SaveButton";
 import { MsgIcon } from "./icons";
 import { calmQuestion, calmQuiet, calmTime, type CalmView } from "./calm";
+import { Neon } from "../../components/ui/Neon";
 
 /**
  * 🕊️ In place of the message box while « Calmer le jeu » is on. The one asked (Anya or Ilya): the
@@ -50,7 +51,7 @@ export function CalmPanel({ view, mine, me, partnerName, onAnswer, onBusy }: {
     return (
       <div className="flex flex-col gap-2 px-2 pb-3 pt-2">
         <p role="status" className="msg-calm-note mx-auto rounded-2xl px-3.5 py-2 text-center text-[12.5px]">
-          <b className="block text-[13px]">🕊️ Tu as calmé le jeu</b>
+          <b className="block text-[13px]"><Neon name="calme" size={18} className="mr-1" />Tu as calmé le jeu</b>
           {where}
         </p>
         {locked}
@@ -65,7 +66,7 @@ export function CalmPanel({ view, mine, me, partnerName, onAnswer, onBusy }: {
           <p className="text-[15px] font-semibold leading-snug">{calmQuestion(partnerName)}</p>
           <SaveButton
             state={saving.state}
-            label="Oui, d'accord 💚"
+            label="Oui, d'accord"
             done="C'est rouvert"
             onClick={() => void answer(true)}
             className="msg-cta rounded-[14px] py-3 text-[14.5px] font-bold press"

@@ -10,6 +10,7 @@ import { useOnRefresh } from "../../lib/refresh";
 import { onCoupleActivity } from "../couple/activity";
 import { getChallenge, getHistory, playJoker, postEntry, type ChallengeEntry, type ChallengeWeek, type PastWeek } from "./api";
 import { Icon } from "../../components/ui/Icon";
+import { Neon } from "../../components/ui/Neon";
 
 function weekLabel(monday: string): string {
   const [y, m, d] = monday.split("-").map(Number);
@@ -118,7 +119,7 @@ export function ChallengePage() {
             {week.themeBy && <p className="text-xs text-text-muted">thème choisi par {week.themeBy}</p>}
             {week.jokerAvailable && !jokerOpen && (
               <button type="button" onClick={() => setJokerOpen(true)} className="mt-2 text-sm text-primary underline-offset-2 hover:underline">
-                🎲 Joker : choisir un autre thème
+                <Neon name="petitbac" size={18} className="mr-1" />Joker : choisir un autre thème
               </button>
             )}
             {jokerOpen && (
@@ -146,7 +147,7 @@ export function ChallengePage() {
                   className="grid aspect-square place-items-center rounded-token border-2 border-dashed border-border text-center text-sm text-text-muted press hover:border-primary/60 disabled:opacity-60"
                 >
                   <span>
-                    <span className="block text-3xl">📷</span>
+                    <Neon name="photo" size={44} className="mx-auto block" />
                     {busy ? "Envoi…" : "Ta photo"}
                   </span>
                 </button>
@@ -158,7 +159,7 @@ export function ChallengePage() {
               ) : (
                 <div className="grid aspect-square place-items-center rounded-token bg-surface-2 p-3 text-center text-sm text-text-muted">
                   <span>
-                    <span className="block text-3xl">{week.theirsPosted ? "🔒" : "⏳"}</span>
+                    <Neon name={week.theirsPosted ? "verrou" : "attente"} size={44} className="mx-auto block" />
                     {week.theirsPosted ? "Sa photo t'attend : poste la tienne pour la voir" : "Pas encore de photo de l'autre côté"}
                   </span>
                 </div>

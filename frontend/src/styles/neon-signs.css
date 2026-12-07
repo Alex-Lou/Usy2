@@ -1,0 +1,47 @@
+/* ══ Our neon signs (components/ui/Neon.tsx), in place of Android's emojis: a line in their hue
+   (--h), a bright core, one soft glow drawn once (no animation). Saving the battery: no glow.
+   Light (MemoChat's light): a deeper line, almost no glow. ══ */
+.nsign {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  --neon-line: hsl(var(--h) 95% 64%);
+  --neon-core: hsl(var(--h) 100% 90%);
+  --neon-glow: hsl(var(--h) 95% 58% / 0.65);
+  --neon-cheek: hsl(var(--h) 95% 70% / 0.35);
+  filter: drop-shadow(0 0 3px var(--neon-glow));
+}
+:root.msg-light .nsign {
+  --neon-line: hsl(var(--h) 75% 42%);
+  --neon-core: hsl(var(--h) 90% 82%);
+  --neon-glow: hsl(var(--h) 90% 60% / 0.25);
+}
+html.lite .nsign {
+  filter: none;
+}
+.nsign .nl {
+  stroke: var(--neon-line);
+  stroke-width: 3.2;
+}
+.nsign .nc {
+  stroke: var(--neon-core);
+  stroke-width: 1.2;
+}
+.nsign .fl {
+  fill: var(--neon-core);
+  stroke: none;
+}
+.nsign .nl .fl {
+  fill: var(--neon-line);
+}
+.nsign .ck {
+  fill: var(--neon-cheek);
+  stroke: none;
+}
+.nsign .nc .ck {
+  display: none;
+}

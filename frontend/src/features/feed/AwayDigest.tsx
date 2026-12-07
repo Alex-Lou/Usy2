@@ -5,20 +5,21 @@ import { albumGrowth } from "../albums/albumSeen";
 import { listAlbums } from "../albums/api";
 import { useHubStates } from "../games/hubStates";
 import { liteOn } from "../../lib/lite";
+import { Neon, type NeonName } from "../../components/ui/Neon";
 
 interface Row {
   to: string;
-  sign: string;
+  sign: NeonName;
   text: string;
   go: string;
 }
 
-const GAME_SIGNS: Record<string, [string, string]> = {
-  "/jeux/bataille": ["🚢", "la Bataille"],
-  "/jeux/petit-bac": ["🎲", "le Petit Bac"],
-  "/jeux/morpion": ["⭕", "le Morpion"],
-  "/jeux/quiz": ["🧠", "le Quiz"],
-  "/jeux/direct": ["⚡", "En direct"],
+const GAME_SIGNS: Record<string, [NeonName, string]> = {
+  "/jeux/bataille": ["bataille", "la Bataille"],
+  "/jeux/petit-bac": ["petitbac", "le Petit Bac"],
+  "/jeux/morpion": ["morpion", "le Morpion"],
+  "/jeux/quiz": ["quiz", "le Quiz"],
+  "/jeux/direct": ["direct", "En direct"],
 };
 
 /**
@@ -52,7 +53,7 @@ function Digest() {
         setAlbums(
           albumGrowth(me, p.content).map(({ album, added }) => ({
             to: `/albums/${album.id}`,
-            sign: "📷",
+            sign: "photo" as NeonName,
             text: `${added} photo${added > 1 ? "s" : ""} dans « ${album.title} »`,
             go: "Voir",
           })),
@@ -70,7 +71,7 @@ function Digest() {
   const rows: Row[] = [
     ...albums,
     ...games,
-    ...(nousDaily ? [{ to: "/jeux/nous", sign: "💞", text: `${partnerName ?? "L'autre"} a répondu à la question du jour`, go: "Deviner" }] : []),
+    ...(nousDaily ? [{ to: "/jeux/nous", sign: "nousdeux" as NeonName, text: `${partnerName ?? "L'autre"} a répondu à la question du jour`, go: "Deviner" }] : []),
   ];
   if (!rows.length) return null;
 
@@ -81,7 +82,7 @@ function Digest() {
         {rows.map((r, i) => (
           <li key={r.to} className="mc-away-row border-t border-border first:border-t-0" style={{ animationDelay: `${i * 0.15}s` }}>
             <Link to={r.to} className="flex items-center gap-3 py-2 text-sm press">
-              <span className="w-6 text-center text-lg" aria-hidden="true">{r.sign}</span>
+              <Neon name={r.sign} size={28} />
               <span className="min-w-0 flex-1 truncate text-text">{r.text}</span>
               <span className="text-xs font-semibold text-primary">{r.go}</span>
             </Link>

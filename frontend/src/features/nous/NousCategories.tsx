@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { NousTheme } from "./api";
+import { Neon, type NeonName } from "../../components/ui/Neon";
 
 /** A filter chip (a theme, a result…), coloured when on. */
 export function FilterChip({ on, color, onClick, children }: { on: boolean; color?: string; onClick: () => void; children: ReactNode }) {
@@ -31,7 +32,7 @@ export function CategoryGrid({ themes, counts, unit, onPick }: {
   const sorted = [...themes].sort((a, b) => Number((counts.get(b.id) ?? 0) > 0) - Number((counts.get(a.id) ?? 0) > 0));
   return (
     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" data-nous-categories="">
-      <Tile emoji="🎲" label="Toutes, au hasard" detail={unit(total)} color="var(--nous-accent)" disabled={total === 0} onClick={() => onPick("all")} />
+      <Tile sign="petitbac" label="Toutes, au hasard" detail={unit(total)} color="var(--nous-accent)" disabled={total === 0} onClick={() => onPick("all")} />
       {sorted.map((t) => {
         const n = counts.get(t.id) ?? 0;
         return <Tile key={t.id} emoji={t.emoji} label={t.label} detail={unit(n)} color={t.color} disabled={n === 0} onClick={() => onPick(t.id)} />;
@@ -40,8 +41,8 @@ export function CategoryGrid({ themes, counts, unit, onPick }: {
   );
 }
 
-function Tile({ emoji, label, detail, color, disabled, onClick }: {
-  emoji: string; label: string; detail: string; color: string; disabled: boolean; onClick: () => void;
+function Tile({ emoji, sign, label, detail, color, disabled, onClick }: {
+  emoji?: string; sign?: NeonName; label: string; detail: string; color: string; disabled: boolean; onClick: () => void;
 }) {
   return (
     <button
@@ -51,7 +52,7 @@ function Tile({ emoji, label, detail, color, disabled, onClick }: {
       className="card press flex flex-col items-start gap-1 p-3 text-left transition hover:-translate-y-0.5 disabled:opacity-40 disabled:hover:translate-y-0"
       style={{ borderTop: `4px solid ${color}` }}
     >
-      <span className="text-2xl" aria-hidden="true">{emoji}</span>
+      {sign ? <Neon name={sign} size={32} /> : <span className="text-2xl" aria-hidden="true">{emoji}</span>}
       <span className="font-semibold leading-tight">{label}</span>
       <span className="text-xs text-text-muted">{detail}</span>
     </button>

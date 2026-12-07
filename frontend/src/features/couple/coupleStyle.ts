@@ -4,6 +4,7 @@ import { isPattern, PATTERNS, type PatternId } from "../../lib/patterns";
 import type { BackgroundBase } from "../messages/messageBackground";
 import { lumOf, withLum, type AppColors } from "../profile/appColors";
 import { onCoupleActivity } from "./activity";
+import type { NeonName } from "../../components/ui/Neon";
 
 /**
  * 🎨 MemoCat's style, for both (Notre profil › Réglages communs › Style de MemoCat; see
@@ -14,11 +15,11 @@ import { onCoupleActivity } from "./activity";
 export type StylePattern = PatternId;
 /** How thick and warm the cards, buttons and tags are (null: glass, fine and light). */
 export type StyleMaterial = "cushion" | "pebble" | "sewn";
-export const MATERIALS: { id: StyleMaterial | null; label: string; emoji: string; hint: string }[] = [
-  { id: null, label: "Verre", emoji: "✨", hint: "fin et léger" },
-  { id: "cushion", label: "Coussin", emoji: "🛋️", hint: "épais, moelleux, boutons bombés" },
-  { id: "pebble", label: "Galet", emoji: "🪨", hint: "la pierre de MemoChat" },
-  { id: "sewn", label: "Cousu", emoji: "🧵", hint: "tissu chaud, couture en pointillé" },
+export const MATERIALS: { id: StyleMaterial | null; label: string; sign: NeonName; hint: string }[] = [
+  { id: null, label: "Verre", sign: "verre", hint: "fin et léger" },
+  { id: "cushion", label: "Coussin", sign: "coussin", hint: "épais, moelleux, boutons bombés" },
+  { id: "pebble", label: "Galet", sign: "galet", hint: "la pierre de MemoChat" },
+  { id: "sewn", label: "Cousu", sign: "cousu", hint: "tissu chaud, couture en pointillé" },
 ];
 
 export interface StyleBackground {

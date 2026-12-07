@@ -5,6 +5,7 @@ import { forgetMine, getMine, KINDS, saveMine, type NousMine, type NousTheme } f
 import { AnswerForm } from "./formats";
 import { CategoryGrid, FilterChip, countBy } from "./NousCategories";
 import { colorOf } from "./NousGuess";
+import { Neon } from "../../components/ui/Neon";
 
 const isAnswered = (q: NousMine) => q.choices != null || q.answer != null;
 
@@ -87,13 +88,13 @@ export function MineMode({ themes, partnerName, theme, onTheme, onChange }: {
 
       {!current ? (
         <div className="card flex flex-col items-center gap-3 p-6 text-center">
-          <p className="text-sm text-text-muted">{review ? "Pas encore de réponse ici." : "Tout est répondu dans cette catégorie 🎉"}</p>
+          <p className="text-sm text-text-muted">{review ? "Pas encore de réponse ici." : "Tout est répondu dans cette catégorie"}</p>
           <button type="button" onClick={() => onTheme(null)} className="chip press text-sm">Autre catégorie</button>
         </div>
       ) : (
         <section key={current.id + String(isAnswered(current))} className="nd-card card flex flex-col gap-4 p-5" style={{ ["--nd" as string]: color }} data-nous-mine={current.id}>
           <div className="flex items-center justify-between gap-2">
-            <span className="nd-pill rounded-full px-2.5 py-0.5 text-xs font-semibold text-white">{KINDS[current.kind].emoji} {KINDS[current.kind].label}</span>
+            <span className="nd-pill rounded-full px-2.5 py-0.5 text-xs font-semibold text-white"><Neon name={KINDS[current.kind].sign} size={16} className="mr-1" />{KINDS[current.kind].label}</span>
             <span className="text-xs tabular-nums text-text-muted">encore {list.length}</span>
           </div>
           <h2 className="font-display text-2xl font-bold leading-snug">{current.kind === "f" ? current.text.replace("___", "…") : current.text}</h2>

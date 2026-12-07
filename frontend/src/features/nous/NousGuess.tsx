@@ -10,6 +10,7 @@ import {
   getToGuess, KINDS, pointsDetail, saidText, sayGuess, sendGuess, VERDICTS,
   type NousReveal, type NousTheme, type NousToGuess, type Verdict,
 } from "./api";
+import { Neon } from "../../components/ui/Neon";
 
 export const colorOf = (themes: NousTheme[], id: string) => themes.find((t) => t.id === id)?.color ?? "var(--nous-accent)";
 
@@ -100,12 +101,12 @@ export function GuessMode({ themes, partnerName, theme, onTheme, onChange }: {
         />
       ) : !current ? (
         <div className="card flex flex-col items-center gap-3 p-6 text-center" data-nous-empty="">
-          <p className="text-sm text-text-muted">Plus rien à deviner ici pour l'instant 🎉 Quand {partnerName} répondra à d'autres questions, elles arriveront.</p>
+          <p className="text-sm text-text-muted">Plus rien à deviner ici pour l'instant. Quand {partnerName} répondra à d'autres questions, elles arriveront.</p>
           <button type="button" onClick={() => onTheme(null)} className="chip press text-sm">Autre catégorie</button>
         </div>
       ) : (
         <section key={current.id} className="nd-card card flex flex-col gap-4 p-5" style={{ ["--nd" as string]: color }} data-nous-guess={current.id}>
-          <span className="nd-pill self-start rounded-full px-2.5 py-0.5 text-xs font-semibold text-white">{KINDS[current.kind].emoji} {KINDS[current.kind].label}</span>
+          <span className="nd-pill self-start rounded-full px-2.5 py-0.5 text-xs font-semibold text-white"><Neon name={KINDS[current.kind].sign} size={16} className="mr-1" />{KINDS[current.kind].label}</span>
           <h2 className="font-display text-2xl font-bold leading-snug">{current.kind === "f" ? current.text.replace("___", "…") : current.text}</h2>
           <p className="-mt-2 text-sm text-text-muted">{KINDS[current.kind].guess(partnerName)}</p>
           {current.kind === "h" ? (
@@ -125,7 +126,7 @@ export function GuessMode({ themes, partnerName, theme, onTheme, onChange }: {
 function GameBar({ game, left }: { game: { played: number; found: number }; left: number }) {
   return (
     <div className="flex items-center justify-between text-sm text-text-muted" data-nous-game="">
-      <span aria-live="polite">{game.played > 0 ? <>💞 <b className="tabular-nums text-text">{game.found}</b> sur <b className="tabular-nums text-text">{game.played}</b> cette partie</> : "Nouvelle partie"}</span>
+      <span aria-live="polite">{game.played > 0 ? <><Neon name="cetaitca" size={16} className="mr-1" /><b className="tabular-nums text-text">{game.found}</b> sur <b className="tabular-nums text-text">{game.played}</b> cette partie</> : "Nouvelle partie"}</span>
       <span className="tabular-nums">encore {left}</span>
     </div>
   );
@@ -175,7 +176,7 @@ export function RevealCard({ r, color, partnerName, onSaid, next }: {
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="C'était proche ?">
           {(["right", "close", "wrong"] as Verdict[]).map((v) => (
             <button key={v} type="button" disabled={busy} onClick={() => void say(v)} className="press flex flex-col items-center justify-center gap-0.5 rounded-token border border-border bg-surface-2 px-2 py-2.5 text-center text-sm font-semibold leading-tight hover:border-primary/50">
-              <span className="text-lg" aria-hidden="true">{VERDICTS[v].emoji}</span>{VERDICTS[v].label}
+              <Neon name={VERDICTS[v].sign} size={22} />{VERDICTS[v].label}
             </button>
           ))}
         </div>
@@ -203,7 +204,8 @@ export function VerdictChip({ verdict, small }: { verdict: Verdict; small?: bool
       className={"inline-flex shrink-0 items-center gap-1 self-center whitespace-nowrap rounded-full font-semibold text-white " + (small ? "px-2 py-0.5 text-[11px]" : "px-3 py-1 text-sm")}
       style={{ background: v.color }}
     >
-      {v.emoji} {v.label}
+      <Neon name={v.sign} size={small ? 14 : 18} />
+      {v.label}
     </motion.span>
   );
 }

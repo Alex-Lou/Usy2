@@ -19,6 +19,7 @@ import { ShareChoice } from "./ShareChoice";
 import { handToChat, takeSharedContent, type SharedContent } from "./sharedContent";
 import type { Post } from "./types";
 import { AwayDigest } from "./AwayDigest";
+import { Neon } from "../../components/ui/Neon";
 
 export function FeedPage() {
   const { user } = useAuth();
@@ -172,7 +173,7 @@ export function FeedPage() {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex items-center gap-2 animate-fade-up">
-        <p className="text-text-muted">{greeting()} {user?.displayName} <span className="mc-wave">👋</span></p>
+        <p className="text-text-muted">{greeting()} {user?.displayName} <Neon name="bonjour" size={22} className="mc-wave" /></p>
         {newsOn && (
           <div role="tablist" aria-label="Fil" className="ml-auto flex gap-1 rounded-full border border-border bg-surface p-1">
             {(["nous", "actus"] as const).map((t) => (

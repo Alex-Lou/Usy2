@@ -4,6 +4,7 @@ import { Icon, type IconName } from "../../../components/ui/Icon";
 import { Confetti } from "../Confetti";
 import { ShareScore } from "../ShareScore";
 import { boxOf, colOf, generate, LEVELS, PEERS, rowOf, type Level } from "./engine";
+import { Neon } from "../../../components/ui/Neon";
 
 const GAME_KEY = "memocat.sudoku.game";
 const BEST_KEY = "memocat.sudoku.best";
@@ -283,11 +284,11 @@ export function SudokuPage() {
           <div className="absolute inset-0 grid place-items-center rounded-token backdrop-blur-sm animate-fade-up" style={{ background: mix("--color-bg", 70) }} data-sudoku-won="">
             <Confetti />
             <div className="card flex flex-col items-center gap-2 p-5 text-center">
-              <span className="text-4xl" aria-hidden="true">🎉</span>
+              <Neon name="gagne" size={52} />
               <p className="font-display text-xl font-bold">Bravo !</p>
               <p className="text-sm text-text-muted">
                 {levelLabel} en {clock(game.seconds)}
-                {best[game.level] === game.seconds && " · nouveau record 🏆"}
+                {best[game.level] === game.seconds && <> · nouveau record <Neon name="victoire" size={16} /></>}
               </p>
               <p className="text-xs text-text-muted">
                 {game.mistakes} erreur{game.mistakes > 1 ? "s" : ""} · {game.hints} indice{game.hints > 1 ? "s" : ""}

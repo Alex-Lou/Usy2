@@ -1,13 +1,14 @@
 import { LENGTHS, SIZE, type NavalTheme, type Shot } from "./api";
 import { STYLES, type Style } from "./fleet";
+import type { NeonName } from "../../components/ui/Neon";
 
 /** 🤖 The solo opponent, all in the browser: three levels, and a memory of your habits. */
 export type Level = "mousse" | "capitaine" | "amiral";
 
-export const LEVELS: { id: Level; label: string; emoji: string; blurb: string }[] = [
-  { id: "mousse", label: "Moussaillon", emoji: "🐣", blurb: "Tire un peu au hasard, mais achève ce qu'il touche." },
-  { id: "capitaine", label: "Capitaine", emoji: "🧭", blurb: "Quadrille la mer et chasse méthodiquement." },
-  { id: "amiral", label: "Amiral", emoji: "🎖️", blurb: "Calcule les probabilités et retient tes habitudes." },
+export const LEVELS: { id: Level; label: string; sign: NeonName; blurb: string }[] = [
+  { id: "mousse", label: "Moussaillon", sign: "moussaillon", blurb: "Tire un peu au hasard, mais achève ce qu'il touche." },
+  { id: "capitaine", label: "Capitaine", sign: "capitaine", blurb: "Quadrille la mer et chasse méthodiquement." },
+  { id: "amiral", label: "Amiral", sign: "amiral", blurb: "Calcule les probabilités et retient tes habitudes." },
 ];
 
 /** What the AI knows of your sea, exactly as a player would: its shots and the ships it sank. */

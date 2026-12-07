@@ -10,8 +10,10 @@ import { NousHome, type Mode } from "./NousHome";
 import { MineMode } from "./NousMine";
 import { ResetBanner } from "./NousReset";
 import { ResultsView } from "./NousScores";
+import { Neon, type NeonName } from "../../components/ui/Neon";
 
-const MODES: Record<Mode, string> = { guess: "🔮 Deviner", mine: "✍️ Répondre sur moi", talk: "💬 Cartes pour parler" };
+const MODES: Record<Mode, string> = { guess: "Deviner", mine: "Répondre sur moi", talk: "Cartes pour parler" };
+const MODE_SIGNS: Record<Mode, NeonName> = { guess: "deviner", mine: "repondre", talk: "parler" };
 
 /**
  * 💞 Nous deux, without tabs: the menu (two squares, the question of the
@@ -47,7 +49,8 @@ export function NousPage() {
   const home = () => go({});
   const partner = data?.partnerName ?? "ton amour";
   const title = view === "play" ? (theme ? `${MODES[mode]} · ${theme === "all" ? "toutes" : data?.themes.find((t) => t.id === theme)?.label ?? ""}` : MODES[mode])
-    : view === "results" ? "📖 Résultats" : view === "daily" ? "✨ Question du jour" : null;
+    : view === "results" ? "Résultats" : view === "daily" ? "Question du jour" : null;
+  const sign: NeonName = view === "play" ? MODE_SIGNS[mode] : view === "results" ? "resultats" : view === "daily" ? "dujourq" : "nousdeux";
   // « Back »: from the questions to their categories, else to the menu.
   const back = view === "play" && theme ? () => go({ v: "play", mode }) : home;
 
@@ -61,7 +64,7 @@ export function NousPage() {
           <Link to="/jeux" aria-label="Retour aux jeux" className="chip press text-sm">←</Link>
         )}
         <div className="min-w-0">
-          <h1 className="truncate font-display text-2xl font-bold">{title ?? "💞 Nous deux"}</h1>
+          <h1 className="truncate font-display text-2xl font-bold"><Neon name={sign} size={30} className="mr-1.5" />{title ?? "Nous deux"}</h1>
           {!view && <p className="text-sm text-text-muted">Se découvrir encore, et deviner l'autre.</p>}
         </div>
       </header>

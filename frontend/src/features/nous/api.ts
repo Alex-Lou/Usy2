@@ -1,4 +1,5 @@
 import { apiRequest } from "../../lib/api/client";
+import type { NeonName } from "../../components/ui/Neon";
 
 /**
  * {@code c} choices (several can be ticked) · {@code u} one choice (this or that) ·
@@ -185,11 +186,11 @@ export function toggled(list: number[], i: number): number[] {
 }
 
 /** How a guess went, in kind words: nobody is ever "wrong" about the other one. */
-export const VERDICTS: Record<Verdict, { label: string; emoji: string; color: string }> = {
-  right: { label: "C'était ça", emoji: "💞", color: "var(--verdict-right)" },
-  close: { label: "Pas loin", emoji: "🌗", color: "var(--verdict-close)" },
-  some: { label: "Un peu", emoji: "🌿", color: "var(--verdict-some)" },
-  wrong: { label: "À découvrir", emoji: "🌱", color: "var(--verdict-wrong)" },
+export const VERDICTS: Record<Verdict, { label: string; sign: NeonName; color: string }> = {
+  right: { label: "C'était ça", sign: "cetaitca", color: "var(--verdict-right)" },
+  close: { label: "Pas loin", sign: "pasloin", color: "var(--verdict-close)" },
+  some: { label: "Un peu", sign: "unpeu", color: "var(--verdict-some)" },
+  wrong: { label: "À découvrir", sign: "decouvrir", color: "var(--verdict-wrong)" },
 };
 
 /** What was alike, in a few words (the tapped kinds and the hangman; nothing for words). */
@@ -229,23 +230,23 @@ export function saidText(kind: Kind, options: string[], choices: number[] | null
 }
 
 /** Each kind of question: its name, and how it is played (for me answering, for the other guessing). */
-export const KINDS: Record<Kind, { emoji: string; label: string; answer: string; guess: (name: string) => string }> = {
-  c: { emoji: "☑️", label: "Cases", answer: "Plusieurs réponses possibles, puis valide.",
+export const KINDS: Record<Kind, { sign: NeonName; label: string; answer: string; guess: (name: string) => string }> = {
+  c: { sign: "cases", label: "Cases", answer: "Plusieurs réponses possibles, puis valide.",
     guess: (n) => `Coche tout ce que ${n} a coché.` },
-  u: { emoji: "✌️", label: "Ceci ou cela", answer: "Un seul choix : touche ta réponse.", guess: (n) => `Un seul choix : touche celui de ${n}.` },
-  e: { emoji: "🎚️", label: "Échelle", answer: "Place le curseur de 0 à 10, puis valide.",
+  u: { sign: "ceciscela", label: "Ceci ou cela", answer: "Un seul choix : touche ta réponse.", guess: (n) => `Un seul choix : touche celui de ${n}.` },
+  e: { sign: "echelle", label: "Échelle", answer: "Place le curseur de 0 à 10, puis valide.",
     guess: (n) => `Où ${n} a placé le curseur ?` },
-  o: { emoji: "🥇", label: "Classement", answer: "Touche les propositions dans ton ordre, de la première à la dernière.",
+  o: { sign: "classement", label: "Classement", answer: "Touche les propositions dans ton ordre, de la première à la dernière.",
     guess: (n) => `Retrouve l'ordre de ${n} : touche de la première à la dernière.` },
-  h: { emoji: "🪢", label: "Pendu", answer: "Un mot (ou deux), sans chiffres : l'autre le cherchera lettre par lettre.",
+  h: { sign: "pendu", label: "Pendu", answer: "Un mot (ou deux), sans chiffres : l'autre le cherchera lettre par lettre.",
     guess: (n) => `Trouve le mot de ${n}, lettre par lettre (7 essais ratés au plus).` },
-  m: { emoji: "💬", label: "En un mot", answer: "Quelques mots au plus.",
+  m: { sign: "parler", label: "En un mot", answer: "Quelques mots au plus.",
     guess: (n) => `Le même mot que ${n} ? C'est bon d'office. Sinon, tu diras si c'était proche.` },
-  f: { emoji: "✏️", label: "Phrase à compléter", answer: "Complète la phrase avec tes mots.",
+  f: { sign: "fleches", label: "Phrase à compléter", answer: "Complète la phrase avec tes mots.",
     guess: (n) => `Complète comme ${n} l'a fait. Tu verras sa réponse et tu diras si c'était proche.` },
-  l: { emoji: "📝", label: "Tes mots", answer: "Réponds avec tes mots.",
+  l: { sign: "tesmots", label: "Tes mots", answer: "Réponds avec tes mots.",
     guess: (n) => `Selon toi, qu'a répondu ${n} ? Tu verras sa réponse et tu diras si c'était proche.` },
-  p: { emoji: "💭", label: "Pour en parler", answer: "", guess: () => "" },
+  p: { sign: "enparler", label: "Pour en parler", answer: "", guess: () => "" },
 };
 
 const LEVELS: { from: number; words: string[] }[] = [

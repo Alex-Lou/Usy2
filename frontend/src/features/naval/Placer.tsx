@@ -7,6 +7,7 @@ import { emptyFleet, fits, randomFleet, startAt, turned, type Fleet } from "./fl
 import { Ship } from "./Ship";
 import { themeOf } from "./themes";
 import { Icon } from "../../components/ui/Icon";
+import { Neon } from "../../components/ui/Neon";
 
 /** A ship in the hand: where it was, which of its cells is under the finger, where it would land. */
 interface Drag {
@@ -221,7 +222,7 @@ export function Placer({ theme, captain, busy, initial, onReady }: {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy} onClick={() => setFleet(randomFleet())} className="chip press text-sm">🎲 Au hasard</button>
+        <button type="button" disabled={busy} onClick={() => setFleet(randomFleet())} className="chip press text-sm"><Neon name="petitbac" size={18} className="mr-1" />Au hasard</button>
         <button type="button" disabled={busy || !placed} onClick={() => setFleet(emptyFleet())} className="chip press flex items-center gap-1.5 text-sm disabled:opacity-40"><Icon name="reset" size={14} /> Tout retirer</button>
         <button
           type="button"
@@ -229,7 +230,7 @@ export function Placer({ theme, captain, busy, initial, onReady }: {
           onClick={() => onReady(fleet as Placement[])}
           className="btn-brand press ml-auto rounded-token px-5 py-2 font-semibold disabled:opacity-40"
         >
-          {ready ? "⚓ Flotte prête !" : `Encore ${LENGTHS.length - placed} à placer`}
+          {ready ? <><Neon name="flotte" size={20} className="mr-1" />Flotte prête !</> : `Encore ${LENGTHS.length - placed} à placer`}
         </button>
       </div>
 

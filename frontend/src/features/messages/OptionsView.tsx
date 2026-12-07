@@ -26,6 +26,7 @@ import { figureOf, SKY_LEVELS, type MyFigure, type SkyFigure } from "./scene/sky
 import { SkyOptions } from "./scene/SkyOptions";
 import { emitScene } from "./scene/sceneBus";
 import { ScenePicker } from "./scene/ScenePicker";
+import { Neon } from "../../components/ui/Neon";
 
 const COUNTS = [
   { count: 1, label: "1 couleur", hint: "tout pareil" },
@@ -459,7 +460,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
           </OptionsGroup>
 
           <OptionsGroup title="Téléphone" summary="Économie de batterie" open={group === "phone"} onToggle={toggleGroup("phone")}>
-            <OptionsSection glyph={<span className="text-[16px] leading-none">🔋</span>} title="Économie de batterie" who="ce téléphone" summary={batterySummary()} open={open === "battery"} onToggle={toggle("battery")}>
+            <OptionsSection glyph={<Neon name="batterie" size={22} />} title="Économie de batterie" who="ce téléphone" summary={batterySummary()} open={open === "battery"} onToggle={toggle("battery")}>
               <BatteryOptions />
             </OptionsSection>
           </OptionsGroup>

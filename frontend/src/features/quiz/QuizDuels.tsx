@@ -4,6 +4,7 @@ import { Confetti } from "../games/Confetti";
 import { ShareScore } from "../games/ShareScore";
 import { getDuel, MIX, type QuizChallenge, type QuizChallenges, type QuizDuel, type QuizTheme } from "./api";
 import { Icon } from "../../components/ui/Icon";
+import { Neon } from "../../components/ui/Neon";
 
 const SHOWN_DONE = 5;
 
@@ -25,9 +26,9 @@ export function DuelsCard({ data, onNew, onPlay, onOpen }: {
   const played = data.wins + data.losses + data.ties;
   return (
     <section className="card relative overflow-hidden p-4 animate-fade-up" aria-label="Défis" data-quiz-duels="">
-      <div className="pointer-events-none absolute -right-5 -top-5 text-7xl opacity-15" aria-hidden="true">🎯</div>
+      <Neon name="cible" size={96} className="pointer-events-none absolute -right-5 -top-5 opacity-20" />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-lg font-bold">🎯 Défis</h2>
+        <h2 className="font-display text-lg font-bold"><Neon name="cible" size={24} className="mr-1.5" />Défis</h2>
         {played > 0 && (
           <p className="text-sm font-semibold tabular-nums" aria-label={`${data.wins} victoire${data.wins > 1 ? "s" : ""}, ${data.losses} défaite${data.losses > 1 ? "s" : ""}, ${data.ties} égalité${data.ties > 1 ? "s" : ""}`}>
             Toi {data.wins} – {data.losses} {data.partnerName ?? ""}
@@ -68,7 +69,7 @@ export function DuelsCard({ data, onNew, onPlay, onOpen }: {
         <ul className="mt-3 flex flex-col gap-1" aria-label="En attente">
           {waiting.map((c) => (
             <li key={c.id} className="flex items-center gap-2 text-sm text-text-muted">
-              <span aria-hidden="true">⏳</span>
+              <Neon name="attente" size={22} />
               <span className="min-w-0 flex-1 truncate">{what(c)} : à {partner} de jouer (toi : {c.myScore} pts)</span>
             </li>
           ))}
@@ -80,7 +81,7 @@ export function DuelsCard({ data, onNew, onPlay, onOpen }: {
           {done.map((c) => (
             <li key={c.id}>
               <button type="button" onClick={() => onOpen(c.id)} className="press flex w-full items-center gap-2 rounded-token px-2 py-1.5 text-left text-sm hover:bg-surface-2">
-                <span aria-hidden="true">{c.outcome === "win" ? "🏆" : c.outcome === "lose" ? "😅" : "🤝"}</span>
+                <Neon name={c.outcome === "win" ? "victoire" : c.outcome === "lose" ? "perdu" : "egalite"} size={22} />
                 <span className="min-w-0 flex-1 truncate">{what(c)}</span>
                 <span className="shrink-0 font-semibold tabular-nums">{c.myScore} – {c.theirScore}</span>
                 <span className="shrink-0 text-text-muted" aria-hidden="true">›</span>
@@ -118,7 +119,7 @@ export function ChallengePicker({ themes, partnerName, onPick, onClose }: {
         className="qz-pop press flex items-center gap-3 rounded-token p-4 text-left font-semibold text-white shadow-lg"
         style={{ background: "var(--quiz-grad-mix)" }}
       >
-        <span className="text-3xl" aria-hidden="true">🎲</span>
+        <Neon name="petitbac" size={40} />
         <span>
           Mélange surprise
           <span className="block text-sm font-normal opacity-90">10 questions de tous les thèmes</span>
@@ -156,7 +157,7 @@ export function ChallengePicker({ themes, partnerName, onPick, onClose }: {
                   : { background: "var(--color-surface-2)", borderColor: "var(--color-border)", color: "var(--color-text-muted)" }
               }
             >
-              {l.unlocked ? l.level : "🔒"}
+              {l.unlocked ? l.level : <Neon name="verrou" size={18} />}
             </button>
           ))}
         </div>
@@ -231,7 +232,7 @@ export function DuelView({ id, onBack }: { id: number; onBack: () => void }) {
 function Side({ name, score, crown, color, delay }: { name: string; score: number; crown: boolean; color: string; delay: number }) {
   return (
     <div className="qz-pop flex flex-col items-center gap-1" style={{ animationDelay: `${delay}ms` }}>
-      <span className={"text-2xl " + (crown ? "qz-star" : "opacity-0")} aria-hidden="true">👑</span>
+      <Neon name="couronne" size={28} className={crown ? "qz-star" : "opacity-0"} />
       <span className="truncate text-sm font-semibold">{name}</span>
       <span className="font-display text-3xl font-bold tabular-nums" style={{ color: crown ? color : undefined }}>{score}</span>
     </div>
@@ -241,7 +242,7 @@ function Side({ name, score, crown, color, delay }: { name: string; score: numbe
 function Mark({ name, right }: { name: string; right: boolean }) {
   return (
     <span className={right ? "font-semibold" : "text-text-muted"}>
-      <span aria-hidden="true">{right ? "✅" : "❌"}</span> {name}
+      <Neon name={right ? "juste" : "faux"} size={18} /> {name}
       <span className="sr-only">{right ? " : juste" : " : faux"}</span>
     </span>
   );

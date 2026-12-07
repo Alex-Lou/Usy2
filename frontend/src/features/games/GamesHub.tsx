@@ -2,13 +2,14 @@ import { Link } from "react-router-dom";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useAuth } from "../auth/useAuth";
 import { useHubStates, type Pill, type Vis } from "./hubStates";
+import { Neon, type NeonName } from "../../components/ui/Neon";
 
 interface GameCard {
   to: string;
   title: string;
   tagline: string;
   mode: string;
-  emoji: string;
+  icon: NeonName;
 }
 
 const GAMES: GameCard[] = [
@@ -17,56 +18,56 @@ const GAMES: GameCard[] = [
     title: "Quiz",
     tagline: "9 thèmes, 450 questions sur un chemin de niveaux… et des défis à se lancer.",
     mode: "Solo · à deux",
-    emoji: "🧠",
+    icon: "quiz",
   },
   {
     to: "/jeux/direct",
     title: "En direct",
     tagline: "Quiz en duel ou « Même longueur d'onde » : la même question au même moment. Pas là ? La partie attend.",
     mode: "À deux · en direct",
-    emoji: "⚡",
+    icon: "direct",
   },
   {
     to: "/jeux/bataille",
     title: "Bataille navale",
     tagline: "On place nos flottes, un tir chacun… Le gagnant choisit le thème de la revanche.",
     mode: "À deux · tour par tour",
-    emoji: "🚢",
+    icon: "bataille",
   },
   {
     to: "/jeux/morpion",
     title: "Morpion",
     tagline: "On aligne nos compagnons, à deux, en temps réel.",
     mode: "À deux · en ligne",
-    emoji: "⭕",
+    icon: "morpion",
   },
   {
     to: "/jeux/snake",
     title: "Snake",
     tagline: "Grignote un max de fruits sans te mordre la queue.",
     mode: "Solo · arcade",
-    emoji: "🐍",
+    icon: "snake",
   },
   {
     to: "/jeux/mots-fleches",
     title: "Mots fléchés",
     tagline: "Une nouvelle grille à chaque partie, en trois tailles. Seul, ou à deux sur la même grille en direct.",
     mode: "Solo · à deux",
-    emoji: "✏️",
+    icon: "fleches",
   },
   {
     to: "/jeux/petit-bac",
     title: "Petit Bac",
     tagline: "Une lettre, nos catégories : le premier qui crie « Stop ! »… et chacun valide les réponses de l'autre.",
     mode: "À deux · direct ou à son rythme",
-    emoji: "🎲",
+    icon: "petitbac",
   },
   {
     to: "/jeux/sudoku",
     title: "Sudoku",
     tagline: "Quatre niveaux, de Facile à Expert : une nouvelle grille à chaque partie.",
     mode: "Solo · réflexion",
-    emoji: "🔢",
+    icon: "sudoku",
   },
 ];
 
@@ -81,7 +82,7 @@ function snakeBest(): number {
 
 const PILL: Record<Pill["kind"], string> = { mine: "mc-pill-mine", her: "mc-pill-her", day: "mc-pill-day" };
 
-/** The game as it stands, drawn small in place of its emoji (alive.css: .mc-radar, .mc-ttt, .mc-grid). */
+/** The game as it stands, drawn small in place of its sign (alive.css: .mc-radar, .mc-ttt, .mc-grid). */
 function GameVis({ vis }: { vis: Vis }) {
   if (vis.kind === "radar") return <span className="mc-radar" aria-hidden="true">{vis.hit && <i />}</span>;
   if (vis.kind === "ttt")
@@ -112,7 +113,7 @@ export function GamesHub() {
         className="nd-hero card group relative mb-4 flex items-center gap-4 overflow-hidden p-5 press animate-fade-up"
         aria-label="Nous deux : questions entre amoureux et devine-moi"
       >
-        <span className="nd-float text-5xl" aria-hidden="true">💞</span>
+        <Neon name="nousdeux" size={56} className="nd-float" />
         <span className="flex-1">
           <span className="block font-display text-xl font-bold">Nous deux</span>
           <span className="block text-sm opacity-90">
@@ -134,10 +135,10 @@ export function GamesHub() {
                   {t.pill.text}
                 </span>
               )}
-              {t?.vis ? <GameVis vis={t.vis} /> : <span className="text-3xl transition group-hover:scale-110" aria-hidden="true">{g.emoji}</span>}
+              {t?.vis ? <GameVis vis={t.vis} /> : <Neon name={g.icon} size={44} className="transition group-hover:scale-110" />}
               <h2 className="font-display text-base font-bold leading-tight">{g.title}</h2>
               <p className="line-clamp-2 text-xs text-text-muted">{line ?? g.tagline}</p>
-              <span className="mt-auto pt-1 text-[11px] font-medium text-text-muted">{t?.score ? <b className="text-text">{t.score}</b> : g.mode}</span>
+              <span className="mt-auto pt-1 text-[11px] font-medium text-text-muted">{t?.score ? <b className="inline-flex items-center gap-1 text-text">{t.scoreSign && <Neon name={t.scoreSign} size={16} />}{t.score}</b> : g.mode}</span>
             </Link>
           );
         })}

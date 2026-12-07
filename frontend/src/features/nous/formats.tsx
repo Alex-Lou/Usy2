@@ -28,7 +28,7 @@ export function AnswerForm({ q, mode, initial, color, busy, onSubmit }: {
   onSubmit: Submit;
 }) {
   const answered = initial != null && (initial.choices != null || initial.text != null);
-  const label = mode === "guess" ? "Deviner 🔮" : answered ? "Modifier" : "Enregistrer";
+  const label = mode === "guess" ? "Deviner" : answered ? "Modifier" : "Enregistrer";
   const aria = mode === "guess" ? "Ta devinette" : "Ta réponse";
   switch (q.kind) {
     case "c":

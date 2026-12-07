@@ -4,6 +4,7 @@ import { EMOJI_GROUPS } from "../../components/rich/emojiData";
 import { CybwujiFace } from "./cybwuji/Cybwuji";
 import { CybwujiPane } from "./cybwuji/Pickers";
 import { OwnEmoji } from "./ownEmoji/OwnEmoji";
+import { Neon } from "../../components/ui/Neon";
 
 /**
  * Every emoji, by family, to react with one that is not in the bar. {@code cybwuji} (offered): on
@@ -39,7 +40,7 @@ export function EmojiSheet({ onPick, onClose, cybwuji }: { onPick: (emoji: strin
                 onClick={() => setSide(v)}
                 className={"flex flex-1 items-center justify-center gap-1.5 rounded-[10px] py-1.5 text-[13px] font-bold press " + (side === v ? "msg-count--on" : "text-text-muted")}
               >
-                {v === "emojis" ? "😊 Émojis" : <><CybwujiFace who="bulle" size={20} theme={cybwuji.theme} />Cybwuji</>}
+                {v === "emojis" ? <><Neon name="emojis" size={20} />Émojis</> : <><CybwujiFace who="bulle" size={20} theme={cybwuji.theme} />Cybwuji</>}
               </button>
             ))}
           </div>

@@ -5,6 +5,7 @@ import { ApiError } from "../../lib/api/client";
 import { RedditHome } from "./RedditHome";
 import { ChannelHits } from "./ChannelHits";
 import { saveNewsPrefs, searchYoutube, type YoutubeChannel, type Follow, type FollowKind, type NewsPrefs, type NewsSource } from "./api";
+import { KindIcon } from "./NewsCard";
 
 const KINDS: { id: FollowKind; label: string; icon: string; placeholder: string; hint: string }[] = [
   { id: "rss", label: "Site", icon: "📰", placeholder: "monsite.fr ou son flux RSS", hint: "L'adresse d'un site (son flux est trouvé tout seul) ou directement son flux RSS/Atom." },
@@ -114,7 +115,7 @@ export function NewsSettings({ sources, prefs, onSaved, onClose }: { sources: Ne
           <ul className="flex flex-col gap-1">
             {prefs.follows.map((f) => (
               <li key={`${f.kind}:${f.handle}`} className="flex items-center gap-2 rounded-token border border-border px-3 py-1.5 text-sm">
-                <span aria-hidden="true">{KINDS.find((k) => k.id === f.kind)?.icon}</span>
+                <KindIcon kind={f.kind} />
                 <span className="min-w-0 flex-1 truncate">{f.label ?? (f.kind === "rss" ? f.handle.replace(/^https?:\/\/(www\.)?/, "") : f.handle)}</span>
                 <button type="button" onClick={() => remove(f)} disabled={busy} aria-label={`Retirer ${f.handle}`} className="text-text-muted press hover:text-danger">
                   <Icon name="x" size={16} />
@@ -135,7 +136,7 @@ export function NewsSettings({ sources, prefs, onSaved, onClose }: { sources: Ne
               aria-pressed={kind === k.id}
               className={"chip press text-xs " + (kind === k.id ? "border-primary bg-surface-2 font-semibold text-primary" : "text-text-muted")}
             >
-              {k.icon} {k.label}
+              <KindIcon kind={k.id} size={16} /> {k.label}
             </button>
           ))}
         </div>

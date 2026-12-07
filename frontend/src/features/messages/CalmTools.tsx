@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../../components/ui/Icon";
 import { calmQuestion, calmQuiet, calmTime, type CalmView } from "./calm";
+import { Neon } from "../../components/ui/Neon";
 
 export type CalmControls = { view: CalmView; start: (ask: boolean) => Promise<void>; reopen: () => Promise<void> };
 
@@ -53,7 +54,7 @@ export function CalmTools({ partnerName, myName, partner, calm }: {
             {calm.view.phase === "QUIET" && <>En pause, sans question · {partner} voit « {calmQuiet(myName)} »</>}
           </p>
           <button type="button" onClick={() => run(calm.reopen, "Conversation rouverte.")} className="msg-cta rounded-[14px] py-3 text-sm font-bold press">
-            💚 Rouvrir la conversation
+            <Neon name="rouvrir" size={20} className="mr-1.5" />Rouvrir la conversation
           </button>
         </>
       ) : on ? (
@@ -87,7 +88,7 @@ export function CalmTools({ partnerName, myName, partner, calm }: {
               : setSure(true))}
             className={"rounded-[14px] py-3 text-sm font-bold press " + (sure ? "msg-cta" : "msg-field")}
           >
-            {sure ? `${she ? "Sûr" : "Sûre"} ? Toucher encore pour calmer le jeu` : "🕊️ Calmer le jeu"}
+            {sure ? `${she ? "Sûr" : "Sûre"} ? Toucher encore pour calmer le jeu` : <><Neon name="calme" size={20} className="mr-1.5" />Calmer le jeu</>}
           </button>
         </>
       )}

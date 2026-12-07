@@ -4,6 +4,7 @@ import { uploadImage } from "../../lib/api/assets";
 import { ColorWheel } from "../messages/ColorWheel";
 import { START, type BackgroundBase } from "../messages/messageBackground";
 import { MATERIALS, STYLE_PATTERNS, type StyleMaterial, type StylePattern } from "./coupleStyle";
+import { Neon } from "../../components/ui/Neon";
 
 /**
  * The tools of a MemoCat style, the same wherever one is chosen: Style de MemoCat for both, and a
@@ -148,7 +149,7 @@ export function MaterialPicker({ id, title, material, onMaterial }: { id: string
               onClick={() => onMaterial(m.id)}
               className={"card press flex items-center gap-3 px-3 py-3 text-left " + (on ? "border-primary" : "")}
             >
-              <span className="mc-emoji text-2xl" aria-hidden="true">{m.emoji}</span>
+              <Neon name={m.sign} size={32} />
               <span className="min-w-0">
                 <b className={"block text-sm " + (on ? "text-primary" : "")}>{m.label}</b>
                 <span className="block text-[11px] leading-tight text-text-muted">{m.hint}</span>

@@ -13,6 +13,7 @@ import {
   type LiveKind, type LiveRound, type LiveView,
 } from "./api";
 import { Icon } from "../../components/ui/Icon";
+import { Neon } from "../../components/ui/Neon";
 
 const QUIZ_COLOR = "var(--live-quiz)";
 const NOUS_COLOR = "var(--live-nous)";
@@ -80,7 +81,7 @@ export function LivePage() {
       <header className="flex items-center gap-3 animate-fade-up">
         <Link to="/jeux" aria-label="Retour aux jeux" className="chip press text-sm">←</Link>
         <div>
-          <h1 className="font-display text-2xl font-bold">⚡ En direct</h1>
+          <h1 className="font-display text-2xl font-bold"><Neon name="direct" size={30} className="mr-1.5" />En direct</h1>
           <p className="text-sm text-text-muted">La même question au même moment. Pas là à temps ? La partie attend.</p>
         </div>
       </header>
@@ -134,21 +135,21 @@ function Start({ onCreate, onCancel }: { onCreate: (kind: LiveKind, theme: strin
     <section className="flex flex-col gap-3 animate-fade-up" aria-label="Nouvelle partie en direct">
       {onCancel && <button type="button" onClick={onCancel} className="chip press flex items-center gap-1 self-start text-sm"><Icon name="x" size={14} /> Revenir</button>}
       <div className="card flex flex-col gap-3 p-4">
-        <h2 className="font-display text-lg font-bold">🎯 Quiz : duel en direct</h2>
+        <h2 className="font-display text-lg font-bold"><Neon name="cible" size={24} className="mr-1.5" />Quiz : duel en direct</h2>
         <p className="text-sm text-text-muted">20 s par question. Le plus rapide à trouver gagne le plus de points.</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => onCreate("quiz", MIX, null)} className="press rounded-token px-4 py-2 font-semibold text-white" style={{ background: `linear-gradient(135deg, ${QUIZ_COLOR}, ${NOUS_COLOR})` }}>
-            🎲 Mélange surprise
+            <Neon name="petitbac" size={20} className="mr-1.5" />Mélange surprise
           </button>
           <button type="button" disabled={!quizThemes?.length} onClick={() => setPicking(true)} className="chip press text-sm disabled:opacity-40">…ou un de mes niveaux</button>
         </div>
       </div>
       <div className="card flex flex-col gap-3 p-4">
-        <h2 className="font-display text-lg font-bold">💞 Même longueur d'onde</h2>
+        <h2 className="font-display text-lg font-bold"><Neon name="nousdeux" size={24} className="mr-1.5" />Même longueur d'onde</h2>
         <p className="text-sm text-text-muted">30 s par question. Chacun coche pour soi, puis on compare : plus on coche pareil, plus on marque.</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => onCreate("nous", null, null)} className="press rounded-token px-4 py-2 font-semibold text-white" style={{ background: NOUS_COLOR }}>
-            💞 Tous les thèmes
+            <Neon name="nousdeux" size={20} className="mr-1.5" />Tous les thèmes
           </button>
           {nousThemes.filter((t) => t.guessable > 0).map((t) => (
             <button key={t.id} type="button" onClick={() => onCreate("nous", t.id, null)} className="chip press text-sm" style={{ borderColor: t.color }}>
@@ -199,13 +200,13 @@ function Game({ g, myId, offset, run, onNew }: {
   if (g.status === "invited") {
     return (
       <section className="card flex flex-col gap-3 p-5 qz-slide" aria-label="Invitation">
-        <p className="text-4xl" aria-hidden="true">⚡</p>
+        <Neon name="direct" size={56} />
         {host ? (
           <>
             <p className="font-display text-lg font-bold">En attente de {other}…</p>
             <p className="text-sm text-text-muted">{g.label} · {g.total} questions · {g.seconds} s chacune. L'invitation tient 24 h.</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => void run(() => nudgeLive(g.id))} className="btn-brand press rounded-token px-4 py-2 font-semibold">🔔 Relancer {other}</button>
+              <button type="button" onClick={() => void run(() => nudgeLive(g.id))} className="btn-brand press rounded-token px-4 py-2 font-semibold"><Neon name="relancer" size={20} className="mr-1.5" />Relancer {other}</button>
               <button type="button" onClick={() => void run(() => declineLive(g.id))} className="chip press text-sm">Annuler</button>
             </div>
           </>
@@ -214,7 +215,7 @@ function Game({ g, myId, offset, run, onNew }: {
             <p className="font-display text-lg font-bold">{other} te propose une partie en direct</p>
             <p className="text-sm text-text-muted">{g.label} · {g.total} questions · {g.seconds} s chacune.</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => void run(() => acceptLive(g.id))} className="btn-brand press rounded-token px-5 py-2 font-semibold">C'est parti ⚡</button>
+              <button type="button" onClick={() => void run(() => acceptLive(g.id))} className="btn-brand press rounded-token px-5 py-2 font-semibold">C'est parti<Neon name="direct" size={20} className="ml-1.5" /></button>
               <button type="button" onClick={() => void run(() => declineLive(g.id))} className="chip press text-sm">Pas maintenant</button>
             </div>
           </>
@@ -232,7 +233,7 @@ function Game({ g, myId, offset, run, onNew }: {
     return (
       <section className="card flex flex-col gap-3 p-5 qz-slide" aria-label="Partie en pause">
         {scores}
-        <p className="font-display text-xl font-bold">⏸ En attente de {names}…</p>
+        <p className="font-display text-xl font-bold"><Neon name="pause" size={28} className="mr-1.5" />En attente de {names}…</p>
         <p className="text-sm text-text-muted">
           Question {g.index + 1}/{g.total}. La partie reste en pause encore {h} h {String(m).padStart(2, "0")}, puis elle s'arrête.
           {!mine && " Ta réponse est gardée."}
@@ -240,7 +241,7 @@ function Game({ g, myId, offset, run, onNew }: {
         <div className="flex flex-wrap gap-2">
           {mine
             ? <button type="button" onClick={() => void run(() => resumeLive(g.id))} className="btn-brand press rounded-token px-5 py-2 font-semibold">▶ Reprendre</button>
-            : <button type="button" onClick={() => void run(() => nudgeLive(g.id))} className="btn-brand press rounded-token px-4 py-2 font-semibold">🔔 Relancer {other}</button>}
+            : <button type="button" onClick={() => void run(() => nudgeLive(g.id))} className="btn-brand press rounded-token px-4 py-2 font-semibold"><Neon name="relancer" size={20} className="mr-1.5" />Relancer {other}</button>}
           <Quit g={g} run={run} />
         </div>
       </section>
@@ -401,7 +402,7 @@ function RoundCard({ r, g, host, other, color, big }: { r: LiveRound; g: LiveVie
               className={"flex items-center gap-2 rounded-token border-2 px-3 py-1.5 text-sm " + (good ? "font-semibold" : "border-border")}
               style={good ? { borderColor: quiz ? "var(--color-success)" : color, background: `color-mix(in srgb, ${quiz ? "var(--color-success)" : color} 14%, transparent)` } : undefined}
             >
-              <span className="flex-1">{good && (quiz ? "✅ " : "💞 ")}{o}</span>
+              <span className="flex-1">{good && <Neon name={quiz ? "juste" : "cetaitca"} size={18} className="mr-1" />}{o}</span>
               {me && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold">Toi</span>}
               {them && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold">{other}</span>}
             </li>
@@ -410,7 +411,7 @@ function RoundCard({ r, g, host, other, color, big }: { r: LiveRound; g: LiveVie
       </ul>
       <p className="text-sm tabular-nums">
         {quiz
-          ? <>Toi <b>+{myPoints}</b> · {other} <b>+{theirPoints}</b>{r.host == null || r.guest == null ? " · ⏱ pas de réponse" : ""}</>
+          ? <>Toi <b>+{myPoints}</b> · {other} <b>+{theirPoints}</b>{r.host == null || r.guest == null ? <> · <Neon name="chrono" size={16} className="mr-0.5" />pas de réponse</> : ""}</>
           : <><b>{myPoints} %</b> sur la même longueur d'onde{mine.length + theirs.length > 0 && ` (${mine.filter((i) => theirs.includes(i)).length} en commun)`}</>}
       </p>
     </article>
@@ -431,20 +432,21 @@ function Final({ g, host, other, color, onNew }: { g: LiveView; host: boolean; o
   const abandoned = g.endedReason === "abandon"; // no winner then: just « Partie abandonnée »
   const reason = g.status === "cancelled" && g.endedReason === "expired" ? "L'invitation a expiré (24 h)." : ENDED[g.endedReason ?? ""];
   const title = g.kind === "quiz"
-    ? me > them ? "🏆 Tu gagnes !" : me < them ? `🏆 ${other} gagne !` : "🤝 Égalité !"
-    : `💞 Compatibilité ${compat} %`;
+    ? me > them ? "Tu gagnes !" : me < them ? `${other} gagne !` : "Égalité !"
+    : `Compatibilité ${compat} %`;
+  const titleSign = g.kind === "quiz" ? (me === them ? "egalite" : "victoire") : "cetaitca";
   return (
     <section className="flex flex-col gap-3 qz-slide" aria-label="Fin de partie">
       {finished && (g.kind === "quiz" ? me > them : compat >= 60) && <Confetti />}
       <div className="card flex flex-col items-center gap-2 p-6 text-center">
         <p className="text-sm font-semibold text-text-muted">{g.label}</p>
-        {abandoned && <p className="font-display text-2xl font-bold">🏳️ Partie abandonnée</p>}
-        {!abandoned && g.status === "done" && (played.length > 0 || finished) && <p className="font-display text-2xl font-bold" style={{ color }}>{title}</p>}
+        {abandoned && <p className="font-display text-2xl font-bold"><Neon name="abandon" size={32} className="mr-2" />Partie abandonnée</p>}
+        {!abandoned && g.status === "done" && (played.length > 0 || finished) && <p className="font-display text-2xl font-bold" style={{ color }}><Neon name={titleSign} size={32} className="mr-2" />{title}</p>}
         {!abandoned && g.kind === "quiz" && g.status === "done" && <p className="tabular-nums">Toi <b>{me}</b> · {other} <b>{them}</b></p>}
         {g.kind === "nous" && finished && <p className="text-sm text-text-muted">{compat >= 80 ? "Deux têtes, un seul cœur." : compat >= 50 ? "Joliment accordés." : "Assez différents pour ne jamais s'ennuyer."}</p>}
         {reason && <p className="text-sm text-text-muted">{reason}</p>}
         <div className="mt-2 flex flex-wrap justify-center gap-2">
-          <button type="button" onClick={onNew} className="btn-brand press rounded-token px-5 py-2 font-semibold">⚡ Nouvelle partie</button>
+          <button type="button" onClick={onNew} className="btn-brand press rounded-token px-5 py-2 font-semibold"><Neon name="direct" size={20} className="mr-1.5" />Nouvelle partie</button>
           {g.status === "done" && !abandoned && played.length > 0 && (
             <ShareScore
               text={g.kind === "quiz"

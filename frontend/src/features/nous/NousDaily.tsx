@@ -3,6 +3,7 @@ import { ApiError } from "../../lib/api/client";
 import { getHistory, KINDS, saveMine, sendGuess, type NousCard, type NousReveal, type NousTheme } from "./api";
 import { AnswerForm } from "./formats";
 import { colorOf, RevealCard } from "./NousGuess";
+import { Neon } from "../../components/ui/Neon";
 
 /**
  * ✨ The question of the day, the same for both of us: I answer it about me,
@@ -45,7 +46,7 @@ export function DailyView({ daily, theirs, guessed, themes, partnerName, onChang
   return (
     <div className="flex flex-col gap-3" data-nous-daily={step}>
       <section className="nd-daily card flex flex-col gap-1 p-5">
-        <p className="text-xs font-semibold uppercase tracking-wide opacity-90">✨ La question du jour · la même pour nous deux</p>
+        <p className="text-xs font-semibold uppercase tracking-wide opacity-90"><Neon name="dujourq" size={18} className="mr-1" />La question du jour · la même pour nous deux</p>
         <h2 className="font-display text-2xl font-bold leading-snug">{daily.text}</h2>
       </section>
 
