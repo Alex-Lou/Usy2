@@ -4,9 +4,8 @@ import { CAST, type Who } from "./codes";
 import { CybwujiFace } from "./Cybwuji";
 import { saveCybwuji, useCybwuji, type CybwujiSettings } from "./settings";
 
-/** What each one is like as my companion, in the conversation (companion/). */
-const TRAITS: Record<Who, string> = {
-  miko: "un vrai chat : se promène, fait sa toilette, pétrit, grimpe sur les messages, chasse sa pelote, dort en boule",
+/** What each one is like as my companion, in the conversation (companion/). Miko is no longer one (Pip is the first). */
+const TRAITS: Partial<Record<Who, string>> = {
   bulle: "sautille sur ses deux pattes, bavarde toute seule, lit sa lettre, grimpe lire les messages par-dessus",
   mochi: "une vraie gelée : se tortille, s'étale pour la sieste, dégouline du bord des messages, mange son haricot",
   pip: "file en traînant des étincelles, fait la roue sur ses pointes, joue avec sa comète, se dédouble en constellation",
@@ -14,14 +13,17 @@ const TRAITS: Record<Who, string> = {
   nuage: "dérive au vent, se cache derrière les messages pour jeter un œil, pleut quand il a le blues, jongle avec sa goutte",
 };
 
+/** Those that can be my companion, Pip first. */
+const PETS = [...CAST.filter((c) => c.id === "pip"), ...CAST.filter((c) => c.id !== "pip" && c.id !== "miko")];
+
 /** The last one I had (this phone), to give it back when I turn the companion on again. */
 const LAST = "memocat.cybCompanionLast";
 const lastOne = (): Who => {
   try {
     const v = localStorage.getItem(LAST);
-    return CAST.some((c) => c.id === v) ? (v as Who) : "miko";
+    return PETS.some((c) => c.id === v) ? (v as Who) : "pip";
   } catch {
-    return "miko";
+    return "pip";
   }
 };
 
@@ -47,7 +49,7 @@ export function CompanionOptions() {
       try {
         localStorage.setItem(LAST, keep);
       } catch {
-        /* (private browsing: Miko next time) */
+        /* (private browsing: Pip next time) */
       }
     }
     saveCybwuji({ ...s, companion })
@@ -71,7 +73,7 @@ export function CompanionOptions() {
         <div className="flex flex-col gap-2">
           <h3 className="text-[13px] font-bold" id="cyb-pet">Lequel</h3>
           <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-labelledby="cyb-pet">
-            {CAST.map((c) => (
+            {PETS.map((c) => (
               <button
                 key={c.id}
                 type="button"
