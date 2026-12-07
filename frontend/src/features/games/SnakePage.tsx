@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
+import { usePageVisible } from "../../hooks/usePageVisible";
 import { ShareScore } from "./ShareScore";
 
 const GRID = 15; // cells per side
@@ -161,12 +162,13 @@ export function SnakePage() {
     nextDirRef.current = { x: dx, y: dy };
   }, []);
 
-  // game loop
+  // game loop (out of sight: paused, it goes on at the return)
+  const visible = usePageVisible();
   useEffect(() => {
-    if (!running) return;
+    if (!running || !visible) return;
     const id = setInterval(tick, TICK_MS);
     return () => clearInterval(id);
-  }, [running, tick]);
+  }, [running, visible, tick]);
 
   // keyboard
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon, type IconName } from "../../../components/ui/Icon";
+import { usePageVisible } from "../../../hooks/usePageVisible";
 import { Confetti } from "../Confetti";
 import { ShareScore } from "../ShareScore";
 import { boxOf, colOf, generate, LEVELS, PEERS, rowOf, type Level } from "./engine";
@@ -71,13 +72,12 @@ export function SudokuPage() {
   useEffect(() => write(GAME_KEY, game), [game]);
 
   // The clock runs while playing, on screen.
+  const visible = usePageVisible();
   useEffect(() => {
-    if (game.done) return;
-    const t = window.setInterval(() => {
-      if (document.visibilityState === "visible") setGame((g) => (g.done ? g : { ...g, seconds: g.seconds + 1 }));
-    }, 1000);
+    if (game.done || !visible) return; // out of sight: no clock at all
+    const t = window.setInterval(() => setGame((g) => (g.done ? g : { ...g, seconds: g.seconds + 1 })), 1000);
     return () => window.clearInterval(t);
-  }, [game.done]);
+  }, [game.done, visible]);
 
   const start = useCallback(
     (level: Level) => {

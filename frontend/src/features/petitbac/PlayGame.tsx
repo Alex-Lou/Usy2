@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/ui/Icon";
 import { ApiError } from "../../lib/api/client";
+import { usePageVisible } from "../../hooks/usePageVisible";
 import { feel } from "../../lib/feel";
 import { useOnRefresh } from "../../lib/refresh";
 import { useAuth } from "../auth/useAuth";
@@ -209,11 +210,13 @@ interface RoundProps {
 /** The time left until `deadline`, ticking (server clock). */
 function useCountdown(deadline: string | null, offset: number): number | null {
   const [now, setNow] = useState(() => Date.now());
+  const visible = usePageVisible();
   useEffect(() => {
-    if (!deadline) return;
+    if (!deadline || !visible) return; // out of sight: no ticks (the server keeps the time)
+    setNow(Date.now());
     const t = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(t);
-  }, [deadline]);
+  }, [deadline, visible]);
   return deadline ? Date.parse(deadline) - (now + offset) : null;
 }
 
@@ -292,14 +295,15 @@ function Letter({
   spinning?: boolean;
 }) {
   const [rolling, setRolling] = useState("?");
+  const visible = usePageVisible();
   useEffect(() => {
-    if (!spinning) return;
+    if (!spinning || !visible) return;
     const t = window.setInterval(
       () => setRolling(LETTERS[Math.floor(Math.random() * LETTERS.length)]),
       70,
     );
     return () => window.clearInterval(t);
-  }, [spinning]);
+  }, [spinning, visible]);
   return (
     <span
       className={

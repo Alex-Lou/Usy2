@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { SPECIES, type Species } from "../../../app/companion";
 import { ZoomableImage } from "../../../components/photo/ZoomableImage";
+import { usePageVisible } from "../../../hooks/usePageVisible";
 import { livingKindOf, LivingCompanion } from "../../../components/companions/LivingCompanion";
 import { Animal } from "../../../components/ui/animals";
 import { HeartMark, SparkleMarks } from "../../../components/ui/decor";
@@ -120,10 +121,13 @@ function MiniMood({ ownerId }: { ownerId?: number }) {
 
 function MiniClock({ label }: { label?: string }) {
   const [now, setNow] = useState(() => new Date());
+  const visible = usePageVisible();
   useEffect(() => {
+    if (!visible) return; // out of sight: no clock
+    setNow(new Date());
     const id = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(id);
-  }, []);
+  }, [visible]);
   return (
     <div className={TILE}>
       <span className="font-display text-base font-bold tabular-nums text-text">

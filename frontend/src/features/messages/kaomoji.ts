@@ -5,6 +5,7 @@
  * colour, alive. They stay plain text: copied and shown as such everywhere else.
  */
 
+import { onMemoryTrim } from "../../lib/memory";
 import { fromOld, guessLife, refineLife } from "./kaomojiAnatomy";
 import { catalogueOf, catalogueReady, catalogueSpans } from "./kaomojiCatalogue";
 
@@ -337,6 +338,7 @@ export function kaomojiSpans(text: string): [number, number][] {
 /** Each message read once (the thread draws itself again often), until the readings change. */
 const alone = new Map<string, string | null>();
 let aloneFor = "";
+onMemoryTrim(() => alone.clear()); // read again when shown again
 
 /** A message that is a kaomoji alone: it comes out of the screen. */
 export function kaomojiAlone(text: string): string | null {

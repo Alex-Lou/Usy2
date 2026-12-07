@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Avatar } from "../../components/ui/Avatar";
+import { usePageVisible } from "../../hooks/usePageVisible";
 import type { Profile } from "../profile/types";
 import { MsgIcon } from "../messages/icons";
 import { setCallShown } from "../messages/systemBars";
@@ -20,11 +21,13 @@ function clock(seconds: number): string {
 
 function useSeconds(since: number | null): number {
   const [now, setNow] = useState(Date.now());
+  const visible = usePageVisible();
   useEffect(() => {
-    if (!since) return;
+    if (!since || !visible) return; // out of sight: the call goes on, its clock is not drawn
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [since]);
+  }, [since, visible]);
   return since ? Math.max(0, Math.round((now - since) / 1000)) : 0;
 }
 

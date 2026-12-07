@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { linkPills } from "./linkPills";
 import { Icon } from "../../components/ui/Icon";
 import { useBackCloses } from "../../lib/useBackCloses";
+import { onMemoryTrim } from "../../lib/memory";
+import { usePageVisible } from "../../hooks/usePageVisible";
 import { ApiError } from "../../lib/api/client";
 import {
   buildKao, catalogueLook, chosenFor, HUES2, kaomojiSpans, LIVES2, lookOf, PIECES, readFavourites, readRecent, recognition,
@@ -118,8 +120,9 @@ const TURN_MS = 2600;
  * alive for the cost of one kaomoji, whatever its size. Nothing when the phone asks for less motion.
  */
 function useTurns(root: RefObject<HTMLDivElement>, on: boolean) {
+  const visible = usePageVisible();
   useEffect(() => {
-    if (!on || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!on || !visible || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let box: HTMLElement | null = null;
     const stop = () => {
       box?.closest(".kao-tile")?.classList.remove("kao-tile--turn");
@@ -146,7 +149,7 @@ function useTurns(root: RefObject<HTMLDivElement>, on: boolean) {
       window.clearInterval(t);
       stop();
     };
-  }, [root, on]);
+  }, [root, on, visible]);
 }
 
 /** A tall drawer's row of tiles (px, with its gap), to hold the place of tiles not drawn yet. */
@@ -750,3 +753,4 @@ export function kaomojiText(text: string): ReactNode[] {
  */
 const texts = new Map<string, ReactNode[]>();
 let textsFor = "";
+onMemoryTrim(() => texts.clear()); // read again when shown again
