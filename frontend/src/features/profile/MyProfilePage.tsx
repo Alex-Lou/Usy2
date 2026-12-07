@@ -20,6 +20,7 @@ import { withFontChoice } from "./theme";
 import type { PartKey, PartStyle, Profile, Theme, Widget, WidgetType } from "./types";
 import { WIDGET_LABELS } from "./widgets/registry";
 import { cleanWidget, defaultWidget, missingImage, WidgetEditor } from "./widgets/WidgetEditor";
+import { Neon } from "../../components/ui/Neon";
 
 // The profile banner on a phone (ProfileBody: full width × h-56), so the framing shows what the profile will.
 const COVER_ASPECT = 1.6;
@@ -454,7 +455,7 @@ function PhotoPanel({ which, hasPhoto, onUpload, onFrame, onRemove, rain, onRain
             </button>
             {rain !== undefined && (
               <button type="button" role="switch" aria-checked={rain} onClick={() => onRain(!rain)} className="flex items-center gap-3 rounded-token bg-surface-2 px-3 py-2.5 text-left text-sm font-semibold press">
-                <span className="w-[18px] text-center text-primary" aria-hidden="true">☂</span>
+                <Neon name="protection" size={20} />
                 <span className="flex-1">Pluie sur la couverture</span>
                 <span className={rain ? "text-primary" : "text-text-muted"}>{rain ? "Oui" : "Non"}</span>
               </button>

@@ -4,6 +4,7 @@ import { onCoupleActivity } from "../couple/activity";
 import { getChallenges, getQuiz, MIX, playChallenge, startChallenge, startRun, type QuizChallenges, type QuizOverview, type QuizTheme } from "./api";
 import { ChallengePicker, DuelsCard, DuelView } from "./QuizDuels";
 import { QuizPlay } from "./QuizPlay";
+import { Neon } from "../../components/ui/Neon";
 
 const THEME_KEY = "memocat.quiz.theme";
 // The path winds: where each level sits across the map (percent from the left).
@@ -77,14 +78,14 @@ export function QuizPage() {
     const level = playing.level ?? 0;
     const ch = playing.challenge;
     const begin = ch ? (ch.id != null ? () => playChallenge(ch.id!) : () => startChallenge(playing.theme, playing.level)) : () => startRun(playing.theme, playing.level);
-    const label = isMix ? "🎲 Mélange surprise" : `${t?.emoji} ${t?.label} · niveau ${level}`;
+    const label = isMix ? "Mélange surprise" : `${t?.emoji} ${t?.label} · niveau ${level}`;
     return (
       <Frame>
         <QuizPlay
           key={`${playing.theme}-${level}-${ch?.id ?? (ch ? "new" : "")}`}
           begin={begin}
           color={isMix ? "var(--quiz-accent)" : t?.color ?? "var(--quiz-accent)"}
-          title={ch ? `🎯 Défi · ${label}` : label}
+          title={ch ? `Défi · ${label}` : label}
           partnerName={duels?.partnerName}
           onExit={back}
           onNext={!ch && level < 5 ? () => setPlaying({ theme: playing.theme, level: level + 1 }) : undefined}
@@ -120,7 +121,7 @@ export function QuizPage() {
           <h1 className="font-display text-2xl font-bold">Quiz</h1>
           <p className="text-sm text-text-muted">Un thème, un chemin, trois étoiles par niveau.</p>
         </div>
-        <Link to="/jeux/direct" className="chip press ml-auto shrink-0 text-sm font-semibold">⚡ En direct</Link>
+        <Link to="/jeux/direct" className="chip press ml-auto shrink-0 text-sm font-semibold"><Neon name="direct" size={18} className="mr-1" />En direct</Link>
       </header>
 
       {failed && <p className="card p-4 text-sm">Le quiz ne répond pas. <button type="button" onClick={load} className="underline">Réessayer</button></p>}
@@ -151,7 +152,7 @@ export function QuizPage() {
                   style={t.id === theme.id ? { background: t.color, borderColor: t.color } : undefined}
                 >
                   <span aria-hidden="true">{t.emoji}</span> {t.label}
-                  <span className="text-xs opacity-80">⭐{stars}</span>
+                  <span className="text-xs opacity-80"><Neon name="etoile" size={14} />{stars}</span>
                 </button>
               );
             })}
@@ -206,11 +207,11 @@ function LevelPath({ theme, onPlay }: { theme: QuizTheme; onPlay: (level: number
                     : { background: "var(--color-surface-2)", borderColor: "var(--color-border)", color: "var(--color-text-muted)" }
                 }
               >
-                {l.unlocked ? l.level : "🔒"}
+                {l.unlocked ? l.level : <Neon name="verrou" size={18} />}
               </span>
               <span className="text-sm leading-none" aria-hidden="true">
                 {[0, 1, 2].map((s) => (
-                  <span key={s} className={s < l.stars ? "" : "opacity-25 grayscale"}>⭐</span>
+                  <span key={s} className={s < l.stars ? "" : "opacity-25 grayscale"}><Neon name="etoile" size={14} /></span>
                 ))}
               </span>
             </button>

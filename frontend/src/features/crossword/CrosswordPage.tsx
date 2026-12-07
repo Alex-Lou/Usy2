@@ -5,6 +5,7 @@ import { PageHeader } from "../../components/ui/PageHeader";
 import { useOnRefresh } from "../../lib/refresh";
 import { createGame, deleteGame, getDaily, LEVELS, levelLabel, listGames, playDaily, THEMES, themeOf, type Daily, type Level, type Size, type Summary, type Theme } from "./api";
 import { PlayGrid } from "./PlayGrid";
+import { Neon } from "../../components/ui/Neon";
 
 const SIZES: { id: Size; label: string; hint: string }[] = [
   { id: "petite", label: "Petite", hint: "~5 min" },
@@ -86,7 +87,7 @@ function Lobby() {
     <li key={g.id} className="flex items-center gap-3 px-3 py-2.5">
       <Link to={`/jeux/mots-fleches?partie=${g.id}`} className="min-w-0 flex-1 press">
         <p className="truncate font-semibold">
-          {g.daily ? `📅 Grille du ${day(g.daily)}` : `${themeOf(g.theme).emoji} ${SIZE_LABEL[g.size]}`} · {levelLabel(g.level)} {g.shared ? "· à deux 💞" : ""}
+          <Neon name={g.daily ? "dujour" : themeOf(g.theme).sign} size={18} className="mr-1" />{g.daily ? `Grille du ${day(g.daily)}` : SIZE_LABEL[g.size]} · {levelLabel(g.level)} {g.shared ? "· à deux 💞" : ""}
         </p>
         <p className="text-xs text-text-muted">
           {g.mine ? "Lancée par toi" : `Lancée par ${g.ownerName}`} · {g.finishedAt ? `terminée le ${day(g.finishedAt)}` : day(g.updatedAt)}
@@ -131,7 +132,7 @@ function Lobby() {
                 onClick={() => setTheme(t.id)}
                 className={"rounded-full border px-3 py-1.5 text-sm font-semibold transition press " + (theme === t.id ? "border-primary bg-primary/15 text-text" : "border-border text-text-muted hover:text-text")}
               >
-                {t.emoji} {t.label}
+                <Neon name={t.sign} size={18} className="mr-1" />{t.label}
               </button>
             ))}
           </div>
@@ -189,9 +190,7 @@ function DailyCard({ daily, busy, onOpen }: { daily: Daily; busy: boolean; onOpe
   const action = daily.finished ? "Revoir" : daily.gameId ? `Continuer · ${daily.progress} %` : "Jouer";
   return (
     <section className="card flex items-center gap-3 p-4 animate-fade-up">
-      <span className="text-4xl" aria-hidden="true">
-        {daily.finished ? "✅" : "📅"}
-      </span>
+      <Neon name={daily.finished ? "juste" : "dujour"} size={48} />
       <div className="min-w-0 flex-1">
         <p className="font-display text-lg font-bold leading-tight">Grille du jour</p>
         <p className="text-xs text-text-muted">
@@ -199,7 +198,7 @@ function DailyCard({ daily, busy, onOpen }: { daily: Daily; busy: boolean; onOpe
           {daily.streak > 0 && (
             <span className="font-semibold text-text">
               {" "}
-              · 🔥 {daily.streak} jour{daily.streak > 1 ? "s" : ""} de suite
+              · <Neon name="serie" size={16} className="mr-0.5" />{daily.streak} jour{daily.streak > 1 ? "s" : ""} de suite
             </span>
           )}
         </p>

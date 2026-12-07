@@ -18,6 +18,7 @@ import {
   type Summary,
 } from "./api";
 import { PlayGame } from "./PlayGame";
+import { Neon } from "../../components/ui/Neon";
 
 /** The categories of the last game, offered again (this device only). */
 const LAST_KEY = "memocat.petitbac.categories";
@@ -128,7 +129,8 @@ function Lobby() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="🎲 Petit Bac"
+        title="Petit Bac"
+        leading={<Neon name="petitbac" size={40} />}
         subtitle="Une lettre, des catégories : le premier qui crie « Stop ! »…"
       />
 
@@ -147,6 +149,7 @@ function Lobby() {
               onClick={() => setMode(m.id)}
               className={seg(mode === m.id)}
             >
+              <Neon name={m.sign} size={18} className="mr-1" />
               {m.label}
             </button>
           ))}
@@ -269,7 +272,7 @@ function Lobby() {
                     className="min-w-0 flex-1 press"
                   >
                     <p className="truncate font-semibold">
-                      {g.mode === "direct" ? "⚡" : "🕰️"} {statusLabel(g)}
+                      <Neon name={g.mode === "direct" ? "direct" : "rythme"} size={16} /> {statusLabel(g)}
                       {(g.status === "a-toi" || g.status === "a-valider") && (
                         <span
                           className="ml-2 inline-block h-2 w-2 rounded-full bg-primary align-middle"

@@ -9,6 +9,7 @@ import { Steps, ThemePicker } from "./parts";
 import { Placer } from "./Placer";
 import { themeOf } from "./themes";
 import { Icon } from "../../components/ui/Icon";
+import { Neon, type NeonName } from "../../components/ui/Neon";
 
 type Phase = "setup" | "placing" | "playing" | "done";
 type Side = "me" | "ai";
@@ -37,11 +38,11 @@ export function SoloGame({ onBusy }: { onBusy: (busy: boolean) => void }) {
   const [turn, setTurn] = useState<Side>("me");
   const [winner, setWinner] = useState<Side | null>(null);
   const [effect, setEffect] = useState<(Effect & { by: Side }) | null>(null);
-  const [toast, setToast] = useState<{ key: number; text: string; good: boolean } | null>(null);
+  const [toast, setToast] = useState<{ key: number; text: string; good: boolean; sign?: NeonName } | null>(null);
 
   const t = themeOf(mem.theme);
   const lv = LEVELS.find((l) => l.id === mem.level) ?? LEVELS[1];
-  const foe = `${lv.emoji} ${lv.label}`;
+  const foe = lv.label;
   const record = mem.wins[mem.level];
 
   useEffect(() => onBusy(phase === "placing" || phase === "playing"), [phase, onBusy]);
@@ -70,7 +71,7 @@ export function SoloGame({ onBusy }: { onBusy: (busy: boolean) => void }) {
     setWinner(null);
     setTurn(first);
     setPhase("playing");
-    setToast({ key: Date.now(), text: first === "me" ? "🪙 Pile ou face : à toi de commencer !" : `🪙 Pile ou face : ${foe} commence`, good: first === "me" });
+    setToast({ key: Date.now(), text: first === "me" ? "Pile ou face : à toi de commencer !" : `Pile ou face : ${foe} commence`, good: first === "me", sign: "pileface" });
   };
 
   /** One shot, by either side: marks it, animates it, says what it did, ends or passes the turn. */
@@ -121,7 +122,7 @@ export function SoloGame({ onBusy }: { onBusy: (busy: boolean) => void }) {
   return (
     <div className="flex flex-col gap-3">
       {phase !== "done" && <Steps steps={STEPS} at={phase === "setup" ? 0 : phase === "placing" ? 1 : 2} />}
-      {toast && <p key={toast.key} className={`nv-toast ${toast.good ? "nv-toast--good" : ""}`} role="status">{toast.text}</p>}
+      {toast && <p key={toast.key} className={`nv-toast ${toast.good ? "nv-toast--good" : ""}`} role="status">{toast.sign && <Neon name={toast.sign} size={20} className="mr-1.5" />}{toast.text}</p>}
 
       {phase === "setup" && (
         <section className="card flex flex-col gap-4 p-4 animate-fade-up" aria-label="Réglages">
@@ -137,7 +138,7 @@ export function SoloGame({ onBusy }: { onBusy: (busy: boolean) => void }) {
                   onClick={() => settle({ ...mem, level: l.id })}
                   className={`nv-level press ${mem.level === l.id ? "nv-level--on" : ""}`}
                 >
-                  <span className="text-2xl" aria-hidden="true">{l.emoji}</span>
+                  <Neon name={l.sign} size={40} />
                   <span className="font-semibold">{l.label}</span>
                   <span className="text-xs text-text-muted">{l.blurb}</span>
                   <span className="text-xs">Toi <b>{mem.wins[l.id].me}</b> · IA <b>{mem.wins[l.id].ai}</b></span>
@@ -165,7 +166,7 @@ export function SoloGame({ onBusy }: { onBusy: (busy: boolean) => void }) {
       {phase === "playing" && (
         <section className="flex flex-col gap-3" aria-label="Bataille contre l'IA">
           <p className={`nv-banner ${turn === "me" ? "nv-banner--turn" : ""}`} aria-live="polite">
-            {turn === "me" ? `🎯 À toi ! ${t.fire}` : <>🔭 {foe} vise<span className="nv-dots" /></>}
+            {turn === "me" ? <><Neon name="cible" size={22} className="mr-1.5" />À toi ! {t.fire}</> : <><Neon name="vise" size={22} className="mr-1.5" />{foe} vise<span className="nv-dots" /></>}
           </p>
           <div className="flex items-center justify-between text-xs text-text-muted">
             <span>Mer de l'IA · encore <b>{theirLeft}</b> bateau{theirLeft > 1 ? "x" : ""}</span>
@@ -202,7 +203,7 @@ export function SoloGame({ onBusy }: { onBusy: (busy: boolean) => void }) {
         <section className="flex flex-col gap-3 animate-fade-up" aria-label="Fin de la partie">
           {winner === "me" && <Confetti />}
           <div className="card flex flex-col items-center gap-2 p-5 text-center">
-            <p className="nv-result font-display text-3xl font-bold">{winner === "me" ? "🏆 Victoire !" : `${foe} gagne !`}</p>
+            <p className="nv-result font-display text-3xl font-bold">{winner === "me" ? <><Neon name="victoire" size={36} className="mr-2" />Victoire !</> : <><Neon name={lv.sign} size={36} className="mr-2" />{foe} gagne !</>}</p>
             <p className="text-sm text-text-muted">
               {winner === "me" ? `Toute la flotte de l'IA est au fond, en ${myShots.length} tirs.` : `Ta flotte a coulé en ${aiShots.length} tirs… revanche ?`}
             </p>

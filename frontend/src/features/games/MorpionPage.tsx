@@ -12,6 +12,7 @@ import { joinGames, sendMove } from "./gameClient";
 import { Confetti } from "./Confetti";
 import { ShareScore } from "./ShareScore";
 import type { GamesState, ScoreDto } from "./types";
+import { Neon, type NeonName } from "../../components/ui/Neon";
 
 const TYPE = "morpion" as const;
 
@@ -156,15 +157,18 @@ function Banner({
   nameOf: (id: number | null) => string;
 }) {
   let text: string;
+  let sign: NeonName | null = null;
   let tone = "border-border bg-surface-2 text-text";
 
   if (!game) {
     text = "Lance une partie pour jouer à deux 💕";
   } else if (finished) {
     if (game.draw) {
-      text = "Match nul ! 🤝";
+      text = "Match nul !";
+      sign = "egalite";
     } else if (iWon) {
-      text = "Gagné ! 🎉";
+      text = "Gagné !";
+      sign = "gagne";
       tone = "border-accent/60 bg-accent/10 text-text";
     } else {
       text = `${nameOf(game.winnerUserId)} a gagné !`;
@@ -176,10 +180,12 @@ function Banner({
     tone = "border-primary/60 bg-primary/10 text-text";
   } else {
     text = `En attente de ${nameOf(game.turnUserId)}…`;
+    sign = "attente";
   }
 
   return (
     <div className={`rounded-token border px-4 py-2.5 text-center text-sm font-semibold animate-pop ${tone}`}>
+      {sign && <Neon name={sign} size={20} className="mr-1.5" />}
       {text}
     </div>
   );

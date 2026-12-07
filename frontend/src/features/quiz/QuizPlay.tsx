@@ -4,6 +4,7 @@ import { Confetti } from "../games/Confetti";
 import { ShareScore } from "../games/ShareScore";
 import { answerRun, type QuizQuestion, type QuizResult, type QuizRun } from "./api";
 import { Icon } from "../../components/ui/Icon";
+import { Neon } from "../../components/ui/Neon";
 
 const LETTERS = ["A", "B", "C", "D"];
 const PAUSE_MS = 1300; // time to see the right answer before the next question
@@ -147,7 +148,7 @@ export function QuizPlay({ begin, color, title, partnerName, onExit, onNext, onD
 
       <div className="flex items-center justify-between">
         <span className="font-display text-lg font-bold tabular-nums" aria-live="polite">{score} pts</span>
-        {streak >= 2 && <span key={streak} className="qz-pop chip text-sm font-semibold">🔥 ×{streak}</span>}
+        {streak >= 2 && <span key={streak} className="qz-pop chip text-sm font-semibold"><Neon name="serie" size={18} className="mr-1" />×{streak}</span>}
         <Countdown key={`${question.index}-${attempt}`} seconds={question.seconds} running={!picked} color={color} />
       </div>
 
@@ -230,7 +231,7 @@ function DuelEndCard({ result, color, title, partnerName, onExit, onDuel }: {
   return (
     <div className="card relative flex flex-col items-center gap-3 overflow-hidden p-6 text-center" data-quiz-result="">
       <p className="text-sm text-text-muted">{title}</p>
-      <span className="qz-pop text-5xl" aria-hidden="true">{result.challengeDone ? "🏁" : "🎯"}</span>
+      <Neon name={result.challengeDone ? "arrivee" : "cible"} size={64} className="qz-pop" />
       <p className="qz-pop font-display text-4xl font-bold tabular-nums" style={{ color }}>{result.score} pts</p>
       <p className="text-sm text-text-muted">{result.correct} bonne{result.correct > 1 ? "s" : ""} réponse{result.correct > 1 ? "s" : ""} sur {result.total}</p>
       {result.challengeDone ? (
@@ -238,7 +239,7 @@ function DuelEndCard({ result, color, title, partnerName, onExit, onDuel }: {
           Voir qui a gagné →
         </button>
       ) : (
-        <p className="qz-pop chip text-sm font-semibold">🎯 Défi envoyé : à {who} de jouer !</p>
+        <p className="qz-pop chip text-sm font-semibold"><Neon name="cible" size={18} className="mr-1" />Défi envoyé : à {who} de jouer !</p>
       )}
       <button type="button" onClick={onExit} className="chip press">Retour aux défis</button>
     </div>
@@ -274,13 +275,13 @@ function ResultCard({ result, color, title, onReplay, onExit, onNext }: {
       <h2 className="qz-pop font-display text-3xl font-bold">{cheer}</h2>
       <div className="flex gap-2" aria-label={`${result.stars} étoile${result.stars > 1 ? "s" : ""} sur 3`}>
         {[0, 1, 2].map((i) => (
-          <span key={i} className={"text-4xl " + (i < result.stars ? "qz-star" : "opacity-20 grayscale")} style={{ animationDelay: `${250 + i * 220}ms` }} aria-hidden="true">⭐</span>
+          <span key={i} className={i < result.stars ? "qz-star" : "opacity-20 grayscale"} style={{ animationDelay: `${250 + i * 220}ms` }}><Neon name="etoile" size={44} /></span>
         ))}
       </div>
       <p className="font-display text-4xl font-bold tabular-nums" style={{ color }}>{shown}</p>
       <p className="text-sm text-text-muted">{result.correct} bonne{result.correct > 1 ? "s" : ""} réponse{result.correct > 1 ? "s" : ""} sur {result.total}</p>
-      {result.newBest && <p className="qz-pop chip text-sm font-semibold">🏆 Nouveau record</p>}
-      {result.unlockedNext && <p className="qz-pop chip text-sm font-semibold">🔓 Niveau suivant débloqué</p>}
+      {result.newBest && <p className="qz-pop chip text-sm font-semibold"><Neon name="victoire" size={18} className="mr-1" />Nouveau record</p>}
+      {result.unlockedNext && <p className="qz-pop chip text-sm font-semibold"><Neon name="ouvert" size={18} className="mr-1" />Niveau suivant débloqué</p>}
       <div className="mt-2 flex flex-wrap justify-center gap-2">
         <button type="button" onClick={onReplay} className="chip press flex items-center gap-1.5"><Icon name="refresh" size={15} /> Rejouer</button>
         {onNext && <button type="button" onClick={onNext} className="btn-brand press rounded-token px-4 py-2 font-semibold">Niveau suivant →</button>}

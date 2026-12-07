@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/Button";
 import { ApiError } from "../../lib/api/client";
 import { getRedditHome, removeRedditHome, saveRedditHome } from "./api";
+import { Neon } from "../../components/ui/Neon";
 
 /**
  * My Reddit home feed, through its private RSS link: pasted once, kept sealed
@@ -37,7 +38,7 @@ export function RedditHome() {
 
   return (
     <section className="flex flex-col gap-2" aria-label="Mon fil Reddit">
-      <h3 className="text-sm font-semibold">👽 Mon fil Reddit (accueil)</h3>
+      <h3 className="text-sm font-semibold"><Neon name="reddit" size={20} className="mr-1" />Mon fil Reddit (accueil)</h3>
       {user === undefined ? null : user ? (
         <div className="flex items-center gap-2 rounded-token border border-border px-3 py-1.5 text-sm">
           <span className="min-w-0 flex-1 truncate">Branché : u/{user}</span>

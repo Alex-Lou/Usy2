@@ -3,8 +3,17 @@ import { useInView } from "../../hooks/useInView";
 import { ago } from "../couple/time";
 import { getNewsImage, type NewsItem } from "./api";
 import { ShortPlayer, shortId } from "./ShortPlayer";
+import { Neon, type NeonName } from "../../components/ui/Neon";
 
-export const KIND_ICON: Record<NewsItem["kind"], string> = { site: "📰", bluesky: "🦋", mastodon: "🐘", reddit: "👽", x: "𝕏", youtube: "▶️" };
+/** Our neon signs for the sources that have one (a site, Bluesky, Mastodon, Reddit); X and YouTube keep their mark. */
+const KIND_SIGN: Record<string, NeonName> = { site: "site", rss: "site", bluesky: "bluesky", mastodon: "mastodon", reddit: "reddit" };
+const KIND_MARK: Record<string, string> = { x: "𝕏", xpost: "𝕏", youtube: "▶️" };
+
+/** A source's sign: its neon, else its mark. */
+export function KindIcon({ kind, size = 18 }: { kind: string; size?: number }) {
+  const sign = KIND_SIGN[kind];
+  return sign ? <Neon name={sign} size={size} /> : <span aria-hidden="true">{KIND_MARK[kind] ?? ""}</span>;
+}
 
 /** An item's picture, fetched once near the screen and released when the card goes away. */
 function useNewsImage<T extends Element>(url: string | null) {
@@ -35,7 +44,7 @@ function useNewsImage<T extends Element>(url: string | null) {
 function Byline({ item }: { item: NewsItem }) {
   return (
     <p className="flex items-center gap-1.5 text-xs text-text-muted">
-      <span aria-hidden="true">{KIND_ICON[item.kind]}</span>
+      <KindIcon kind={item.kind} />
       <span className="font-semibold text-primary">{item.sourceLabel}</span>
       {item.kind !== "site" && item.author && <span className="truncate">· {item.author}</span>}
       {item.publishedAt && <span className="ml-auto shrink-0">{ago(item.publishedAt)}</span>}

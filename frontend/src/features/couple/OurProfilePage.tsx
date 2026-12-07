@@ -18,6 +18,7 @@ import { NousPanel } from "./NousPanel";
 import { SharedAppearancePanel } from "./SharedAppearancePanel";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { Icon, type IconName } from "../../components/ui/Icon";
+import { Neon } from "../../components/ui/Neon";
 
 type Tab = "nous" | "allure" | "reglages";
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
@@ -177,7 +178,7 @@ export function OurProfilePage() {
                         </button>
                       ))}
                       <button type="button" onClick={() => set(() => ({}))} className="flex flex-col overflow-hidden rounded-token border border-dashed border-border text-left press hover:border-primary/60">
-                        <span className="grid h-14 place-items-center text-2xl" style={{ background: "var(--app-bg)" }}>🌙</span>
+                        <span className="grid h-14 place-items-center" style={{ background: "var(--app-bg)" }}><Neon name="nuitprofil" size={32} /></span>
                         <span className="px-3 py-2 text-sm font-semibold">Celui de l'app</span>
                       </button>
                     </div>

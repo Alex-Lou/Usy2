@@ -8,6 +8,7 @@ import { getNous } from "../nous/api";
 import { listGames as listPetitBac } from "../petitbac/api";
 import { getChallenges } from "../quiz/api";
 import { getGame as getMorpion, getPartnerPresence, getSnakeBests, recordSnake } from "./api";
+import type { NeonName } from "../../components/ui/Neon";
 
 /*
  * ✨ Where each game is, for its tile (docs/maquettes: « MemoCat vivant, la suite »): whose turn,
@@ -27,6 +28,8 @@ export interface TileState {
   line?: string;
   /** The score between us (« 5 – 3 pour toi »). */
   score?: string;
+  /** The neon sign before the score (a streak, a lead). */
+  scoreSign?: NeonName;
   vis?: Vis;
   /** It waits for me: the tile goes up, outlined. */
   mine?: boolean;
@@ -85,7 +88,8 @@ export function useHubStates(meId: number | undefined): HubStates {
         tiles["/jeux/mots-fleches"] = {
           pill: d.finished ? undefined : { text: "du jour", kind: "day" },
           line: d.finished ? "Grille du jour finie." : d.progress > 0 ? `Grille du jour à ${d.progress} %` : undefined,
-          score: d.streak > 1 ? `🔥 ${d.streak} jours` : undefined,
+          score: d.streak > 1 ? `${d.streak} jours` : undefined,
+          scoreSign: d.streak > 1 ? "serie" : undefined,
           vis: d.finished ? undefined : { kind: "grid", progress: d.progress },
         };
       }),
@@ -126,7 +130,8 @@ export function useHubStates(meId: number | undefined): HubStates {
         if (!mine && b.theirs == null) return;
         tiles["/jeux/snake"] = {
           line: `Ton record : ${mine}.${b.theirs != null ? ` {her} : ${b.theirs}.` : ""}`,
-          score: b.theirs != null && mine !== b.theirs ? (mine > b.theirs ? "Tu mènes 🏆" : "{her} mène 🏆") : undefined,
+          score: b.theirs != null && mine !== b.theirs ? (mine > b.theirs ? "Tu mènes" : "{her} mène") : undefined,
+          scoreSign: b.theirs != null && mine !== b.theirs ? "victoire" : undefined,
         };
       }),
       getPartnerPresence().then((p) => void (online = p.online)),

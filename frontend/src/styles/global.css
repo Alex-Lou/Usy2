@@ -19,6 +19,7 @@
 @import "./neon.css";
 @import "./entry.css";
 @import "./alive.css";
+@import "./neon-signs.css";
 
 @tailwind base;
 @tailwind components;

@@ -18,6 +18,7 @@ import {
   type Game,
   type Round,
 } from "./api";
+import { Neon, type NeonName } from "../../components/ui/Neon";
 
 const SAVE_MS = 600;
 /** How long a round lasts from its start (to know it has just begun): see PetitBacRules. */
@@ -137,11 +138,11 @@ export function PlayGame({ id }: { id: number }) {
         </Link>
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-display text-lg font-bold leading-tight">
-            🎲 Petit Bac
+            <Neon name="petitbac" size={24} className="mr-1.5" />Petit Bac
           </h1>
           <p className="truncate text-xs text-text-muted">
             Manche {round.number} ·{" "}
-            {game.mode === "direct" ? "en direct ⚡" : "à son rythme 🕰️"} ·{" "}
+            {game.mode === "direct" ? "en direct" : "à son rythme"}{" "}<Neon name={game.mode === "direct" ? "direct" : "rythme"} size={14} /> ·{" "}
             {game.categories.length} catégories
           </p>
         </div>
@@ -781,10 +782,11 @@ function Points({
   const theirs = revealing ? upTo(round.theirPoints) : (round.theirScore ?? 0);
   const verdict =
     mine > theirs
-      ? "Manche gagnée ! 🏆"
+      ? "Manche gagnée !"
       : mine < theirs
-        ? `Manche pour ${game.themName} 👏`
-        : "Égalité 🤝";
+        ? `Manche pour ${game.themName}`
+        : "Égalité";
+  const verdictSign: NeonName = mine > theirs ? "victoire" : mine < theirs ? "bravo" : "egalite";
   const share =
     `🎲 Petit Bac, lettre ${round.letter} : ` +
     (mine > theirs
@@ -802,7 +804,7 @@ function Points({
         <Letter letter={round.letter} />
         <div className="flex-1">
           <p className="font-display text-lg font-bold">
-            {revealing ? "Les réponses tombent…" : verdict}
+            {revealing ? "Les réponses tombent…" : <><Neon name={verdictSign} size={26} className="mr-1.5" />{verdict}</>}
           </p>
           <p className="text-sm tabular-nums" aria-live="polite">
             Toi <span className="font-bold">{mine}</span> –{" "}

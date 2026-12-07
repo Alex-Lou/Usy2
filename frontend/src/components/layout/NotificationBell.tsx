@@ -8,6 +8,7 @@ import { currentPermission, enableSystemNotifications, systemPermission } from "
 import { openNotification } from "../../features/messages/memoChatApp";
 import { isCapacitorApp } from "../../lib/native";
 import { Icon } from "../ui/Icon";
+import { Neon } from "../ui/Neon";
 
 function timeLabel(iso: string): string {
   const at = Date.parse(iso);
@@ -163,7 +164,7 @@ export function NotificationBell({ inline = false }: { inline?: boolean }) {
             </p>
           )}
           {shown.length === 0 ? (
-            <p className="px-3 pb-8 pt-5 text-center text-sm text-text-muted">{items.length === 0 ? "Rien pour l'instant 💤" : "Rien ici 💤"}</p>
+            <p className="px-3 pb-8 pt-5 text-center text-sm text-text-muted">{items.length === 0 ? "Rien pour l'instant" : "Rien ici"} <Neon name="dodo" size={18} /></p>
           ) : (
             <div className="max-h-[min(70vh,32rem)] overflow-y-auto px-2 pb-2">
               {news.length > 0 && (

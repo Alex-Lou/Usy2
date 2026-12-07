@@ -1,19 +1,20 @@
 import { apiRequest } from "../../lib/api/client";
+import type { NeonName } from "../../components/ui/Neon";
 
 export type Size = "petite" | "moyenne" | "grande";
 export type Theme = "melange" | "cuisine" | "nature" | "voyage" | "maison" | "culture" | "sport" | "corps" | "amour";
 export type Level = "facile" | "moyen" | "difficile";
 
-export const THEMES: { id: Theme; label: string; emoji: string }[] = [
-  { id: "melange", label: "Mélange", emoji: "🎲" },
-  { id: "cuisine", label: "Cuisine", emoji: "🍳" },
-  { id: "nature", label: "Nature & animaux", emoji: "🌿" },
-  { id: "voyage", label: "Voyage", emoji: "✈️" },
-  { id: "maison", label: "Maison", emoji: "🏠" },
-  { id: "culture", label: "Musique & cinéma", emoji: "🎬" },
-  { id: "sport", label: "Sport", emoji: "⚽" },
-  { id: "corps", label: "Corps & santé", emoji: "🩺" },
-  { id: "amour", label: "Amour & nous deux", emoji: "💞" },
+export const THEMES: { id: Theme; label: string; sign: NeonName }[] = [
+  { id: "melange", label: "Mélange", sign: "petitbac" },
+  { id: "cuisine", label: "Cuisine", sign: "cuisine" },
+  { id: "nature", label: "Nature & animaux", sign: "unpeu" },
+  { id: "voyage", label: "Voyage", sign: "voyage" },
+  { id: "maison", label: "Maison", sign: "maison" },
+  { id: "culture", label: "Musique & cinéma", sign: "film" },
+  { id: "sport", label: "Sport", sign: "sport" },
+  { id: "corps", label: "Corps & santé", sign: "sante" },
+  { id: "amour", label: "Amour & nous deux", sign: "nousdeux" },
 ];
 
 export const LEVELS: { id: Level; label: string; hint: string }[] = [
@@ -22,7 +23,7 @@ export const LEVELS: { id: Level; label: string; hint: string }[] = [
   { id: "difficile", label: "Difficile", hint: "définitions à double sens et jeux de mots" },
 ];
 
-export function themeOf(id: string | undefined): { label: string; emoji: string } {
+export function themeOf(id: string | undefined): { label: string; sign: NeonName } {
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
 }
 

@@ -12,6 +12,7 @@ import { Grid } from "./Grid";
 import { Keyboard } from "./Keyboard";
 import { BLOCK, cellsOf, cluesByCell, keyToLetter, readingOrder, wordsByCell } from "./logic";
 import { nextZoom, useSideways, useZoom, zoomLabel, ZoomView } from "./ZoomView";
+import { Neon } from "../../components/ui/Neon";
 
 const SIZE_LABEL = { petite: "Petite grille", moyenne: "Grille moyenne", grande: "Grande grille" } as const;
 const FLUSH_MS = 250;
@@ -430,7 +431,8 @@ export function PlayGrid({ id }: { id: number }) {
   const revealed = [...authors].filter((c) => c === "*").length;
   const stars = starsFor(revealed);
   const took = finishedAt ? minutesBetween(game.createdAt, finishedAt) : null;
-  const title = game.daily ? "📅 Grille du jour" : `${themeOf(game.theme).emoji} ${SIZE_LABEL[game.size]}`;
+  const title = game.daily ? "Grille du jour" : SIZE_LABEL[game.size];
+  const titleSign = game.daily ? "dujour" : themeOf(game.theme).sign;
 
   return (
     // One screen high: the grid takes what the header and the keyboard leave (it zooms inside).
@@ -444,6 +446,7 @@ export function PlayGrid({ id }: { id: number }) {
         </Link>
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-display text-lg font-bold leading-tight">
+            <Neon name={titleSign} size={22} className="mr-1.5" />
             {title}
           </h1>
           <p className="mf-sub truncate text-xs text-text-muted">
@@ -458,7 +461,7 @@ export function PlayGrid({ id }: { id: number }) {
             title="Zoom (ou pincez la grille)"
             className="chip press tabular-nums hover:border-primary/50"
           >
-            🔍{(zoom ?? 1) > 1.05 && <span className="hidden text-xs sm:inline"> {zoomLabel(zoom ?? 1)}</span>}
+            <Neon name="zoom" size={20} />{(zoom ?? 1) > 1.05 && <span className="hidden text-xs sm:inline"> {zoomLabel(zoom ?? 1)}</span>}
           </button>
         {!done && (
           <>
@@ -514,10 +517,9 @@ export function PlayGrid({ id }: { id: number }) {
       {done ? (
         <div className="card relative shrink-0 overflow-hidden p-4 text-center animate-pop">
           <Confetti />
-          <p className="font-display text-2xl font-bold">Bravo ! 🎉</p>
+          <p className="font-display text-2xl font-bold">Bravo !<Neon name="gagne" size={30} className="ml-1.5" /></p>
           <p className="mt-1 text-2xl" aria-label={`${stars} étoile${stars > 1 ? "s" : ""} sur 3`}>
-            {"⭐".repeat(stars)}
-            <span className="opacity-25">{"⭐".repeat(3 - stars)}</span>
+            {Array.from({ length: 3 }, (_, i) => <Neon key={i} name="etoile" size={32} className={i < stars ? "" : "opacity-25"} />)}
           </p>
           <p className="mt-1 text-text-muted">
             Grille terminée{took ? ` en ${took}` : ""}
@@ -526,7 +528,7 @@ export function PlayGrid({ id }: { id: number }) {
           </p>
           {game.daily && (
             <p className="mt-1 text-sm font-semibold">
-              {streak && streak > 1 ? `🔥 ${streak} jours d'affilée !` : "🔥 Première grille du jour de la série !"} La prochaine, demain.
+              <Neon name="serie" size={20} className="mr-1" />{streak && streak > 1 ? `${streak} jours d'affilée !` : "Première grille du jour de la série !"} La prochaine, demain.
             </p>
           )}
           <div className="mt-3 flex flex-wrap justify-center gap-2">
@@ -554,7 +556,7 @@ export function PlayGrid({ id }: { id: number }) {
           {errors > 0 && (
             <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-token bg-danger/10 px-2 py-1.5 text-center text-sm animate-pop" role="status">
               <span>
-                🧐 Grille pleine, mais {errors} lettre{errors > 1 ? "s" : ""} fausse{errors > 1 ? "s" : ""}
+                <Neon name="fautes" size={20} className="mr-1" />Grille pleine, mais {errors} lettre{errors > 1 ? "s" : ""} fausse{errors > 1 ? "s" : ""}
               </span>
               <button type="button" onClick={showErrors} className="chip press text-xs font-semibold">
                 {errors > 1 ? "Les montrer" : "La montrer"}

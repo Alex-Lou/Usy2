@@ -3,6 +3,7 @@ import { ApiError } from "../../lib/api/client";
 import { ago } from "../couple/time";
 import { DEVICES_CHANGED, fetchDevices, removeDevice, type DevicesView, type TrustedDevice } from "../devices/api";
 import { Icon } from "../../components/ui/Icon";
+import { Neon } from "../../components/ui/Neon";
 
 /**
  * « Appareils de confiance », for the guardian alone (account n°1; nothing shows for the other
@@ -95,7 +96,7 @@ export function DevicesSetting() {
       ))}
       {view && view.requests.length > 0 && (
         <p className="rounded-token-sm border border-border bg-surface-2 p-2.5 text-xs">
-          ⏳ {view.requests.length === 1 ? "Une demande attend" : `${view.requests.length} demandes attendent`} : elle s'affiche par-dessus l'app.
+          <Neon name="demande" size={16} className="mr-1" />{view.requests.length === 1 ? "Une demande attend" : `${view.requests.length} demandes attendent`} : elle s'affiche par-dessus l'app.
         </p>
       )}
     </section>

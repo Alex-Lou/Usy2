@@ -1,4 +1,5 @@
 import { apiRequest } from "../../lib/api/client";
+import type { NeonName } from "../../components/ui/Neon";
 
 export type Mode = "direct" | "rythme";
 export type Phase = "pret" | "jeu" | "attente" | "validation" | "fini";
@@ -9,15 +10,17 @@ export type Status =
   | "attente-validation"
   | "fini";
 
-export const MODES: { id: Mode; label: string; hint: string }[] = [
+export const MODES: { id: Mode; label: string; sign: NeonName; hint: string }[] = [
   {
     id: "direct",
-    label: "En direct ⚡",
+    label: "En direct",
+    sign: "direct",
     hint: "Ensemble, la même lettre au même moment. Le premier qui a tout rempli crie « Stop ! » : l'autre a 10 secondes.",
   },
   {
     id: "rythme",
-    label: "À son rythme 🕰️",
+    label: "À son rythme",
+    sign: "rythme",
     hint: "Chacun joue quand il veut, 3 minutes chrono. Les réponses se comparent quand on a joué tous les deux.",
   },
 ];

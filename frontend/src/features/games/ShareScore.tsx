@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { ApiError } from "../../lib/api/client";
 import { createPost } from "../feed/api";
 import { Icon } from "../../components/ui/Icon";
+import { Neon } from "../../components/ui/Neon";
 
 const MAX_TEXT = 2000; // same limit as the server's posts
 
@@ -46,7 +47,7 @@ export function ShareScore({ text, className = "" }: { text: string; className?:
         }}
         className={"chip press text-sm font-semibold " + className}
       >
-        📣 Partager sur le fil
+        <Neon name="crier" size={18} className="mr-1" />Partager sur le fil
       </button>
       {open && createPortal(
         // Portal: out of the game's overlays; events stop here so a game's pointer handlers don't see them.
@@ -63,7 +64,7 @@ export function ShareScore({ text, className = "" }: { text: string; className?:
           }}
         >
           <div className="card flex w-full max-w-sm flex-col gap-3 p-4 text-left animate-pop">
-            <h2 className="font-display text-lg font-bold">📣 Partager sur notre fil</h2>
+            <h2 className="font-display text-lg font-bold"><Neon name="crier" size={24} className="mr-1.5" />Partager sur notre fil</h2>
             <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value.slice(0, MAX_TEXT))}

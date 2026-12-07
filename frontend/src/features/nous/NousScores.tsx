@@ -4,14 +4,15 @@ import { FilterChip } from "./NousCategories";
 import { colorOf, RevealCard, said, VerdictChip } from "./NousGuess";
 import { ResetPanel } from "./NousReset";
 import { Icon } from "../../components/ui/Icon";
+import { Neon, type NeonName } from "../../components/ui/Neon";
 
 type Show = "all" | "right" | "close" | "wrong" | "say";
-const RESULTS: { id: Show; label: string }[] = [
+const RESULTS: { id: Show; label: string; sign?: NeonName }[] = [
   { id: "all", label: "Tout" },
-  { id: "right", label: "💞 C'était ça" },
-  { id: "close", label: "🌗 Pas loin" },
-  { id: "wrong", label: "🌱 À découvrir" },
-  { id: "say", label: "✍️ À dire" },
+  { id: "right", label: "C'était ça", sign: "cetaitca" },
+  { id: "close", label: "Pas loin", sign: "pasloin" },
+  { id: "wrong", label: "À découvrir", sign: "decouvrir" },
+  { id: "say", label: "À dire", sign: "repondre" },
 ];
 const fits = (show: Show, v: Verdict | null) =>
   show === "all" || (show === "say" ? v == null : show === "close" ? v === "close" || v === "some" : v === show);
@@ -72,12 +73,12 @@ export function ResultsView({ side, themes, partnerName, toGuess, pending, initi
         <p className="text-xs opacity-85">
           {list.length} question{list.length > 1 ? "s" : ""} devinée{list.length > 1 ? "s" : ""}
           {side === "me" && toGuess > 0 && ` · ${toGuess} à deviner encore`}
-          {scores.agreement.compared > 0 && ` · 🤝 ${scores.agreement.same} réponse${scores.agreement.same > 1 ? "s" : ""} identique${scores.agreement.same > 1 ? "s" : ""}`}
+          {scores.agreement.compared > 0 && <> · <Neon name="egalite" size={16} className="mr-0.5" />{scores.agreement.same} réponse{scores.agreement.same > 1 ? "s" : ""} identique{scores.agreement.same > 1 ? "s" : ""}</>}
         </p>
       </section>
 
       {side === "me" && toGuess > 0 && (
-        <button type="button" onClick={onGuess} className="btn-brand press self-center rounded-token px-5 py-2 font-semibold">🔮 Deviner les {toGuess} autres</button>
+        <button type="button" onClick={onGuess} className="btn-brand press self-center rounded-token px-5 py-2 font-semibold"><Neon name="deviner" size={20} className="mr-1.5" />Deviner les {toGuess} autres</button>
       )}
 
       {list.length > 0 && (
@@ -92,7 +93,7 @@ export function ResultsView({ side, themes, partnerName, toGuess, pending, initi
           <div className="flex flex-wrap gap-1.5" aria-label="Résultat">
             {RESULTS.filter((r) => r.id !== "say" || side === "me").map((r) => (
               <FilterChip key={r.id} on={show === r.id} onClick={() => setShow(r.id)}>
-                {r.label}{r.id === "say" && toSay > 0 && <span className="ml-1 opacity-80">{toSay}</span>}
+                {r.sign && <Neon name={r.sign} size={16} className="mr-1" />}{r.label}{r.id === "say" && toSay > 0 && <span className="ml-1 opacity-80">{toSay}</span>}
               </FilterChip>
             ))}
           </div>
@@ -101,7 +102,7 @@ export function ResultsView({ side, themes, partnerName, toGuess, pending, initi
 
       {list.length === 0 && (
         <p className="card p-6 text-center text-sm text-text-muted">
-          {side === "me" ? `Pas encore de devinette : lance « 🔮 Deviner ${partnerName} » depuis le menu.` : `${partnerName} n'a encore rien deviné sur toi.`}
+          {side === "me" ? `Pas encore de devinette : lance « Deviner ${partnerName} » depuis le menu.` : `${partnerName} n'a encore rien deviné sur toi.`}
         </p>
       )}
       {list.length > 0 && shown.length === 0 && <p className="card p-6 text-center text-sm text-text-muted">Rien ici pour ce filtre.</p>}
@@ -125,7 +126,7 @@ export function ResultsView({ side, themes, partnerName, toGuess, pending, initi
                 <dd className="whitespace-pre-line break-words font-semibold">{said(r, "guess")}</dd>
               </div>
             </dl>
-            {r.note && <p className="nd-note rounded-token px-2.5 py-1.5 text-xs">💬 {r.note}</p>}
+            {r.note && <p className="nd-note rounded-token px-2.5 py-1.5 text-xs"><Neon name="parler" size={16} className="mr-1" />{r.note}</p>}
             {r.verdict == null && (side === "me"
               ? <button type="button" onClick={() => setOpen(r.guessId)} className="chip press flex items-center gap-1.5 self-start text-sm font-semibold"><Icon name="edit" glass size={14} className="text-primary" /> Dire si c'était ça</button>
               : <p className="text-xs text-text-muted">{partnerName} n'a pas encore dit si c'était proche.</p>)}

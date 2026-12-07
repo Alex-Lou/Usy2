@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { Link } from "react-router-dom";
 import { telepathy, type NousOverview, type NousScore } from "./api";
+import { Neon, type NeonName } from "../../components/ui/Neon";
 
 export type Mode = "guess" | "mine" | "talk";
 
@@ -18,7 +19,7 @@ export function NousHome({ data, partnerName, onResults, onDaily, onMode }: {
   const daily = data.daily;
   const dailyState = !daily ? null
     : !daily.answered ? "Réponds →"
-    : !data.dailyTheirs ? `En attente de ${partnerName} ⏳`
+    : !data.dailyTheirs ? `En attente de ${partnerName}…`
     : !data.dailyGuessed ? `Devine ${partnerName} →`
     : "Voir le résultat ✓";
 
@@ -31,7 +32,7 @@ export function NousHome({ data, partnerName, onResults, onDaily, onMode }: {
 
       {data.toSay > 0 && (
         <button type="button" onClick={() => onResults("me", "say")} className="card press flex items-center gap-2 p-3 text-left text-sm" data-nous-to-say="">
-          <span aria-hidden="true">✍️</span>
+          <Neon name="repondre" size={24} />
           <span className="flex-1">Tu as {data.toSay} réponse{data.toSay > 1 ? "s" : ""} en mots à regarder : c'était ça ?</span>
           <span className="font-semibold text-primary">Voir →</span>
         </button>
@@ -39,18 +40,18 @@ export function NousHome({ data, partnerName, onResults, onDaily, onMode }: {
 
       {daily && (
         <motion.button type="button" whileTap={{ scale: 0.98 }} onClick={onDaily} className="nd-daily card press flex flex-col gap-1 p-4 text-left" data-nous-daily-card="">
-          <span className="text-xs font-semibold uppercase tracking-wide opacity-90">✨ La question du jour</span>
+          <span className="text-xs font-semibold uppercase tracking-wide opacity-90"><Neon name="dujourq" size={18} className="mr-1" />La question du jour</span>
           <span className="font-display text-lg font-bold leading-snug">{daily.text}</span>
           <span className="mt-1 self-end rounded-full bg-white/20 px-3 py-1 text-sm font-semibold">{dailyState}</span>
         </motion.button>
       )}
 
       <section className="grid grid-cols-2 gap-3" aria-label="Jouer">
-        <ModeTile emoji="🔮" title={`Deviner ${partnerName}`} detail={data.toGuess ? `${data.toGuess} à deviner` : "Rien de neuf pour l'instant"} onClick={() => onMode("guess")} />
-        <ModeTile emoji="✍️" title="Répondre sur moi" detail={`${data.myAnswers} / ${data.answerable} réponses`} onClick={() => onMode("mine")} />
-        <ModeTile emoji="💬" title="Cartes pour parler" detail="Juste pour discuter" onClick={() => onMode("talk")} />
+        <ModeTile sign="deviner" title={`Deviner ${partnerName}`} detail={data.toGuess ? `${data.toGuess} à deviner` : "Rien de neuf pour l'instant"} onClick={() => onMode("guess")} />
+        <ModeTile sign="repondre" title="Répondre sur moi" detail={`${data.myAnswers} / ${data.answerable} réponses`} onClick={() => onMode("mine")} />
+        <ModeTile sign="parler" title="Cartes pour parler" detail="Juste pour discuter" onClick={() => onMode("talk")} />
         <Link to="/jeux/direct" className="card press flex flex-col gap-1 p-4 transition hover:-translate-y-0.5">
-          <span className="text-3xl" aria-hidden="true">⚡</span>
+          <Neon name="direct" size={40} />
           <span className="font-semibold">En direct</span>
           <span className="text-xs text-text-muted">Jouer en même temps</span>
         </Link>
@@ -81,10 +82,10 @@ function Square({ title, score, onClick }: { title: string; score: NousScore; on
   );
 }
 
-function ModeTile({ emoji, title, detail, onClick }: { emoji: string; title: string; detail: string; onClick: () => void }) {
+function ModeTile({ sign, title, detail, onClick }: { sign: NeonName; title: string; detail: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="card press flex flex-col gap-1 p-4 text-left transition hover:-translate-y-0.5">
-      <span className="text-3xl" aria-hidden="true">{emoji}</span>
+      <Neon name={sign} size={40} />
       <span className="font-semibold">{title}</span>
       <span className="text-xs text-text-muted">{detail}</span>
     </button>

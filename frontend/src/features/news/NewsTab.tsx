@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { getFailingSources, getNews, getNewsPrefs, getNewsSources, type NewsItem, type NewsPrefs, type NewsSource } from "./api";
-import { KIND_ICON, NewsCard } from "./NewsCard";
+import { KindIcon, NewsCard } from "./NewsCard";
 import { NewsSettings } from "./NewsSettings";
 import { Icon } from "../../components/ui/Icon";
 
@@ -96,7 +96,7 @@ export function NewsTab() {
               aria-pressed={only === c.source}
               className={"chip press shrink-0 text-xs " + (only === c.source ? "border-primary bg-surface-2 font-semibold text-primary" : "text-text-muted")}
             >
-              {KIND_ICON[c.kind]} {c.sourceLabel}
+              <KindIcon kind={c.kind} size={16} /> {c.sourceLabel}
             </button>
           ))}
         </div>

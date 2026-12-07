@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { ApiError } from "../../lib/api/client";
 import { acceptReset, dropReset, proposeReset, resetMine, type NousResetState, type NousTheme } from "./api";
+import { Neon } from "../../components/ui/Neon";
 
 const scopeLabel = (themes: NousTheme[], theme: string | null) => {
   const t = theme ? themes.find((x) => x.id === theme) : null;
@@ -48,8 +49,8 @@ export function ResetPanel({ themes, partnerName, pending, onDone }: {
   return (
     <section className="card flex flex-col gap-3 p-4" aria-label="Repartir de zéro" data-nous-reset="">
       <div>
-        <h3 className="font-display text-lg font-bold">🔄 Repartir de zéro</h3>
-        <p className="text-xs text-text-muted">Les ⭐ favoris et les « on en a parlé » restent toujours.</p>
+        <h3 className="font-display text-lg font-bold"><Neon name="recommencer" size={24} className="mr-1.5" />Repartir de zéro</h3>
+        <p className="text-xs text-text-muted">Les favoris <Neon name="etoile" size={14} /> et les « on en a parlé » restent toujours.</p>
       </div>
       <label className="flex flex-col gap-1 text-sm">
         <span className="text-xs font-semibold text-text-muted">Quelle partie ?</span>
@@ -60,10 +61,10 @@ export function ResetPanel({ themes, partnerName, pending, onDone }: {
       </label>
       <div className="grid gap-2 sm:grid-cols-2">
         <button type="button" onClick={() => { setDone(null); setAsk("mine"); }} className="chip press justify-center py-2 text-sm font-semibold">
-          🙋 Pour moi seulement
+          <Neon name="pourmoi" size={20} className="mr-1.5" />Pour moi seulement
         </button>
         <button type="button" disabled={pending != null} onClick={() => { setDone(null); setAsk("both"); }} className="chip press justify-center py-2 text-sm font-semibold disabled:opacity-40">
-          💞 Pour nous deux
+          <Neon name="nousdeux" size={20} className="mr-1.5" />Pour nous deux
         </button>
       </div>
       {pending && <p className="text-xs text-text-muted">Une proposition est déjà en cours (voir en haut de la page).</p>}
@@ -126,13 +127,13 @@ export function ResetBanner({ reset, themes, partnerName, onDone }: {
     <motion.section initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="card flex flex-col gap-2 border-2 border-primary/60 p-4" role="status" data-nous-reset-banner="">
       {reset.mine ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span>⏳ Tu as proposé de repartir de zéro ({scope}). {partnerName} n'a pas encore répondu.</span>
+          <span><Neon name="attente" size={18} className="mr-1" />Tu as proposé de repartir de zéro ({scope}). {partnerName} n'a pas encore répondu.</span>
           <button type="button" disabled={busy} onClick={() => void act(dropReset)} className="chip press ml-auto text-sm">Retirer</button>
         </div>
       ) : (
         <>
           <p className="text-sm">
-            🔄 <b>{reset.byName}</b> propose de repartir de zéro : <b>{scope}</b>. Nos réponses, devinettes et verdicts de cette partie seraient effacés pour nous deux.
+            <Neon name="recommencer" size={18} className="mr-1" /><b>{reset.byName}</b> propose de repartir de zéro : <b>{scope}</b>. Nos réponses, devinettes et verdicts de cette partie seraient effacés pour nous deux.
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => setAsking(true)} className="btn-brand press rounded-token px-3 py-1.5 text-sm font-semibold">Oui, on repart de zéro</button>
