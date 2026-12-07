@@ -142,4 +142,11 @@ class AssetServiceTest {
                 new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}), "explode"))
                 .isInstanceOf(ContentValidationException.class);
     }
+
+    @Test
+    void aThumbnailNeverHoldsADatabaseConnectionWhileItIsMade() throws NoSuchMethodException {
+        java.lang.reflect.Method thumbnail = AssetService.class.getMethod("thumbnail", Long.class);
+        org.assertj.core.api.Assertions.assertThat(
+                thumbnail.isAnnotationPresent(org.springframework.transaction.annotation.Transactional.class)).isFalse();
+    }
 }
