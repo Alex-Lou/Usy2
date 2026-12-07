@@ -8,6 +8,7 @@ import { BootSplash } from "./components/layout/BootSplash";
 import { UpdatingScreen } from "./components/layout/UpdatingScreen";
 import { AuthProvider } from "./features/auth/AuthContext";
 import { startLiveUpdates } from "./lib/appUpdate";
+import { applyLite } from "./lib/lite";
 import { handleBackButtonNatively, openExternalLinksNatively } from "./lib/native";
 import { registerServiceWorker } from "./registerSW";
 import "./styles/global.css";
@@ -31,6 +32,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 registerServiceWorker();
 openExternalLinksNatively();
 handleBackButtonNatively();
+applyLite(); // 🔋 a modest phone (or asked): the app saves its battery
 startLiveUpdates();
 
 // After a new release, an open tab may ask for a page file that no longer exists: reload once to get the new ones.

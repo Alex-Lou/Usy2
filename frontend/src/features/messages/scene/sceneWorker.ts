@@ -10,7 +10,7 @@ import type { SceneId } from "./messageScene";
 import type { SceneEventData, SceneEventType, SkyChoice } from "./sceneTypes";
 
 export type ToSceneWorker =
-  | { type: "start"; canvas: OffscreenCanvas; id: SceneId; colors: SceneColors; still: boolean; sky: SkyChoice; phone: boolean; dpr: number; width: number; height: number }
+  | { type: "start"; canvas: OffscreenCanvas; id: SceneId; colors: SceneColors; still: boolean; sky: SkyChoice; phone: boolean; dpr: number; width: number; height: number; lite?: boolean }
   | { type: "on"; event: SceneEventType; d: SceneEventData }
   | { type: "palette"; colors: SceneColors }
   | { type: "resize"; width: number; height: number }
@@ -25,7 +25,7 @@ worker.onmessage = (e) => {
   switch (m.type) {
     case "start":
       try {
-        handle = startScene({ canvas: m.canvas, phone: m.phone, dpr: m.dpr, width: m.width, height: m.height }, m.id, m.colors, m.still, m.sky);
+        handle = startScene({ canvas: m.canvas, phone: m.phone, dpr: m.dpr, width: m.width, height: m.height, lite: m.lite }, m.id, m.colors, m.still, m.sky);
       } catch {
         handle = null;
       }

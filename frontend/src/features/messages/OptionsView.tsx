@@ -13,6 +13,7 @@ import { LumSlider } from "./LumSlider";
 import { QuickSandbox, QuietTools, SandboxTools } from "./OwnerTools";
 import { CalmTools, type CalmControls } from "./CalmTools";
 import { OptionsGroup, OptionsSection } from "./OptionsSection";
+import { BatteryOptions, batterySummary } from "./BatteryOptions";
 import { MojilabEntry } from "../mojilab/MojilabEntry";
 import { useOurs } from "./kaomojiOurs";
 import { readEcho } from "./sandbox";
@@ -456,6 +457,12 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
 
             <OptionsSection glyph={<CybwujiFace who="miko" size={22} theme={cyb.colours === "theme"} />} title="Compagnon" who="pour moi" summary={companionSummary(cyb)} open={open === "pet"} onToggle={toggle("pet")}>
               <CompanionOptions />
+            </OptionsSection>
+          </OptionsGroup>
+
+          <OptionsGroup title="Téléphone" summary="Économie de batterie" open={group === "phone"} onToggle={toggleGroup("phone")}>
+            <OptionsSection glyph={<span className="text-[16px] leading-none">🔋</span>} title="Économie de batterie" who="ce téléphone" summary={batterySummary()} open={open === "battery"} onToggle={toggle("battery")}>
+              <BatteryOptions />
             </OptionsSection>
           </OptionsGroup>
 

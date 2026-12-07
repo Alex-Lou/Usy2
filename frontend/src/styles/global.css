@@ -290,3 +290,15 @@
 :root[data-immersive] [data-tabbar] {
   display: none;
 }
+
+/* 🔋 Économie de batterie (lib/lite.ts): what loops plays once and rests (the loading cat goes on),
+   no blur behind panels (their own background stays). */
+html.lite *:not(.neon-screen *),
+html.lite *:not(.neon-screen *)::before,
+html.lite *:not(.neon-screen *)::after {
+  animation-iteration-count: 1 !important;
+}
+html.lite * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

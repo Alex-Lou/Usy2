@@ -223,6 +223,8 @@ export interface SceneEnv {
   dpr: number; // the screen's devicePixelRatio
   width: number; // its size on the page, CSS px
   height: number;
+  /** 🔋 Saving the battery (lib/lite.ts): 20 images a second, lighter from the start. */
+  lite?: boolean;
 }
 
 /** Its colours, as numbers (they cross to the worker). */
@@ -240,7 +242,7 @@ export function startScene(env: SceneEnv, id: SceneId, palette: SceneColors, sti
   const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" }) as WebGLRenderingContext | null;
   if (!def || !gl) return null;
   const dprCap = phone ? 1 : 1.75; // soft points: a phone's full density adds pixels, not beauty
-  const gov = governor(phone ? 2 : 0); // on a phone: a little lighter from the start (pixels, particles)
+  const gov = governor(env.lite ? 4 : phone ? 2 : 0); // on a phone: a little lighter from the start (pixels, particles); saving the battery: lighter still
   let colors = { a: unit(palette.a), b: unit(palette.b), hi: unit(palette.hi) };
   let light = palette.light;
   let K: GlKit = glKit(gl);
@@ -313,7 +315,7 @@ export function startScene(env: SceneEnv, id: SceneId, palette: SceneColors, sti
   const frame = (now: number) => {
     raf = 0;
     if (!running || !visible) return;
-    const target = now - lastEvent > CALM_AFTER_MS ? CALM_FRAME_MS : FRAME_MS;
+    const target = env.lite ? (now - lastEvent > CALM_AFTER_MS ? 1000 / 15 : 1000 / 20) : now - lastEvent > CALM_AFTER_MS ? CALM_FRAME_MS : FRAME_MS;
     const step = last ? now - last : target;
     if (step < target - 2) {
       raf = nextFrame(frame); // at its own steady pace

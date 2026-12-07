@@ -4,6 +4,7 @@ import type { SceneId } from "./messageScene";
 import type { ToSceneWorker } from "./sceneWorker";
 import { lessMotion, readScenePalette, watchMyColors } from "./palette";
 import type { SceneEventData, SceneEventType, ScenePalette, SkyChoice } from "./sceneTypes";
+import { liteOn } from "../../../lib/lite";
 
 /* (✦) The companion plays with my scene (cybwuji/companion.ts): it pokes it where it is (screen px). */
 let poke: ((type: SceneEventType, d: SceneEventData) => void) | null = null;
@@ -94,7 +95,7 @@ function inWorker(canvas: HTMLCanvasElement, scene: SceneId, still: boolean, sky
     worker.onerror = give;
     const offscreen = canvas.transferControlToOffscreen();
     const p = colorsOf(readScenePalette());
-    send({ type: "start", canvas: offscreen, id: scene, colors: p, still, sky, phone: onAPhone(), dpr: window.devicePixelRatio || 1, width: canvas.clientWidth, height: canvas.clientHeight }, [offscreen]);
+    send({ type: "start", canvas: offscreen, id: scene, colors: p, still, sky, phone: onAPhone(), dpr: window.devicePixelRatio || 1, width: canvas.clientWidth, height: canvas.clientHeight, lite: liteOn() }, [offscreen]);
   } catch {
     // no worker here after all: the page runs it (with a new canvas)
     queueMicrotask(give);
@@ -129,7 +130,7 @@ function onThePage(canvas: HTMLCanvasElement, scene: SceneId, still: boolean, sk
   import("./engine")
     .then(({ startScene }) => {
       if (!alive) return;
-      const env = { canvas, phone: onAPhone(), dpr: window.devicePixelRatio || 1, width: canvas.clientWidth, height: canvas.clientHeight };
+      const env = { canvas, phone: onAPhone(), dpr: window.devicePixelRatio || 1, width: canvas.clientWidth, height: canvas.clientHeight, lite: liteOn() };
       handle = startScene(env, scene, colorsOf(readScenePalette()), still, sky);
       handle?.setVisible(document.visibilityState === "visible");
     })
