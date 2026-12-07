@@ -30,7 +30,7 @@ import { CybwujiMark } from "./cybwuji/Mark";
 import { OwnEmoji } from "./ownEmoji/OwnEmoji";
 import { CybwujiArrow, CybwujiRow } from "./cybwuji/Pickers";
 import { CybwujiSticker } from "./cybwuji/Stickers";
-import { rowStartsOpen, useCybwuji, writeRowOpen } from "./cybwuji/settings";
+import { cybwujiOn, rowStartsOpen, useCybwuji, writeRowOpen } from "./cybwuji/settings";
 import { fly, isFlying, useFlying } from "./cybwuji/travel";
 import type { Message } from "../chat/types";
 import { isMojilabCode } from "../mojilab/sent";
@@ -175,7 +175,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
   useEffect(() => {
     if (!menu) setRowOpen(null);
   }, [menu]);
-  const rowIsOpen = cyb.enabled && (rowOpen ?? rowStartsOpen(cyb));
+  const rowIsOpen = cybwujiOn(cyb) && (rowOpen ?? rowStartsOpen(cyb));
   // (✦) Their marks under the messages: those already there when a message is first shown stay still;
   // one that comes after (theirs live, or mine once landed) pops in.
   useFlying(); // (a mark shows once its Cybwuji has landed)
@@ -381,7 +381,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
           }}
           onClose={() => setMenu(null)}
           unroll={
-            cyb.enabled
+            cybwujiOn(cyb)
               ? {
                   open: rowIsOpen,
                   label: rowIsOpen ? "Ranger les Cybwuji" : "Les Cybwuji",
@@ -412,7 +412,7 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
             setMore(null);
           }}
           onClose={() => setMore(null)}
-          cybwuji={cyb.enabled ? { theme } : undefined}
+          cybwuji={cybwujiOn(cyb) ? { theme } : undefined}
         />
       )}
     </div>

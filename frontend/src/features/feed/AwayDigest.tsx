@@ -4,6 +4,7 @@ import { useAuth } from "../auth/useAuth";
 import { albumGrowth } from "../albums/albumSeen";
 import { listAlbums } from "../albums/api";
 import { useHubStates } from "../games/hubStates";
+import { liteOn } from "../../lib/lite";
 
 interface Row {
   to: string;
@@ -29,6 +30,7 @@ export function AwayDigest() {
   // A moment after the home itself (its posts first: these few small calls never compete with them).
   const [go, setGo] = useState(false);
   useEffect(() => {
+    if (liteOn()) return; // (🔋 saving the battery: no digest, none of its calls)
     const t = window.setTimeout(() => setGo(true), 1500);
     return () => window.clearTimeout(t);
   }, []);

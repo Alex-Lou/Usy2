@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { apiRequest } from "../../../lib/api/client";
 import { isCybwuji, type Who } from "./codes";
+import { liteOn } from "../../../lib/lite";
 
 /**
  * (✦) My way with the Cybwuji, on my account (the same on all my devices): offered or not (in the
@@ -58,6 +59,9 @@ export function useCybwuji(userId?: number): CybwujiSettings {
   );
 }
 
+/** (🔋) Whether they are offered here: as I chose, except on this phone while it saves its battery (none at all). */
+export const cybwujiOn = (s: CybwujiSettings): boolean => s.enabled && !liteOn();
+
 /* ── The row under the emojis, as I left it (this phone) ── */
 const ROW_KEY = "memochat.cybwuji.rowOpen";
 export function writeRowOpen(open: boolean): void {
@@ -75,7 +79,7 @@ function readRowOpen(): boolean {
   }
 }
 /** Whether the row starts open when the bar opens. */
-export const rowStartsOpen = (s: CybwujiSettings): boolean => s.enabled && (s.row === "open" || (s.row === "last" && readRowOpen()));
+export const rowStartsOpen = (s: CybwujiSettings): boolean => cybwujiOn(s) && (s.row === "open" || (s.row === "last" && readRowOpen()));
 
 /* ── The stickers I sent lately, newest first (this phone, like the reactions' recents) ── */
 const STICKERS_KEY = "memochat.cybwuji.recentStickers";

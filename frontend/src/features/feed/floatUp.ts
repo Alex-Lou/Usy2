@@ -1,9 +1,11 @@
+import { liteOn } from "../../lib/lite";
+
 /**
  * ✨ Her reactions, seen for the first time: they go up from where they are, a little (alive.css:
  * .mc-floaty). Nothing when the phone asks for less motion.
  */
 export function floatUp(el: HTMLElement, signs: string[]): void {
-  if (!signs.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!signs.length || liteOn() || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   if (getComputedStyle(el).position === "static") el.style.position = "relative";
   [...signs, ...signs].slice(0, 5).forEach((s, i) => {
     const f = document.createElement("span");

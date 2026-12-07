@@ -3,7 +3,7 @@ import { lessMotion } from "../scene/palette";
 import type { Who } from "./codes";
 import type { CompanionHandle, CompanionTrips } from "./companion/engine";
 import { cameBack, sendMine, setDoor, startVoyage, useVoyage, visitorGone } from "./companion/voyage";
-import { useCybwuji } from "./settings";
+import { cybwujiOn, useCybwuji } from "./settings";
 
 /**
  * (✦) My companion's place: a layer under the conversation's list (always behind the bubbles, whose
@@ -16,7 +16,7 @@ import { useCybwuji } from "./settings";
  */
 export function CybwujiCompanion({ hidden, me, partner, partnerName }: { hidden: boolean; me?: number; partner?: number; partnerName: string }) {
   const s = useCybwuji();
-  const able = s.enabled && !hidden && !lessMotion();
+  const able = cybwujiOn(s) && !hidden && !lessMotion();
   const v = useVoyage();
   const own = able && s.companion !== "none" ? s.companion : null;
   const mineHere = own && !(v.away && v.away.who === own) ? own : null;
