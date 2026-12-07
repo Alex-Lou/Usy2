@@ -126,7 +126,7 @@ export const make: Make = (c) => {
   /* ── Legs: planted on the ground, stepping in diagonal pairs ── */
   function surfaceAt(x: number) { // the floor under him: his perch, or the ground (or the bubble he climbs)
     if (cat.climb) return cat.y;
-    if (cat.perch && x > cat.perch.x0 - 4 && x < cat.perch.x1 + 4) return cat.perch.y;
+    if (cat.perch && x > cat.perch.left - 2 && x < cat.perch.right + 2) return cat.perch.y;
     return g.GROUND;
   }
   function stepLegs(dt: number, P: Pts) {
@@ -146,7 +146,7 @@ export const make: Make = (c) => {
         const hx = ax - cat.vx * 0.02 - (cat.held ? 0 : f * 2), hy = anchor[1] + (L.front ? 15 : 17);
         L.fx = lerp(L.fx, hx, 0.35); L.fy = lerp(L.fy, hy, 0.35); L.step = false; continue;
       }
-      const gy = surfaceAt(ax);
+      const gy = surfaceAt(cat.x + (ax - cat.x) * S); // (where the foot is drawn: his body is scaled round his feet)
       if (cat.sp.sit.v > 0.5 || cat.sp.loaf.v > 0.5 || cat.sp.curl.v > 0.5) { // sitting: feet tucked, still
         const tx = ax + (L.front ? f * 1.5 : f * 4), ty = gy;
         L.fx = lerp(L.fx, tx, 0.25); L.fy = lerp(L.fy, ty, 0.25); L.step = false; continue;
