@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pip en voyage — maquette</title>
+<style>
+:root { --bg: #0b0f14; --phone: #10161d; --line: #243140; --text: #e6edf3; --muted: #8a99a8; --me: hsl(160 45% 26%); --her: hsl(205 30% 20%); --ac: hsl(168 70% 45%); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.stage { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 12px 28px; }
+.duo { position: relative; display: flex; gap: 90px; align-items: flex-start; }
+.who { text-align: center; font-weight: 700; margin-bottom: 6px; }
+.who small { display: block; font-weight: 500; color: var(--muted); font-size: 12px; }
+canvas.ph { display: block; width: 300px; height: 600px; border-radius: 34px; box-shadow: 0 0 0 8px #05080b, 0 0 0 9px var(--line), 0 20px 60px #0008; touch-action: none; cursor: grab; }
+canvas#air { position: absolute; inset: 0; pointer-events: none; }
+.panel { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 760px; }
+.panel button { height: 34px; padding: 0 13px; border-radius: 999px; border: 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--text); background: #18212b; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.panel button.on { background: hsl(168 60% 24%); box-shadow: inset 0 0 0 1px hsl(168 60% 40%); }
+.panel .sep { width: 100%; height: 0; }
+.panel .lbl { align-self: center; color: var(--muted); font-size: 12px; margin-right: 2px; }
+.notes { max-width: 760px; color: #c4ced8; }
+.notes h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 18px 0 6px; }
+.notes p, .notes li { margin: 4px 0; }
+@media (max-width: 720px) { .duo { gap: 40px; transform: scale(.62); transform-origin: top center; margin-bottom: -230px; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="duo" id="duo">
+    <div><div class="who">Anya<small id="anyaSub">sans compagnon</small></div><canvas class="ph" id="pa" width="300" height="600"></canvas></div>
+    <div><div class="who">Ilya<small>Pip est à toi</small></div><canvas class="ph" id="pi" width="300" height="600"></canvas></div>
+    <canvas id="air"></canvas>
+  </div>
+  <div class="panel">
+    <span class="lbl">Jouer :</span>
+    <button id="bThrow">Lancer Pip chez Anya ←</button>
+    <button id="bBack">Anya le renvoie →</button>
+    <button id="bCall">Rappeler Pip</button>
+    <button id="bLuna">Anya t'envoie Luna →</button>
+    <button id="bDemo">▶ Démo complète</button>
+    <div class="sep"></div>
+    <span class="lbl">Anya :</span>
+    <button id="oNone" class="on">pas de compagnon</button>
+    <button id="oLuna">a Luna</button>
+    <button id="oHere" class="on">dans la conversation</button>
+    <button id="oAway">absente</button>
+    <span class="lbl">Temps :</span>
+    <button id="t1" class="on">réel (2 min)</button>
+    <button id="t10">×10</button>
+  </div>
+  <div class="notes">
+    <h2>Le jeu</h2>
+    <p>Tu attrapes Pip et tu le <b>lances fort vers la gauche</b> : il traverse le bord de ton écran et arrive <b>par la droite</b> chez Anya, en temps réel, en tournoyant. Chez toi, un petit repère au bord dit « chez Anya » avec le temps qui reste ; le toucher le rappelle.</p>
+    <ul>
+      <li><b>Anya n'a pas de compagnon</b> : Pip atterrit, un peu étourdi, dit « coucou », puis vit sa vie chez elle (vols, étoiles, bulles). Au bout de <b>2 min</b>, il dit « à plus ! » et rentre tout seul par la droite de son écran, il arrive par ta gauche.</li>
+      <li><b>Anya le renvoie</b> : elle l'attrape et le lance vers la droite : il revient chez toi tout de suite.</li>
+      <li><b>Anya a déjà un compagnon</b> (ici Luna) : ils se trouvent, se saluent, tournent l'un autour de l'autre avec des étincelles, puis jouent à se poursuivre et restent ensemble jusqu'au retour.</li>
+      <li><b>Elle t'envoie le sien</b> : Luna arrive par ta gauche ; Pip vient l'accueillir de la même façon. Les deux peuvent être en voyage en même temps.</li>
+      <li><b>Anya n'est pas dans la conversation</b> : le bord reste fermé. Pip s'y cogne (« toc toc »), une petite moue, et il reste chez toi.</li>
+    </ul>
+    <h2>Comment (proposition)</h2>
+    <p>Par la connexion en direct qui passe déjà les « en train d'écrire » : un message « Pip part » (qui, à quelle hauteur, à quelle vitesse) relayé à l'autre téléphone seulement s'il est là, limité en fréquence ; rien de gardé sur le serveur. Ton téléphone reste maître de Pip : il sait qu'il est parti et le fait revenir de lui-même à 2 min (même si celui d'Anya se ferme). Le passage (¼ s) couvre le délai du réseau. Rien quand on demande moins d'animations ; 30 images/s au plus ; rien hors écran.</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[(Math.random() * l.length) | 0];
+const DEG = Math.PI / 180, W = 300, H = 600, TOP = 64, GROUND = H - 62;
+const HUE = { pip: 50, luna: 265 };
+
+/* ═══ The two phones: a conversation, its bubbles (their tops are perches) ═══ */
+function phone(id, name, bubbles) {
+  const c = document.getElementById(id), g = c.getContext("2d");
+  c.width = W * 2; c.height = H * 2; g.scale(2, 2);
+  const PR = [];
+  let y = TOP + 26;
+  for (const [mine, w, h, text] of bubbles) { const x0 = mine ? W - 14 - w : 14; PR.push({ left: x0, right: x0 + w, y, bottom: y + h, mine, text }); y += h + 14; }
+  return { id, name, c, g, PR, pets: [], bits: [], fx: [], here: true, chip: null };
+}
+const A = phone("pa", "Anya", [[false, 170, 40, "t'as vu le ciel ce soir ?"], [true, 150, 40, "oui, magnifique"], [false, 120, 40, "on sort ?"], [true, 200, 58, "dans 10 min, je prends un pull"], [false, 90, 40, "ok 💚"], [false, 170, 40, "je t'envoie Pip 🌟"]]);
+const I = phone("pi", "Ilya", [[true, 170, 40, "t'as vu le ciel ce soir ?"], [false, 150, 40, "oui, magnifique"], [true, 120, 40, "on sort ?"], [false, 200, 58, "dans 10 min, je prends un pull"], [true, 90, 40, "ok 💚"], [true, 170, 40, "je t'envoie Pip 🌟"]]);
+// Anya's screen is on the left of mine: leaving mine by the left, one arrives on hers from the right (and back).
+A.right = I; I.left = A;
+
+function drawPhone(P) {
+  const g = P.g;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = "#0f151c"; g.fillRect(0, 0, W, H);
+  // header, composer
+  g.fillStyle = "#131b23"; g.fillRect(0, 0, W, 52); g.fillRect(0, H - 52, W, 52);
+  g.fillStyle = "#243140"; g.fillRect(0, 52, W, 1); g.fillRect(0, H - 53, W, 1);
+  g.fillStyle = "#e6edf3"; g.font = "600 14px system-ui"; g.fillText(P === A ? "Ilya" : "Anya", 52, 31);
+  g.fillStyle = "#2a3946"; g.beginPath(); g.arc(30, 26, 13, 0, 7); g.fill();
+  g.fillStyle = "#18222c"; rr(g, 12, H - 42, W - 64, 32, 16); g.fill();
+  g.fillStyle = "#6c7d8d"; g.font = "13px system-ui"; g.fillText("Message…", 26, H - 21);
+  g.fillStyle = "hsl(168 60% 30%)"; g.beginPath(); g.arc(W - 30, H - 26, 16, 0, 7); g.fill();
+  if (!P.here) { g.fillStyle = "#8a99a8"; g.font = "11px system-ui"; g.fillText("hors de la conversation", 52, 45); }
+}
+function drawBubbles(P) {
+  const g = P.g;
+  for (const b of P.PR) {
+    g.fillStyle = b.mine ? "hsl(160 42% 24%)" : "#1c2731"; rr(g, b.left, b.y, b.right - b.left, b.bottom - b.y, 16); g.fill();
+    g.fillStyle = "#e6edf3"; g.font = "13px system-ui"; wrap(g, b.text, b.left + 12, b.y + 24, b.right - b.left - 24);
+  }
+}
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function wrap(g, t, x, y, w) { let line = ""; for (const word of t.split(" ")) { const test = line ? line + " " + word : word; if (g.measureText(test).width > w && line) { g.fillText(line, x, y); line = word; y += 17; } else line = test; } g.fillText(line, x, y); }
+
+/* ═══ A companion: Pip (a star that flies, spins, sparks) or Luna (a crescent that glides) ═══ */
+function makePet(kind, home, P) {
+  const p = { kind, home, P, x: W / 2, y: 300, vx: 0, vy: 0, mode: "fly", tx: W / 2, ty: 300, max: 140, rot: 0, w: 0, eyes: "open", mouth: "smile", dizzy: 0, blush: 0, glow: 1, face: 1, held: false, prog: null, friend: null, away: null, blink: 2, blinkO: 1, R: kind === "pip" ? 15 : 16 };
+  P.pets.push(p);
+  return p;
+}
+const wait = function* (s) { let t = 0; while (t < s) t += yield; };
+const until = function* (fn, max = 8) { let t = 0; while (!fn() && t < max) t += yield; };
+function say(P, txt, x, y) { if (!REDUCED) P.bits.push({ txt, x, y, t: 0 }); }
+function spark(P, x, y, k = 8, hue = 50) { for (let i = 0; i < k; i++) { const a = (i / k) * 6.283; P.fx.push({ x, y, vx: Math.cos(a) * 70, vy: Math.sin(a) * 70, life: 0.6, max: 0.6, hue }); } }
+function freeSpot(P) {
+  for (let i = 0; i < 30; i++) { const x = rnd(30, W - 30), y = rnd(TOP + 20, GROUND - 40); if (!P.PR.some((b) => x > b.left - 14 && x < b.right + 14 && y > b.y - 14 && y < b.bottom + 14)) return [x, y]; }
+  return [rnd(30, W - 30), rnd(TOP + 20, GROUND - 40)];
+}
+function* flyTo(p, x, y, max = 160, tol = 6, out = false) {
+  p.mode = "fly"; p.tx = out ? x : clamp(x, 18, W - 18); p.ty = clamp(y, TOP + 10, GROUND - 16); p.max = max;
+  yield* until(() => Math.hypot(p.x - p.tx, p.y - p.ty) < tol && Math.hypot(p.vx, p.vy) < 50, 6);
+}
+const face = (p, e, m = "smile") => { p.eyes = e; p.mouth = m; };
+
+// His life at home (or visiting someone without a companion).
+function* life(p) {
+  const P = p.P;
+  const pip = {
+    *dart() { face(p, "wide"); for (let i = 0; i < 3; i++) { yield* flyTo(p, ...freeSpot(P), 360, 14); yield* wait(rnd(0.1, 0.4)); } face(p, "happy"); yield* wait(0.6); face(p, "open"); },
+    *loop() { face(p, "happy", "laugh"); const cx = clamp(p.x, 60, W - 60), cy = clamp(p.y, TOP + 60, GROUND - 60); yield* flyTo(p, cx, cy + 38); p.max = 600; for (let t = 0; t < 1.3; t += yield) { const a = (t / 1.3) * 6.283; p.tx = cx + Math.sin(a) * 38; p.ty = cy + Math.cos(a) * 38; } p.w = 500; yield* wait(0.6); face(p, "open"); },
+    *perch() { const b = pick(P.PR); face(p, "wide"); yield* flyTo(p, rnd(b.left + 20, b.right - 20), b.y - 14, 220, 4); p.mode = "stand"; face(p, "happy", "laugh"); spark(P, p.x, p.y - 6, 8, HUE[p.kind]); say(P, "ta-da", p.x, p.y - 34); yield* wait(1.8); face(p, "open"); },
+    *twinkle() { face(p, "happy"); p.mode = "fly"; p.tx = p.x; p.ty = p.y; for (let i = 0; i < 3; i++) { p.glow = 2; spark(P, p.x, p.y, 6, HUE[p.kind]); yield* wait(0.3); p.glow = 1; yield* wait(0.45); } face(p, "open"); },
+  };
+  const luna = {
+    *drift() { face(p, "open"); yield* flyTo(p, ...freeSpot(P), 70, 8); yield* wait(rnd(1, 2)); },
+    *dream() { face(p, "closed"); for (let i = 0; i < 4; i++) { say(P, pick(["✧", "·", "✦"]), p.x + rnd(-30, 30), p.y - rnd(20, 40)); yield* wait(0.7); } face(p, "open"); },
+  };
+  const B = p.kind === "pip" ? pip : luna;
+  for (;;) {
+    if (p.friend && p.friend.P === P && Math.random() < 0.5) yield* together(p, p.friend);
+    else yield* B[pick(Object.keys(B))]();
+  }
+}
+// With the other one: side by side, a little turn around each other, sometimes a chase.
+function* together(p, f) {
+  const P = p.P;
+  if (Math.random() < 0.5) { face(p, "happy"); yield* flyTo(p, f.x + (p.x < f.x ? -34 : 34), f.y - 6, 160, 8); yield* wait(rnd(1.5, 3)); }
+  else { face(p, "wide", "laugh"); for (let t = 0; t < 3; t += yield) { p.max = 260; p.mode = "fly"; p.tx = f.x + Math.cos(P.T * 3) * 40; p.ty = f.y + Math.sin(P.T * 3) * 26; } face(p, "open"); }
+}
+// Arriving somewhere else: dizzy from the trip, « coucou », and a hello for the one who lives there.
+function* arrive(p) {
+  const P = p.P;
+  yield* until(() => p.mode !== "thrown", 6);
+  p.dizzy = 1.2; yield* wait(1.2);
+  face(p, "happy", "laugh"); say(P, "coucou", p.x, p.y - 34); spark(P, p.x, p.y, 10, HUE[p.kind]);
+  const host = P.pets.find((q) => q !== p && q.P === P && q.home === P);
+  if (host) { // they meet: each goes to the other, a bow, then they spin around each other with sparks
+    p.friend = host; host.friend = p;
+    host.prog = meet(host, p, -1); yield* meet(p, host, 1);
+  }
+  yield* wait(0.6);
+  p.prog = null;
+}
+function* meet(p, f, side) {
+  const P = p.P;
+  face(p, "wide", "o");
+  const mx = () => (p.x + f.x) / 2, my = () => (p.y + f.y) / 2;
+  yield* flyTo(p, clamp(mx() + side * 26, 40, W - 40), clamp(my(), TOP + 80, GROUND - 80), 180, 10);
+  face(p, "happy", "laugh"); if (side > 0) say(P, "♡", mx(), my() - 40);
+  yield* wait(0.5);
+  const cx = clamp(mx(), 70, W - 70), cy = clamp(my(), TOP + 90, GROUND - 90);
+  for (let t = 0; t < 2.6; t += yield) {
+    const a = t * 4.2 + (side > 0 ? 0 : Math.PI); p.max = 400; p.tx = cx + Math.cos(a) * 34; p.ty = cy + Math.sin(a) * 22; p.mode = "fly";
+    if (side > 0 && Math.random() < 0.25) P.fx.push({ x: cx + rnd(-30, 30), y: cy + rnd(-20, 20), vx: rnd(-20, 20), vy: rnd(-30, 0), life: 0.6, max: 0.6, hue: pick([HUE.pip, HUE.luna]) });
+  }
+  if (side > 0) spark(P, cx, cy, 14, HUE.pip);
+  face(p, "happy", "smile"); yield* wait(1);
+  if (p.home !== P) { p.prog = null; } else p.prog = null;
+}
+// Leaving a visit: « à plus ! », a wave, and out through the edge toward home.
+function* goHome(p) {
+  const P = p.P, dir = P.right && p.home === P.right ? 1 : -1;
+  face(p, "happy", "laugh"); say(P, "à plus !", p.x, p.y - 34);
+  for (let t = 0; t < 0.8; t += yield) p.w = 600;
+  yield* flyTo(p, dir > 0 ? W + 60 : -60, p.y - 20, 420, 10, true);
+}
+
+/* ═══ The trip: out of one screen, a quarter second through the air, into the other ═══ */
+const trips = [];
+function leave(p, dir) {
+  const from = p.P, to = dir < 0 ? from.left : from.right;
+  if (!to) return false;
+  if (!to.here) return false;
+  from.pets.splice(from.pets.indexOf(p), 1);
+  if (p.friend && p.friend.friend === p && p.home === from) { /* (the host stays) */ }
+  trips.push({ p, from, to, dir, t: 0, y: p.y, vy: p.vy, vx: Math.max(Math.abs(p.vx), 600) * dir });
+  if (p.home === from) from.chip = { p, side: dir, since: 0, to }; // home: a marker at the edge, how long it has left
+  return true;
+}
+function land(tr) {
+  const { p, to, dir } = tr;
+  p.P = to; to.pets.push(p);
+  p.x = dir < 0 ? W + p.R : -p.R; p.y = clamp(tr.y, TOP + 30, GROUND - 60); p.vx = dir * 380; p.vy = -160; p.mode = "thrown"; p.w = p.vx * 2;
+  if (p.home === to) { // back home
+    if (to.chip && to.chip.p === p) to.chip = null;
+    p.away = null; if (p.friend) { p.friend.friend = null; p.friend = null; }
+    p.prog = (function* () { yield* until(() => p.mode !== "thrown", 6); face(p, "happy", "laugh"); say(to, "me revoilà", p.x, p.y - 34); spark(to, p.x, p.y, 12, HUE[p.kind]); yield* wait(1.2); p.prog = null; })();
+  } else {
+    p.away = { at: 0 };
+    p.prog = arrive(p);
+  }
+}
+function knock(p) { // the edge is closed (she is not here): a knock, a pout, back in
+  const P = p.P; say(P, "toc toc", p.x < W / 2 ? 34 : W - 34, p.y - 26); face(p, "wide", "sad"); setTimeout(() => face(p, "open"), 1200);
+}
+
+/* ═══ Steps ═══ */
+let speed = 1, demo = null;
+const AWAY = 120;
+function stepPet(p, dt) {
+  const P = p.P, sp = Math.hypot(p.vx, p.vy);
+  p.blink -= dt; if (p.blink < 0) { p.blink = rnd(2, 6); p.blinkT = 0.18; }
+  if (p.blinkT > 0) { p.blinkT -= dt; p.blinkO = Math.abs(Math.max(0, p.blinkT) - 0.09) / 0.09; } else p.blinkO = 1;
+  if (p.held) { p.vx += ((p.hx - p.x) * 260 - p.vx * 26) * dt; p.vy += ((p.hy - p.y) * 260 - p.vy * 26) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.w * dt; p.w *= Math.pow(0.3, dt); return; }
+  if (!p.prog) p.prog = life(p);
+  try { if (p.prog.next(dt).done) p.prog = null; } catch (e) { console.error(e); p.prog = null; }
+  if (p.mode === "fly") {
+    const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy) || 1, want = Math.min(p.max, d * 3.4), wx = (dx / d) * want - p.vx, wy = (dy / d) * want - p.vy, wl = Math.hypot(wx, wy) || 1, acc = Math.min(wl * 7, p.kind === "pip" ? 1600 : 500);
+    p.vx += (wx / wl) * acc * dt; p.vy += (wy / wl) * acc * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    p.rot += p.w * dt; p.w *= Math.pow(0.3, dt); if (Math.abs(p.w) < 60 && p.kind === "pip") p.rot = lerp(p.rot, Math.round(p.rot / 72) * 72, 0.08);
+    if (Math.abs(p.vx) > 25) p.face = Math.sign(p.vx);
+    if (p.x < -p.R && p.vx < 0) { if (!leave(p, -1)) { p.x = p.R; p.vx = 120; } }
+    if (p.x > W + p.R && p.vx > 0) { if (!leave(p, 1)) { p.x = W - p.R; p.vx = -120; } }
+  } else if (p.mode === "thrown") {
+    const py = p.y; p.vy += (p.kind === "pip" ? 700 : 260) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.w * dt;
+    if (!(p.vx < 0 && p.x > W - p.R) && !(p.vx > 0 && p.x < p.R)) { // (not while coming in)
+      if (p.x < p.R) { p.x = p.R; p.vx = Math.abs(p.vx) * 0.6; p.w *= -0.8; }
+      if (p.x > W - p.R) { p.x = W - p.R; p.vx = -Math.abs(p.vx) * 0.6; p.w *= -0.8; }
+    }
+    if (p.y < TOP) { p.y = TOP; p.vy = Math.abs(p.vy) * 0.5; }
+    let s = null; for (const b of P.PR) if (p.x > b.left && p.x < b.right && py + p.R * 0.8 <= b.y + 7 && p.y + p.R * 0.8 >= b.y) s = b.y;
+    if (s === null && p.y + p.R * 0.8 >= GROUND) s = GROUND;
+    if (s !== null && p.vy > 0) {
+      p.y = s - p.R * 0.8;
+      if (p.vy > 140) { p.vy *= -0.5; p.vx *= 0.7; p.w = p.vx * 4; for (let i = 0; i < 4; i++) P.fx.push({ x: p.x, y: s, vx: rnd(-60, 60), vy: -rnd(20, 80), life: 0.5, max: 0.5, hue: HUE[p.kind] }); }
+      else { p.mode = "fly"; p.tx = p.x; p.ty = p.y - 34; p.max = 60; p.vy = 0; p.dizzy = Math.max(p.dizzy, 1.2); }
+    }
+  } else if (p.mode === "launch") { // thrown hard at the edge: straight out, spinning, a trail
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= Math.pow(0.2, dt); p.rot += p.w * dt; p.y = clamp(p.y, TOP + 10, GROUND - 20);
+    const dir = Math.sign(p.vx);
+    if ((dir < 0 && p.x < -p.R) || (dir > 0 && p.x > W + p.R)) {
+      if (!leave(p, dir)) { knock(p); p.x = dir < 0 ? p.R : W - p.R; p.mode = "thrown"; p.vx = -dir * 260; p.vy = -220; p.w = -p.w * 0.5; }
+    }
+  } else if (p.mode === "stand") { p.vx = p.vy = 0; p.rot = lerp(p.rot, Math.round(p.rot / 72) * 72 + 36, 0.25); }
+  if (p.dizzy > 0) p.dizzy -= dt;
+  if (sp > 180 && (p.kind === "pip" || p.mode === "launch") && Math.random() < 0.7) P.fx.push({ x: p.x - p.vx * 0.04 + rnd(-4, 4), y: p.y - p.vy * 0.04 + rnd(-4, 4), vx: rnd(-10, 10), vy: rnd(-10, 10), life: 0.5, max: 0.5, hue: HUE[p.kind] });
+  if (p.away && p.P !== p.home) { // visiting: after 2 minutes, home by himself
+    p.away.at += dt * speed;
+    if (p.away.at > AWAY && !p.leaving) { p.leaving = true; p.prog = goHome(p); }
+  } else p.leaving = false;
+}
+function step(P, dt) {
+  P.T = (P.T || 0) + dt;
+  for (const p of [...P.pets]) stepPet(p, dt);
+  for (let i = P.fx.length - 1; i >= 0; i--) { const f = P.fx[i]; f.life -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.96; f.vy *= 0.96; if (f.life <= 0) P.fx.splice(i, 1); }
+  for (let i = P.bits.length - 1; i >= 0; i--) { P.bits[i].t += dt; if (P.bits[i].t > 1.3) P.bits.splice(i, 1); }
+  if (P.chip) P.chip.since += dt * speed;
+}
+
+/* ═══ Drawing ═══ */
+function starPath(g, R, RI, rot) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = (rot - 90 + i * 36) * DEG, r = i % 2 ? RI : R; i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); }
+function drawFace(g, p, s = 1, ox = 0) {
+  const h = HUE[p.kind], gap = 3.8 * s, lx = 0;
+  g.strokeStyle = `hsl(${h} 95% 70%)`; g.fillStyle = `hsl(${h} 100% 93%)`; g.lineWidth = 1.5 * s; g.lineCap = "round";
+  const eyes = p.dizzy > 0 ? "dizzy" : p.eyes;
+  for (const sd of [-1, 1]) {
+    const x = ox + sd * gap + lx, y = 0;
+    g.beginPath();
+    if (eyes === "happy") { g.moveTo(x - 2.1 * s, y + 0.5 * s); g.quadraticCurveTo(x, y - 2 * s, x + 2.1 * s, y + 0.5 * s); g.stroke(); }
+    else if (eyes === "closed" || p.blinkO < 0.2) { g.moveTo(x - 1.7 * s, y); g.quadraticCurveTo(x, y - 1.4 * s, x + 1.7 * s, y); g.stroke(); }
+    else if (eyes === "dizzy") { const a = p.P.T * 9 * sd; g.arc(x, y, 1.7 * s, a, a + 4.5); g.stroke(); }
+    else { g.ellipse(x, y, 1.5 * s, 1.9 * s * (eyes === "wide" ? 1.15 : 1) * p.blinkO, 0, 0, 7); g.fill(); }
+  }
+  const my = 4.4 * s;
+  g.beginPath();
+  if (p.mouth === "laugh") { g.moveTo(ox - 3 * s, my - 0.4 * s); g.lineTo(ox + 3 * s, my - 0.4 * s); g.quadraticCurveTo(ox, my + 5 * s, ox - 3 * s, my - 0.4 * s); g.fillStyle = `hsl(${h} 95% 70%)`; g.fill(); }
+  else if (p.mouth === "o") { g.ellipse(ox, my + 0.8 * s, 1.6 * s, 2 * s, 0, 0, 7); g.stroke(); }
+  else if (p.mouth === "sad") { g.moveTo(ox - 2.4 * s, my + 1.6 * s); g.quadraticCurveTo(ox, my - 0.4 * s, ox + 2.4 * s, my + 1.6 * s); g.stroke(); }
+  else { g.moveTo(ox - 2.4 * s, my); g.quadraticCurveTo(ox, my + 2.3 * s, ox + 2.4 * s, my); g.stroke(); }
+  if (p.eyes === "happy" || p.blush > 0.1) { g.fillStyle = "hsl(350 90% 72% / .55)"; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(ox + sd * (gap + 2.8 * s), 2.6 * s, 2.2 * s, 1.2 * s, 0, 0, 7); g.fill(); } }
+}
+function drawPet(g, p) {
+  const h = HUE[p.kind];
+  g.save(); g.translate(p.x, p.y + (p.mode === "fly" ? Math.sin(p.P.T * 2.6) * 2 : 0));
+  g.shadowColor = `hsl(${h} 95% 58% / .7)`; g.shadowBlur = 6 * p.glow;
+  if (p.kind === "pip") {
+    const va = Math.atan2(p.vy, p.vx), st = clamp(Math.hypot(p.vx, p.vy) / 600, 0, 0.32);
+    g.rotate(va); g.scale(1 + st, 1 - st * 0.5); g.rotate(-va);
+    starPath(g, 15, 6.4, p.rot + clamp(p.vx * 0.06, -20, 20));
+    g.fillStyle = `hsl(${h} 45% 12%)`; g.fill(); g.fillStyle = `hsl(${h} 80% 55% / .16)`; g.fill();
+    g.strokeStyle = `hsl(${h} 95% 70%)`; g.lineWidth = 2.4; g.lineJoin = "round"; g.stroke();
+    g.shadowBlur = 0;
+    g.rotate(Math.sin((((p.rot % 72) + 72) % 72) / 72 * 6.283) * 12 * DEG);
+    g.translate(0, 0.5); drawFace(g, p, 0.95);
+  } else { // Luna: a crescent, her little star on a thread
+    g.rotate(Math.sin(p.P.T * 0.8) * 0.12);
+    g.beginPath(); g.arc(0, 0, 17, 0.35 * Math.PI, 1.85 * Math.PI); g.arc(7, -5, 13, 1.75 * Math.PI, 0.45 * Math.PI, true); g.closePath();
+    g.fillStyle = `hsl(${h} 45% 12%)`; g.fill(); g.fillStyle = `hsl(${h} 80% 55% / .16)`; g.fill();
+    g.strokeStyle = `hsl(${h} 95% 70%)`; g.lineWidth = 2.4; g.lineJoin = "round"; g.stroke();
+    g.shadowBlur = 0; g.lineWidth = 1; g.beginPath(); g.moveTo(9, -15); g.lineTo(9 + Math.sin(p.P.T * 2) * 2, -4); g.stroke();
+    g.save(); g.translate(9 + Math.sin(p.P.T * 2) * 2, -2); starPath(g, 3.6, 1.6, 0); g.fillStyle = `hsl(${h} 95% 80%)`; g.fill(); g.restore();
+    drawFace(g, p, 0.85, -6);
+  }
+  g.restore();
+}
+function drawFx(P) {
+  const g = P.g;
+  for (const f of P.fx) { const o = clamp(f.life / f.max, 0, 1), r = 3; g.fillStyle = `hsl(${f.hue} 95% 72% / ${o})`; g.save(); g.translate(f.x, f.y); starPath(g, r, r * 0.3, 0); g.fill(); g.restore(); }
+  for (const b of P.bits) { const k = b.t / 1.3, o = k < 0.3 ? k / 0.3 : 1 - (k - 0.3) / 0.7; g.fillStyle = `hsl(50 95% 85% / ${o})`; g.font = "600 12px system-ui"; g.textAlign = "center"; g.fillText(b.txt, b.x, b.y - k * 30); g.textAlign = "left"; }
+}
+function drawChip(P) { // at the edge where he left: « chez Anya » and the time left, a ring that empties; touch: call him back
+  const c = P.chip; if (!c) return;
+  const g = P.g, x = c.side < 0 ? 10 : W - 10 - 98, y = 300, left = Math.max(0, AWAY - c.since);
+  g.fillStyle = "#18222cee"; rr(g, x, y, 98, 30, 15); g.fill(); g.strokeStyle = "hsl(50 90% 60% / .5)"; g.lineWidth = 1; g.stroke();
+  g.save(); g.translate(x + 15, y + 15); starPath(g, 7, 3, 0); g.fillStyle = "hsl(50 95% 70%)"; g.fill(); g.restore();
+  g.strokeStyle = "hsl(50 95% 70%)"; g.lineWidth = 2; g.beginPath(); g.arc(x + 15, y + 15, 11, -Math.PI / 2, -Math.PI / 2 + 6.283 * (left / AWAY)); g.stroke();
+  g.fillStyle = "#e6edf3"; g.font = "600 11px system-ui"; g.fillText("chez " + c.to.name, x + 31, y + 13);
+  g.fillStyle = "#8a99a8"; g.font = "10px system-ui"; g.fillText(`${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")} · rappeler`, x + 31, y + 25);
+  c.box = [x, y, 98, 30];
+}
+// The trips between the two screens, on the stage between them (the maquette only shows where he goes).
+const air = document.getElementById("air"), ag = air.getContext("2d");
+function drawAir() {
+  const r = document.getElementById("duo").getBoundingClientRect(), ra = A.c.getBoundingClientRect(), ri = I.c.getBoundingClientRect(), k = ra.width / W;
+  air.width = r.width * 2; air.height = r.height * 2; air.style.width = r.width + "px"; air.style.height = r.height + "px"; ag.setTransform(2, 0, 0, 2, 0, 0);
+  for (const tr of trips) {
+    const u = clamp(tr.t / 0.25, 0, 1), fromX = tr.dir < 0 ? ri.left - r.left : ra.right - r.left, toX = tr.dir < 0 ? ra.right - r.left : ri.left - r.left;
+    const y0 = (tr.dir < 0 ? ri.top : ra.top) - r.top + tr.y * k, x = lerp(fromX, toX, u), y = y0 - Math.sin(u * Math.PI) * 26;
+    ag.strokeStyle = "hsl(50 90% 70% / .35)"; ag.setLineDash([3, 5]); ag.beginPath(); ag.moveTo(fromX, y0); ag.quadraticCurveTo((fromX + toX) / 2, y0 - 52, toX, y0); ag.stroke(); ag.setLineDash([]);
+    ag.save(); ag.translate(x, y); ag.scale(k, k); starPath(ag, 9, 4, u * 400); ag.fillStyle = `hsl(${HUE[tr.p.kind]} 95% 70%)`; ag.shadowColor = ag.fillStyle; ag.shadowBlur = 10; ag.fill(); ag.restore();
+    ag.fillStyle = "#8a99a8"; ag.font = "11px system-ui"; ag.textAlign = "center"; ag.fillText("en direct · ~100 ms", (fromX + toX) / 2, y0 - 40); ag.textAlign = "left";
+  }
+}
+
+/* ═══ Touch: catch one, carry it, throw it ═══ */
+for (const P of [A, I]) {
+  let grab = null;
+  const at = (e) => { const r = P.c.getBoundingClientRect(); return [(e.clientX - r.left) * (W / r.width), (e.clientY - r.top) * (H / r.height)]; };
+  P.c.addEventListener("pointerdown", (e) => {
+    const [x, y] = at(e);
+    if (P.chip?.box) { const [bx, by, bw, bh] = P.chip.box; if (x > bx && x < bx + bw && y > by && y < by + bh) { callBack(P.chip.p); return; } }
+    const p = P.pets.find((q) => Math.hypot(q.x - x, q.y - y) < q.R + 12); if (!p) return;
+    P.c.setPointerCapture(e.pointerId);
+    grab = { p, lx: x, ly: y, lt: performance.now(), vx: 0, vy: 0, moved: false, x0: x, y0: y };
+  });
+  P.c.addEventListener("pointermove", (e) => {
+    if (!grab) return; const [x, y] = at(e), now = performance.now(), dt = Math.max(0.008, (now - grab.lt) / 1000);
+    grab.vx = lerp(grab.vx, (x - grab.lx) / dt, 0.5); grab.vy = lerp(grab.vy, (y - grab.ly) / dt, 0.5); grab.lx = x; grab.ly = y; grab.lt = now;
+    if (!grab.moved && Math.hypot(x - grab.x0, y - grab.y0) > 8) { grab.moved = true; grab.p.held = true; grab.p.prog = null; face(grab.p, "wide", "o"); grab.p.vx = grab.p.vy = 0; }
+    if (grab.moved) { grab.p.hx = x; grab.p.hy = y; }
+  });
+  const up = () => {
+    if (!grab) return; const { p, moved, vx, vy } = grab; grab = null;
+    if (!moved) { face(p, "happy", "laugh"); p.w = 900; spark(P, p.x, p.y, 10, HUE[p.kind]); p.blush = 1; setTimeout(() => (p.blush = 0), 1300); return; }
+    p.held = false; throwIt(p, vx, vy);
+  };
+  P.c.addEventListener("pointerup", up); P.c.addEventListener("pointercancel", up);
+}
+// Let go: fast toward an edge with someone behind it, it is a launch (straight out); otherwise it falls and bounces.
+function throwIt(p, vx, vy) {
+  const dir = Math.sign(vx), to = dir < 0 ? p.P.left : p.P.right;
+  if (to && Math.abs(vx) > 650 && Math.abs(vx) > Math.abs(vy)) {
+    p.mode = "launch"; p.vx = dir * Math.max(Math.abs(vx), 900); p.vy = clamp(vy, -300, 300) * 0.4; p.w = p.vx * 1.5; face(p, "happy", "laugh");
+    p.prog = (function* () { yield* until(() => p.mode !== "launch" && p.mode !== "thrown", 6); face(p, "open"); p.prog = null; })();
+    return;
+  }
+  p.mode = "thrown"; p.vx = clamp(vx, -1400, 1400); p.vy = clamp(vy, -900, 900); p.w = p.vx * 1.5; p.prog = (function* () { yield* until(() => p.mode !== "thrown", 6); face(p, "open"); p.prog = null; })(); }
+function callBack(p) { // touched the marker: he hears it over there, and comes
+  if (p.P === p.home || p.leaving) return; p.leaving = true; p.prog = goHome(p);
+}
+
+/* ═══ The buttons ═══ */
+const pip = makePet("pip", I, I); pip.x = 200; pip.y = 420;
+let luna = null;
+const $ = (id) => document.getElementById(id);
+function setOpt(ids, on) { ids.forEach((i) => $(i).classList.toggle("on", i === on)); }
+function anyaHas(has) {
+  setOpt(["oNone", "oLuna"], has ? "oLuna" : "oNone"); $("anyaSub").textContent = has ? "Luna est à elle" : "sans compagnon";
+  if (has && !luna) { luna = makePet("luna", A, A); luna.x = 90; luna.y = 380; }
+  if (!has && luna) { luna.P.pets.splice(luna.P.pets.indexOf(luna), 1); if (luna.P.chip) luna.P.chip = null; for (const P of [A, I]) if (P.chip?.p === luna) P.chip = null; if (pip.friend === luna) pip.friend = null; luna = null; }
+}
+$("oNone").onclick = () => anyaHas(false);
+$("oLuna").onclick = () => anyaHas(true);
+$("oHere").onclick = () => { A.here = true; setOpt(["oHere", "oAway"], "oHere"); };
+$("oAway").onclick = () => { A.here = false; setOpt(["oHere", "oAway"], "oAway"); };
+$("t1").onclick = () => { speed = 1; setOpt(["t1", "t10"], "t1"); };
+$("t10").onclick = () => { speed = 10; setOpt(["t1", "t10"], "t10"); };
+// The same throws as by hand: caught, carried a little, thrown hard toward the edge.
+function* carryAndThrow(p, dir) {
+  p.held = true; p.prog = null; face(p, "wide", "o");
+  const x0 = p.x, y0 = p.y;
+  for (let t = 0; t < 0.5; t += yield) { p.hx = lerp(x0, W / 2 - dir * 60, t / 0.5); p.hy = lerp(y0, 300, t / 0.5); }
+  p.held = false; throwIt(p, dir * 1100, -60);
+}
+function run(gen) { scripted.push(gen); }
+const scripted = [];
+$("bThrow").onclick = () => { if (pip.P === I) run(carryAndThrow(pip, -1)); };
+$("bBack").onclick = () => { if (pip.P === A) run(carryAndThrow(pip, 1)); };
+$("bCall").onclick = () => callBack(pip);
+$("bLuna").onclick = () => { if (!luna) anyaHas(true); if (luna.P === A) run(carryAndThrow(luna, 1)); };
+$("bDemo").onclick = () => { demo = demoScript(); };
+function* demoScript() {
+  // 1. Anya without a companion: thrown, a visit, home again by himself (time ×10)
+  anyaHas(false); A.here = true; setOpt(["oHere", "oAway"], "oHere"); speed = 10; setOpt(["t1", "t10"], "t10");
+  yield* wait(1.5); run(carryAndThrow(pip, -1)); yield* until(() => pip.P === A && !pip.prog, 8); yield* until(() => pip.P === I, 16); yield* wait(2.5);
+  // 2. She throws him back
+  run(carryAndThrow(pip, -1)); yield* until(() => pip.P === A, 3); yield* wait(4); run(carryAndThrow(pip, 1)); yield* until(() => pip.P === I, 3); yield* wait(2.5);
+  // 3. She has Luna: they meet
+  anyaHas(true); yield* wait(1.5); run(carryAndThrow(pip, -1)); yield* until(() => pip.P === A, 3); yield* wait(9);
+  run(carryAndThrow(pip, 1)); yield* until(() => pip.P === I, 3); yield* wait(2);
+  // 4. She sends hers
+  run(carryAndThrow(luna, 1)); yield* until(() => luna.P === I, 3); yield* wait(8); callBack(luna); yield* until(() => luna.P === A, 6); yield* wait(2);
+  // 5. She is not in the conversation: the edge stays closed
+  A.here = false; setOpt(["oHere", "oAway"], "oAway"); yield* wait(1); run(carryAndThrow(pip, -1)); yield* wait(3.5);
+  A.here = true; setOpt(["oHere", "oAway"], "oHere"); speed = 1; setOpt(["t1", "t10"], "t1");
+}
+// (a visitor called back by its own marker goes home; the visit's clock is shown on the owner's side)
+// Luna on her own trip home by herself after 2 minutes, like Pip: same rule (stepPet).
+
+/* ═══ The clock: 30 images a second at most, nothing when the page is hidden ═══ */
+let last = performance.now(), acc = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) { last = now; return; }
+  acc += Math.min(0.1, (now - last) / 1000); last = now;
+  if (acc < 1 / 30) return;
+  const dt = 1 / 30; acc = 0;
+  if (!REDUCED) {
+    if (demo && demo.next(dt).done) demo = null;
+    for (let i = scripted.length - 1; i >= 0; i--) if (scripted[i].next(dt).done) scripted.splice(i, 1);
+    for (let i = trips.length - 1; i >= 0; i--) { trips[i].t += dt; if (trips[i].t >= 0.25) { land(trips[i]); trips.splice(i, 1); } }
+    step(A, dt); step(I, dt);
+  }
+  for (const P of [A, I]) { drawPhone(P); drawBubbles(P); for (const p of P.pets) drawPet(P.g, p); drawFx(P); drawChip(P); }
+  drawAir();
+}
+requestAnimationFrame(frame);
+window.__voyage = { A, I, pip, get luna() { return luna; }, demo: () => (demo = demoScript()) };
+</script>
+</body>
+</html>
