@@ -1,4 +1,5 @@
 import { Spring, clamp, lerp, rnd, pick, n, DEG, type Make, type Gen, type Perch } from "./kit";
+import { freeSpot, gapPath } from "./nav";
 
 /*
    Pip, l'étoile qui ne tient pas en place: he flies (he steers, he does not slide), leaves sparks,
@@ -24,7 +25,13 @@ export const make: Make = (c) => {
   }
   function* chase(): Gen { P.mode = "fly"; P.max = 330; yield* until(() => { P.tx = comet.x; P.ty = comet.y; return Math.hypot(comet.x - me.x, comet.y - me.y) < 15; }, 5); comet.held = true; burst(comet.x, comet.y, 6); }
   const BH: Record<string, () => Gen> = {
-    *dart() { face("wide", "smile"); for (let i = 0; i < 4; i++) { yield* flyTo(rnd(30, g.W - 30), rnd(40, g.GROUND - 60), 380, 14); yield* wait(rnd(0.05, 0.3)); } face("happy", "smile"); yield* wait(0.6); face("open", "smile"); },
+    *zigzag() { // down (or up) the conversation through the gaps beside the bubbles, one side then the other
+      face("wide", "smile");
+      const down = me.y < g.H / 2, path = gapPath(g, me.y, down ? g.GROUND - 30 : 40);
+      for (const [x, y] of path) yield* flyTo(x, y, 300, 16);
+      face("happy", "smile"); yield* flyTo(...freeSpot(g, 40, g.GROUND - 60), 160, 10); face("open", "smile");
+    },
+    *dart() { face("wide", "smile"); for (let i = 0; i < 4; i++) { yield* flyTo(...freeSpot(g, 40, g.GROUND - 60), 380, 14); yield* wait(rnd(0.05, 0.3)); } face("happy", "smile"); yield* wait(0.6); face("open", "smile"); },
     *loop() {
       face("happy", "laugh"); yield* flyTo(clamp(me.x, 70, g.W - 70), clamp(me.y, 110, g.GROUND - 60), 160, 10);
       const cx = me.x, cy = me.y - 38, dir = me.face || 1; P.max = 600;
@@ -78,7 +85,7 @@ export const make: Make = (c) => {
     },
   };
   return {
-    life: [["dart", 3], ["loop", 1.6], ["roll", 2], ["balance", 1.6], ["comet", 2.4], ["constellation", 1.6], ["twinkle", 1]], B: BH,
+    life: [["dart", 2.4], ["zigzag", 2], ["loop", 1.6], ["roll", 2], ["balance", 1.6], ["comet", 2.4], ["constellation", 1.6], ["twinkle", 1]], B: BH,
     calm() { S.glow.t = 1; cons.lineT = 0; for (const c of clones) c.fade = true; if (P.mode === "roll") P.mode = "stand"; },
     step(dt, t) {
       S.glow.step(dt); S.wob.step(dt);
@@ -170,5 +177,6 @@ export const make: Make = (c) => {
     },
     *drop() { P.mode = "thrown"; me.vx = clamp(me.vx, -700, 700); me.vy = clamp(me.vy, -700, 700); P.w = me.vx * 1.5; yield* until(() => P.mode === "fly", 6); yield* wait(1.6); face("open", "smile"); },
     toyHue: 190,
+    extent: [34, 17, 17],
   };
 };

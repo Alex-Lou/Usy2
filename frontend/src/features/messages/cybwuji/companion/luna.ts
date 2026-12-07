@@ -1,4 +1,5 @@
 import { Spring, clamp, lerp, rnd, pick, n, DEG, type Make, type Gen, type Perch } from "./kit";
+import { freeSpot, gapPath } from "./nav";
 
 /*
    Luna, la rêveuse: a crescent that floats (no weight: she glides, slows down, drifts back up), a
@@ -35,7 +36,7 @@ export const make: Make = (c) => {
   }
   const perchList = () => g.PR.filter((p) => p.right - p.left > 70 && p.y > 60);
   const BH: Record<string, () => Gen> = {
-    *drift() { face("open", "smile"); yield* floatTo(rnd(50, g.W - 50), rnd(60, g.GROUND - 90), 6); me.look.x = me.x + rnd(-80, 80); me.look.y = me.y + rnd(-60, 40); yield* wait(rnd(1, 2)); },
+    *drift() { face("open", "smile"); const [tx, ty] = freeSpot(g, 60, g.GROUND - 90); for (const [x, y] of gapPath(g, me.y, ty).slice(0, 3)) yield* floatTo(x, y, 14, 6); yield* floatTo(tx, ty, 6); me.look.x = me.x + rnd(-80, 80); me.look.y = me.y + rnd(-60, 40); yield* wait(rnd(1, 2)); },
     *dream() { face("closed", "smile"); for (let i = 0; i < 5; i++) { bit(pick(["✧", "·", "✦"]), me.x + rnd(-40, 40), me.y - rnd(20, 50)); yield* wait(0.7); } face("open", "smile"); },
     *rock() {
       const ps = perchList(), p = ps.length && Math.random() < 0.8 ? pick(ps) : null;
@@ -130,5 +131,6 @@ export const make: Make = (c) => {
     },
     *drop() { me.vx = clamp(me.vx * 0.6, -100, 100); me.vy = clamp(me.vy * 0.6, -100, 100); Lm.tx = me.x + me.vx * 0.6; Lm.ty = me.y - 24; face("open", "smile"); yield* wait(1.5); },
     toyHue: 25,
+    extent: [44, 22, 22],
   };
 };

@@ -4,6 +4,7 @@ import { onScene } from "../../scene/sceneBus";
 import { pokeScene } from "../../scene/SceneLayer";
 import { patch } from "./patcher";
 import { hover, touch } from "./bubbleTouch";
+import { behind } from "./nav";
 import { Spring, clamp, lerp, rnd, n, type Ctx, type FxKind, type Gen, type Make, type Me, type Perch, type PetDef, type World } from "./kit";
 
 /*
@@ -57,6 +58,10 @@ class Companion {
   private fxs: Fx[] = [];
   /** Its drawing: its shadow, then (under one glow) its toy behind it, itself, what is in front, what it gives off. */
   private gs: Record<"shadow" | "back" | "rig" | "front" | "fx", SVGGElement>;
+  /** Seen through a message: its outline, faint and dotted, over the bubbles (only while one hides it). */
+  private ghost: HTMLElement;
+  private ghostG: SVGGElement;
+  private ghostA = 0;
   private C: PetDef;
   private current: Gen | null = null;
   private last = "";
@@ -97,11 +102,19 @@ class Companion {
     svg.append((gs.shadow = document.createElementNS(ns, "g")), glow);
     this.gs = gs;
     layer.appendChild(svg);
+    this.ghost = document.createElement("div");
+    this.ghost.setAttribute("aria-hidden", "true");
+    const gsvg = document.createElementNS(ns, "svg");
+    gsvg.setAttribute("class", "cyb-pet-svg");
+    gsvg.appendChild((this.ghostG = document.createElementNS(ns, "g")));
+    this.ghost.appendChild(gsvg);
+    layer.parentElement?.appendChild(this.ghost);
     layer.style.setProperty("--h", String(hueOf(who)));
     this.measure();
     this.g.PR = this.perches();
     this.C = make(this.ctx());
     layer.style.setProperty("--th", String(this.C.toyHue));
+    for (const k of ["--h", "--th"]) this.ghost.style.setProperty(k, layer.style.getPropertyValue(k));
     this.wire();
     this.raf = requestAnimationFrame(this.frame);
   }
@@ -113,6 +126,7 @@ class Companion {
     this.setOver(null);
     this.off.forEach((f) => f());
     this.layer.replaceChildren();
+    this.ghost.remove();
   }
 
   /* ── The world: its layer's size, the bubbles' tops ── */
@@ -358,6 +372,15 @@ class Companion {
     patch(this.gs.rig, r.rig);
     patch(this.gs.front, r.front);
     patch(this.gs.fx, this.drawFx());
+    // behind a message: its outline shows through (fading in and out), nothing drawn otherwise
+    const me = this.me, [w, up, down] = this.C.extent, hidden = !me.held && behind(this.g, me.x, me.y + down, w, up + down);
+    const a = hidden ? Math.min(1, this.ghostA + 0.2) : Math.max(0, this.ghostA - 0.12);
+    if (a > 0) {
+      if (!this.ghostA) this.ghost.className = `${this.layer.className.replace("-z-[1]", "")} cyb-pet-ghost`;
+      patch(this.ghostG, r.rig + r.front);
+      this.ghost.style.opacity = a.toFixed(2);
+    } else if (this.ghostA) patch(this.ghostG, "");
+    this.ghostA = a;
   }
 
   /** The message under a point (its layer's px), from the perches read. */

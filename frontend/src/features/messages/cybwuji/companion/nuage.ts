@@ -1,4 +1,5 @@
 import { Spring, clamp, rnd, pick, n, type Make, type Gen } from "./kit";
+import { freeSpot, gapPath } from "./nav";
 
 /*
    Nuage, le timide: puffs on springs around his heart (they lag and jiggle when he moves), the wind
@@ -24,7 +25,7 @@ export const make: Make = (c) => {
     p = perchOf(bub); if (!p) return; face("happy", "laugh"); yield* driftTo(me.x, p.y - 28, 90, 4, 3); bit("coucou", me.x, me.y - 36); yield* wait(1.2); face("open", "smile");
   }
   const BH: Record<string, () => Gen> = {
-    *drift() { face("open", "smile"); yield* driftTo(rnd(50, g.W - 50), rnd(50, g.GROUND - 80), rnd(30, 50)); me.look.x = me.x + rnd(-80, 80); me.look.y = me.y + rnd(-40, 60); yield* wait(rnd(1, 2.5)); },
+    *drift() { face("open", "smile"); const [tx, ty] = freeSpot(g, 50, g.GROUND - 80), sp = rnd(30, 50); for (const [x, y] of gapPath(g, me.y, ty).slice(0, 3)) yield* driftTo(x, y, sp, 14, 6); yield* driftTo(tx, ty, sp); me.look.x = me.x + rnd(-80, 80); me.look.y = me.y + rnd(-40, 60); yield* wait(rnd(1, 2.5)); },
     *hide() { const ps = g.PR.filter((p) => p.right - p.left > 90 && p.y > 40 && p.y < g.GROUND - 60); if (!ps.length) return yield* BH.drift(); yield* hideBehind(pick(ps).el); },
     *rain() {
       face("closed", "sad"); S.sad.t = 1; S.puff.t = 0.94; Nu.rain = 1; yield* wait(4); Nu.rain = 0; S.sad.t = 0; S.puff.t = 1;
@@ -112,5 +113,6 @@ export const make: Make = (c) => {
       face("open", "smile"); yield* wait(1);
     },
     toyHue: 205,
+    extent: [46, 20, 16],
   };
 };

@@ -146,6 +146,8 @@ export interface PetDef {
   droppedOn(b: Element): Gen;
   /** Its toy's hue (the layer's --th). */
   toyHue: number;
+  /** Its size around (me.x, me.y): width, height above, height below (to know when a message hides it). */
+  extent: [number, number, number];
 }
 
 export type Make = (c: Ctx) => PetDef;
