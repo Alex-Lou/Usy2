@@ -205,3 +205,25 @@ Les mêmes routes que les apps (pas de `/api/security/…` à part). **Ilya seul
 - `DELETE /api/devices/{id}` → `204` : l'appareil (d'Ilya ou d'Anya) est déconnecté tout de suite, ses notifications s'arrêtent, il devra être validé à nouveau.
 - `400` « Cette demande n'attend plus. » : déjà décidée ou expirée. `403` : pas le compte n°1. `404` : demande ou appareil inconnu.
 - Au login, la réponse `202` porte `"approver": "Cybwu"` quand c'est le compte d'Anya (« Cybwu doit valider » : jamais le vrai prénom, celui qui essaie n'est peut-être pas Anya), `null` pour celui d'Ilya.
+
+## Lenteurs de l'appli
+
+`GET /api/security/lags?days={1..14, défaut 7}`
+
+Les gels de l'appli de plus de 200 ms sur nos téléphones, envoyés par l'appli toutes les 5 minutes. Gardés 14 jours, au plus 300 par compte et par jour. Seulement quand, l'écran (son chemin, les numéros remplacés par `:id`) et combien de temps.
+
+```json
+{
+  "days": 7,
+  "screens": [
+    { "account": "Anya", "app": "memochat | memocat | mojilab | web", "screen": "/messages/:id",
+      "count": 42, "longestMs": 1800, "averageMs": 450 }
+  ],
+  "latest": [
+    { "at": "…Z", "account": "Anya", "app": "memochat", "screen": "/messages/:id", "ms": 620, "lite": true }
+  ]
+}
+```
+
+- `screens` : par compte, appli et écran, ceux qui font perdre le plus de temps en premier (nombre × moyenne), 50 au plus.
+- `latest` : les 100 plus récents. `lite` : le téléphone était en économie de batterie.
