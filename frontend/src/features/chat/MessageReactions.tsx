@@ -126,7 +126,6 @@ export function ReactionBar({
   onMore,
   unroll,
   draw,
-  onKeep,
 }: {
   anchor: DOMRect;
   mine: boolean;
@@ -151,8 +150,6 @@ export function ReactionBar({
   unroll?: { open: boolean; onToggle: () => void; label: string; arrow: ReactNode; row: ReactNode };
   /** (⚗) MemoChat: how a recent one is drawn (a Mojilab sticker, small); elsewhere, the emoji itself. */
   draw?: (emoji: string) => ReactNode;
-  /** (⚗) MemoChat: a received Mojilab sticker, kept among mine (« Enregistrer »). */
-  onKeep?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const openedAt = useRef(Date.now());
@@ -164,7 +161,7 @@ export function ReactionBar({
 
   // Emojis on one row (they are what one says); the actions (Répondre, Modifier, Copier) on a
   // second one, our icons in glass over their word, so they always fit on a phone.
-  const extras = (copyText ? 1 : 0) + (onKeep ? 1 : 0) + (onReply ? 1 : 0) + (onEdit ? 1 : 0) + (onDelete ? 1 : 0);
+  const extras = (copyText ? 1 : 0) + (onReply ? 1 : 0) + (onEdit ? 1 : 0) + (onDelete ? 1 : 0);
   const barH = 52 + (unroll?.open ? 64 : 0) + (extras ? 56 : 0);
   // MemoChat (onMore): after the fixed ones, my last two (always in the same two places, no strip).
   const lastTwo = (recents ?? []).filter((e) => !emojis.includes(e)).slice(0, 2);
@@ -260,16 +257,6 @@ export function ReactionBar({
                 onClick={() => {
                   void navigator.clipboard?.writeText(copyText).then(() => setCopied(true)).catch(() => {});
                   window.setTimeout(onClose, 500);
-                }}
-              />
-            )}
-            {onKeep && (
-              <BarAction
-                icon="download"
-                label="Enregistrer"
-                onClick={() => {
-                  onKeep();
-                  onClose();
                 }}
               />
             )}

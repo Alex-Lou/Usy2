@@ -33,8 +33,7 @@ import { CybwujiSticker } from "./cybwuji/Stickers";
 import { rowStartsOpen, useCybwuji, writeRowOpen } from "./cybwuji/settings";
 import { fly, isFlying, useFlying } from "./cybwuji/travel";
 import type { Message } from "../chat/types";
-import { isMojilabCode, sentRecipe } from "../mojilab/sent";
-import type { StickerRecipe } from "../mojilab/render/recipe";
+import { isMojilabCode } from "../mojilab/sent";
 
 /** (⚗) A Mojilab sticker sent into the conversation: loaded only when one shows (it brings the engine). */
 const SentSticker = lazy(() => import("../mojilab/SentSticker"));
@@ -139,7 +138,7 @@ function UndoDelete({ m, onRestore }: { m: Message; onRestore: (m: Message) => P
   );
 }
 
-export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onReply, onEdit, onMeToo, onCall, actions = true, onDelete, onRestore, onKeepSticker }: {
+export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onReply, onEdit, onMeToo, onCall, actions = true, onDelete, onRestore }: {
   messages: Message[];
   myId: number | undefined;
   partnerName: string;
@@ -157,8 +156,6 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
   /** 🗑️ My own message: deleted (« Supprimer » after « Copier »), then taken back within 30 s. */
   onDelete?: (m: Message) => void;
   onRestore?: (m: Message) => Promise<boolean>;
-  /** (⚗) A received Mojilab sticker, kept among my creations (« Enregistrer »). */
-  onKeepSticker?: (recipe: StickerRecipe) => void;
 }) {
   const [menu, setMenu] = useState<{ message: Message; anchor: DOMRect } | null>(null);
   const [more, setMore] = useState<Message | null>(null); // every emoji, for this message
@@ -197,16 +194,6 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
     if (isMojilabCode(e)) return <MojiMark code={e} />;
     const c = parseCybwuji(e);
     return c ? <CybwujiFace who={c.who} gesture={c.gesture} size={22} plays={3} theme={theme} className="-my-1" /> : <OwnEmoji emoji={e} />; // (☺) ours, where we have one
-  };
-
-  /** (⚗) A received Mojilab sticker, once drawn here: « Enregistrer » keeps it among mine. */
-  const keepable = (m: Message) => {
-    const code = m.content.trim();
-    const recipe = onKeepSticker && m.sender.id !== myId && isMojilabCode(code) ? sentRecipe(code) : undefined;
-    return recipe ? () => {
-      onKeepSticker!(recipe);
-      rememberReaction(code); // and ready to react with, among my last two
-    } : undefined;
   };
 
   return (
@@ -386,7 +373,6 @@ export function Thread({ messages, myId, partnerName, onOpenImage, onReact, onRe
           current={myReaction(menu.message)}
           copyText={wordy(menu.message) ? menu.message.content : null}
           onReply={() => onReply(menu.message)}
-          onKeep={keepable(menu.message)}
           onEdit={menu.message.sender.id === myId && wordy(menu.message) ? () => onEdit(menu.message) : undefined}
           onDelete={onDelete && menu.message.sender.id === myId && !menu.message.kind ? () => onDelete(menu.message) : undefined}
           onPick={(emoji) => {
