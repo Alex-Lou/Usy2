@@ -122,6 +122,12 @@ export const make: Make = (c) => {
     },
     grab() { Lm.mode = "float"; Lm.perchEl = null; face("wide", "o"); },
     drag(x, y) { hold.x = x; hold.y = y; },
+    *droppedOn(bub) { // set down on a message: she settles on it and rocks there a little
+      const p = perchOf(bub); if (!p) return;
+      face("closed", "smile"); yield* settle(p, clamp(me.x, p.left + 26, p.right - 26));
+      for (let tt = 0; tt < 4 && Lm.mode === "rock"; tt += yield) Lm.push = Math.sin(tt * 2.65) * 0.9;
+      Lm.push = 0; face("open", "smile"); yield* floatTo(me.x, me.y - 40, 6);
+    },
     *drop() { me.vx = clamp(me.vx * 0.6, -100, 100); me.vy = clamp(me.vy * 0.6, -100, 100); Lm.tx = me.x + me.vx * 0.6; Lm.ty = me.y - 24; face("open", "smile"); yield* wait(1.5); },
     toyHue: 25,
   };

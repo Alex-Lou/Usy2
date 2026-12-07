@@ -142,6 +142,8 @@ export interface PetDef {
   grab(x: number, y: number): void;
   drag(x: number, y: number, vx: number, vy: number): void;
   drop(vx: number, vy: number): Gen;
+  /** Let go over a message: it goes onto it, its way (the message itself is touched by the engine). */
+  droppedOn(b: Element): Gen;
   /** Its toy's hue (the layer's --th). */
   toyHue: number;
 }

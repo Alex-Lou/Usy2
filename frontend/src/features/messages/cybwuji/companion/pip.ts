@@ -164,6 +164,10 @@ export const make: Make = (c) => {
     },
     grab() { P.mode = "held"; face("wide", "o"); },
     drag(x, y) { hold.x = x; hold.y = y; },
+    *droppedOn(bub) { // set down on a message: he stands on it on one point, « ta-da »
+      const p = perchOf(bub); if (!p) return;
+      face("happy", "laugh"); yield* landOn(p, clamp(me.x, p.left + 16, p.right - 16), true); burst(me.x, me.y - 6); bit("ta-da", me.x, me.y - 42); yield* wait(1.5); face("open", "smile");
+    },
     *drop() { P.mode = "thrown"; me.vx = clamp(me.vx, -700, 700); me.vy = clamp(me.vy, -700, 700); P.w = me.vx * 1.5; yield* until(() => P.mode === "fly", 6); yield* wait(1.6); face("open", "smile"); },
     toyHue: 190,
   };

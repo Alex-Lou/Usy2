@@ -161,6 +161,12 @@ export const make: Make = (c) => {
     },
     grab(x, y) { let best = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = i; } }); M.grab = best; M.gx = x; M.gy = y; M.ox = x - M.cx; M.oy = y - M.cy; M.want = null; shape(0.9, 1.14); face("wide", "o"); },
     drag(x, y) { M.gx = x; M.gy = y; },
+    *droppedOn(bub) { // set down on a message: he squeezes up onto it, and wobbles there
+      M.grab = -1; shape(1, 1);
+      const p = perchOf(bub); if (!p) return;
+      jumpTo(clamp(M.cx, p.left + 22, p.right - 22), p.y, 20); yield* until(() => M.contact && M.perchEl === bub, 3);
+      yield* BH.jiggle();
+    },
     *drop() { M.grab = -1; shape(1, 1); for (const p of pts) { p.px = p.x - clamp(p.x - p.px, -6, 6); p.py = p.y - clamp(p.y - p.py, -6, 6); } yield* until(() => M.contact, 4); face("closed", "flat"); shape(1.3, 0.65); yield* wait(0.35); shape(1, 1); face("happy", "cat"); yield* wait(0.7); face("open", "cat"); },
     toyHue: 355,
   };

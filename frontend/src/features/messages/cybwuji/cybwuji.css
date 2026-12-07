@@ -382,6 +382,22 @@
 .cyb-pet-svg .bd {
   fill: var(--pd);
 }
+/* A message it is carried over (it can be set down there), then set down on: a glow of its colour. */
+.msg-bubble.cyb-pet-over {
+  outline: 1.5px solid hsl(var(--cyb-pet-h) 90% 66% / 0.55);
+  outline-offset: 3px;
+}
+:root.msg-light .msg-bubble.cyb-pet-over {
+  outline-color: hsl(var(--cyb-pet-h) 78% 42% / 0.5);
+}
+.msg-bubble.cyb-pet-hug {
+  animation: cyb-pet-hug 1.5s ease-out;
+}
+@keyframes cyb-pet-hug {
+  0% { filter: drop-shadow(0 0 0 hsl(var(--cyb-pet-h) 95% 60% / 0)); }
+  30% { filter: drop-shadow(0 0 9px hsl(var(--cyb-pet-h) 95% 60% / 0.75)); }
+  100% { filter: drop-shadow(0 0 0 hsl(var(--cyb-pet-h) 95% 60% / 0)); }
+}
 .cyb-pet-bit {
   position: absolute;
   pointer-events: none;

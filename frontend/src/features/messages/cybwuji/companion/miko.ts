@@ -440,6 +440,14 @@ export const make: Make = (c) => {
     petted: B_petted,
     grab() { cat.ground = false; cat.perch = null; pose({ hang: 1 }); cat.mood = "hang"; face("wide"); },
     drag(x, y) { hold.x = x; hold.y = y + 30; },
+    *droppedOn(bub) { // set down on a message: he jumps up onto it, sits, purrs
+      cat.vx = cat.vy = 0; pose({}); cat.mood = "up"; cat.wantPerch = null;
+      const p = perchOf(bub); if (!p) return;
+      jumpTo(clamp(cat.x, p.x0 + 8, p.x1 - 8), p.y, bub, 16); yield* until(() => cat.ground, 3);
+      pose({ sit: 1 }); cat.mood = "wrap"; face("happy");
+      for (let i = 0; i < 3; i++) { bit("rrr", cat.x + cat.face * 14, cat.y - 36); yield* wait(0.6); }
+      face("open"); pose({});
+    },
     *drop() {
       cat.vx = clamp(cat.vx, -260, 260); cat.vy = clamp(cat.vy, -400, 250);
       cat.ground = false; pose({}); cat.mood = "up"; cat.wantPerch = null;
