@@ -456,10 +456,26 @@ class Companion {
   /* ── The world: its layer's size, the bubbles' tops ── */
   /** Its size. */
   private measure() {
+    const before = this.g.GROUND;
     this.g.W = this.layer.clientWidth;
     this.g.H = this.layer.clientHeight;
     this.g.GROUND = this.g.H - 10;
     this.placesStale = true;
+    if (before) this.floorMoved(before);
+  }
+  /**
+   * The keyboard came or went (the conversation shrank or grew a lot under it): it is never left
+   * under the keys. Up: a startled leap to stay above it. Down: it falls to the new floor. Not while
+   * held, arriving or leaving, nor when it is still.
+   */
+  private floorMoved(before: number) {
+    const d = this.g.GROUND - before, me = this.me;
+    if (Math.abs(d) < 80 || this.still || me.held || this.script || this.gone) return;
+    if (d < 0 && me.y > this.g.GROUND - 40) {
+      me.y = Math.min(me.y, this.g.GROUND);
+      this.bit(pick(["oh !", "hop !", "ouh là"]), me.x, me.y - 40);
+      this.interrupt(this.C.drop(rnd(-80, 80), -380));
+    } else if (d > 0 && me.y >= before - 40) this.interrupt(this.C.drop(0, 0));
   }
   private perches(): Perch[] {
     if (!this.placesStale && ++this.placesAge < 15) return this.g.PR;
