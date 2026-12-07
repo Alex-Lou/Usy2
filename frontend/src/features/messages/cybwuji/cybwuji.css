@@ -270,6 +270,8 @@
 /* ── My companion (companion/): under the list, behind the bubbles. Its colours: its hue (--h), its
    toy's (--th); one line, a dark body, a soft tint, one glow (like the Cybwuji). ── */
 .cyb-pet-layer {
+  contain: strict; /* its changes stay in it: nothing else is laid out or painted again */
+  will-change: transform; /* its own layer: the bubbles over it are not painted again */
   --pl: hsl(var(--h) 95% 70%);
   --pf: hsl(var(--h) 80% 55% / 0.16);
   --ps: hsl(var(--h) 80% 55%);
@@ -299,11 +301,8 @@
   height: 100%;
   overflow: visible;
 }
-.cyb-pet-svg > g {
-  filter: drop-shadow(0 0 2.5px var(--pg));
-}
-.cyb-pet-svg > g:first-child {
-  filter: none;
+.cyb-pet-glow {
+  filter: drop-shadow(0 0 2.5px var(--pg)); /* one glow for all of it (not its shadow) */
 }
 .cyb-pet-svg .ln {
   fill: none;

@@ -5,8 +5,7 @@ import { Spring, clamp, lerp, rnd, pick, n, DEG, ik, G, type Make, type Gen, typ
    talks to herself, carries her letter over her head, opens it, reads it, throws it in the air.
     */
 export const make: Make = (c) => {
-  const { g, me, hold, follow, face, wait, until, bit, faceSVG, shadow, perchOf } = c;
-  const say = (_what: string) => {}; // (what it is doing, in words: for the mock-up's panel only)
+  const { g, me, hold, follow, face, wait, until, bit, faceSVG, shadow, perchOf, poke } = c;
   const S = { swing: new Spring(0, 70, 7), sq: new Spring(0, 220, 13), crouch: new Spring(0, 140, 15), aL: new Spring(0.35, 80, 8), aR: new Spring(0.35, 80, 8), wag: new Spring(0, 90, 5), tilt: new Spring(0, 70, 9) };
   const B: { ground: boolean; perchEl: Element | null; want: Element | "any" | null; talk: { txt: string; t: number; life: number } | null; wag: number; hands: "up" | "front" | "down" | null; hL: number[]; hR: number[]; feet: number[][] } = { ground: true, perchEl: null, want: null, talk: null, wag: 0, hands: null, hL: [0, 0], hR: [0, 0], feet: [[0, 0], [0, 0]] };
   const L = { x: 290, y: g.GROUND - 4, vx: 0, vy: 0, rot: 0, flap: new Spring(0, 120, 12), held: false, ground: true, seed: rnd(0, 6) };
@@ -26,7 +25,7 @@ export const make: Make = (c) => {
     if (Math.abs(me.vx) > 5) me.face = Math.sign(me.vx);
     S.sq.kick(-45);
   }
-  function land(p: Perch | null) { B.ground = true; B.perchEl = p ? p.el : null; me.y = p ? p.y : g.GROUND; S.sq.kick(Math.min(150, me.vy * 0.32)); me.vy = 0; me.vx = 0; B.want = null; }
+  function land(p: Perch | null) { if (me.vy > 260) poke(me.x, me.y); B.ground = true; B.perchEl = p ? p.el : null; me.y = p ? p.y : g.GROUND; S.sq.kick(Math.min(150, me.vy * 0.32)); me.vy = 0; me.vx = 0; B.want = null; }
   function* hopTo(x: number, fast = false): Gen { // hop, hop, hop: crouch, spring, land soft
     B.wag = 1;
     for (let k = 0; k < 24; k++) {
@@ -50,9 +49,9 @@ export const make: Make = (c) => {
     jump(clamp(edge + dir * 34, 24, g.W - 24), g.GROUND, null, 12); yield* until(() => B.ground, 3);
   }
   const BH: Record<string, () => Gen> = {
-    *hop() { say("elle sautille"); face("open", "smile"); const p = perchOf(B.perchEl); yield* hopTo(p ? rnd(p.x0, p.x1) : rnd(40, g.W - 40)); me.look.x = me.x + rnd(-90, 90); me.look.y = me.y - rnd(10, 90); yield* wait(rnd(0.4, 1)); },
+    *hop() { face("open", "smile"); const p = perchOf(B.perchEl); yield* hopTo(p ? rnd(p.x0, p.x1) : rnd(40, g.W - 40)); me.look.x = me.x + rnd(-90, 90); me.look.y = me.y - rnd(10, 90); yield* wait(rnd(0.4, 1)); },
     *chatter() {
-      say("elle bavarde toute seule"); face("happy", "laugh");
+      face("happy", "laugh");
       for (const w of [pick(["bla", "bla bla"]), pick(["!", "?!"]), pick(["hihi", "oh !"]), pick(["♪", "bla"])]) {
         talk(w, 0.9); S.aR.t = 2.6; S.sq.kick(40); B.wag = 1; me.eyes = pick(["happy", "open", "wide"]); yield* wait(0.35); S.aR.t = 0.35; yield* wait(0.5);
       }
@@ -61,17 +60,17 @@ export const make: Make = (c) => {
     *letter() {
       if (B.perchEl) yield* hopDown();
       if (!L.ground) yield* until(() => L.ground, 4);
-      say("elle va chercher sa lettre"); face("wide", "o"); me.look.x = L.x; me.look.y = L.y;
+      face("wide", "o"); me.look.x = L.x; me.look.y = L.y;
       yield* hopTo(L.x + (L.x > me.x ? -12 : 12));
       me.face = Math.sign(L.x - me.x) || 1;
       S.crouch.t = 1; B.hands = "down"; yield* wait(0.35);
       L.held = true; B.hands = "up"; S.crouch.t = 0; face("happy", "smile"); talk("!"); yield* wait(0.4);
-      say("elle la porte fièrement au-dessus de sa tête"); yield* hopTo(rnd(50, g.W - 50));
-      say("elle l'ouvre"); B.hands = "front"; L.flap.t = 1; face("open", "o"); yield* wait(0.6);
-      say("elle la lit"); me.eyes = "open"; me.mouth = "smile";
+      yield* hopTo(rnd(50, g.W - 50));
+      B.hands = "front"; L.flap.t = 1; face("open", "o"); yield* wait(0.6);
+      me.eyes = "open"; me.mouth = "smile";
       for (let i = 0; i < 4; i++) { me.look.x = L.x + (i % 2 ? 30 : -30); me.look.y = L.y + 10; yield* wait(0.35); }
       talk("♡"); face("happy", "smile"); B.wag = 1; me.blush.t = 1; yield* wait(0.9);
-      say("elle la relance en l'air"); L.flap.t = 0; B.hands = "up"; yield* wait(0.25);
+      L.flap.t = 0; B.hands = "up"; yield* wait(0.25);
       L.held = false; L.ground = false; L.vx = me.face * rnd(20, 50); L.vy = -340; B.hands = null; S.aL.t = S.aR.t = 2.8; S.sq.kick(50); yield* wait(0.3);
       S.aL.t = S.aR.t = 0.35; B.wag = 0; me.blush.t = 0;
       for (let t = 0; !L.ground && t < 4; t += yield) { me.look.x = L.x; me.look.y = L.y; }
@@ -81,30 +80,31 @@ export const make: Make = (c) => {
       const ps = g.PR.filter((p) => p.x1 - p.x0 > 50 && p.y > 40 && p.y > g.GROUND - 330 && p.y < g.GROUND - 40);
       if (B.perchEl || !ps.length) return yield* BH.hop();
       const p0 = pick(ps), under = clamp(lerp(p0.x0, p0.x1, Math.random() < 0.5 ? 0.2 : 0.8), 30, g.W - 30);
-      say("elle vise une bulle"); face("wide", "smile"); yield* hopTo(under + (me.x < under ? -32 : 32));
+      face("wide", "smile"); yield* hopTo(under + (me.x < under ? -32 : 32));
       me.face = Math.sign(under - me.x) || 1; me.look.x = under; me.look.y = p0.y - 10;
       S.crouch.t = 1; S.sq.t = 3; for (let i = 0; i < 4; i++) { S.tilt.t = i % 2 ? 4 : -4; yield* wait(0.1); } S.tilt.t = 0; S.crouch.t = 0; S.sq.t = 0;
       const p = perchOf(p0.el); if (!p) return;
-      say("hop !"); jump(under, p.y, p.el, 22); yield* until(() => B.ground, 3);
+      jump(under, p.y, p.el, 22); yield* until(() => B.ground, 3);
       if (!B.perchEl) return;
       face("happy", "smile"); talk("!"); yield* hopTo(rnd(p.x0 + 8, p.x1 - 8));
       const q = perchOf(B.perchEl); if (!q) return;
       const dir = Math.random() < 0.5 ? -1 : 1; yield* hopTo(dir < 0 ? q.x0 : q.x1); me.face = dir;
-      say("elle se penche pour lire par-dessus"); S.tilt.t = dir * 28; me.look.x = me.x + dir * 30; me.look.y = me.y + 60; face("open", "o"); yield* wait(1.4);
+      S.tilt.t = dir * 28; me.look.x = me.x + dir * 30; me.look.y = me.y + 60; face("open", "o"); yield* wait(1.4);
       talk("?!"); face("happy", "laugh"); yield* wait(1.2); S.tilt.t = 0; face("open", "smile"); yield* wait(0.4);
       yield* hopDown();
     },
     *sit(long = rnd(2.5, 4.5)) {
-      say("elle s'assoit et regarde autour"); S.crouch.t = 1; face("open", "smile");
+      S.crouch.t = 1; face("open", "smile");
       for (let t = 0; t < long; t += yield) { if (Math.random() < 0.02) { me.look.x = rnd(0, g.W); me.look.y = rnd(0, g.H); } if (Math.random() < 0.01) talk(pick(["?", "♪", "hm"])); }
       S.crouch.t = 0;
     },
     *sleep() {
-      say("elle se dégonfle doucement : elle dort"); face("closed", "flat"); S.crouch.t = 1; B.talk = null;
+      face("closed", "flat"); S.crouch.t = 1; B.talk = null;
       for (let t = 0; t < 22; t += yield) { S.sq.t = 3.5 + Math.sin(t * 1.7); if (Math.random() < 0.012) bit("z", me.x + me.face * 14, me.y - 44); }
       S.sq.t = 0; S.crouch.t = 0; face("open", "smile"); talk("!"); yield* wait(0.5);
     },
   };
+  const springs = Object.values(S); // (once: not a new list each image)
   return {
     life: [["hop", 4], ["chatter", 2], ["letter", 2.4], ["climb", 2], ["sit", 2]], B: BH,
     calm() { B.hands = null; B.wag = 0; S.crouch.t = 0; S.tilt.t = 0; S.sq.t = 0; me.blush.t = 0; L.flap.t = 0; if (L.held) { L.held = false; L.ground = false; L.vy = -60; } },
@@ -127,7 +127,7 @@ export const make: Make = (c) => {
       }
       if (!B.hands) { if (me.held) { S.aL.t = 2.5 + Math.sin(t * 5) * 0.15; S.aR.t = 2.5 + Math.sin(t * 5 + 1.5) * 0.15; } else if (!B.ground) S.aL.t = S.aR.t = me.vy < 0 ? 2.4 : 1.5; else if (S.aL.t > 2) S.aL.t = S.aR.t = 0.35; }
       S.wag.t = B.wag ? Math.sin(t * 17) : 0;
-      for (const s of Object.values(S)) s.step(dt);
+      for (const s of springs) s.step(dt);
       L.flap.step(dt);
       if (B.talk && (B.talk.t += dt) > B.talk.life) B.talk = null;
       const b = body();
@@ -189,7 +189,7 @@ export const make: Make = (c) => {
     },
     hit: (x, y) => { const b = body(); return Math.abs(x - b.bx) < b.w / 2 + 8 && Math.abs(y - b.by) < b.h / 2 + 10; },
     *message(bub) {
-      say("un message ! elle saute dessus"); face("wide", "o"); talk("!");
+      face("wide", "o"); talk("!");
       const p0 = perchOf(bub); if (!p0) return;
       me.look.x = (p0.x0 + p0.x1) / 2; me.look.y = p0.y; yield* wait(0.4);
       if (B.perchEl && B.perchEl !== bub) yield* hopDown();
@@ -204,20 +204,20 @@ export const make: Make = (c) => {
       talk("coucou !", 1.4); yield* wait(1.6); B.wag = 0; face("open", "smile");
     },
     *typing() {
-      say("elle écrit : Bulle fait les petits points avec elle"); if (B.perchEl) yield* hopDown();
+      if (B.perchEl) yield* hopDown();
       yield* hopTo(70, true); me.face = 1; me.look.x = 60; me.look.y = g.H + 20; face("wide", "smile"); talk("…", 3.4);
       for (let i = 0; i < 6; i++) { S.tilt.t = i % 2 ? 8 : -8; yield* wait(0.5); } S.tilt.t = 0; face("open", "smile");
     },
     *petted() {
-      say("chatouillée : elle glousse"); talk("hihi", 1.2); face("happy", "laugh"); me.blush.t = 1; B.wag = 1;
+      talk("hihi", 1.2); face("happy", "laugh"); me.blush.t = 1; B.wag = 1;
       for (let i = 0; i < 4; i++) { S.tilt.t = i % 2 ? 8 : -8; S.sq.kick(30); yield* wait(0.18); }
       S.tilt.t = 0; B.wag = 0; yield* wait(0.5); me.blush.t = 0; face("open", "smile");
     },
-    grab() { B.ground = false; B.perchEl = null; face("wide", "o"); talk("hé !", 1.5); say("attrapée par le haut : elle gigote des pattes"); },
+    grab() { B.ground = false; B.perchEl = null; face("wide", "o"); talk("hé !", 1.5); },
     drag(x, y) { hold.x = x; hold.y = y + 36; },
     *drop() {
       me.vx = clamp(me.vx, -260, 260); me.vy = clamp(me.vy, -400, 250); B.want = "any";
-      say("lâchée : elle retombe sur ses pattes"); yield* until(() => B.ground, 4); talk("ouf"); face("happy", "smile"); yield* wait(0.8); face("open", "smile");
+      yield* until(() => B.ground, 4); talk("ouf"); face("happy", "smile"); yield* wait(0.8); face("open", "smile");
     },
     toyHue: 32,
   };

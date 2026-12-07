@@ -6,7 +6,6 @@ import { Spring, clamp, rnd, pick, n, type Make, type Gen } from "./kit";
     */
 export const make: Make = (c) => {
   const { g, me, hold, follow, face, wait, until, bit, fx, faceSVG, shadow, perchOf, landY } = c;
-  const say = (_what: string) => {}; // (what it is doing, in words: for the mock-up's panel only)
   const PUFF = [[-15, 3, 8.5], [-7, -5, 10], [5, -8, 11], [15, -1, 9.5], [17, 6, 7], [-17, 8, 6.5], [-6, 7, 8.5], [6, 7, 8.5]];
   const puffs = PUFF.map(([ox, oy, r], i) => ({ ox, oy, r, dx: 0, dy: 0, vx: 0, vy: 0, m: 0.5 + ((i * 37) % 10) / 14 }));
   const S = { puff: new Spring(1, 70, 7), spread: new Spring(1, 20, 7), fade: new Spring(1, 20, 7), bow: new Spring(0, 20, 6), sad: new Spring(0, 20, 7), sq: new Spring(0, 160, 10) };
@@ -19,39 +18,39 @@ export const make: Make = (c) => {
     const x = clamp(rnd(p.left + 30, p.right - 30), 30, g.W - 30);
     yield* driftTo(x, p.y + 26, 70, 6); face("wide", "o"); yield* wait(0.6);
     for (let k = 0; k < 2; k++) {
-      p = perchOf(bub); if (!p) return; say("… et jette un œil par-dessus");
-      yield* driftTo(x + (k ? 18 : -18), p.y - 2, 30, 2.5, 4); me.look.x = me.x + (k ? 80 : -80); me.look.y = me.y; yield* wait(1); me.look.x = me.x - (k ? 80 : -80); yield* wait(0.8);
+      p = perchOf(bub); if (!p) return;       yield* driftTo(x + (k ? 18 : -18), p.y - 2, 30, 2.5, 4); me.look.x = me.x + (k ? 80 : -80); me.look.y = me.y; yield* wait(1); me.look.x = me.x - (k ? 80 : -80); yield* wait(0.8);
       p = perchOf(bub); if (!p) return; yield* driftTo(me.x, p.y + 24, 40, 3, 3); yield* wait(0.5);
     }
-    p = perchOf(bub); if (!p) return; say("coucou !"); face("happy", "laugh"); yield* driftTo(me.x, p.y - 28, 90, 4, 3); bit("coucou", me.x, me.y - 36); yield* wait(1.2); face("open", "smile");
+    p = perchOf(bub); if (!p) return; face("happy", "laugh"); yield* driftTo(me.x, p.y - 28, 90, 4, 3); bit("coucou", me.x, me.y - 36); yield* wait(1.2); face("open", "smile");
   }
   const BH: Record<string, () => Gen> = {
-    *drift() { say("il dérive au gré du vent"); face("open", "smile"); yield* driftTo(rnd(50, g.W - 50), rnd(50, g.GROUND - 80), rnd(30, 50)); me.look.x = me.x + rnd(-80, 80); me.look.y = me.y + rnd(-40, 60); yield* wait(rnd(1, 2.5)); },
-    *hide() { const ps = g.PR.filter((p) => p.right - p.left > 90 && p.y > 40 && p.y < g.GROUND - 60); if (!ps.length) return yield* BH.drift(); say("timide : il se cache derrière une bulle"); yield* hideBehind(pick(ps).el); },
+    *drift() { face("open", "smile"); yield* driftTo(rnd(50, g.W - 50), rnd(50, g.GROUND - 80), rnd(30, 50)); me.look.x = me.x + rnd(-80, 80); me.look.y = me.y + rnd(-40, 60); yield* wait(rnd(1, 2.5)); },
+    *hide() { const ps = g.PR.filter((p) => p.right - p.left > 90 && p.y > 40 && p.y < g.GROUND - 60); if (!ps.length) return yield* BH.drift(); yield* hideBehind(pick(ps).el); },
     *rain() {
-      say("un coup de blues : il pleut"); face("closed", "sad"); S.sad.t = 1; S.puff.t = 0.94; Nu.rain = 1; yield* wait(4); Nu.rain = 0; S.sad.t = 0; S.puff.t = 1;
-      say("… puis le soleil revient : arc-en-ciel"); face("happy", "laugh"); S.bow.t = 1; yield* wait(3); S.bow.t = 0; face("open", "smile");
+      face("closed", "sad"); S.sad.t = 1; S.puff.t = 0.94; Nu.rain = 1; yield* wait(4); Nu.rain = 0; S.sad.t = 0; S.puff.t = 1;
+      face("happy", "laugh"); S.bow.t = 1; yield* wait(3); S.bow.t = 0; face("open", "smile");
     },
     *juggle() {
-      say("il lance sa goutte et la fait rebondir sur sa tête"); face("wide", "smile"); yield* driftTo(clamp(me.x, 60, g.W - 60), clamp(me.y, 150, g.GROUND - 150), 60);
+      face("wide", "smile"); yield* driftTo(clamp(me.x, 60, g.W - 60), clamp(me.y, 150, g.GROUND - 150), 60);
       Object.assign(drop, { alive: true, x: me.x, y: me.y - 14, vx: 0, vy: -320, n: 0 }); Nu.juggle = true; Nu.max = 140; const ty = me.y;
       for (let tt = 0; tt < 7 && drop.alive && drop.n < 5; tt += yield) { Nu.tx = drop.x; Nu.ty = ty; me.look.x = drop.x; me.look.y = drop.y; }
-      Nu.juggle = false; face("happy", "laugh"); say("… et la laisse filer : plic"); Nu.tx = me.x + me.face * 40;
+      Nu.juggle = false; face("happy", "laugh"); Nu.tx = me.x + me.face * 40;
       for (let tt = 0; tt < 2.5 && drop.alive; tt += yield) { me.look.x = drop.x; me.look.y = drop.y; }
       yield* wait(0.6); face("open", "smile"); Nu.max = 45;
     },
-    *puff() { say("il se gonfle… et pfff"); face("wide", "o"); S.puff.t = 1.3; yield* wait(1.3); S.puff.t = 1; face("happy", "smile"); for (let i = 0; i < 5; i++) fx("dot", me.x + me.face * 22, me.y + rnd(-6, 6), me.face * rnd(60, 110), rnd(-10, 10), 0.6, 1.2); bit("pfff", me.x + me.face * 30, me.y - 18); yield* wait(0.8); face("open", "smile"); },
+    *puff() { face("wide", "o"); S.puff.t = 1.3; yield* wait(1.3); S.puff.t = 1; face("happy", "smile"); for (let i = 0; i < 5; i++) fx("dot", me.x + me.face * 22, me.y + rnd(-6, 6), me.face * rnd(60, 110), rnd(-10, 10), 0.6, 1.2); bit("pfff", me.x + me.face * 30, me.y - 18); yield* wait(0.8); face("open", "smile"); },
     *sleep() {
-      say("il s'endort et devient brume"); face("closed", "flat"); yield* driftTo(clamp(me.x, 40, g.W - 40), g.GROUND - 22, 30); S.spread.t = 1.3; S.fade.t = 0.55;
+      face("closed", "flat"); yield* driftTo(clamp(me.x, 40, g.W - 40), g.GROUND - 22, 30); S.spread.t = 1.3; S.fade.t = 0.55;
       for (let tt = 0; tt < 20; tt += yield) if (Math.random() < 0.012) bit("z", me.x + 20, me.y - 26);
       S.spread.t = 1; S.fade.t = 1; face("open", "smile"); yield* driftTo(me.x, me.y - 50, 40);
     },
   };
+  const springs = Object.values(S); // (once: not a new list each image)
   return {
     life: [["drift", 4], ["hide", 2.2], ["rain", 1.4], ["juggle", 2], ["puff", 1.2]], B: BH,
     calm() { Nu.rain = 0; Nu.juggle = false; Nu.max = 45; S.bow.t = 0; S.sad.t = 0; S.puff.t = 1; S.spread.t = 1; S.fade.t = 1; me.blush.t = 0; },
     step(dt, t) {
-      for (const s of Object.values(S)) s.step(dt); drop.sq.step(dt);
+      for (const s of springs) s.step(dt); drop.sq.step(dt);
       const vx0 = me.vx, vy0 = me.vy;
       if (me.held) follow(dt, 110, 17);
       else { // the wind carries him; he only nudges where he goes
@@ -91,14 +90,14 @@ export const make: Make = (c) => {
       return { shadow: shadow(me.x, me.y + 15, 20), back: "", rig: body, front: dr };
     },
     hit: (x, y) => puffs.some((p) => Math.hypot(x - (me.x + p.ox + p.dx), y - (me.y + p.oy + p.dy)) < p.r + 4),
-    *message(bub) { say("un message : timide, il se cache derrière"); yield* hideBehind(bub); },
+    *message(bub) { yield* hideBehind(bub); },
     *typing() {
-      say("elle écrit : il bruine d'impatience"); face("wide", "smile"); yield* driftTo(90, g.GROUND - 60, 60); Nu.rain = 0.25;
+      face("wide", "smile"); yield* driftTo(90, g.GROUND - 60, 60); Nu.rain = 0.25;
       for (let tt = 0; tt < 3.4; tt += yield) { me.look.x = 70; me.look.y = g.H + 20; }
       Nu.rain = 0; face("open", "smile");
     },
-    *petted() { say("caressé : il rosit, un petit arc-en-ciel"); face("happy", "smile"); me.blush.t = 1; S.bow.t = 0.8; S.sq.kick(60); bit("♡", me.x, me.y - 34); yield* wait(1.8); S.bow.t = 0; me.blush.t = 0; face("open", "smile"); },
-    grab() { face("wide", "o"); Nu.shake = 0; say("on le tire : il s'étire comme du coton"); },
+    *petted() { face("happy", "smile"); me.blush.t = 1; S.bow.t = 0.8; S.sq.kick(60); bit("♡", me.x, me.y - 34); yield* wait(1.8); S.bow.t = 0; me.blush.t = 0; face("open", "smile"); },
+    grab() { face("wide", "o"); Nu.shake = 0; },
     drag(x, y, vx, vy) {
       hold.x = x; hold.y = y;
       Nu.shake = Math.hypot(vx, vy) > 700 ? Nu.shake + 1 : Math.max(0, Nu.shake - 0.3);
@@ -106,8 +105,7 @@ export const make: Make = (c) => {
     },
     *drop() {
       me.vx = clamp(me.vx, -120, 120); me.vy = clamp(me.vy, -120, 120); Nu.tx = me.x + me.vx * 0.4; Nu.ty = me.y + me.vy * 0.4;
-      if (Nu.angry) { say("il gronde un peu, pleut… puis se calme"); Nu.rain = 0.6; yield* wait(1.5); Nu.rain = 0; S.sad.t = 0; Nu.angry = false; }
-      else say("lâché : il reprend sa place, tout doux");
+      if (Nu.angry) { Nu.rain = 0.6; yield* wait(1.5); Nu.rain = 0; S.sad.t = 0; Nu.angry = false; }
       face("open", "smile"); yield* wait(1);
     },
     toyHue: 205,
