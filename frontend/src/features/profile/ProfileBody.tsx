@@ -15,6 +15,7 @@ import { ProfileGrid, type GridEditing } from "./ProfileGrid";
 import { fontsApply, fontVars } from "./theme";
 import type { PartStyle, Profile, Theme, Widget } from "./types";
 import { CoverRain } from "./CoverRain";
+import { withKao } from "../messages/kaoText";
 
 /** Editing in place ("Mon profil"): the photos and the bio are touchable, the wall can be arranged. */
 export interface ProfileEditing {
@@ -123,7 +124,7 @@ export function ProfileBody({
                     className="mt-2 w-full max-w-prose resize-none rounded-token border border-dashed border-border bg-transparent px-3 py-2 text-text outline-none placeholder:text-text-muted focus:border-primary"
                   />
                 ) : (
-                  profile.bio && <p className="mt-2 max-w-prose text-text">{profile.bio}</p>
+                  profile.bio && <p className="mt-2 max-w-prose text-text">{withKao(profile.bio)}</p>
                 )}
               </div>
             </div>

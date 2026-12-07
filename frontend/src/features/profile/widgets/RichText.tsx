@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { withKao } from "../../messages/kaoText";
 
 // Safe, whitelisted inline formatting. We build React nodes ourselves (never
 // dangerouslySetInnerHTML), so stored text can only ever produce the marks
@@ -47,7 +48,7 @@ export function RichText({ text }: { text: string }) {
     <div className="rounded-token border border-border bg-surface px-4 py-3 text-text">
       {lines.map((line, i) => (
         <Fragment key={i}>
-          {renderInline(line)}
+          {withKao(line, renderInline)}
           {i < lines.length - 1 && <br />}
         </Fragment>
       ))}

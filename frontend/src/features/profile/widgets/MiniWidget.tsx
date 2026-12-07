@@ -9,6 +9,7 @@ import type { Widget } from "../types";
 import { PinCard } from "./PinsWidget";
 import { isWebAddress } from "./pinSuggestions";
 import { SCENES } from "./scenes";
+import { withKao } from "../../messages/kaoText";
 
 /** Text-like widgets take the whole row; the others are small square-ish tiles. */
 export function isWideMini(widget: Widget): boolean {
@@ -113,7 +114,7 @@ function MiniMood({ ownerId }: { ownerId?: number }) {
   return (
     <div className={TILE} title={mood?.label ?? undefined}>
       <span className="text-2xl leading-none">{mood?.emoji ?? "…"}</span>
-      {mood?.label && <span className="w-full truncate text-[10px] text-text-muted">{mood.label}</span>}
+      {mood?.label && <span className="w-full truncate text-[10px] text-text-muted">{withKao(mood.label)}</span>}
     </div>
   );
 }

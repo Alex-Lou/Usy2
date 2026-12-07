@@ -885,6 +885,17 @@
   border-color: hsl(var(--h) 70% 45% / 0.35);
   box-shadow: none;
 }
+/* MemoCat (kaoText.tsx): the same living face, softer, in the page's own light or dark (its
+   colour leans to the text's, so it reads on every look). */
+.kao.mc-kao {
+  margin: 0 1px;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: color-mix(in oklab, hsl(var(--h) 75% 50%) 60%, var(--color-text));
+  text-shadow: none;
+  background: hsl(var(--h) 80% 60% / 0.13);
+  border: 1px solid hsl(var(--h) 70% 55% / 0.3);
+}
 .msg-kao .kao-p-e,
 .msg-kao .kao-p-m {
   font-size: 1.14em;

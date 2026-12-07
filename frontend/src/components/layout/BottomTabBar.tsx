@@ -7,6 +7,7 @@ import { tapMessages } from "../../features/messages/memoChatApp";
 import { CountBubble } from "../ui/CountBubble";
 import { Icon } from "../ui/Icon";
 import { navItems } from "./nav";
+import { withKao } from "../../features/messages/kaoText";
 
 /**
  * The phone's bar. The glowing stone of the tab I am on slides to the one I touch (the icon gives a
@@ -72,7 +73,7 @@ export function BottomTabBar() {
   );
 }
 
-const MEOWS = ["miaou", "mrrp ?", "♡"];
+const MEOWS = ["miaou", "mrrp ?", "♡", "(=^･ω･^=)", "ฅ^•ﻌ•^ฅ"]; // (its kaomoji alive, as in the messages)
 
 /** The little cat on the bar: it walks to the tab chosen, hopping, and sits beside it. */
 function BarCat({ x, width }: { x: number; width: number }) {
@@ -103,7 +104,7 @@ function BarCat({ x, width }: { x: number; width: number }) {
     >
       {say && (
         <span key={say.n} className="mc-bar-cat-say pointer-events-none absolute bottom-full left-1/2 mb-0.5 whitespace-nowrap rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-text shadow-card">
-          {say.text}
+          {withKao(say.text)}
         </span>
       )}
       <svg viewBox="0 0 34 30" width="34" height="30" aria-hidden="true" style={{ transform: left ? "scaleX(-1)" : undefined, overflow: "visible" }}>

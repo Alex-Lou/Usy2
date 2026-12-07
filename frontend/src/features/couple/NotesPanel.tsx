@@ -8,6 +8,7 @@ import { deleteNote, listNotes } from "./api";
 import { NoteComposer } from "./NoteComposer";
 import type { Note } from "./types";
 import { ago } from "./time";
+import { withKao } from "../messages/kaoText";
 
 /** Every note, newest first, with the composer on top. */
 export function NotesPanel({ myId }: { myId: number | undefined }) {
@@ -46,7 +47,7 @@ export function NotesPanel({ myId }: { myId: number | undefined }) {
       {notes?.map((n) => (
         <div key={n.id} className="flex items-start gap-2 rounded-token border border-border bg-surface px-3 py-2">
           <div className="min-w-0 flex-1">
-            <p className="whitespace-pre-wrap break-words text-text">{linkify(n.text)}</p>
+            <p className="whitespace-pre-wrap break-words text-text">{withKao(n.text, linkify)}</p>
             {firstUrl(n.text) && <LinkPreview url={firstUrl(n.text)!} className="my-1.5 max-w-sm" />}
             <p className="text-[11px] text-text-muted">
               <ProfileLink userId={n.author.id} className="hover:underline">
