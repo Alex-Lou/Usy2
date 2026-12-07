@@ -130,6 +130,44 @@ export const make: Make = (c) => {
       Lm.push = 0; face("open", "smile"); yield* floatTo(me.x, me.y - 40, 6);
     },
     *drop() { me.vx = clamp(me.vx * 0.6, -100, 100); me.vy = clamp(me.vy * 0.6, -100, 100); Lm.tx = me.x + me.vx * 0.6; Lm.ty = me.y - 24; face("open", "smile"); yield* wait(1.5); },
+    /* ── Her ways: a dreamer, slow and soft ── */
+    *goTo(x, y) { yield* floatTo(x, y - 10, 8); },
+    *stuck(side) { // her breath on the glass, one soft knock, a yawn, and she falls asleep against the edge
+      const edge = side < 0 ? 0 : g.W, y = clamp(me.y, 120, g.GROUND - 120);
+      face("wide", "o"); yield* floatTo(edge - side * 30, y, 5);
+      me.face = side; me.look.x = edge + side * 50; me.look.y = y; c.glass("fog", edge - side * 4, y); yield* wait(1);
+      bit("toc…", me.x - side * 6, me.y - 36); c.glass("knock", edge - side * 3, y - 4); yield* wait(1.4);
+      c.glass("fog", edge - side * 4, y + 6); face("closed", "o"); bit("aaah", me.x, me.y - 36); yield* wait(1);
+      face("closed", "smile"); yield* floatTo(edge - side * 24, y + 14, 5);
+      for (let i = 0; i < 3; i++) { bit("z", me.x - side * 14, me.y - 32); yield* wait(1); }
+      face("wide", "o"); bit("!", me.x, me.y - 36); yield* wait(0.6); face("open", "smile"); yield* floatTo(edge - side * 100, y - 20, 8);
+    },
+    *prank(b) { // she brings night to one of their messages: it dims, a few stars on it
+      const p0 = perchOf(b); if (!p0) return;
+      face("open", "smile"); yield* floatTo((p0.left + p0.right) / 2, p0.y - R - 16, 8);
+      bit("chut…", me.x, me.y - 36); S.glow.t = 1; yield* wait(0.9);
+      c.prankOn(b, "night", 5); for (let i = 0; i < 4; i++) { bit(pick(["✧", "·", "✦"]), rnd(p0.left + 10, p0.right - 10), p0.y + rnd(6, 20)); yield* wait(0.35); }
+      S.glow.t = 0; face("closed", "smile"); yield* wait(1); face("open", "smile"); yield* floatTo(me.x + rnd(-80, 80), me.y - 50, 8);
+    },
+    *caught() { // « oh ! », she thins to a sliver (hiding), « chut », and floats away
+      face("wide", "o"); me.blush.t = 1; bit("oh !", me.x, me.y - 36); S.d.t = 16; yield* wait(1);
+      face("closed", "smile"); bit("chut", me.x, me.y - 36); yield* floatTo(clamp(me.x + rnd(-150, 150), 40, g.W - 40), clamp(me.y - rnd(40, 90), 60, g.GROUND - 60), 10, 4);
+      S.d.t = 8.5; me.blush.t = 0; face("open", "smile");
+    },
+    *play(o) { // a lullaby: over the other one, she rocks and hums, her little star swinging above it
+      face("closed", "smile"); yield* floatTo(o.me.x, o.me.y - 70, 8); S.glow.t = 1;
+      for (let i = 0; i < 3; i++) { Lm.tx = o.me.x + (i % 2 ? 14 : -14); bit("♪", me.x + rnd(-10, 10), me.y - 34); if (i === 1) o.reach("lullaby"); yield* wait(0.9); }
+      S.glow.t = 0; face("happy", "smile"); yield* wait(1.5); face("open", "smile");
+    },
+    *playedWith(kind, from) {
+      me.look.x = from.x; me.look.y = from.y; Lm.mode = "float"; Lm.perchEl = null; Lm.tx = me.x; Lm.ty = me.y;
+      if (kind === "lullaby") { face("closed", "smile"); for (let i = 0; i < 3; i++) { bit("z", me.x + 14, me.y - 30); yield* wait(1); } face("open", "smile"); }
+      else if (kind === "shower") { face("closed", "o"); S.d.t = 15; bit("brr", me.x, me.y - 34); yield* wait(1.4); S.d.t = 8.5; face("happy", "smile"); yield* wait(0.5); }
+      else if (kind === "bounce") { face("happy", "laugh"); bit("wiii", me.x, me.y - 34); yield* floatTo(me.x, me.y - 90, 10, 3); yield* wait(0.4); }
+      else if (kind === "letter") { face("wide", "o"); yield* wait(0.5); face("happy", "smile"); me.blush.t = 1; S.glow.t = 1; bit("♡", me.x, me.y - 36); yield* wait(1.3); me.blush.t = 0; S.glow.t = 0; }
+      else { S.glow.t = 1; face("happy", "smile"); bit("✧", me.x, me.y - 34); yield* wait(1.3); S.glow.t = 0; }
+      face("open", "smile");
+    },
     toyHue: 25,
     extent: [44, 22, 22],
   };

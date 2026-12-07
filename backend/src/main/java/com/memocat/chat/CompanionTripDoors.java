@@ -53,6 +53,6 @@ public class CompanionTripDoors {
             return; // (still there on another connection)
         }
         users.findByUsername(username).ifPresent(u ->
-                messaging.convertAndSend(CompanionTripController.TOPIC, new CompanionTrip("door", null, null, false, u.getId())));
+                messaging.convertAndSend(CompanionTripController.TOPIC, new CompanionTrip("door", null, null, false, null, u.getId())));
     }
 }

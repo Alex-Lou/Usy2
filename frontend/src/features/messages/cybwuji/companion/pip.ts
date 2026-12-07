@@ -176,6 +176,52 @@ export const make: Make = (c) => {
       face("happy", "laugh"); yield* landOn(p, clamp(me.x, p.left + 16, p.right - 16), true); burst(me.x, me.y - 6); bit("ta-da", me.x, me.y - 42); yield* wait(1.5); face("open", "smile");
     },
     *drop() { P.mode = "thrown"; me.vx = clamp(me.vx, -700, 700); me.vy = clamp(me.vy, -700, 700); P.w = me.vx * 1.5; yield* until(() => P.mode === "fly", 6); yield* wait(1.6); face("open", "smile"); },
+    /* ── His ways: a spark of a star, quick and proud ── */
+    *goTo(x, y) { yield* flyTo(x, y, 260, 10); },
+    *stuck(side) { // he darts at the edge, bonk, again, boing; presses a point to the glass, sighs, slides down; « bon… »
+      const edge = side < 0 ? 0 : g.W, y = clamp(me.y, 120, g.GROUND - 120);
+      face("wide", "smile"); yield* flyTo(edge - side * 70, y, 220, 10);
+      for (const word of ["bonk", "boing"]) {
+        P.max = 700; P.tx = edge - side * 15; P.ty = y; face("wide", "laugh");
+        yield* until(() => Math.abs(me.x - (edge - side * 15)) < 8, 2);
+        c.glass("knock", edge - side * 3, me.y); poke(me.x, me.y); bit(word, me.x - side * 18, me.y - 34);
+        me.vx = -side * 260; P.w = -side * 900; P.dizzy = 1.1; me.mouth = "o"; yield* wait(1.1);
+        yield* flyTo(edge - side * 60, y, 160, 8);
+      }
+      face("open", "o"); yield* flyTo(edge - side * 16, y, 80, 3); P.rot = near72(P.rot, side < 0 ? -90 + 72 : 90 - 72);
+      c.glass("fog", edge - side * 4, me.y);
+      for (let i = 0; i < 3; i++) { c.glass("knock", edge - side * 3, me.y - 6); bit("tic", me.x - side * 16, me.y - 30); S.wob.kick(-side * 60); yield* wait(0.45); }
+      face("closed", "sad"); S.glow.t = 0.5; bit("…", me.x, me.y - 36); yield* wait(1);
+      yield* flyTo(edge - side * 18, g.GROUND - 40, 35, 6); bit("pfff", me.x - side * 14, me.y - 32); yield* wait(0.8);
+      S.glow.t = 1; face("happy", "smile"); bit("bon…", me.x, me.y - 36); yield* wait(0.6); yield* BH.twinkle();
+    },
+    *prank(b) { // he sprinkles stardust on one of their messages: it sparkles and changes colour
+      const p0 = perchOf(b); if (!p0) return;
+      face("wide", "laugh"); yield* flyTo((p0.left + p0.right) / 2, p0.y - 30, 260, 10);
+      P.w = 700; face("happy", "laugh");
+      for (let t = 0; t < 1.6; t += yield) { const q = perchOf(b); if (!q) return; P.tx = (q.left + q.right) / 2 + Math.sin(t * 6) * ((q.right - q.left) / 2 - 10); P.ty = q.y - 26; P.max = 320; if (Math.random() < 0.6) fx("spark", me.x, me.y + 6, rnd(-20, 20), rnd(40, 90), 0.7, rnd(0.6, 1)); }
+      c.prankOn(b, "spark", 5); bit("✨", me.x, me.y - 34); poke(me.x, me.y);
+      yield* flyTo(me.x + rnd(-60, 60), me.y - 40, 160, 10); face("open", "smile"); me.look.x = rnd(0, g.W); me.look.y = 0; yield* wait(1.2); // (innocent)
+    },
+    *caught() { // he freezes, blushes, « oups », and darts away giggling
+      P.w = 0; P.mode = "fly"; P.tx = me.x; P.ty = me.y; face("wide", "o"); me.blush.t = 1; bit("oups", me.x, me.y - 36); yield* wait(0.7);
+      face("happy", "laugh"); bit("hihi", me.x, me.y - 36); yield* flyTo(...freeSpot(g, 60, g.GROUND - 80), 420, 14); me.blush.t = 0; face("open", "smile");
+    },
+    *play(o) { // round the other one in a spiral of sparks, then a constellation of the two
+      face("happy", "laugh"); P.max = 420;
+      for (let t = 0; t < 1.8; t += yield) { const a = t * 6; P.tx = o.me.x + Math.cos(a) * 40; P.ty = o.me.y - 14 + Math.sin(a) * 24; if (Math.random() < 0.5) fx("spark", me.x, me.y, rnd(-30, 30), rnd(-30, 30), 0.6, 0.8); }
+      o.reach("sparkle"); burst(o.me.x, o.me.y - 12, 12);
+      yield* BH.constellation();
+    },
+    *playedWith(kind, from) {
+      me.look.x = from.x; me.look.y = from.y; P.mode = "fly"; P.tx = me.x; P.ty = me.y;
+      if (kind === "lullaby") { face("closed", "smile"); S.glow.t = 0.3; for (let i = 0; i < 3; i++) { bit("z", me.x + 10, me.y - 30); yield* wait(1); } S.glow.t = 1; face("wide", "o"); bit("!", me.x, me.y - 34); yield* wait(0.5); }
+      else if (kind === "shower") { face("closed", "sad"); S.glow.t = 0.4; bit("pschh", me.x, me.y - 34); yield* wait(1.2); P.w = 1400; S.glow.t = 1; for (let i = 0; i < 8; i++) fx("dot", me.x, me.y, rnd(-120, 120), rnd(-120, 40), 0.6, 1); bit("brr", me.x, me.y - 34); yield* wait(0.8); }
+      else if (kind === "bounce") { P.mode = "thrown"; me.vy = -560; me.vx = rnd(-40, 40); P.w = 900; face("happy", "laugh"); bit("wiii", me.x, me.y - 36); yield* until(() => P.mode === "fly", 4); }
+      else if (kind === "letter") { face("wide", "o"); bit("✉", me.x, me.y - 34); yield* wait(0.8); face("happy", "smile"); me.blush.t = 1; bit("♡", me.x, me.y - 36); yield* wait(1.2); me.blush.t = 0; }
+      else { face("happy", "laugh"); yield* BH.twinkle(); }
+      face("open", "smile");
+    },
     toyHue: 190,
     extent: [34, 17, 17],
   };

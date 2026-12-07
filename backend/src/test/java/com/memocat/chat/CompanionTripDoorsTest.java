@@ -28,7 +28,7 @@ class CompanionTripDoorsTest {
         when(users.findByUsername("anya")).thenReturn(Optional.of(anya));
         doors.connected("s1", "anya");
         doors.disconnected("s1");
-        verify(messaging).convertAndSend(CompanionTripController.TOPIC, new CompanionTrip("door", null, null, false, 2L));
+        verify(messaging).convertAndSend(CompanionTripController.TOPIC, new CompanionTrip("door", null, null, false, null, 2L));
     }
 
     @Test

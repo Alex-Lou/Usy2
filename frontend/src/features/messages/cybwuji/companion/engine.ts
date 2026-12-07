@@ -5,7 +5,7 @@ import { pokeScene } from "../../scene/SceneLayer";
 import { patch } from "./patcher";
 import { hover, touch } from "./bubbleTouch";
 import { behind } from "./nav";
-import { Spring, clamp, lerp, rnd, n, type Ctx, type FxKind, type Gen, type Make, type Me, type Perch, type PetDef, type World } from "./kit";
+import { Spring, clamp, lerp, rnd, pick, n, type Ctx, type FxKind, type Gen, type GlassKind, type Make, type Me, type Pal, type Perch, type PetDef, type PrankKind, type World } from "./kit";
 
 /*
  * (✦) My companion: one Cybwuji that lives in the conversation, a real little animal (the validated
@@ -47,15 +47,20 @@ interface Fx {
 export interface CompanionTrips {
   /** The edge toward the other phone, and whether it is open now (null: no one there). */
   edge?: () => { side: "left" | "right"; open: boolean } | null;
-  /** Thrown out by that edge (or gone home by it), at height y (0 top … 1 bottom). */
-  onLeave?: (y: number) => void;
-  /** Coming in by an edge (back home, or visiting), with its word on arriving. */
-  enter?: { side: "left" | "right"; y: number; hello: string };
+  /** Thrown out by that edge (or gone home by it), at height y (0 top … 1 bottom); « visit »: it went by itself. */
+  onLeave?: (y: number, trip: "toss" | "visit") => void;
+  /** Coming in by an edge, with its word on arriving: back home (« home », or « shut »: her edge was shut),
+   *  thrown here (« toss »: bumped, it tries to go back, gives up), or by itself (« visit »: hands on the edge, a peek). */
+  enter?: { side: "left" | "right"; y: number; hello: string; how: "home" | "shut" | "toss" | "visit" };
+  /** It is a guest here (it plays its tricks on the messages of the one it visits). */
+  guest?: boolean;
 }
 export interface CompanionHandle {
   stop(): void;
   /** Goes out by its edge (« à plus ! »): called back, or its visit is over. */
   leave(): void;
+  /** Goes to see the other one by itself (the way out of a visit: to the edge, a wave, over it). */
+  visit(): void;
 }
 
 export async function startCompanion(layer: HTMLElement, who: Who, trips: CompanionTrips = {}): Promise<CompanionHandle> {
@@ -118,10 +123,24 @@ class Companion {
   private hand: { x0: number; y0: number; x1: number; y1: number; t: number; dur: number; then: () => void } | null = null;
   /** Gone (out by its edge): nothing more until it is stopped. */
   private gone = false;
-  /** The line to the other one, while they make a constellation together (s left). */
-  private link = 0;
   private friend: Companion | null = null;
   private leaveAfter = false;
+  /** What it is given (made once). */
+  private cx!: Ctx;
+  /** A little scene played over its life (a peek at the edge, a gentle way out): it may hold it. */
+  private script: Gen | null = null;
+  /** Its two hands on the edge of the screen while it peeks (k: how much they show). */
+  private paws: { x: number; y: number; dir: number; k: number; kt: number } | null = null;
+  /** The bump on its head (thrown here), s left. */
+  private bumpT = 0;
+  /** Marks on the glass (they fade). */
+  private marks: { kind: GlassKind; x: number; y: number; t: number; life: number }[] = [];
+  /** A guest: its next trick on their messages, its next game with the other one (its clock, s). */
+  private nextPrank = rnd(10, 18);
+  private nextPlay = rnd(40, 60);
+  /** The message it is playing a trick on (taken off if it is caught). */
+  private prankEl: { el: HTMLElement; kind: PrankKind; t: number } | null = null;
+  private pranking = false;
 
   constructor(private layer: HTMLElement, private who: Who, make: Make, private trips: CompanionTrips = {}) {
     const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), glow = document.createElementNS(ns, "g");
@@ -144,7 +163,8 @@ class Companion {
     const theme = layer.classList.contains("cyb-host--theme");
     this.measure();
     this.g.PR = this.perches();
-    this.C = make(this.ctx());
+    this.cx = this.ctx();
+    this.C = make(this.cx);
     for (const el of [svg, this.ghost]) {
       if (!theme) el.style.setProperty("--h", String(hueOf(who)));
       el.style.setProperty("--th", String(this.C.toyHue));
@@ -163,6 +183,7 @@ class Companion {
     this.io.disconnect();
     this.setOver(null);
     this.off.forEach((f) => f());
+    this.unprank();
     this.svg.remove();
     this.bits.forEach((b) => b.remove());
     this.ghost.remove();
@@ -183,80 +204,194 @@ class Companion {
       then: () => {
         this.gone = true;
         this.svg.style.opacity = "0";
-        this.trips.onLeave?.(clamp(me.y / Math.max(1, this.g.H), 0, 1));
+        this.trips.onLeave?.(clamp(me.y / Math.max(1, this.g.H), 0, 1), "toss");
       },
     };
   }
-  /** In from an edge: held out of sight a moment (its body gathers there), carried in, let go; « coucou ».
-   *  Where another one lives, it flies straight to it: they greet each other there, then it is let go. */
+  /** Carried by the invisible hand to (x, y) in dur s (from where it is). */
+  private *carry(x: number, y: number, dur: number): Gen {
+    let done = false;
+    const me = this.me;
+    this.hand = { x0: this.hand ? lerp(this.hand.x0, this.hand.x1, 1) : me.x, y0: this.hand ? this.hand.y1 : me.y, x1: x, y1: y, t: 0, dur, then: () => (done = true) };
+    while (!done) yield;
+  }
+  private letGo(next: Gen | null) {
+    this.hand = null;
+    this.me.held = false;
+    this.current = next;
+  }
+  /** In from an edge: held out of sight a moment (its body gathers there), then in, its way (see enter). */
   private comeIn(e: NonNullable<CompanionTrips["enter"]>) {
-    const me = this.me, dir = e.side === "left" ? 1 : -1, x0 = dir > 0 ? -40 : this.g.W + 40, y = clamp(e.y * this.g.H, 70, this.g.GROUND - 90);
+    const me = this.me, dir = e.side === "left" ? 1 : -1, x0 = dir > 0 ? -40 : this.g.W + 40, y = clamp(e.y * this.g.H, 90, this.g.GROUND - 90);
     me.held = true;
     this.svg.style.opacity = "0";
     this.C.grab(x0, y);
-    const release = (next: Gen) => {
-      this.hand = null;
-      me.held = false;
-      this.current = next;
-    };
-    this.hand = {
-      x0, y0: y, x1: x0, y1: y, t: 0, dur: 0.4,
-      then: () => {
-        this.svg.style.opacity = "";
-        const other = this.other();
-        if (!other) {
-          this.hand = { x0, y0: y, x1: x0 + dir * 130, y1: y - 20, t: 0, dur: 0.28, then: () => (this.bit(e.hello, me.x, me.y - 40), release(this.C.drop(dir * 420, -160))) };
-          return;
+    this.hand = { x0, y0: y, x1: x0, y1: y, t: 0, dur: 0.4, then: () => {} };
+    this.script = e.how === "visit" ? this.peekIn(dir, y, e.hello) : this.flyIn(dir, x0, y, e);
+  }
+  /** Thrown in (or back home): fast through the edge, let go, it falls its way. */
+  private *flyIn(dir: number, x0: number, y: number, e: NonNullable<CompanionTrips["enter"]>): Gen {
+    yield* this.cx.wait(0.4);
+    this.svg.style.opacity = "";
+    yield* this.carry(x0 + dir * 130, y - 20, 0.28);
+    this.bit(e.hello, this.me.x, this.me.y - 40);
+    const self = this, dropped = this.C.drop(dir * 420, -160);
+    this.letGo(
+      (function* (): Gen {
+        if (e.how === "toss") { // (not all its landing: it is in a hurry to go back)
+          let step = 0;
+          for (let t = 0; t < 2.4; t += step) {
+            if (dropped.next(step).done) break;
+            step = yield;
+          }
         }
-        const side = other.me.x < this.g.W / 2 ? 1 : -1, x1 = clamp(other.me.x + side * 46, 24, this.g.W - 24), y1 = clamp(other.me.y - 8, 60, this.g.GROUND - 30);
-        this.hand = {
-          x0, y0: y, x1, y1, t: 0, dur: clamp(Math.hypot(x1 - x0, y1 - y) / 520, 0.45, 1.2),
-          then: () => {
-            this.bit(e.hello, x1, y1 - 40);
-            const pair = this.meet(other);
-            this.hand = { x0: x1, y0: y1, x1, y1: y1 - 6, t: 0, dur: 1.3, then: () => release(pair ? this.C.B.constellation() : this.C.B.twinkle ? this.C.B.twinkle() : this.C.drop(0, 0)) }; // (a moment face to face; Pip stays up there, twinkling)
-          },
-        };
-      },
-    };
+        else yield* dropped;
+        if (e.how === "toss") { // bumped by the trip; it wants to go back: the edge it came by is shut from this side
+          self.bumpT = 7;
+          self.me.blush.t = 0;
+          yield* self.cx.wait(0.5);
+          yield* self.C.stuck(dir > 0 ? -1 : 1);
+        }
+        yield* self.greet();
+      })(),
+    );
+  }
+  /** By itself: two hands on the edge, its head peeks out, it blinks, looks, hides, peeks again, climbs over: « coucou ». */
+  private *peekIn(dir: number, y: number, hello: string): Gen {
+    const me = this.me, [w] = this.C.extent, edge = dir > 0 ? 0 : this.g.W, out = edge - dir * w, wait = this.cx.wait;
+    yield* wait(0.4);
+    this.hand = { x0: out, y0: y, x1: out, y1: y, t: 0, dur: 0.1, then: () => {} };
+    this.svg.style.opacity = "";
+    this.paws = { x: edge, y: y - 6, dir, k: 0, kt: 1 };
+    yield* wait(rnd(0.6, 1));
+    me.look = { x: this.g.W / 2, y };
+    yield* this.carry(edge + dir * w * 0.08, y, 0.5); // one eye…
+    yield* wait(0.5);
+    me.blinking = 0.18;
+    yield* wait(0.5);
+    me.look = { x: this.g.W / 2, y: y - 120 };
+    yield* wait(0.6);
+    yield* this.carry(out, y + 4, 0.25); // shy: back behind the edge
+    this.paws.kt = 0.55;
+    yield* wait(rnd(0.8, 1.4));
+    this.paws.kt = 1;
+    this.cx.face("wide", "o");
+    yield* this.carry(edge + dir * w * 0.25, y - 10, 0.4); // again, a little more
+    me.blinking = 0.18;
+    yield* wait(0.35);
+    me.blinking = 0.18;
+    yield* wait(0.5);
+    this.cx.face("happy", "laugh");
+    this.paws.kt = 0;
+    yield* this.carry(edge + dir * w * 1.3, y - 24, 0.32); // over the edge
+    this.paws = null;
+    this.bit(hello, me.x, me.y - 40);
+    const self = this, dropped = this.C.drop(dir * 90, -140);
+    this.letGo(
+      (function* (): Gen {
+        yield* dropped;
+        yield* self.greet();
+      })(),
+    );
   }
   private other(): Companion | null {
     return [...(TOGETHER.get(this.layer) ?? [])].find((c) => c !== this && !c.gone) ?? null;
   }
-  /** Face to face with the other one: they look at each other, a heart, sparks; it answers its way. Two Pips: one constellation (true). */
-  private meet(other: Companion): boolean {
+  private pal(of: Companion): Pal {
+    return { who: of.who, me: of.me, reach: (kind) => !of.gone && !of.me.held && of.interrupt(of.C.playedWith(kind, this.me)) };
+  }
+  /** Another one lives here: it goes to it, they look at each other, a heart, and one of them starts its game. */
+  private *greet(): Gen {
+    const other = this.other();
+    if (!other) return;
     this.friend = other;
     other.friend = this;
-    const a = this.me, b = other.me, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const a = this.me, b = other.me, side = a.x < b.x ? -1 : 1;
+    yield* this.C.goTo(clamp(b.x + side * 52, 30, this.g.W - 30), b.y);
+    if (other.gone) return;
     a.look = { x: b.x, y: b.y };
     b.look = { x: a.x, y: a.y };
     a.face = Math.sign(b.x - a.x) || 1;
     b.face = -a.face;
-    this.bit("♡", mx, my - 34);
-    for (let i = 0; i < 10; i++) this.spark(mx + rnd(-20, 20), my + rnd(-14, 14), rnd(-50, 50), rnd(-60, 10), 0.8, rnd(0.6, 1));
-    const pair = this.who === "pip" && other.who === "pip" && !!this.C.B.constellation && !!other.C.B.constellation;
-    if (pair) this.link = other.link = 6;
-    other.interrupt(pair ? other.C.B.constellation() : other.C.petted(b.x, b.y));
-    return pair;
+    const mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y);
+    this.bit("♡", mx, my - 46);
+    for (let i = 0; i < 10; i++) this.spark(mx + rnd(-20, 20), my - 10 + rnd(-14, 14), rnd(-50, 50), rnd(-60, 10), 0.8, rnd(0.6, 1));
+    yield* this.cx.wait(0.8);
+    this.nextPlay = this.g.T + rnd(45, 70);
+    if (Math.random() < 0.5) yield* this.C.play(this.pal(other));
+    else {
+      other.interrupt(other.C.play(other.pal(this)));
+      yield* this.cx.wait(3);
+    }
   }
   private spark(x: number, y: number, vx: number, vy: number, life: number, size: number) {
     if (this.fxs.length >= 90) this.fxs.shift();
     this.fxs.push({ kind: "spark", x, y, vx, vy, life, max: life, size });
   }
-  /** Goes out by its edge: called back, or its visit is over. */
+  /** Goes out by its edge: called back, or its visit is over (thrown here: out fast; come by itself: the way it came). */
   leave(): void {
     const e = this.trips.edge?.();
     if (!e || this.gone) return;
-    if (this.hand) { // (busy arriving or greeting: right after)
+    if (this.hand || this.script) { // (busy arriving or greeting: right after)
       this.leaveAfter = true;
+      return;
+    }
+    const dir = e.side === "left" ? -1 : 1;
+    if (this.trips.enter?.how === "visit") {
+      this.interrupt(null);
+      this.script = this.peekOut(dir);
       return;
     }
     this.bit("à plus !", this.me.x, this.me.y - 40);
     const t = window.setTimeout(() => {
       this.timers.delete(t);
-      if (!this.gone && !this.hand) this.launch(e.side === "left" ? -1 : 1);
+      if (!this.gone && !this.hand) this.launch(dir);
     }, 600);
     this.timers.add(t);
+  }
+  /** Back the way it came: to the edge, a wave, over it; its hands last, then nothing. */
+  private *peekOut(dir: number): Gen {
+    const me = this.me, [w] = this.C.extent, edge = dir < 0 ? 0 : this.g.W;
+    this.unprank();
+    yield* this.C.goTo(edge - dir * 40, clamp(me.y, 90, this.g.GROUND - 40));
+    me.face = -dir;
+    this.bit("à plus !", me.x, me.y - 40);
+    yield* this.C.petted(me.x, me.y);
+    me.held = true;
+    this.C.grab(me.x, me.y);
+    this.hand = { x0: me.x, y0: me.y, x1: me.x, y1: me.y, t: 0, dur: 0.1, then: () => {} };
+    this.paws = { x: edge, y: me.y - 6, dir: -dir, k: 0, kt: 1 };
+    yield* this.carry(edge + dir * w, me.y + 6, 0.45);
+    yield* this.cx.wait(0.5);
+    this.paws.kt = 0;
+    yield* this.cx.wait(0.5);
+    this.paws = null;
+    this.gone = true;
+    this.svg.style.opacity = "0";
+    this.trips.onLeave?.(clamp(me.y / Math.max(1, this.g.H), 0, 1), "visit");
+  }
+  /** Goes to see the other one by itself. */
+  visit(): void {
+    const e = this.trips.edge?.();
+    if (!e?.open || this.gone || this.hand || this.script || this.me.held) return;
+    this.interrupt(null);
+    this.script = this.peekOut(e.side === "left" ? -1 : 1);
+  }
+
+  /* ── Its tricks on their messages (a guest), and being caught ── */
+  private unprank() {
+    const p = this.prankEl;
+    if (!p) return;
+    p.el.classList.remove("cyb-prank", `cyb-prank--${p.kind}`);
+    this.prankEl = null;
+  }
+  private *trick(b: Element): Gen {
+    this.pranking = true;
+    try {
+      yield* this.C.prank(b);
+    } finally {
+      this.pranking = false;
+    }
   }
 
   /* ── The world: its layer's size, the bubbles' tops ── */
@@ -338,6 +473,18 @@ class Companion {
       perchOf: this.perchOf,
       landY: this.landY,
       poke: (x, y) => this.poke(x, y),
+      glass: (kind, x, y) => {
+        if (this.marks.length >= 24) this.marks.shift();
+        this.marks.push({ kind, x, y, t: 0, life: kind === "knock" ? 0.6 : kind === "palm" ? 3.5 : kind === "fog" ? 3 : 4.5 });
+      },
+      prankOn: (b, kind, sec) => {
+        const el = b as HTMLElement;
+        this.unprank();
+        el.style.setProperty("--cyb-pet-h", getComputedStyle(this.svg).getPropertyValue("--h").trim());
+        el.classList.add("cyb-prank", `cyb-prank--${kind}`);
+        this.prankEl = { el, kind, t: sec };
+      },
+      theirs: () => this.g.PR.filter((p) => p.el.closest(".msg-out")),
     };
   }
 
@@ -430,6 +577,38 @@ class Companion {
     }).join("");
   }
 
+  /** Marks on the glass: palms pressed, knocks (a ring that opens), breath, a smear of jelly. */
+  private drawMarks(): string {
+    return this.marks.map((m) => {
+      const k = m.t / m.life, o = 1 - k, x = m.x, y = m.y;
+      if (m.kind === "knock") return `<circle class="ln thin" cx="${n(x)}" cy="${n(y)}" r="${n(3 + k * 14)}" opacity="${n(o * 0.9)}"/>`;
+      if (m.kind === "fog") return `<ellipse class="gl" cx="${n(x)}" cy="${n(y)}" rx="${n(13 + k * 3)}" ry="${n(9 + k * 2)}" opacity="${n(o * 0.9)}"/>`;
+      if (m.kind === "smear") return `<rect class="gl" x="${n(x - 5)}" y="${n(y)}" width="10" height="${n(10 + k * 34)}" rx="5" opacity="${n(o * 0.8)}"/>`;
+      const fingers = [-4.5, -1.5, 1.5, 4.5].map((dx, i) => `<ellipse cx="${n(x + dx)}" cy="${n(y - 8 - (i === 1 || i === 2 ? 1.5 : 0))}" rx="1.5" ry="2.6"/>`).join("");
+      return `<g class="gl" opacity="${n(o * 0.95)}"><ellipse cx="${n(x)}" cy="${n(y)}" rx="5.5" ry="6.5"/>${fingers}</g>`;
+    }).join("");
+  }
+  /** The bump on its head after being thrown here, and the little stars that turn round it. */
+  private drawBump(): string {
+    if (this.bumpT <= 0) return "";
+    const me = this.me, [, up] = this.C.extent, x = me.x + me.face * 4, y = me.y - up + 3, o = clamp(this.bumpT, 0, 1), t = this.g.T * 4;
+    const stars = [0, 1, 2].map((i) => {
+      const a = t + (i * Math.PI * 2) / 3, sx = x + Math.cos(a) * 12, sy = y - 6 + Math.sin(a) * 3.5, r = 2.2;
+      return `<path class="fl" d="M${n(sx)} ${n(sy - r)} L${n(sx + r * 0.3)} ${n(sy - r * 0.3)} L${n(sx + r)} ${n(sy)} L${n(sx + r * 0.3)} ${n(sy + r * 0.3)} L${n(sx)} ${n(sy + r)} L${n(sx - r * 0.3)} ${n(sy + r * 0.3)} L${n(sx - r)} ${n(sy)} L${n(sx - r * 0.3)} ${n(sy - r * 0.3)} Z"/>`;
+    }).join("");
+    return `<g opacity="${n(o)}"><circle class="ln bd" stroke-width="1.6" cx="${n(x)}" cy="${n(y)}" r="3.6"/><circle class="gl" cx="${n(x)}" cy="${n(y)}" r="3.6"/>${stars}</g>`;
+  }
+  /** Its two little hands holding the edge of the screen while it peeks. */
+  private drawPaws(): string {
+    const p = this.paws;
+    if (!p || p.k < 0.02) return "";
+    return [-1, 1].map((s) => {
+      const y = p.y + s * 9, w = 9 * p.k, x0 = p.dir > 0 ? p.x : p.x - w, d = `M${n(x0)} ${n(y - 3.2)} h${n(w)} a3.2 3.2 0 0 1 0 6.4 h${n(-w)} z`;
+      const knuckles = [1, 2].map((i) => `<path class="ln thin" d="M${n(p.dir > 0 ? x0 + w - i * 2.6 : x0 + i * 2.6)} ${n(y - 2.4)} v4.8"/>`).join("");
+      return `<path class="ln bd" stroke-width="1.6" d="${d}"/><path class="gl" d="${d}"/>${p.k > 0.6 ? knuckles : ""}`;
+    }).join("");
+  }
+
   /* ── Its life: one little program after another ── */
   private choose(): Gen {
     const C = this.C, me = this.me;
@@ -440,6 +619,16 @@ class Companion {
       this.asleep = true;
       return C.B.sleep();
     }
+    if (this.trips.guest && this.g.T > this.nextPrank) { // a guest: one of its tricks on their messages, now and then
+      this.nextPrank = this.g.T + rnd(25, 40);
+      const theirs = this.cx.theirs().filter((p) => p.y > 60 && p.y < this.g.GROUND - 60);
+      if (theirs.length) return this.trick(pick(theirs).el);
+    }
+    const friend = this.friend && !this.friend.gone ? this.friend : null;
+    if (friend && this.g.T > this.nextPlay) { // with the other one: its game, now and then
+      this.nextPlay = this.g.T + rnd(45, 70);
+      return C.play(this.pal(friend));
+    }
     const opts = C.life.filter(([k]) => k !== this.last);
     let r = Math.random() * opts.reduce((a, [, w]) => a + w, 0);
     for (const [k, w] of opts) if ((r -= w) < 0) {
@@ -449,6 +638,7 @@ class Companion {
     return C.B[C.life[0][0]]();
   }
   private interrupt(gen: Gen | null) {
+    this.pranking = false;
     this.C.calm();
     this.current = gen;
     this.me.sleepy = 0;
@@ -474,6 +664,13 @@ class Companion {
       this.render();
       return;
     }
+    if (this.script) {
+      try {
+        if (this.script.next(dt).done) this.script = null;
+      } catch {
+        this.script = null;
+      }
+    }
     const h = this.hand;
     if (h) { // carried by the invisible hand
       h.t += dt;
@@ -482,11 +679,14 @@ class Companion {
       if (Math.abs(h.x1 - h.x0) > 200 && Math.random() < 0.8) this.spark(me.x + rnd(-6, 6), me.y + rnd(-6, 6), rnd(-20, 20), rnd(-20, 20), 0.5, rnd(0.6, 1));
       if (u >= 1) h.then();
     }
-    if (this.leaveAfter && !this.hand) {
+    if (this.paws) this.paws.k = lerp(this.paws.k, this.paws.kt, 0.25);
+    if (this.bumpT > 0) this.bumpT -= dt;
+    for (let i = this.marks.length - 1; i >= 0; i--) if ((this.marks[i].t += dt) > this.marks[i].life) this.marks.splice(i, 1);
+    if (this.prankEl && (this.prankEl.t -= dt) <= 0) this.unprank();
+    if (this.leaveAfter && !this.hand && !this.script) {
       this.leaveAfter = false;
       this.leave();
     }
-    if (this.link > 0) this.link -= dt;
     if (!me.held) {
       if (!this.current) this.current = this.choose();
       try {
@@ -516,9 +716,8 @@ class Companion {
     patch(this.gs.shadow, r.shadow);
     patch(this.gs.back, r.back);
     patch(this.gs.rig, r.rig);
-    patch(this.gs.front, r.front);
-    const f = this.friend, link = this.link > 0 && f && !f.gone ? `<path class="ln thin" stroke-dasharray="2 3" opacity="${n(Math.min(1, this.link) * 0.7)}" d="M${n(this.me.x)} ${n(this.me.y)} L${n(f.me.x)} ${n(f.me.y)}"/>` : "";
-    patch(this.gs.fx, this.drawFx() + link);
+    patch(this.gs.front, r.front + this.drawBump() + this.drawPaws());
+    patch(this.gs.fx, this.drawMarks() + this.drawFx());
     // behind a message: its outline shows through (fading in and out), nothing drawn otherwise
     const me = this.me, [w, up, down] = this.C.extent, hidden = !me.held && behind(this.g, me.x, me.y + down, w, up + down);
     const a = hidden ? Math.min(1, this.ghostA + 0.2) : Math.max(0, this.ghostA - 0.12);
@@ -561,7 +760,7 @@ class Companion {
       if (e.touches.length === 1 && t && onIt(Object.assign(e, { clientX: t.clientX, clientY: t.clientY }))) e.preventDefault();
     };
     const down = (e: PointerEvent) => {
-      if (this.grab || this.gone || this.hand || !e.isPrimary || !onIt(e)) return;
+      if (this.grab || this.gone || this.hand || this.script || !e.isPrimary || !onIt(e)) return;
       e.preventDefault();
       const [x, y] = at(e);
       this.grab = { x, y, lx: x, ly: y, lt: performance.now(), vx: 0, vy: 0, moved: false, id: e.pointerId };
@@ -598,6 +797,13 @@ class Companion {
       this.grab = null;
       if (this.still) return;
       if (!gr.moved) {
+        if (this.pranking) { // caught in the middle of a trick!
+          this.unprank();
+          this.pranking = false;
+          this.nextPrank = this.g.T + rnd(40, 60);
+          this.interrupt(this.C.caught());
+          return;
+        }
         this.interrupt(this.C.petted(gr.x, gr.y));
         this.poke(gr.x, gr.y);
       } else {

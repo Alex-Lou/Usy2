@@ -186,6 +186,53 @@ export const make: Make = (c) => {
       yield* BH.jiggle();
     },
     *drop() { M.grab = -1; shape(1, 1); for (const p of pts) { p.px = p.x - clamp(p.x - p.px, -6, 6); p.py = p.y - clamp(p.y - p.py, -6, 6); } yield* until(() => M.contact, 4); face("closed", "flat"); shape(1.3, 0.65); yield* wait(0.35); shape(1, 1); face("happy", "cat"); yield* wait(0.7); face("open", "cat"); },
+    /* ── His ways: all jelly, all heart ── */
+    *goTo(x) { if (M.perchEl) yield* down(); yield* inchTo(x, 40); },
+    *stuck(side) { // his face squashed on the glass, he slides down leaving a trail, tries two jumps, then sulks flat
+      const edge = side < 0 ? 0 : g.W;
+      if (M.perchEl) yield* down();
+      yield* inchTo(edge - side * 30, 44); me.face = side; me.look.x = edge + side * 40; me.look.y = M.cy;
+      face("wide", "o"); jumpTo(edge - side * 18, M.bottom, 26); yield* wait(0.25);
+      shape(0.72, 1.22, 0.3); M.shearT = side * 0.35; face("closed", "o"); c.glass("smear", edge - side * 4, M.cy - 22); c.glass("fog", edge - side * 4, M.cy - 4);
+      bit("mmmf", M.cx - side * 20, M.bottom - 50); yield* until(() => M.contact, 2); yield* wait(1.2);
+      M.shearT = 0; shape(1, 1, 0.2); face("open", "cat");
+      for (const w of ["hop", "hop !"]) { shape(1.25, 0.7); yield* wait(0.3); shape(0.88, 1.15); jumpTo(edge - side * 20, M.bottom, 36); bit(w, M.cx, M.bottom - 50); yield* wait(0.2); shape(1, 1); yield* until(() => M.contact, 3); c.glass("knock", edge - side * 3, M.cy - 10); yield* wait(0.3); }
+      me.face = -side; face("closed", "flat"); shape(1.38, 0.58, 0.12); bit("pfff", M.cx, M.bottom - 30); yield* wait(2.4);
+      shape(1, 1); face("open", "cat"); yield* BH.jiggle();
+    },
+    *prank(b) { // he sits on one of their messages and melts over it: it turns to jelly for a moment
+      if (M.perchEl !== b) {
+        if (M.perchEl) yield* down();
+        const p = perchOf(b); if (!p || p.y < g.GROUND - 260) return;
+        const under = clamp((p.left + p.right) / 2, 40, g.W - 40);
+        yield* inchTo(under + (M.cx < under ? -48 : 48), 40); shape(1.22, 0.68); yield* wait(0.3); shape(0.88, 1.16);
+        const q = perchOf(b); if (!q) return; jumpTo(under, q.y, 34); yield* wait(0.2); shape(1, 1); yield* until(() => M.contact, 3);
+        if (M.perchEl !== b) return;
+      }
+      face("happy", "cat"); bit("hihi", M.cx, M.bottom - 46); yield* wait(0.5);
+      face("closed", "smile"); shape(1.45, 0.52, 0.1); c.prankOn(b, "jelly", 5); bit("blob", M.cx, M.bottom - 30);
+      for (let i = 0; i < 6; i++) { M.shearT = i % 2 ? 0.2 : -0.2; yield* wait(0.25); }
+      M.shearT = 0; shape(1, 1); face("happy", "cat"); yield* wait(0.6); yield* down(); face("open", "cat");
+    },
+    *caught() { // he balls up small, blushing, « mm ! », then wobbles off
+      M.shearT = 0; shape(0.78, 0.8, 0.3); face("wide", "o"); me.blush.t = 1; bit("mm !", M.cx, M.bottom - 44); yield* wait(1.2);
+      shape(1, 1, 0.2); face("happy", "cat"); yield* down(); yield* inchTo(clamp(M.cx + rnd(-140, 140), 40, g.W - 40), 44); me.blush.t = 0; face("open", "cat");
+    },
+    *play(o) { // a trampoline: he flattens beside the other one, boing, boing
+      if (M.perchEl) yield* down();
+      me.face = Math.sign(o.me.x - M.cx) || 1; face("happy", "cat"); bit("hop !", M.cx, M.bottom - 46);
+      for (let i = 0; i < 2; i++) { shape(1.5, 0.5, 0.12); yield* wait(0.35); o.reach("bounce"); shape(0.86, 1.2); yield* wait(0.25); shape(1, 1); yield* wait(1.2); }
+      yield* BH.jiggle();
+    },
+    *playedWith(kind, from) {
+      me.look.x = from.x; me.look.y = from.y; me.face = Math.sign(from.x - M.cx) || me.face;
+      if (kind === "lullaby") { face("closed", "flat"); shape(1.32, 0.62, 0.14); for (let i = 0; i < 3; i++) { bit("z", M.cx + me.face * 14, M.bottom - 26); yield* wait(1); } face("wide", "o"); shape(0.9, 1.2); yield* wait(0.3); shape(1, 1); }
+      else if (kind === "shower") { face("happy", "chomp"); bit("glouglou", M.cx, M.bottom - 50); shape(1.15, 1.15, 0.12); yield* wait(1.5); shape(1, 1); face("happy", "cat"); yield* wait(0.5); }
+      else if (kind === "bounce") { M.grab = -1; shape(0.85, 1.2); jumpTo(M.cx + rnd(-10, 10), M.bottom, 70); bit("boing", M.cx, M.bottom - 50); yield* wait(0.2); shape(1, 1); yield* until(() => M.contact, 3); shape(1.3, 0.66); yield* wait(0.25); shape(1, 1); }
+      else if (kind === "letter") { face("wide", "o"); M.armsT = 1; yield* wait(0.6); face("happy", "cat"); me.blush.t = 1; bit("♡", M.cx, M.bottom - 50); yield* wait(1.2); M.armsT = 0; me.blush.t = 0; }
+      else { face("happy", "cat"); yield* BH.jiggle(); }
+      face("open", "cat");
+    },
     toyHue: 355,
     extent: [48, 36, 2],
   };

@@ -29,23 +29,30 @@ export function CybwujiCompanion({ hidden, me, partner, partnerName }: { hidden:
 
   useEffect(() => (me && partner ? startVoyage(me, partner) : undefined), [me, partner]);
   useEffect(() => {
-    setDoor(able);
+    setDoor(able, own);
     return () => setDoor(false); // (the conversation closed: hers goes home)
-  }, [able]);
+  }, [able, own]);
 
   // Mine (unless it is over there): coming back in by my edge when it returns.
+  const mineHandle = useRef<CompanionHandle | null>(null);
   useEffect(() => {
     const layer = ref.current;
     if (!mineHere || !layer) return;
     const side = live.current.v.side, coming = live.current.v.coming;
     const trips: CompanionTrips = {
       edge: () => (live.current.v.side ? { side: live.current.v.side, open: live.current.v.theirDoor } : null),
-      onLeave: (y) => sendMine(mineHere, y),
-      enter: coming && coming.who === mineHere && side ? { side, y: coming.y, hello: coming.how === "shut" ? "toc toc…" : "me revoilà" } : undefined,
+      onLeave: (y, trip) => sendMine(mineHere, y, trip),
+      enter: coming && coming.who === mineHere && side
+        ? { side, y: coming.y, hello: coming.how === "shut" ? "toc toc…" : "me revoilà", how: coming.how === "shut" ? "shut" : coming.trip === "visit" ? "visit" : "home" }
+        : undefined,
     };
     cameBack();
-    return run(layer, mineHere, trips);
+    return run(layer, mineHere, trips, (h) => (mineHandle.current = h));
   }, [mineHere]);
+  // Now and then, by itself, mine goes to see her (voyage.ts decides when; rarely).
+  useEffect(() => {
+    if (v.wantVisit) mineHandle.current?.visit();
+  }, [v.wantVisit]);
 
   // Hers, visiting: in by her edge, out by it when it goes home.
   const handle = useRef<CompanionHandle | null>(null);
@@ -53,7 +60,12 @@ export function CybwujiCompanion({ hidden, me, partner, partnerName }: { hidden:
   useEffect(() => {
     const layer = ref.current, vis = live.current.v.visitor, side = live.current.v.side;
     if (!visitKey || !layer || !vis || !side) return;
-    return run(layer, vis.who, { edge: () => ({ side, open: true }), onLeave: (y) => visitorGone(y), enter: { side, y: vis.y, hello: "coucou" } }, (h) => (handle.current = h));
+    return run(
+      layer,
+      vis.who,
+      { edge: () => ({ side, open: true }), onLeave: (y) => visitorGone(y), enter: { side, y: vis.y, hello: vis.trip === "visit" ? "coucou !" : "aïe…", how: vis.trip }, guest: true },
+      (h) => (handle.current = h),
+    );
   }, [visitKey]);
   useEffect(() => {
     if (visitor?.leaving) handle.current?.leave();

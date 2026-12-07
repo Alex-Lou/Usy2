@@ -102,6 +102,21 @@ export interface World {
 
 export type FxKind = "spark" | "rain" | "splash" | "dot" | "bolt";
 
+/** Marks on the screen's glass, from the inside (they fade): a palm, a knock, breath, jelly. */
+export type GlassKind = "palm" | "knock" | "fog" | "smear";
+/** What one does to a message for a few seconds (cybwuji.css .cyb-prank--…): its colour, its way. */
+export type PrankKind = "read" | "jelly" | "spark" | "night" | "wet";
+/** What one's game does to the other one. */
+export type PlayKind = "sparkle" | "lullaby" | "shower" | "bounce" | "letter";
+
+/** Another companion beside it (a visitor, or the one who lives here). */
+export interface Pal {
+  who: string;
+  me: Me;
+  /** Its game reaches the other one (who answers its own way). */
+  reach(kind: PlayKind): void;
+}
+
 /** What the engine gives each of them. */
 export interface Ctx {
   g: World;
@@ -119,6 +134,12 @@ export interface Ctx {
   landY(x: number, py: number, y: number, r: number): { y: number; el: Element | null } | null;
   /** It touches my living scene there (if one is on). */
   poke(x: number, y: number): void;
+  /** A mark on the glass, at the edge or wherever (it fades). */
+  glass(kind: GlassKind, x: number, y: number): void;
+  /** Its trick on a message, for s seconds (taken off sooner if it is caught). */
+  prankOn(b: Element, kind: PrankKind, s: number): void;
+  /** The messages of the one it is visiting (to read, to play a trick on): those on the screen now. */
+  theirs(): Perch[];
 }
 
 export interface Drawn {
@@ -148,6 +169,37 @@ export interface PetDef {
   toyHue: number;
   /** Its size around (me.x, me.y): width, height above, height below (to know when a message hides it). */
   extent: [number, number, number];
+
+  /* ── Its own ways when it travels and meets the others (« les compagnons ont du caractère ») ── */
+  /** Goes there its own way (flies, hops, inches, floats, drifts). */
+  goTo(x: number, y: number): Gen;
+  /** Thrown here against its will: it tries the edge it came by (side -1: the left one), and gives up. */
+  stuck(side: -1 | 1): Gen;
+  /** Its trick on one of their messages. */
+  prank(b: Element): Gen;
+  /** Touched in the middle of a trick: caught! */
+  caught(): Gen;
+  /** Its own game with another one. */
+  play(o: Pal): Gen;
+  /** Another one's game reaches it. */
+  playedWith(kind: PlayKind, from: Me): Gen;
 }
 
 export type Make = (c: Ctx) => PetDef;
+
+/** Plain ways for one that has none of its own (Miko, no longer a companion): knocks, « oups », a smile. */
+export function plainWays(c: Ctx, goTo: (x: number, y: number) => Gen): Pick<PetDef, "goTo" | "stuck" | "prank" | "caught" | "play" | "playedWith"> {
+  const { me, face, wait, bit, glass, g } = c;
+  return {
+    goTo,
+    *stuck(side) {
+      const x = side < 0 ? 6 : g.W - 6;
+      for (let i = 0; i < 3; i++) { glass("knock", x, me.y - 20); yield* wait(0.3); }
+      bit("toc toc", me.x, me.y - 40); face("open", "sad"); yield* wait(1.5); face("open", "smile");
+    },
+    *prank() {},
+    *caught() { face("wide", "o"); bit("oups", me.x, me.y - 40); yield* wait(1); face("open", "smile"); },
+    *play(o) { o.reach("sparkle"); face("happy", "laugh"); yield* wait(1.5); face("open", "smile"); },
+    *playedWith() { face("happy", "smile"); yield* wait(1.2); face("open", "smile"); },
+  };
+}

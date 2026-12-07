@@ -1,4 +1,4 @@
-import { Spring, clamp, lerp, rnd, pick, n, ik, G, type Make, type Me, type Perch, type Gen } from "./kit";
+import { Spring, clamp, lerp, rnd, pick, n, ik, G, plainWays, type Make, type Me, type Perch, type Gen } from "./kit";
 import { freeOn, nextPerch } from "./nav";
 
 /*
@@ -472,6 +472,7 @@ export const make: Make = (c) => {
   const springs = Object.values(cat.sp); // (once: not a new list each image)
   return {
     life: LIFE, B: BH, toyHue: 330, extent: [58, 42, 2],
+    ...plainWays(c, function* () { yield* wait(0.5); }), // (no longer a companion: plain ways)
     calm() { for (const L of cat.legs) L.override = null; cat.sleeping = undefined; target = null; if (cat.climb) { cat.climb = null; cat.rot.t = 0; cat.ground = false; cat.vy = 0; } },
     step(dt, t) {
       for (const s of springs) s.step(dt);

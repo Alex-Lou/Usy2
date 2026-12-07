@@ -112,6 +112,45 @@ export const make: Make = (c) => {
       if (Nu.angry) { Nu.rain = 0.6; yield* wait(1.5); Nu.rain = 0; S.sad.t = 0; Nu.angry = false; }
       face("open", "smile"); yield* wait(1);
     },
+    /* ── His ways: shy, and his weather is his mood ── */
+    *goTo(x, y) { yield* driftTo(x, y - 6, 90, 8, 6); },
+    *stuck(side) { // he fogs up the glass, rains on it in frustration, a little thunder, sniffs; then a shy rainbow
+      const edge = side < 0 ? 0 : g.W, y = clamp(me.y, 120, g.GROUND - 120);
+      face("wide", "o"); yield* driftTo(edge - side * 30, y, 70, 5);
+      me.face = side; me.look.x = edge + side * 50; me.look.y = y;
+      for (let i = 0; i < 3; i++) { c.glass("fog", edge - side * 4, y - 10 + i * 10); S.sq.kick(50); yield* wait(0.5); }
+      face("closed", "sad"); S.sad.t = 1; Nu.rain = 0.8; bit("snif", me.x, me.y - 34);
+      for (let i = 0; i < 3; i++) { c.glass("smear", edge - side * 5, y + 8 + i * 4); yield* wait(0.7); }
+      Nu.rain = 0; face("closed", "flat"); bit("grr", me.x, me.y - 34); fx("bolt", me.x - 6, me.y + 14, 0, 0, 0.5); c.glass("knock", edge - side * 3, y); yield* wait(1);
+      S.sad.t = 0; face("open", "smile"); S.bow.t = 0.7; bit("bon…", me.x, me.y - 34); yield* wait(1.6); S.bow.t = 0; yield* driftTo(edge - side * 110, y - 30, 45);
+    },
+    *prank(b) { // he rains on one of their messages: soaked, it turns a little blue
+      const p0 = perchOf(b); if (!p0) return;
+      face("wide", "smile"); yield* driftTo((p0.left + p0.right) / 2, p0.y - 34, 70, 6);
+      face("happy", "laugh"); Nu.rain = 1; bit("plic ploc", me.x, me.y - 30);
+      for (let t = 0; t < 2.4; t += yield) { const q = perchOf(b); if (!q) break; Nu.tx = (q.left + q.right) / 2 + Math.sin(t * 2) * ((q.right - q.left) / 2 - 20); Nu.ty = q.y - 34; }
+      c.prankOn(b, "wet", 5); Nu.rain = 0; face("happy", "smile"); yield* wait(1); yield* driftTo(me.x + rnd(-70, 70), me.y - 40, 45);
+    },
+    *caught() { // blushing, he hides behind the nearest message
+      Nu.rain = 0; face("wide", "o"); me.blush.t = 1; bit("…", me.x, me.y - 32); yield* wait(0.6);
+      const ps = g.PR.filter((p) => p.right - p.left > 90 && p.y > 40 && p.y < g.GROUND - 60).sort((a, b2) => Math.abs((a.y + a.bottom) / 2 - me.y) - Math.abs((b2.y + b2.bottom) / 2 - me.y));
+      if (ps[0]) yield* driftTo(clamp(me.x, ps[0].left + 30, ps[0].right - 30), (ps[0].y + ps[0].bottom) / 2 + 6, 90, 6, 4);
+      yield* wait(1.5); me.blush.t = 0; face("open", "smile");
+    },
+    *play(o) { // a shower on the other one, then a rainbow over it: ta-da
+      face("happy", "laugh"); yield* driftTo(o.me.x, o.me.y - 64, 80, 6);
+      Nu.rain = 1; yield* wait(0.8); o.reach("shower"); yield* wait(1.4); Nu.rain = 0;
+      S.bow.t = 1; bit("ta-da", me.x, me.y - 34); yield* wait(2); S.bow.t = 0; face("open", "smile");
+    },
+    *playedWith(kind, from) {
+      me.look.x = from.x; me.look.y = from.y;
+      if (kind === "lullaby") { face("closed", "flat"); S.spread.t = 1.25; S.fade.t = 0.6; for (let i = 0; i < 3; i++) { bit("z", me.x + 20, me.y - 26); yield* wait(1); } S.spread.t = 1; S.fade.t = 1; face("open", "smile"); }
+      else if (kind === "shower") { face("happy", "laugh"); bit("hihi", me.x, me.y - 32); S.puff.t = 1.2; yield* wait(1.4); S.puff.t = 1; }
+      else if (kind === "bounce") { face("wide", "laugh"); yield* driftTo(me.x, me.y - 80, 160, 8, 2); yield* BH.puff(); }
+      else if (kind === "letter") { face("wide", "o"); yield* wait(0.5); me.blush.t = 1; S.bow.t = 0.8; face("happy", "smile"); bit("♡", me.x, me.y - 34); yield* wait(1.4); S.bow.t = 0; me.blush.t = 0; }
+      else { S.bow.t = 1; face("happy", "smile"); yield* wait(1.4); S.bow.t = 0; }
+      face("open", "smile");
+    },
     toyHue: 205,
     extent: [46, 20, 16],
   };

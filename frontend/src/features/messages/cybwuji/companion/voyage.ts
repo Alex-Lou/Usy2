@@ -20,8 +20,11 @@ import type { Who } from "../codes";
 
 export type Side = "left" | "right";
 type Kind = "door" | "go" | "caught" | "home" | "call";
+/** How one goes to the other: thrown there, or by itself (a visit). */
+export type Trip = "toss" | "visit";
 interface PetMove {
   type: Kind;
+  mode?: Trip | null;
   who?: Who | null;
   y?: number | null;
   open?: boolean | null;
@@ -31,6 +34,8 @@ interface PetMove {
 /** How long a visit lasts, and the margin before mine comes back on its own. */
 export const VISIT_S = 120;
 const MARGIN_S = 10, CAUGHT_MS = 2500;
+/** A visit by itself lasts a little less; they come rarely (every 20 to 40 minutes of conversation open). */
+const VISIT_BY_ITSELF_S = 80, EVERY_MIN_S = 20 * 60, EVERY_MAX_S = 40 * 60;
 const WHO: Who[] = ["bulle", "mochi", "pip", "luna", "nuage"]; // (Miko is no longer a companion)
 
 export interface Voyage {
@@ -39,19 +44,24 @@ export interface Voyage {
   /** Her door is open now. */
   theirDoor: boolean;
   /** Mine is over there since (ms). */
-  away: { who: Who; since: number } | null;
-  /** Hers is here; `leaving`: its time is over, or she called it back. */
-  visitor: { who: Who; y: number; since: number; leaving: boolean } | null;
-  /** Mine comes back (by my edge): at what height, and why (her door was shut: « toc toc »). */
-  coming: { who: Who; y: number; how: "home" | "shut" } | null;
+  away: { who: Who; since: number; trip: Trip } | null;
+  /** Hers is here (thrown, or come by itself; `local`: only on my phone, she is not there); `leaving`: its time is over, or she called it back. */
+  visitor: { who: Who; y: number; since: number; leaving: boolean; trip: Trip; local: boolean } | null;
+  /** Mine comes back (by my edge): at what height, and why (her door was shut: « toc toc »), the way it went. */
+  coming: { who: Who; y: number; how: "home" | "shut"; trip: Trip } | null;
+  /** Mine wants to go and see her (a visit by itself): counts up each time. */
+  wantVisit: number;
 }
 
-let state: Voyage = { side: null, theirDoor: false, away: null, visitor: null, coming: null };
+let state: Voyage = { side: null, theirDoor: false, away: null, visitor: null, coming: null, wantVisit: 0 };
+/** My companion (told to her with my door), and hers as last told (kept on this phone, for her visits while she is away). */
+let mine: Who | null = null;
+let theirs: Who | null = null;
 let me: number | null = null;
 let myDoor = false;
 /** The conversation can welcome one (setDoor); the door is open only while the app is also in sight. */
 let wanted = false;
-const timers = { caught: 0, back: 0, visit: 0 };
+const timers = { caught: 0, back: 0, visit: 0, next: 0 };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<Voyage>) => {
   state = { ...state, ...patch };
@@ -69,7 +79,7 @@ function back(how: "home" | "shut", y = 0.5) {
   if (!a) return;
   clear("caught");
   clear("back");
-  set({ away: null, coming: { who: a.who, y, how } });
+  set({ away: null, coming: { who: a.who, y, how, trip: a.trip } });
 }
 
 function receive(m: PetMove) {
@@ -78,8 +88,9 @@ function receive(m: PetMove) {
   switch (m.type) {
     case "door": {
       const open = !!m.open, was = state.theirDoor;
+      if (open && who && who !== theirs) remember(who);
       set({ theirDoor: open });
-      if (open && !was && myDoor) send({ type: "door", open: true }); // she just came: she learns mine
+      if (open && !was && myDoor) send({ type: "door", open: true, who: mine }); // she just came: she learns mine
       if (!open) {
         back("home"); // she left while mine was there: it comes home
         if (state.visitor) set({ visitor: { ...state.visitor, leaving: true } }); // and hers goes back
@@ -89,9 +100,7 @@ function receive(m: PetMove) {
     case "go":
       if (!myDoor || state.visitor || !who) return; // (not here, or one already: hers comes back to her)
       send({ type: "caught", who });
-      set({ visitor: { who, y: typeof m.y === "number" ? Math.min(1, Math.max(0, m.y)) : 0.5, since: Date.now(), leaving: false } });
-      clear("visit");
-      timers.visit = window.setTimeout(() => state.visitor && set({ visitor: { ...state.visitor, leaving: true } }), VISIT_S * 1000);
+      welcome(who, typeof m.y === "number" ? Math.min(1, Math.max(0, m.y)) : 0.5, m.mode === "visit" ? "visit" : "toss", false);
       break;
     case "caught":
       clear("caught");
@@ -105,13 +114,47 @@ function receive(m: PetMove) {
   }
 }
 
+/** Hers here (from her phone, or only on mine); it goes home after its time. */
+function welcome(who: Who, y: number, trip: Trip, local: boolean) {
+  set({ visitor: { who, y, since: Date.now(), leaving: false, trip, local } });
+  clear("visit");
+  timers.visit = window.setTimeout(() => state.visitor && set({ visitor: { ...state.visitor, leaving: true } }), (trip === "visit" ? VISIT_BY_ITSELF_S : VISIT_S) * 1000);
+}
+const theirsKey = () => `memocat.cybTheirs.${me ?? "anon"}`;
+function remember(who: Who) {
+  theirs = who;
+  try {
+    localStorage.setItem(theirsKey(), who);
+  } catch {
+    /* (private browsing: known again next time she is here) */
+  }
+}
+/** Now and then (rarely), one goes to see the other by itself: mine to her if she is here, else hers comes to me (only on my phone). */
+function planVisit() {
+  clear("next");
+  timers.next = window.setTimeout(visitNow, (EVERY_MIN_S + Math.random() * (EVERY_MAX_S - EVERY_MIN_S)) * 1000);
+}
+/** A visit by itself, now (also for trying it). */
+export function visitNow(): void {
+  planVisit();
+  if (!myDoor || state.visitor || state.away) return;
+  if (state.theirDoor && mine) set({ wantVisit: state.wantVisit + 1 }); // mine goes (its engine walks it out, then sendMine)
+  else if (!state.theirDoor && theirs) welcome(theirs, 0.3 + Math.random() * 0.4, "visit", true);
+}
+
 /** Listens for the other phone (while the conversation is there). */
 export function startVoyage(myId: number, partnerId: number): () => void {
   me = myId;
+  try {
+    const t = localStorage.getItem(theirsKey()) as Who | null;
+    theirs = t && WHO.includes(t) ? t : null;
+  } catch {
+    theirs = null;
+  }
   set({ side: myId < partnerId ? "left" : "right" });
   const stopListening = listen<PetMove>("/topic/companion-trip", receive);
   const stopStatus = onLiveStatus((connected) => {
-    if (connected && myDoor) send({ type: "door", open: true }); // back online: she learns it again
+    if (connected && myDoor) send({ type: "door", open: true, who: mine }); // back online: she learns it again
     if (!connected) set({ theirDoor: false });
   });
   // The app put away or closed: the door shuts (hers goes home now, not in two minutes); back: it opens.
@@ -124,25 +167,29 @@ export function startVoyage(myId: number, partnerId: number): () => void {
     stopStatus();
     window.removeEventListener("pagehide", hide);
     document.removeEventListener("visibilitychange", sight);
+    clear("next");
   };
 }
 
-/** This phone can welcome a visitor (or no longer: one here goes home). */
-export function setDoor(open: boolean): void {
+/** This phone can welcome a visitor (or no longer: one here goes home); `who`: my companion, told to her. */
+export function setDoor(open: boolean, who: Who | null = mine): void {
   wanted = open;
+  mine = who;
   door(open && document.visibilityState === "visible");
 }
 function door(open: boolean) {
   if (open === myDoor) return;
   myDoor = open;
   if (!open) visitorGone(0.5);
-  send({ type: "door", open });
+  send({ type: "door", open, who: mine });
+  if (open) planVisit();
+  else clear("next");
 }
 
-/** Mine went out by my edge, toward her. */
-export function sendMine(who: Who, y: number): void {
-  send({ type: "go", who, y });
-  set({ away: { who, since: Date.now() }, coming: null });
+/** Mine went out by my edge, toward her (thrown, or by itself). */
+export function sendMine(who: Who, y: number, trip: Trip = "toss"): void {
+  send({ type: "go", who, y, mode: trip });
+  set({ away: { who, since: Date.now(), trip }, coming: null });
   clear("caught");
   timers.caught = window.setTimeout(() => back("shut", y), CAUGHT_MS); // not caught: her door was shut after all
   clear("back");
@@ -159,7 +206,7 @@ export function visitorGone(y: number): void {
   const v = state.visitor;
   if (!v) return;
   clear("visit");
-  send({ type: "home", who: v.who, y });
+  if (!v.local) send({ type: "home", who: v.who, y });
   set({ visitor: null });
 }
 
