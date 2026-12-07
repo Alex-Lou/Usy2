@@ -117,7 +117,7 @@ export const make: Make = (c) => {
   function drawLeg(L: Leg, P: Pts) {
     const f = P.f, anchor = L.front ? P.F : P.R;
     const ax = anchor[0] + (L.near ? 0 : f * 2.5), ay = anchor[1] + 4;
-    const l1 = L.front ? 8.5 : 9.5, l2 = L.front ? 8.5 : 9.5;
+    const l1 = L.front ? 6.1 : 6.3, l2 = L.front ? 6.1 : 6.3; // (about the height under him: legs almost straight, a cat's, not bent like a frog's)
     const [kx, ky, fx, fy] = ik(ax, ay, L.fx, L.fy - 1.5, l1, l2, (L.front ? 1 : -1) * Math.sign(f || 1) * (L.front ? 1 : 1));
     const d = `M${ax.toFixed(1)} ${ay.toFixed(1)} L${kx.toFixed(1)} ${ky.toFixed(1)} L${fx.toFixed(1)} ${fy.toFixed(1)}`;
     const cls = L.near ? "" : " far";
