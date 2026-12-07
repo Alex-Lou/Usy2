@@ -237,7 +237,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   const sums = {
     colors: `${palette ? palette.name : "Sur mesure"} · ${COUNTS[draft.count - 1].label}${notKept(colorsDirty)}`,
     background: `${kind}${patternName ? ` · motif ${patternName}` : ""}${notKept(backgroundDirty)}`,
-    scene: `${scene === "belier" ? skyFigure.name : (SCENE_LIST.find((x) => x.id === scene)?.name ?? "Aucune")}${scene === "belier" || scene === "constellation" ? ` · ${SKY_LEVELS[sky.level]?.label.toLowerCase()}` : ""}${sparksOn ? " · particules" : ""}${notKept(sceneDirty || sparksDirty || skyDirty)}`,
+    scene: `${scene === "belier" ? `Constellation · ${skyFigure.name}` : scene === "constellation" ? "Constellation · notre ciel" : (SCENE_LIST.find((x) => x.id === scene)?.name ?? "Aucune")}${scene === "belier" || scene === "constellation" ? ` · ${SKY_LEVELS[sky.level]?.label.toLowerCase()}` : ""}${sparksOn ? " · particules" : ""}${notKept(sceneDirty || sparksDirty || skyDirty)}`,
     fx: `${fxOn ? "Activés" : "Désactivés"}${notKept(fxDirty)}`,
     kao: ours.length ? `${ours.length} dans ★ Les nôtres` : "Crée les tiens, pièce par pièce",
     calm: calm.view.phase !== "NONE" ? "En pause" : "Proposer de parler calmement",
@@ -395,7 +395,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
             <OptionsSection glyph={glyph("scene")} title="Scène vivante" who="ce téléphone" summary={sums.scene} open={open === "scene"} onToggle={toggle("scene")}>
               <ScenePicker value={scene} onChange={changeScene} figure={skyFigure} />
               {(scene === "belier" || scene === "constellation") && (
-                <SkyOptions value={sky} onChange={changeSky} withFigure={scene === "belier"} mine={myFigures.mine} onAdd={myFigures.add} onRemove={myFigures.remove} />
+                <SkyOptions scene={scene} onScene={changeScene} value={sky} onChange={changeSky} mine={myFigures.mine} onAdd={myFigures.add} onRemove={myFigures.remove} />
               )}
               {scene && (
                 <>
@@ -414,7 +414,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
                     )}
                   </div>
                   <p className="text-xs text-text-muted">
-                    Avec {scene === "belier" ? skyFigure.name : SCENE_LIST.find((x) => x.id === scene)?.name} : un petit éclat de points à la couleur de qui écrit, autour d'un nouveau message, puis plus rien. Retenu pour chaque scène ; rien quand le téléphone demande moins d'animations.
+                    Avec {scene === "belier" ? "Constellation" : SCENE_LIST.find((x) => x.id === scene)?.name} : un petit éclat de points à la couleur de qui écrit, autour d'un nouveau message, puis plus rien. Retenu pour chaque scène ; rien quand le téléphone demande moins d'animations.
                   </p>
                   {sparksOn && previewBox}
                 </>
