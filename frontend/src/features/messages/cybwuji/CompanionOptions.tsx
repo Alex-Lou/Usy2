@@ -14,8 +14,8 @@ const TRAITS: Partial<Record<Who, string>> = {
   nuage: "dérive au vent, se cache derrière les messages pour jeter un œil, pleut quand il a le blues, jongle avec sa goutte",
 };
 
-/** Those that can be my companion, Pip first. */
-const PETS = [...CAST.filter((c) => c.id === "pip"), ...CAST.filter((c) => c.id !== "pip")];
+/** Those that can be my companion: Pip alone now (the server keeps no other). */
+const PETS = CAST.filter((c) => c.id === "pip");
 
 /** The last one I had (this phone), to give it back when I turn the companion on again. */
 const LAST = "memocat.cybCompanionLast";
@@ -72,6 +72,8 @@ export function CompanionOptions() {
       </div>
       {on && (
         <div className="flex flex-col gap-2">
+          {PETS.length > 1 && (
+          <>
           <h3 className="text-[13px] font-bold" id="cyb-pet">Lequel</h3>
           <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-labelledby="cyb-pet">
             {PETS.map((c) => (
@@ -88,6 +90,8 @@ export function CompanionOptions() {
               </button>
             ))}
           </div>
+          </>
+          )}
           <p className="text-xs text-text-muted">
             {CAST.find((c) => c.id === s.companion)!.name} — {TRAITS[s.companion as Who]}.
           </p>

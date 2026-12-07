@@ -439,7 +439,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
             </OptionsSection>
           </OptionsGroup>
 
-          <OptionsGroup title="Expression" summary="Kaomoji · Cybwuji · Compagnon" open={group === "say"} onToggle={toggleGroup("say")}>
+          <OptionsGroup title="Expression" summary={cyb.companionAllowed ? "Kaomoji · Cybwuji · Compagnon" : "Kaomoji · Cybwuji"} open={group === "say"} onToggle={toggleGroup("say")}>
             <OptionsSection glyph="(◕ᴗ◕)" title="Kaomoji" who="pour nous deux" summary={sums.kao} open={open === "kao"} onToggle={toggle("kao")}>
               <p className="text-xs text-text-muted">Crée les tiens, pièce par pièce : ils vont dans ★ Les nôtres, chez toi et chez {partnerName}.</p>
               <button type="button" onClick={onOpenWorkshop} className="msg-cta self-start rounded-full px-4 py-2 text-[13px] font-bold press">
@@ -451,9 +451,11 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
               <CybwujiOptions partnerName={partnerName} />
             </OptionsSection>
 
-            <OptionsSection glyph={<CybwujiFace who="miko" size={22} theme={cyb.colours === "theme"} />} title="Compagnon" who="pour moi" summary={companionSummary(cyb)} open={open === "pet"} onToggle={toggle("pet")}>
-              <CompanionOptions />
-            </OptionsSection>
+            {cyb.companionAllowed && (
+              <OptionsSection glyph={<CybwujiFace who="pip" size={22} theme={cyb.colours === "theme"} />} title="Compagnon" who="pour moi" summary={companionSummary(cyb)} open={open === "pet"} onToggle={toggle("pet")}>
+                <CompanionOptions />
+              </OptionsSection>
+            )}
           </OptionsGroup>
 
           <OptionsGroup title="Téléphone" summary="Économie de batterie" open={group === "phone"} onToggle={toggleGroup("phone")}>
