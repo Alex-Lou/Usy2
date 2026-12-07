@@ -488,9 +488,9 @@ function ConversationScreen() {
           </div>
         ) : (
           <button type="button" onClick={() => setParams({ v: "info" })} className="flex min-w-0 flex-1 items-center gap-3 text-left press" aria-label={`Infos sur ${partnerName}`}>
-            {photo}
+            <span data-cyb-photo className="shrink-0">{photo}</span>
             <span className="min-w-0 leading-tight">
-              <b className="block truncate text-base font-bold tracking-tight">{partnerName}</b>
+              <b data-cyb-name className="block truncate text-base font-bold tracking-tight">{partnerName}</b>
               {statusLine}
             </span>
           </button>

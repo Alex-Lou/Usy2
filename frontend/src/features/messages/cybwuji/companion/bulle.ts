@@ -242,6 +242,79 @@ export const make: Make = (c) => {
       me.vx = clamp(me.vx, -260, 260); me.vy = clamp(me.vy, -400, 250); B.want = "any";
       yield* until(() => B.ground, 4); talk("ouf"); face("happy", "smile"); yield* wait(0.8); face("open", "smile");
     },
+    /* ── Her ways: a chatterbox, all feet and words ── */
+    *goTo(x) { if (B.perchEl) yield* hopDown(); yield* hopTo(x, true); },
+    *stuck(side) { // her palms on the glass, « hé ho ! », toc toc toc, she stamps her feet, then sits and sulks
+      const edge = side < 0 ? 0 : g.W;
+      if (B.perchEl) yield* hopDown();
+      yield* hopTo(edge - side * 26, true); me.face = side; me.look.x = edge + side * 40; me.look.y = me.y - 30;
+      face("wide", "o"); talk("hé ho !", 1.2); S.aL.t = S.aR.t = 2.5; yield* wait(0.3);
+      c.glass("palm", edge - side * 3, me.y - 34); yield* wait(0.15); c.glass("palm", edge - side * 3, me.y - 20); yield* wait(0.9);
+      for (let i = 0; i < 3; i++) { S.aR.t = i % 2 ? 2.8 : 1.9; S.tilt.t = side * 6; c.glass("knock", edge - side * 3, me.y - 28); talk("toc", 0.4); yield* wait(0.28); S.tilt.t = 0; yield* wait(0.08); }
+      S.aL.t = S.aR.t = 0.35; face("closed", "flat"); talk("ouvrez !", 1.2);
+      for (let i = 0; i < 3; i++) { jump(me.x, surf(), B.perchEl, 9); yield* until(() => B.ground, 2); }
+      me.face = -side; S.crouch.t = 1; face("closed", "flat"); talk("pff…", 1.8); yield* wait(2.2);
+      S.crouch.t = 0; face("open", "smile"); talk("bon…", 1); yield* wait(0.8);
+    },
+    *prank(b) { // she climbs on one of their messages and reads it aloud, then stamps it « lu ✓ » (in her colour)
+      if (B.perchEl !== b) {
+        if (B.perchEl) yield* hopDown();
+        const p = perchOf(b); if (!p || p.y < g.GROUND - 330) return;
+        const under = clamp((p.x0 + p.x1) / 2, 30, g.W - 30);
+        yield* hopTo(under + (me.x < under ? -30 : 30), true); me.face = Math.sign(under - me.x) || 1;
+        S.crouch.t = 1; yield* wait(0.18); S.crouch.t = 0; const q = perchOf(b); if (!q) return; jump(under, q.y, q.el, 20); yield* until(() => B.ground, 3);
+        if (B.perchEl !== b) return;
+      }
+      me.look.x = me.x + me.face * 20; me.look.y = me.y + 30; face("open", "o"); B.hands = null;
+      for (const w of ["hmm…", "bla bla", "bla ?!"]) { talk(w, 1); B.wag = 1; S.tilt.t = me.face * 6; yield* wait(1.05); S.tilt.t = 0; }
+      B.wag = 0; c.prankOn(b, "read", 5); S.sq.kick(60); talk("lu ✓", 1.2); face("happy", "laugh"); yield* wait(1.3);
+      yield* hopDown(); face("open", "smile");
+    },
+    *caught() { // « oups ! », then she whistles as if nothing happened
+      B.wag = 0; face("wide", "o"); me.blush.t = 1; talk("oups !", 1); S.tilt.t = -6; yield* wait(0.8); S.tilt.t = 0;
+      me.look.x = me.x - me.face * 80; me.look.y = me.y - 80; face("open", "smile"); talk("♪", 1.6);
+      yield* hopTo(clamp(me.x + rnd(-120, 120), 30, g.W - 30)); me.blush.t = 0; talk("♪ fiou", 1);
+    },
+    *play(o) { // a letter for the other one: « pour toi ! »
+      me.face = Math.sign(o.me.x - me.x) || 1; me.look.x = o.me.x; me.look.y = o.me.y;
+      face("happy", "laugh"); talk("pour toi !", 1.4); S.aR.t = 1.9; B.wag = 1; yield* wait(0.6);
+      bit("✉", (me.x + o.me.x) / 2, Math.min(me.y, o.me.y) - 40); o.reach("letter"); yield* wait(0.9);
+      S.aR.t = 0.35; me.blush.t = 1; talk("♡", 1); yield* wait(1.2); me.blush.t = 0; B.wag = 0; face("open", "smile");
+    },
+    *playedWith(kind, from) {
+      me.look.x = from.x; me.look.y = from.y; me.face = Math.sign(from.x - me.x) || me.face;
+      if (kind === "lullaby") { S.crouch.t = 1; face("closed", "smile"); talk("…", 2); for (let i = 0; i < 3; i++) { bit("z", me.x + me.face * 14, me.y - 44); yield* wait(0.9); } S.crouch.t = 0; face("wide", "o"); talk("hein ?", 1); yield* wait(0.8); }
+      else if (kind === "shower") { face("closed", "o"); talk("hé !", 0.8); yield* wait(0.6); for (let i = 0; i < 6; i++) { S.tilt.t = i % 2 ? 10 : -10; c.fx("dot", me.x + rnd(-14, 14), me.y - 20, rnd(-110, 110), -rnd(20, 90), 0.5, 1); yield* wait(0.09); } S.tilt.t = 0; talk("brrr", 1); yield* wait(0.8); }
+      else if (kind === "bounce") { if (B.perchEl) yield* hopDown(); face("happy", "laugh"); talk("wiii !", 1); jump(me.x, g.GROUND, null, 70); yield* until(() => B.ground, 3); }
+      else if (kind === "letter") { face("wide", "o"); S.aL.t = S.aR.t = 1.8; yield* wait(0.5); face("happy", "smile"); me.blush.t = 1; talk("♡", 1.2); B.wag = 1; yield* wait(1.3); B.wag = 0; me.blush.t = 0; S.aL.t = S.aR.t = 0.35; }
+      else { face("wide", "laugh"); talk("ooh !", 1); for (let i = 0; i < 2; i++) { jump(me.x, surf(), B.perchEl, 12); yield* until(() => B.ground, 2); } }
+      face("open", "smile");
+    },
+    tricks: (() => {
+      const pickTheirs = () => { const l = c.theirs().filter((p) => p.y > 60 && p.y < g.GROUND - 60); return l.length ? pick(l) : null; };
+      return {
+        *correct() { // « faute ! »: she strikes a word and writes it again in her hand
+          const q = pickTheirs(); if (!q) return;
+          if (B.perchEl) yield* hopDown();
+          yield* hopTo(clamp((q.left + q.right) / 2, 30, g.W - 30), true); me.look.x = (q.left + q.right) / 2; me.look.y = q.y;
+          face("wide", "o"); talk("hm ?", 0.9); yield* wait(0.9);
+          if (!c.rewrite(q.el, "patrick", 6)) return;
+          S.aR.t = 2.6; talk("corrigé !", 1.3); face("happy", "laugh"); yield* wait(1.4); S.aR.t = 0.35; face("open", "smile");
+        },
+        *name() { // up on the header: the name is hers now
+          face("happy", "laugh"); talk("hihi", 0.8);
+          yield* c.onHeader("name", "sit", 4, () => { const el = c.headerEl("name"); if (el) c.rewrite(el, "patrick", 4, { text: () => "Bulle" }); });
+          face("open", "smile");
+        },
+        *heart() { // a little heart drawn beside one of their messages
+          const q = pickTheirs(); if (!q) return;
+          if (B.perchEl) yield* hopDown();
+          const x = q.right + 14 < g.W - 10 ? q.right + 14 : q.left - 14;
+          yield* hopTo(clamp(x, 30, g.W - 30), true); S.aR.t = 2.4; c.glass("heart", x, (q.y + q.bottom) / 2); talk("♡", 1); me.blush.t = 1; yield* wait(1.4); S.aR.t = 0.35; me.blush.t = 0;
+        },
+        *photo() { face("happy", "laugh"); yield* c.onHeader("photo", "sit", 3.5, () => { talk("c'est moi !", 1.4); }); face("open", "smile"); },
+      };
+    })(),
     toyHue: 32,
     extent: [40, 46, 2],
   };
