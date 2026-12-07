@@ -13,7 +13,7 @@
 <style>
 :root { --bg: #0e1217; --surface: #141a21; --line: #222c36; --text: #e6ebef; --muted: #8b97a3; --th: 164; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; background: #07090b; color: var(--text); font-family: Inter, system-ui, sans-serif; }
+html, body { -webkit-user-select: none; user-select: none; margin: 0; background: #07090b; color: var(--text); font-family: Inter, system-ui, sans-serif; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 .stage { min-height: 100vh; display: flex; gap: 32px; justify-content: center; align-items: flex-start; padding: 24px 16px; }
 .phone { position: relative; width: 390px; height: 760px; flex: none; overflow: hidden; border-radius: 42px;
@@ -166,6 +166,9 @@ function inPoly(x, y, pts) {
 const me = { x: 200, y: 300, vx: 0, vy: 0, face: 1, fv: new Spring(1, 200, 24), look: { x: 200, y: 300 }, eyes: "open", mouth: "smile",
   blinkAt: 2, blinking: 0, blinkOpen: 1, held: false, blush: new Spring(0, 60, 12), sleepy: 0 };
 let T = 0;
+/** Held: the finger is a target; it follows through a soft spring (never teleported), so it swings and settles. */
+const hold = { x: 0, y: 0 };
+function follow(dt, k, d) { me.vx += ((hold.x - me.x) * k - me.vx * d) * dt; me.vy += ((hold.y - me.y) * k - me.vy * d) * dt; me.x += me.vx * dt; me.y += me.vy * dt; }
 function face(e, m = "smile") { me.eyes = e; me.mouth = m; }
 const say = (txt) => ($("#doing").textContent = txt);
 const wait = function* (s) { let t = 0; while (t < s) t += yield; };
@@ -239,7 +242,7 @@ const CHARS = {};
    talks to herself, carries her letter over her head, opens it, reads it, throws it in the air.
    ════════════════════════════════════════════════════════════════════════════════════════════════ */
 CHARS.bulle = () => {
-  const S = { sq: new Spring(0, 220, 13), crouch: new Spring(0, 140, 15), aL: new Spring(0.35, 80, 8), aR: new Spring(0.35, 80, 8), wag: new Spring(0, 90, 5), tilt: new Spring(0, 70, 9) };
+  const S = { swing: new Spring(0, 70, 7), sq: new Spring(0, 220, 13), crouch: new Spring(0, 140, 15), aL: new Spring(0.35, 80, 8), aR: new Spring(0.35, 80, 8), wag: new Spring(0, 90, 5), tilt: new Spring(0, 70, 9) };
   const B = { ground: true, perchEl: null, want: null, talk: null, wag: 0, hands: null, hL: [0, 0], hR: [0, 0], feet: [[0, 0], [0, 0]] };
   const L = { x: 290, y: GROUND - 4, vx: 0, vy: 0, rot: 0, flap: new Spring(0, 120, 12), held: false, ground: true, seed: rnd(0, 6) };
   me.x = 150; me.y = GROUND; me.look = { x: 290, y: GROUND - 20 };
@@ -341,7 +344,9 @@ CHARS.bulle = () => {
     life: [["hop", 4], ["chatter", 2], ["letter", 2.4], ["climb", 2], ["sit", 2]], B: BH,
     calm() { B.hands = null; B.wag = 0; S.crouch.t = 0; S.tilt.t = 0; S.sq.t = 0; me.blush.t = 0; L.flap.t = 0; if (L.held) { L.held = false; L.ground = false; L.vy = -60; } },
     step(dt, t) {
-      if (!me.held) {
+      if (me.held) { follow(dt, 160, 20); S.swing.t = clamp(me.vx * 0.06, -24, 24); }
+      else {
+        S.swing.t = 0;
         if (B.ground) {
           const p = perchOf(B.perchEl); if (B.perchEl && !p) B.perchEl = null;
           me.y = p ? p.y : GROUND;
@@ -355,7 +360,7 @@ CHARS.bulle = () => {
         }
         me.x = clamp(me.x, 20, W - 20);
       }
-      if (!B.hands) { if (me.held) { S.aL.t = 2.3 + Math.sin(t * 13) * 0.5; S.aR.t = 2.3 + Math.sin(t * 13 + 1.5) * 0.5; } else if (!B.ground) S.aL.t = S.aR.t = me.vy < 0 ? 2.4 : 1.5; else if (S.aL.t > 2) S.aL.t = S.aR.t = 0.35; }
+      if (!B.hands) { if (me.held) { S.aL.t = 2.5 + Math.sin(t * 5) * 0.15; S.aR.t = 2.5 + Math.sin(t * 5 + 1.5) * 0.15; } else if (!B.ground) S.aL.t = S.aR.t = me.vy < 0 ? 2.4 : 1.5; else if (S.aL.t > 2) S.aL.t = S.aR.t = 0.35; }
       S.wag.t = B.wag ? Math.sin(t * 17) : 0;
       for (const s of Object.values(S)) s.step(dt);
       L.flap.step(dt);
@@ -372,7 +377,7 @@ CHARS.bulle = () => {
       // her feet: planted together, tucked in the air, kicking when held
       for (const i of [0, 1]) {
         const side = i ? 1 : -1; let tx, ty;
-        if (me.held) { tx = b.bx + side * 4.5; ty = b.hipY + 7 + Math.sin(t * 15 + i * 2.6) * 3; }
+        if (me.held) { tx = b.bx + side * 5.5 + Math.sin(t * 6 + i * Math.PI) * 1.5; ty = b.hipY + 9.5 - Math.max(0, Math.sin(t * 6 + i * Math.PI)) * 2.5; } // legs dangling, a little kick each
         else if (!B.ground) { tx = b.bx + side * 4.5 - me.vx * 0.015; ty = b.hipY + 6; }
         else { tx = me.x + side * 5.5 + b.f * 1.2; ty = surf(); }
         B.feet[i][0] = lerp(B.feet[i][0], tx, 0.6); B.feet[i][1] = lerp(B.feet[i][1], ty, 0.6);
@@ -415,7 +420,7 @@ CHARS.bulle = () => {
         `<path class="tln" d="M-7.5 -4.5 L0 ${n(lerp(1.2, -11, v))} L7.5 -4.5"/>` +
         (v < 0.3 ? `<path class="tfl" d="M0 1.8 l-1.8 -1.7 a1.05 1.05 0 0 1 1.8 -1.2 a1.05 1.05 0 0 1 1.8 1.2 z"/>` : "") + `</g>`;
       const upper = `<g transform="rotate(${n(S.tilt.v)} ${n(b.bx)} ${n(b.hipY)})"><path class="ln bd" d="${d}"/><path class="gl" d="${d}"/>${faceSVG(b.bx + f * 3, b.by - 1, { s: 1.15, gap: 5 })}${arm(0)}${arm(1)}</g>`;
-      return { shadow: shadow(me.x, me.y, 15), back: L.held ? "" : letter, rig: leg(0) + leg(1) + upper + tb, front: L.held ? letter : "" };
+      return { shadow: shadow(me.x, me.y, 15), back: L.held ? "" : letter, rig: `<g transform="rotate(${n(S.swing.v)} ${n(b.bx)} ${n(b.top)})">${leg(0)}${leg(1)}${upper}${tb}</g>`, front: L.held ? letter : "" };
     },
     hit: (x, y) => { const b = body(); return Math.abs(x - b.bx) < b.w / 2 + 8 && Math.abs(y - b.by) < b.h / 2 + 10; },
     *message(bub) {
@@ -444,9 +449,9 @@ CHARS.bulle = () => {
       S.tilt.t = 0; B.wag = 0; yield* wait(0.5); me.blush.t = 0; face("open", "smile");
     },
     grab() { B.ground = false; B.perchEl = null; face("wide", "o"); talk("hé !", 1.5); say("attrapée par le haut : elle gigote des pattes"); },
-    drag(x, y) { me.x = x; me.y = y + 36; },
-    *drop(vx, vy) {
-      me.vx = clamp(vx, -300, 300); me.vy = clamp(vy, -500, 300); B.want = "any";
+    drag(x, y) { hold.x = x; hold.y = y + 36; },
+    *drop() {
+      me.vx = clamp(me.vx, -260, 260); me.vy = clamp(me.vy, -400, 250); B.want = "any";
       say("lâchée : elle retombe sur ses pattes"); yield* until(() => B.ground, 4); talk("ouf"); face("happy", "smile"); yield* wait(0.8); face("open", "smile");
     },
     toy: ["Lui lancer sa lettre", () => { if (L.held) return; Object.assign(L, { ground: false, x: rnd(60, W - 60), y: 30, vx: 0, vy: 0 }); }],
@@ -549,14 +554,17 @@ CHARS.mochi = () => {
         // shape matching: the best rotation of his rest shape onto where his points are, and a pull toward it
         let cx = 0, cy = 0; for (const p of pts) { cx += p.x; cy += p.y; } cx /= N; cy /= N;
         let a = 0, bb = 0; for (let i = 0; i < N; i++) { const qx = pts[i].x - cx, qy = pts[i].y - cy, [rx, ry] = rest[i]; a += rx * qy - ry * qx; bb += rx * qx + ry * qy; }
-        let th = Math.atan2(a, bb); if (!me.held) th = clamp(th, -0.4, 0.4) * 0.6;
-        const c = Math.cos(th), s = Math.sin(th), k = me.held ? 0.045 : M.k;
+        let th = Math.atan2(a, bb); th = me.held ? clamp(th, -0.35, 0.35) : clamp(th, -0.4, 0.4) * 0.6;
+        const c = Math.cos(th), s = Math.sin(th), k = me.held ? 0.16 : M.k;
         for (let i = 0; i < N; i++) {
           const rx = rest[i][0] * S.sx.v - S.shear.v * rest[i][1]; let ry = rest[i][1] * S.sy.v;
           if (S.dent.v > 0.01 && ry < 0) ry += S.dent.v * 8 * Math.exp(-((cx + rx - M.dentX) ** 2) / 70);
           const p = pts[i]; p.x += (cx + rx * c - ry * s - p.x) * k; p.y += (cy + rx * s + ry * c - p.y) * k;
         }
-        if (M.grab >= 0) { const p = pts[M.grab]; p.x = M.gx; p.y = M.gy; }
+        if (M.grab >= 0) { // carried: his whole body is drawn after the finger (where it was taken), and hangs a little under its weight
+          const dx = (M.gx - M.ox - cx) * 0.16, dy = (M.gy - M.oy - cy) * 0.16;
+          for (const p of pts) { p.x += dx; p.y += dy; }
+        }
         let contact = false;
         for (const p of pts) {
           if (p.y > GROUND) { p.y = GROUND; contact = true; p.px = p.x - (p.x - p.px) * 0.5; }
@@ -607,9 +615,9 @@ CHARS.mochi = () => {
       say("on appuie dessus : il s'enfonce, ravi"); M.dentX = x; S.dent.t = 1; face("happy", "cat"); me.blush.t = 1; bit("mmh", x, M.bottom - 46);
       yield* wait(0.45); S.dent.t = 0; yield* wait(0.25); yield* BH.jiggle(); me.blush.t = 0;
     },
-    grab(x, y) { let best = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = i; } }); M.grab = best; M.gx = x; M.gy = y; M.want = null; face("wide", "o"); say("on le tire : il s'étire comme de la pâte"); },
+    grab(x, y) { let best = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = i; } }); M.grab = best; M.gx = x; M.gy = y; M.ox = x - M.cx; M.oy = y - M.cy; M.want = null; shape(0.9, 1.14); face("wide", "o"); say("porté : il pend un peu, tout mou"); },
     drag(x, y) { M.gx = x; M.gy = y; },
-    *drop() { M.grab = -1; say("lâché : splatch"); yield* until(() => M.contact, 4); face("closed", "flat"); shape(1.3, 0.65); yield* wait(0.35); shape(1, 1); face("happy", "cat"); yield* wait(0.7); face("open", "cat"); },
+    *drop() { M.grab = -1; shape(1, 1); for (const p of pts) { p.px = p.x - clamp(p.x - p.px, -6, 6); p.py = p.y - clamp(p.y - p.py, -6, 6); } say("lâché : splatch"); yield* until(() => M.contact, 4); face("closed", "flat"); shape(1.3, 0.65); yield* wait(0.35); shape(1, 1); face("happy", "cat"); yield* wait(0.7); face("open", "cat"); },
     toy: ["Lui lancer son haricot", () => { M.fly = null; M.beanFront = false; Object.assign(bean, { vis: true, x: rnd(60, W - 60), y: 30, vx: rnd(-80, 80), vy: 0 }); }],
   };
 };
@@ -624,6 +632,7 @@ CHARS.pip = () => {
   const P = { mode: "fly", tx: 200, ty: 300, max: 120, rot: 0, w: 0, a: 0, px: 0, py: 0, rdir: 1, base: 0, tips: 0, surfEl: null, balance: false, dizzy: 0, bob: 0 };
   me.x = 200; me.y = 300;
   const comet = { x: 290, y: 200, vx: -40, vy: 0, held: false, trail: [] };
+  const clones = [], cons = { line: 0, lineT: 0 }; // his doubles, and the lines that join them into a constellation
   const surfY = () => perchOf(P.surfEl)?.y ?? GROUND;
   const near72 = (r, off = 0) => Math.round((r - off) / 72) * 72 + off;
   function burst(x, y, k = 8) { for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2; fx("spark", x, y, Math.cos(a) * 70, Math.sin(a) * 70, 0.6, rnd(0.7, 1.1)); } }
@@ -669,6 +678,18 @@ CHARS.pip = () => {
       }
       P.tx = me.x; P.ty = me.y; yield* wait(0.6); face("open", "smile");
     },
+    *constellation() {
+      say("il se dédouble : une petite constellation"); face("happy", "smile");
+      yield* flyTo(clamp(me.x, 90, W - 90), clamp(me.y, 130, GROUND - 150), 170, 8);
+      P.tx = me.x; P.ty = me.y;
+      const shape = pick([[[-48, -14], [-26, -42], [20, -34], [50, -2], [26, 30]], [[-52, 18], [-30, -22], [0, -46], [32, -20], [54, 20]], [[-44, 26], [-50, -16], [-12, -40], [30, -30], [46, 12]]]);
+      P.w = 720; burst(me.x, me.y, 10);
+      for (const [dx, dy] of shape) { clones.push({ x: me.x, y: me.y, tx: clamp(me.x + dx, 16, W - 16), ty: me.y + dy, s: 0.25, o: 1, fade: false, tw: rnd(0, 6) }); yield* wait(0.12); }
+      yield* wait(0.6); cons.lineT = 1; say("… les étoiles se relient"); yield* wait(2.4);
+      say("… puis s'éteignent une à une"); cons.lineT = 0;
+      for (const c of [...clones].reverse()) { c.fade = true; for (let i = 0; i < 4; i++) fx("spark", c.x, c.y, rnd(-30, 30), rnd(-30, 30), 0.7, 0.6); yield* wait(0.3); }
+      yield* until(() => !clones.length, 2); face("open", "smile");
+    },
     *twinkle() { say("il scintille"); face("happy", "smile"); P.mode = "fly"; P.tx = me.x; P.ty = me.y; for (let i = 0; i < 3; i++) { S.glow.t = 2; burst(me.x, me.y, 6); yield* wait(0.3); S.glow.t = 1; yield* wait(0.45); } face("open", "smile"); },
     *sleep() {
       say("il se pose et pâlit : il dort"); yield* landOn(null, clamp(me.x, 40, W - 40)); face("closed", "flat"); S.glow.t = 0.2;
@@ -677,12 +698,12 @@ CHARS.pip = () => {
     },
   };
   return {
-    life: [["dart", 3], ["loop", 1.6], ["roll", 2], ["balance", 1.6], ["comet", 2.4], ["twinkle", 1.2]], B: BH,
-    calm() { S.glow.t = 1; if (P.mode === "roll") P.mode = "stand"; },
+    life: [["dart", 3], ["loop", 1.6], ["roll", 2], ["balance", 1.6], ["comet", 2.4], ["constellation", 1.6], ["twinkle", 1]], B: BH,
+    calm() { S.glow.t = 1; cons.lineT = 0; for (const c of clones) c.fade = true; if (P.mode === "roll") P.mode = "stand"; },
     step(dt, t) {
       S.glow.step(dt); S.wob.step(dt);
       const sp = Math.hypot(me.vx, me.vy);
-      if (me.held) { P.rot += P.w * dt; P.w *= Math.pow(0.3, dt); P.bob = 0; }
+      if (me.held) { follow(dt, 260, 26); P.rot += P.w * dt; P.w *= Math.pow(0.3, dt); P.bob = 0; }
       else if (P.mode === "fly") { // he steers: he wants a speed toward his target, and turns his velocity to it
         const dx = P.tx - me.x, dy = P.ty - me.y, d = Math.hypot(dx, dy) || 1, want = Math.min(P.max, d * 3.4);
         const wx = (dx / d) * want - me.vx, wy = (dy / d) * want - me.vy, wl = Math.hypot(wx, wy) || 1, acc = Math.min(wl * 7, 1600);
@@ -720,6 +741,11 @@ CHARS.pip = () => {
         if (comet.x < 5) { comet.x = 5; comet.vx = Math.abs(comet.vx) * 0.8; } if (comet.x > W - 5) { comet.x = W - 5; comet.vx = -Math.abs(comet.vx) * 0.8; } if (comet.y < 5) { comet.y = 5; comet.vy = Math.abs(comet.vy) * 0.8; }
         const s = landY(comet.x, py, comet.y, 3.5); if (s && comet.vy > 0) { comet.y = s.y - 3.5; comet.vy = comet.vy > 60 ? -comet.vy * 0.72 : 0; comet.vx *= 0.9; }
       }
+      for (let i = clones.length - 1; i >= 0; i--) { // the doubles glide to their place, twinkle, and go out softly
+        const c = clones[i]; c.x = lerp(c.x, c.tx, 0.09); c.y = lerp(c.y, c.ty + Math.sin(t * 1.8 + c.tw) * 1.5, 0.09);
+        if (c.fade) { c.o -= dt * 1.6; c.s *= Math.pow(0.4, dt); if (c.o <= 0) clones.splice(i, 1); } else c.s = lerp(c.s, 0.62, 0.08);
+      }
+      cons.line = lerp(cons.line, cons.lineT, 0.06);
       comet.trail.unshift([comet.x, comet.y]); if (comet.trail.length > 12) comet.trail.pop();
       if (sp > 160 && Math.random() < 0.7) fx("spark", me.x - me.vx * 0.04 + rnd(-4, 4), me.y - me.vy * 0.04 + rnd(-4, 4), rnd(-10, 10), rnd(-10, 10), 0.5, rnd(0.6, 1));
     },
@@ -731,7 +757,10 @@ CHARS.pip = () => {
       const halo = glow > 1.02 ? `<circle r="${n(R * 1.5)}" fill="var(--pg)" opacity="${n(clamp((glow - 1) * 0.5, 0, 0.5))}"/>` : "";
       const body = `<g transform="translate(${n(me.x)} ${n(y)}) rotate(${n(va)}) scale(${n(1 + st)} ${n(1 - st * 0.5)}) rotate(${n(-va)})">${halo}<path class="ln bd" d="${d}"/><path class="gl" d="${d}"/>${faceSVG(0, 0.5, { s: 0.95, gap: 3.6, rot: faceRot, ref: [me.x, y] })}</g>`;
       const cs = comet.trail.map(([x, yy], i) => `<circle class="tfl" cx="${n(x)}" cy="${n(yy)}" r="${n(3.2 * (1 - i / 12))}" opacity="${n(0.5 * (1 - i / 12))}"/>`).join("") + `<circle class="tln bd" cx="${n(comet.x)}" cy="${n(comet.y)}" r="3.6"/><circle class="tgl" cx="${n(comet.x)}" cy="${n(comet.y)}" r="3.6"/>`;
-      return { shadow: shadow(me.x, me.y + R * 0.8, 13), back: comet.held ? "" : cs, rig: `<g opacity="${n(clamp(0.45 + 0.55 * glow, 0.45, 1))}">${body}</g>`, front: comet.held ? cs : "" };
+      const starD = (k) => { let q = ""; for (let i = 0; i < 10; i++) { const a = (-90 + i * 36) * DEG, r = (i % 2 ? RI : R) * k; q += (i ? "L" : "M") + n(Math.cos(a) * r) + " " + n(Math.sin(a) * r); } return q + "Z"; };
+      const lines = cons.line > 0.02 && clones.length ? `<path class="ln thin" stroke-dasharray="2 3" opacity="${n(cons.line * 0.7)}" d="M${n(me.x)} ${n(y)} ${clones.map((c) => `L${n(c.x)} ${n(c.y)}`).join(" ")}"/>` : "";
+      const twins = clones.map((c) => { const tw = 0.75 + 0.25 * Math.sin(T * 3 + c.tw), q = starD(c.s); return `<g opacity="${n(Math.max(0, c.o) * tw)}" transform="translate(${n(c.x)} ${n(c.y)}) rotate(${n(Math.sin(T + c.tw) * 8)})"><path class="ln bd" d="${q}"/><path class="gl" d="${q}"/>${faceSVG(0, 0.5 * c.s, { s: 0.95 * c.s, gap: 3.6, ref: [c.x, c.y] })}</g>`; }).join("");
+      return { shadow: shadow(me.x, me.y + R * 0.8, 13), back: (comet.held ? "" : cs) + lines + twins, rig: `<g opacity="${n(clamp(0.45 + 0.55 * glow, 0.45, 1))}">${body}</g>`, front: comet.held ? cs : "" };
     },
     hit: (x, y) => Math.hypot(x - me.x, y - me.y) < R + 9,
     *message(bub) {
@@ -754,8 +783,8 @@ CHARS.pip = () => {
       yield* wait(1.3); me.blush.t = 0; face("open", "smile");
     },
     grab() { P.mode = "held"; face("wide", "o"); say("attrapé : il s'étire dans ta main"); },
-    drag(x, y) { me.x = lerp(me.x, x, 0.55); me.y = lerp(me.y, y, 0.55); },
-    *drop(vx, vy) { P.mode = "thrown"; me.vx = clamp(vx, -900, 900); me.vy = clamp(vy, -900, 900); P.w = me.vx * 1.5; say("lancé ! il rebondit partout"); yield* until(() => P.mode === "fly", 6); yield* wait(1.6); face("open", "smile"); },
+    drag(x, y) { hold.x = x; hold.y = y; },
+    *drop() { P.mode = "thrown"; me.vx = clamp(me.vx, -700, 700); me.vy = clamp(me.vy, -700, 700); P.w = me.vx * 1.5; say("lancé ! il rebondit partout"); yield* until(() => P.mode === "fly", 6); yield* wait(1.6); face("open", "smile"); },
     toy: ["Lui lancer sa comète", () => { Object.assign(comet, { held: false, x: rnd(60, W - 60), y: 30, vx: rnd(-150, 150), vy: 0 }); }],
   };
 };
@@ -824,7 +853,7 @@ CHARS.luna = () => {
     step(dt) {
       for (const s of Object.values(S)) s.step(dt);
       const vx0 = me.vx;
-      if (me.held) { /* where the finger is */ }
+      if (me.held) follow(dt, 70, 13); // floaty: she drifts after the finger
       else if (Lm.mode === "float") { // no weight: she glides toward where she wants to be, slows down softly
         const ax = (Lm.tx - me.x) * 1.3 - me.vx * 1.8, ay = (Lm.ty - me.y) * 1.3 - me.vy * 1.8;
         me.vx += ax * dt; me.vy += ay * dt; const sp = Math.hypot(me.vx, me.vy); if (sp > 75) { me.vx *= 75 / sp; me.vy *= 75 / sp; }
@@ -879,8 +908,8 @@ CHARS.luna = () => {
       yield* wait(1.8); S.glow.t = 0; me.blush.t = 0; Lm.spin = 1; face("open", "smile");
     },
     grab() { Lm.mode = "float"; Lm.perchEl = null; face("wide", "o"); say("attrapée : elle flotte au bout du doigt"); },
-    drag(x, y) { me.x = x; me.y = y; },
-    *drop(vx, vy) { me.vx = clamp(vx * 0.5, -120, 120); me.vy = clamp(vy * 0.5, -120, 120); Lm.tx = me.x + me.vx * 0.6; Lm.ty = me.y - 24; say("lâchée : elle remonte doucement, comme un ballon"); face("open", "smile"); yield* wait(1.5); },
+    drag(x, y) { hold.x = x; hold.y = y; },
+    *drop() { me.vx = clamp(me.vx * 0.6, -100, 100); me.vy = clamp(me.vy * 0.6, -100, 100); Lm.tx = me.x + me.vx * 0.6; Lm.ty = me.y - 24; say("lâchée : elle remonte doucement, comme un ballon"); face("open", "smile"); yield* wait(1.5); },
     toy: ["Pousser sa planète", () => { planet.vx *= 2.2; planet.vz *= 2.2; }],
   };
 };
@@ -936,15 +965,16 @@ CHARS.nuage = () => {
     step(dt, t) {
       for (const s of Object.values(S)) s.step(dt); drop.sq.step(dt);
       const vx0 = me.vx, vy0 = me.vy;
-      if (!me.held) { // the wind carries him; he only nudges where he goes
+      if (me.held) follow(dt, 110, 17);
+      else { // the wind carries him; he only nudges where he goes
         const wx = Math.sin(t * 0.5 + Nu.seed) * 7, wy = Math.sin(t * 0.8 + Nu.seed * 2) * 3;
         const ax = (Nu.tx + wx - me.x) * 1.4 - me.vx * 1.8, ay = (Nu.ty + wy - me.y) * 1.4 - me.vy * 1.8;
         me.vx += ax * dt; me.vy += ay * dt; const sp = Math.hypot(me.vx, me.vy); if (sp > Nu.max) { me.vx *= Nu.max / sp; me.vy *= Nu.max / sp; }
         me.x += me.vx * dt; me.y += me.vy * dt;
         if (Math.abs(me.vx) > 8) me.face = Math.sign(me.vx);
       }
-      const ax = clamp((me.vx - vx0) / dt, -3000, 3000), ay = clamp((me.vy - vy0) / dt, -3000, 3000);
-      for (const p of puffs) { p.vx += (-70 * p.dx - 7 * p.vx - ax * 0.4 * p.m) * dt; p.vy += (-70 * p.dy - 7 * p.vy - ay * 0.4 * p.m) * dt; p.dx += p.vx * dt; p.dy += p.vy * dt; }
+      const ax = clamp((me.vx - vx0) / dt, -1500, 1500), ay = clamp((me.vy - vy0) / dt, -1500, 1500);
+      for (const p of puffs) { p.vx += (-70 * p.dx - 8 * p.vx - ax * 0.3 * p.m) * dt; p.vy += (-70 * p.dy - 8 * p.vy - ay * 0.3 * p.m) * dt; p.dx = clamp(p.dx, -7, 7); p.dy = clamp(p.dy, -7, 7); p.dx += p.vx * dt; p.dy += p.vy * dt; }
       if (Nu.rain > 0 && Math.random() < Nu.rain * 0.9) fx("rain", me.x + rnd(-15, 15), me.y + 12, me.vx * 0.3, 160, 2, 1);
       if (drop.alive) { // his drop: it bounces (on him when he juggles), splashes if it falls from too high
         const py = drop.y; drop.vy += 800 * dt; drop.x += drop.vx * dt; drop.y += drop.vy * dt;
@@ -982,12 +1012,12 @@ CHARS.nuage = () => {
     *petted() { say("caressé : il rosit, un petit arc-en-ciel"); face("happy", "smile"); me.blush.t = 1; S.bow.t = 0.8; S.sq.kick(60); bit("♡", me.x, me.y - 34); yield* wait(1.8); S.bow.t = 0; me.blush.t = 0; face("open", "smile"); },
     grab() { face("wide", "o"); Nu.shake = 0; say("on le tire : il s'étire comme du coton"); },
     drag(x, y, vx, vy) {
-      me.vx = vx; me.vy = vy; me.x = x; me.y = y;
+      hold.x = x; hold.y = y;
       Nu.shake = Math.hypot(vx, vy) > 700 ? Nu.shake + 1 : Math.max(0, Nu.shake - 0.3);
       if (Nu.shake > 10 && !Nu.angry) { Nu.angry = true; face("closed", "flat"); S.sad.t = 1; bit("grr", me.x, me.y - 36); fx("bolt", me.x - 4, me.y + 12, 0, 0, 0.5); fx("bolt", me.x + 8, me.y + 12, 0, 0, 0.5); }
     },
     *drop(vx, vy) {
-      me.vx = clamp(vx * 0.4, -150, 150); me.vy = clamp(vy * 0.4, -150, 150); Nu.tx = me.x; Nu.ty = me.y;
+      me.vx = clamp(me.vx, -120, 120); me.vy = clamp(me.vy, -120, 120); Nu.tx = me.x + me.vx * 0.4; Nu.ty = me.y + me.vy * 0.4;
       if (Nu.angry) { say("il gronde un peu, pleut… puis se calme"); Nu.rain = 0.6; yield* wait(1.5); Nu.rain = 0; S.sad.t = 0; Nu.angry = false; }
       else say("lâché : il reprend sa place, tout doux");
       face("open", "smile"); yield* wait(1);
@@ -1002,8 +1032,8 @@ const WHO = {
     acts: [["hop", "Sautiller"], ["chatter", "Bavarder"], ["letter", "Sa lettre"], ["climb", "Grimper sur une bulle"], ["sit", "S'asseoir"], ["sleep", "Dormir"]] },
   mochi: { hue: 38, toy: 355, name: "Mochi", title: "Mochi, le gourmand tout mou", desc: "Un vrai corps de gelée : il se tortille pour avancer, s'écrase quand il atterrit, s'étale pour la sieste, dégouline du bord des bulles. Il pousse son haricot, le cache sous lui l'air innocent, le mange… et le recrache. Appuie dessus : il s'enfonce. Tire-le : il s'étire comme de la pâte.",
     acts: [["inch", "Avancer"], ["flop", "S'étaler"], ["jiggle", "Gigoter"], ["bean", "Son haricot"], ["hide", "Le cacher"], ["climb", "Grimper et dégouliner"], ["sleep", "Dormir"]] },
-  pip: { hue: 50, toy: 190, name: "Pip", title: "Pip, l'étoile qui ne tient pas en place", desc: "Il file en laissant des étincelles, fait des loopings, la roue sur ses pointes (il pivote sur une pointe jusqu'à ce que la suivante touche), tient en équilibre sur une seule pointe, lance sa comète et la rattrape. Lance-le : il rebondit partout et en a le tournis.",
-    acts: [["dart", "Filer"], ["loop", "Looping"], ["roll", "Faire la roue"], ["balance", "En équilibre"], ["comet", "Sa comète"], ["twinkle", "Scintiller"], ["sleep", "Dormir"]] },
+  pip: { hue: 50, toy: 190, name: "Pip", title: "Pip, l'étoile qui ne tient pas en place", desc: "Il file en laissant des étincelles, fait des loopings, la roue sur ses pointes (il pivote sur une pointe jusqu'à ce que la suivante touche), tient en équilibre sur une seule pointe, lance sa comète et la rattrape, se dédouble en petite constellation (puis les doubles s'éteignent un à un). Lance-le : il rebondit partout et en a le tournis.",
+    acts: [["dart", "Filer"], ["loop", "Looping"], ["roll", "Faire la roue"], ["balance", "En équilibre"], ["comet", "Sa comète"], ["constellation", "Se dédoubler"], ["twinkle", "Scintiller"], ["sleep", "Dormir"]] },
   luna: { hue: 265, toy: 25, name: "Luna", title: "Luna, la rêveuse", desc: "Elle flotte lentement, sans poids. L'étoile pendue à sa corne se balance au moindre geste, sa petite planète tourne autour d'elle (devant, puis derrière). Posée sur une bulle, elle se berce sur son dos rond. Elle change de phase, s'endort en se balançant. Lâche-la : elle remonte comme un ballon.",
     acts: [["drift", "Flotter"], ["dream", "Rêvasser"], ["rock", "Se bercer sur une bulle"], ["planet", "Sa planète"], ["phases", "Ses phases"], ["sleep", "Dormir"]] },
   nuage: { hue: 195, toy: 205, name: "Nuage", title: "Nuage, le timide", desc: "Fait de petites bouffées qui ballottent quand il bouge, porté par le vent. Il se cache derrière les bulles et jette un œil par-dessus, a des coups de blues (il pleut, puis arc-en-ciel), jongle avec sa goutte sur sa tête, se gonfle. Secoue-le trop : il gronde.",
@@ -1049,7 +1079,7 @@ svg.addEventListener("pointermove", (e) => {
   if (!grab) return;
   const [x, y] = at(e), now = performance.now(), dtp = Math.max(0.008, (now - grab.lt) / 1000);
   grab.vx = lerp(grab.vx, (x - grab.lx) / dtp, 0.5); grab.vy = lerp(grab.vy, (y - grab.ly) / dtp, 0.5); grab.lx = x; grab.ly = y; grab.lt = now;
-  if (!grab.moved && Math.hypot(x - grab.x, y - grab.y) > 8) { grab.moved = true; interrupt(null); me.held = true; C.grab(x, y); }
+  if (!grab.moved && Math.hypot(x - grab.x, y - grab.y) > 8) { grab.moved = true; interrupt(null); me.held = true; me.vx = me.vy = 0; C.grab(x, y); }
   if (grab.moved) C.drag(x, y, grab.vx, grab.vy);
 });
 function release() {
