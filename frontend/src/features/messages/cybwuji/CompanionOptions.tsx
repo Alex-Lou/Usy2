@@ -88,6 +88,7 @@ export function CompanionOptions() {
           <p className="text-xs text-text-muted">
             {CAST.find((c) => c.id === s.companion)!.name} — {TRAITS[s.companion as Who]}.
           </p>
+          <p className="text-xs text-text-muted">Lance-le fort vers le bord de l'écran : il part chez l'autre, y vit sa vie deux minutes puis revient (un repère au bord le rappelle). Seulement quand l'autre est dans la conversation.</p>
           {!s.enabled && <p className="text-xs text-text-muted">Les Cybwuji sont désactivés (section Cybwuji) : ton compagnon revient dès que tu les réactives.</p>}
         </div>
       )}

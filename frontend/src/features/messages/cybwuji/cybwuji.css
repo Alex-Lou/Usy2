@@ -268,8 +268,11 @@
 }
 
 /* ── My companion (companion/): under the list, behind the bubbles. Its colours: its hue (--h), its
-   toy's (--th); one line, a dark body, a soft tint, one glow (like the Cybwuji). ── */
-.cyb-pet-layer {
+   toy's (--th); one line, a dark body, a soft tint, one glow (like the Cybwuji). Each drawing (mine,
+   a visitor's) and its words carry their own hue, so its colours are worked out there too. ── */
+.cyb-pet-layer,
+.cyb-pet-svg,
+.cyb-pet-bit {
   contain: strict; /* its changes stay in it: nothing else is laid out or painted again */
   will-change: transform; /* its own layer: the bubbles over it are not painted again */
   --pl: hsl(var(--h) 95% 70%);
@@ -283,7 +286,9 @@
   --tf: hsl(var(--th) 85% 58% / 0.2);
   --pgrey: hsl(var(--h) 10% 45%);
 }
-:root.msg-light .cyb-pet-layer {
+:root.msg-light .cyb-pet-layer,
+:root.msg-light .cyb-pet-svg,
+:root.msg-light .cyb-pet-bit {
   --pl: hsl(var(--h) 78% 42%);
   --pf: hsl(var(--h) 90% 62% / 0.16);
   --ps: hsl(var(--h) 90% 62%);
@@ -418,6 +423,19 @@
 .cyb-pet-ghost .cyb-pet-svg .ey {
   fill: var(--pe) !important;
   stroke: none !important;
+}
+/* « Pip en voyage »: at the edge mine went out by, the time it has left there (a ring that empties). */
+.cyb-away-ring {
+  background: conic-gradient(var(--msg-accent) calc(var(--turn) * 360deg), color-mix(in srgb, var(--msg-accent) 18%, transparent) 0);
+}
+.cyb-away-ring > svg {
+  box-sizing: content-box;
+  padding: 3.5px;
+  border-radius: 50%;
+  background: var(--msg-elev);
+}
+.cyb-away-star {
+  fill: var(--msg-accent);
 }
 .cyb-pet-bit {
   position: absolute;

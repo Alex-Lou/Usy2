@@ -1,0 +1,24 @@
+package com.memocat.chat.dto;
+
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+
+/**
+ * (✦) A companion's trip from one phone to the other (« Pip en voyage »), passed on as is, never
+ * stored: {@code door} this phone can (or no longer can) welcome a visitor ({@code open}); {@code go}
+ * mine leaves toward you ({@code who}, at height {@code y}, 0 top … 1 bottom); {@code caught} it has
+ * arrived here; {@code home} yours goes back to you; {@code call} I call mine back. {@code from}: set
+ * by the server (the sender), never trusted from the phone.
+ */
+public record PetMove(@NotNull @Pattern(regexp = "door|go|caught|home|call") String type,
+                      @Pattern(regexp = "miko|bulle|mochi|pip|luna|nuage") String who,
+                      @DecimalMin("0") @DecimalMax("1") Double y,
+                      Boolean open,
+                      Long from) {
+
+    public PetMove withSender(Long sender) {
+        return new PetMove(type, who, y, open, sender);
+    }
+}
