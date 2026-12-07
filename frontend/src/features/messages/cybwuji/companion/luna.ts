@@ -168,6 +168,26 @@ export const make: Make = (c) => {
       else { S.glow.t = 1; face("happy", "smile"); bit("✧", me.x, me.y - 34); yield* wait(1.3); S.glow.t = 0; }
       face("open", "smile");
     },
+    tricks: (() => {
+      const pickTheirs = () => { const l = c.theirs().filter((p) => p.y > 60 && p.y < g.GROUND - 60); return l.length ? pick(l) : null; };
+      return {
+        *night() { face("closed", "smile"); c.screen("night", 6); bit("bonne nuit…", me.x, me.y - 36); for (let i = 0; i < 3; i++) { yield* wait(1.4); bit("z", me.x + 14, me.y - 30); } face("open", "smile"); },
+        *fullMoon() { face("happy", "smile"); S.glow.t = 1; c.screen("moon", 5); bit("✧", me.x, me.y - 36); yield* wait(4); S.glow.t = 0; face("open", "smile"); },
+        *eclipse() { face("open", "o"); yield* c.onHeader("photo", "eclipse", 3.5, () => { S.d.t = 5.4; }); S.d.t = 8.5; face("happy", "smile"); },
+        *float() { // their message, weightless for a moment
+          const q = pickTheirs(); if (!q) return;
+          yield* floatTo((q.left + q.right) / 2, q.y - R - 10, 8); face("happy", "smile"); bit("hop là", me.x, me.y - 34);
+          c.mark(q.el, "cyb-float", 5); for (let t = 0; t < 4.5; t += yield) Lm.ty = (perchOf(q.el)?.y ?? q.y) - R - 18;
+          face("open", "smile");
+        },
+        *rewrite() { // a word, written again in her dreamy hand
+          const q = pickTheirs(); if (!q) return;
+          yield* floatTo((q.left + q.right) / 2, q.y - R - 10, 8);
+          const at = c.rewrite(q.el, "indie", 6); if (!at) return;
+          face("closed", "smile"); yield* floatTo(at.x, at.y - R - 6, 6, 3); bit("✎", me.x, me.y - 34); yield* wait(2); face("open", "smile");
+        },
+      };
+    })(),
     toyHue: 25,
     extent: [44, 22, 22],
   };

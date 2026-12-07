@@ -151,6 +151,21 @@ export const make: Make = (c) => {
       else { S.bow.t = 1; face("happy", "smile"); yield* wait(1.4); S.bow.t = 0; }
       face("open", "smile");
     },
+    tricks: (() => {
+      const pickTheirs = () => { const l = c.theirs().filter((p) => p.y > 60 && p.y < g.GROUND - 60); return l.length ? pick(l) : null; };
+      return {
+        *glassRain() { face("closed", "sad"); S.sad.t = 0.6; Nu.rain = 0.5; bit("plic", me.x, me.y - 30); for (let i = 0; i < 16; i++) { c.glass("drop", rnd(20, g.W - 20), rnd(40, g.GROUND - 120)); yield* wait(0.2); } Nu.rain = 0; S.sad.t = 0; face("open", "smile"); },
+        *lightning() { face("closed", "flat"); S.sad.t = 1; bit("grr", me.x, me.y - 32); yield* wait(0.6); for (let i = 0; i < 2; i++) { c.screen("flash", 0.15); fx("bolt", me.x - 6 + i * 10, me.y + 14, 0, 0, 0.5); yield* wait(0.35); } bit("BRRM", me.x, me.y - 36); yield* wait(1); S.sad.t = 0; face("happy", "laugh"); bit("hihi", me.x, me.y - 32); yield* wait(0.6); face("open", "smile"); },
+        *sun() { face("happy", "smile"); S.puff.t = 1.1; c.screen("sun", 5); bit("☀", me.x, me.y - 34); yield* wait(4.5); S.puff.t = 1; face("open", "smile"); },
+        *rainbow() { face("happy", "laugh"); S.bow.t = 1; c.glass("rainbow", g.W / 2, clamp(me.y + 40, 160, g.GROUND - 80), g.W * 0.38); bit("ta-da", me.x, me.y - 34); yield* wait(4); S.bow.t = 0; face("open", "smile"); },
+        *mist() { // he sits in front of one of their messages: foggy, it blurs, then clears
+          const q = pickTheirs(); if (!q) return;
+          yield* driftTo((q.left + q.right) / 2, (q.y + q.bottom) / 2, 70, 6); face("closed", "smile"); c.mark(q.el, "cyb-mist", 4); bit("pfff", me.x, me.y - 30); yield* wait(3.8);
+          face("open", "smile"); yield* driftTo(me.x + rnd(-60, 60), me.y - 50, 45);
+        },
+        *hat() { face("happy", "smile"); yield* c.onHeader("photo", "hat", 4, () => { me.blush.t = 1; }); me.blush.t = 0; face("open", "smile"); },
+      };
+    })(),
     toyHue: 205,
     extent: [46, 20, 16],
   };

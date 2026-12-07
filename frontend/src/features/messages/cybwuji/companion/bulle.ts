@@ -290,6 +290,31 @@ export const make: Make = (c) => {
       else { face("wide", "laugh"); talk("ooh !", 1); for (let i = 0; i < 2; i++) { jump(me.x, surf(), B.perchEl, 12); yield* until(() => B.ground, 2); } }
       face("open", "smile");
     },
+    tricks: (() => {
+      const pickTheirs = () => { const l = c.theirs().filter((p) => p.y > 60 && p.y < g.GROUND - 60); return l.length ? pick(l) : null; };
+      return {
+        *correct() { // « faute ! »: she strikes a word and writes it again in her hand
+          const q = pickTheirs(); if (!q) return;
+          if (B.perchEl) yield* hopDown();
+          yield* hopTo(clamp((q.left + q.right) / 2, 30, g.W - 30), true); me.look.x = (q.left + q.right) / 2; me.look.y = q.y;
+          face("wide", "o"); talk("hm ?", 0.9); yield* wait(0.9);
+          if (!c.rewrite(q.el, "patrick", 6)) return;
+          S.aR.t = 2.6; talk("corrigé !", 1.3); face("happy", "laugh"); yield* wait(1.4); S.aR.t = 0.35; face("open", "smile");
+        },
+        *name() { // up on the header: the name is hers now
+          face("happy", "laugh"); talk("hihi", 0.8);
+          yield* c.onHeader("name", "sit", 4, () => { const el = c.headerEl("name"); if (el) c.rewrite(el, "patrick", 4, { text: () => "Bulle" }); });
+          face("open", "smile");
+        },
+        *heart() { // a little heart drawn beside one of their messages
+          const q = pickTheirs(); if (!q) return;
+          if (B.perchEl) yield* hopDown();
+          const x = q.right + 14 < g.W - 10 ? q.right + 14 : q.left - 14;
+          yield* hopTo(clamp(x, 30, g.W - 30), true); S.aR.t = 2.4; c.glass("heart", x, (q.y + q.bottom) / 2); talk("♡", 1); me.blush.t = 1; yield* wait(1.4); S.aR.t = 0.35; me.blush.t = 0;
+        },
+        *photo() { face("happy", "laugh"); yield* c.onHeader("photo", "sit", 3.5, () => { talk("c'est moi !", 1.4); }); face("open", "smile"); },
+      };
+    })(),
     toyHue: 32,
     extent: [40, 46, 2],
   };

@@ -441,6 +441,82 @@
 @media (prefers-reduced-motion: reduce) {
   .msg-bubble.cyb-prank { animation: none; }
 }
+/* ✦ The companions' stunts on the conversation itself (companion/stage.ts), each for a few seconds. */
+/* A tint over the whole conversation: night (Luna), full moon (Luna), jelly (Mochi), sunshine (Nuage), lightning (Nuage). */
+.cyb-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.cyb-screen--on { opacity: 1; }
+.cyb-screen--night { background: color-mix(in srgb, var(--cyb-night) 55%, transparent); }
+.cyb-screen--moon { background: radial-gradient(70% 45% at 75% 8%, hsl(var(--cyb-pet-h) 70% 90% / 0.34), transparent 70%); }
+.cyb-screen--jelly { background: hsl(var(--cyb-pet-h) 95% 60% / 0.2); }
+.cyb-screen--sun { background: radial-gradient(80% 55% at 12% 0%, color-mix(in srgb, var(--cyb-sun) 42%, transparent), transparent 70%); }
+.cyb-screen--flash { background: var(--cyb-flash); transition: opacity 0.06s linear; }
+.cyb-screen--flash.cyb-screen--on { opacity: 0.55; }
+/* A word struck (its line in the companion's colour), then rubbed out, then written again in its hand over it. */
+::highlight(cyb-strike) {
+  text-decoration-line: line-through;
+  text-decoration-thickness: 2px;
+  text-decoration-color: currentColor;
+}
+::highlight(cyb-erase) { color: transparent; }
+.cyb-rewrite {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 1.2em;
+  line-height: 1;
+  color: hsl(var(--cyb-pet-h) 90% 72%);
+  text-shadow: 0 0 6px hsl(var(--cyb-pet-h) 95% 55% / 0.6);
+  clip-path: inset(0 100% 0 0);
+}
+:root.msg-light .cyb-rewrite { color: hsl(var(--cyb-pet-h) 78% 38%); text-shadow: none; }
+.cyb-rewrite--write { animation: cyb-write 0.9s steps(14) forwards; }
+@keyframes cyb-write { to { clip-path: inset(0 -20% 0 0); } }
+.cyb-rewrite--caveat { font-family: "Caveat", cursive; font-weight: 700; font-size: 1.35em; }
+.cyb-rewrite--indie { font-family: "Indie Flower", cursive; }
+.cyb-rewrite--patrick { font-family: "Patrick Hand", cursive; }
+/* A message weightless (Luna), wrapped in jelly (Mochi), in the fog (Nuage); the whole list wobbling (Mochi). */
+.msg-bubble.cyb-float { animation: cyb-float 2.4s ease-in-out infinite; }
+@keyframes cyb-float {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-12px) rotate(-1.5deg); }
+}
+.msg-bubble.cyb-engulf {
+  box-shadow: inset 0 0 0 999px hsl(var(--cyb-pet-h) 90% 62% / 0.3), 0 0 0 4px hsl(var(--cyb-pet-h) 90% 62% / 0.35);
+  border-radius: 24px;
+  animation: cyb-prank-jelly 1s ease-in-out 4;
+}
+.msg-bubble.cyb-mist { filter: blur(3px) saturate(0.7); transition: filter 0.8s ease; }
+.cyb-wobble { animation: cyb-wobble 0.35s ease-in-out 4; }
+@keyframes cyb-wobble {
+  25% { transform: skewX(1.2deg) scaleY(0.995); }
+  75% { transform: skewX(-1.2deg) scaleY(1.005); }
+}
+/* The header's photo: one sits in its place (it steps back), darkens it (an eclipse), or sits on it like a hat. */
+[data-cyb-photo] { transition: opacity 0.5s ease, transform 0.5s ease, filter 0.6s ease; }
+.cyb-photo-taken { opacity: 0.18; transform: scale(0.82); }
+.cyb-photo-eclipse { filter: brightness(0.35) saturate(0.6); }
+.cyb-photo-hat { transform: translateY(3px); }
+/* Over the header: the companion's drawing while it sits up there (over the whole conversation). */
+.cyb-pet-top {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg-bubble.cyb-float, .msg-bubble.cyb-engulf, .cyb-wobble { animation: none; }
+}
 /* Seen through a message: only its line, faint and dotted, its eyes (over the bubbles, never in the way). */
 .cyb-pet-ghost {
   z-index: 3;

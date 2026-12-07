@@ -4,6 +4,7 @@ import { onScene } from "../../scene/sceneBus";
 import { pokeScene } from "../../scene/SceneLayer";
 import { patch } from "./patcher";
 import { hover, touch } from "./bubbleTouch";
+import { Stage } from "./stage";
 import { behind } from "./nav";
 import { Spring, clamp, lerp, rnd, pick, n, type Ctx, type FxKind, type Gen, type GlassKind, type Make, type Me, type Pal, type Perch, type PetDef, type PrankKind, type World } from "./kit";
 
@@ -134,13 +135,17 @@ class Companion {
   /** The bump on its head (thrown here), s left. */
   private bumpT = 0;
   /** Marks on the glass (they fade). */
-  private marks: { kind: GlassKind; x: number; y: number; t: number; life: number }[] = [];
+  private marks: { kind: GlassKind; x: number; y: number; x2: number; y2: number; t: number; life: number }[] = [];
   /** A guest: its next trick on their messages, its next game with the other one (its clock, s). */
   private nextPrank = rnd(10, 18);
   private nextPlay = rnd(40, 60);
   /** The message it is playing a trick on (taken off if it is caught). */
   private prankEl: { el: HTMLElement; kind: PrankKind; t: number } | null = null;
   private pranking = false;
+  /** Its stunts on the conversation itself (tints, words written again, the header). */
+  private stage!: Stage;
+  /** Over the header (its drawing moved to a layer over the whole conversation), while it sits up there. */
+  private top: HTMLElement | null = null;
 
   constructor(private layer: HTMLElement, private who: Who, make: Make, private trips: CompanionTrips = {}) {
     const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), glow = document.createElementNS(ns, "g");
@@ -163,6 +168,7 @@ class Companion {
     const theme = layer.classList.contains("cyb-host--theme");
     this.measure();
     this.g.PR = this.perches();
+    this.stage = new Stage(layer, () => getComputedStyle(this.svg).getPropertyValue("--h").trim());
     this.cx = this.ctx();
     this.C = make(this.cx);
     for (const el of [svg, this.ghost]) {
@@ -184,6 +190,8 @@ class Companion {
     this.setOver(null);
     this.off.forEach((f) => f());
     this.unprank();
+    this.stage.clear();
+    this.top?.remove();
     this.svg.remove();
     this.bits.forEach((b) => b.remove());
     this.ghost.remove();
@@ -385,13 +393,64 @@ class Companion {
     p.el.classList.remove("cyb-prank", `cyb-prank--${p.kind}`);
     this.prankEl = null;
   }
-  private *trick(b: Element): Gen {
+  private *trick(b: Element | null, name?: string): Gen {
     this.pranking = true;
     try {
-      yield* this.C.prank(b);
+      yield* (b ? this.C.prank(b) : this.C.tricks[name!]());
     } finally {
       this.pranking = false;
     }
+  }
+  /** Over the header or back: its drawing moves to a layer over the whole conversation (and back). */
+  private setFree(on: boolean) {
+    const app = this.layer.closest(".msg-app") as HTMLElement | null;
+    if (!app) return;
+    if (on) {
+      if (!this.top) {
+        this.top = document.createElement("div");
+        this.top.className = "cyb-pet-top";
+        this.top.setAttribute("aria-hidden", "true");
+        app.appendChild(this.top);
+      }
+      const l = this.layer.getBoundingClientRect(), a = app.getBoundingClientRect();
+      this.svg.style.setProperty("--h", getComputedStyle(this.svg).getPropertyValue("--h").trim());
+      this.svg.style.transform = `translate(${l.left - a.left}px, ${l.top - a.top}px)`;
+      this.svg.style.contain = "none"; // (its drawing goes above its own box, over the header: not cut off)
+      this.top.appendChild(this.svg);
+    } else if (this.svg.parentElement !== this.layer) {
+      this.svg.style.transform = "";
+      this.svg.style.contain = "";
+      this.layer.appendChild(this.svg);
+    }
+  }
+  /** Up on the header: to below it, a hop up onto the photo (or the name), a while there, and back down. */
+  private *onHeader(which: "photo" | "name", how: "sit" | "hat" | "eclipse", sec: number, then?: () => void): Gen {
+    const spot = this.stage.header()[which];
+    if (!spot) return;
+    const me = this.me, [, up, down] = this.C.extent, cx = clamp(spot.x + spot.width / 2, 24, this.g.W - 24);
+    yield* this.C.goTo(cx, 46);
+    const self = this;
+    let done = false;
+    this.script = (function* (): Gen {
+      self.setFree(true);
+      me.held = true;
+      self.C.grab(me.x, me.y);
+      self.hand = { x0: me.x, y0: me.y, x1: me.x, y1: me.y, t: 0, dur: 0.05, then: () => {} };
+      const ty = how === "hat" ? spot.y + Math.max(4, down * 0.5) : spot.y + spot.height / 2 + (up - down) / 2; // (its middle on the photo, or on top of it)
+      yield* self.carry(cx, Math.min(me.y, ty) - 34, 0.32);
+      yield* self.carry(cx, ty, 0.26);
+      const el = self.stage.headerEl(which);
+      if (which === "photo") self.stage.mark(el, how === "eclipse" ? "cyb-photo-eclipse" : how === "hat" ? "cyb-photo-hat" : "cyb-photo-taken", sec);
+      then?.();
+      for (let t = 0; t < sec; t += yield) if (self.hand) self.hand.y1 = ty + Math.sin(t * 3) * 1.5; // (it settles, breathes)
+      yield* self.carry(cx, ty - 26, 0.25);
+      yield* self.carry(cx, 60, 0.35);
+      self.hand = null;
+      me.held = false;
+      self.setFree(false);
+      done = true;
+    })();
+    while (!done) yield;
   }
 
   /* ── The world: its layer's size, the bubbles' tops ── */
@@ -473,10 +532,20 @@ class Companion {
       perchOf: this.perchOf,
       landY: this.landY,
       poke: (x, y) => this.poke(x, y),
-      glass: (kind, x, y) => {
-        if (this.marks.length >= 24) this.marks.shift();
-        this.marks.push({ kind, x, y, t: 0, life: kind === "knock" ? 0.6 : kind === "palm" ? 3.5 : kind === "fog" ? 3 : 4.5 });
+      glass: (kind, x, y, x2 = 0, y2 = 0) => {
+        if (this.marks.length >= 40) this.marks.shift();
+        this.marks.push({ kind, x, y, x2, y2, t: 0, life: kind === "knock" ? 0.6 : kind === "palm" ? 3.5 : kind === "fog" ? 3 : kind === "drop" ? rnd(2, 3.5) : kind === "line" || kind === "rainbow" ? 4.5 : kind === "heart" ? 4 : 4.5 });
       },
+      screen: (kind, sec) => this.stage.screen(kind, sec),
+      mark: (el, cls, sec) => this.stage.mark(el ?? this.layer.parentElement, cls, sec),
+      rewrite: (el, font, sec, how) => {
+        const at = this.stage.rewrite(el, font, sec, how);
+        if (!at) return null;
+        const l = this.layer.getBoundingClientRect(), b = (this.layer.parentElement ?? this.layer).getBoundingClientRect();
+        return { x: at.x + b.left - l.left, y: at.y + b.top - l.top };
+      },
+      onHeader: (which, how, sec, then) => this.onHeader(which, how, sec, then),
+      headerEl: (which) => this.stage.headerEl(which),
       prankOn: (b, kind, sec) => {
         const el = b as HTMLElement;
         this.unprank();
@@ -484,7 +553,7 @@ class Companion {
         el.classList.add("cyb-prank", `cyb-prank--${kind}`);
         this.prankEl = { el, kind, t: sec };
       },
-      theirs: () => this.g.PR.filter((p) => p.el.closest(".msg-out")),
+      theirs: () => this.g.PR.filter((p) => p.el.closest(this.trips.guest ? ".msg-out" : ".msg-in")),
     };
   }
 
@@ -584,6 +653,10 @@ class Companion {
       if (m.kind === "knock") return `<circle class="ln thin" cx="${n(x)}" cy="${n(y)}" r="${n(3 + k * 14)}" opacity="${n(o * 0.9)}"/>`;
       if (m.kind === "fog") return `<ellipse class="gl" cx="${n(x)}" cy="${n(y)}" rx="${n(13 + k * 3)}" ry="${n(9 + k * 2)}" opacity="${n(o * 0.9)}"/>`;
       if (m.kind === "smear") return `<rect class="gl" x="${n(x - 5)}" y="${n(y)}" width="10" height="${n(10 + k * 34)}" rx="5" opacity="${n(o * 0.8)}"/>`;
+      if (m.kind === "drop") { const yy = y + k * k * 60; return `<path class="ln thin" opacity="${n(o * 0.9)}" d="M${n(x)} ${n(yy - 10 - k * 14)} L${n(x)} ${n(yy)}"/><circle class="gl" cx="${n(x)}" cy="${n(yy)}" r="2.2" opacity="${n(o)}"/>`; }
+      if (m.kind === "line") { const g2 = clamp(m.t / 0.6, 0, 1); return `<path class="ln thin" stroke-dasharray="2 3" opacity="${n(o * 0.8)}" d="M${n(x)} ${n(y)} L${n(lerp(x, m.x2, g2))} ${n(lerp(y, m.y2, g2))}"/>`; }
+      if (m.kind === "heart") { const g2 = clamp(m.t / 0.9, 0, 1); return `<path class="ln" stroke-width="1.6" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${n(1 - g2)}" opacity="${n(o)}" d="M${n(x)} ${n(y + 6)} C${n(x - 12)} ${n(y - 2)} ${n(x - 7)} ${n(y - 11)} ${n(x)} ${n(y - 5)} C${n(x + 7)} ${n(y - 11)} ${n(x + 12)} ${n(y - 2)} ${n(x)} ${n(y + 6)} Z"/>`; }
+      if (m.kind === "rainbow") { const g2 = clamp(m.t / 1, 0, 1), r = m.x2; return [1, 2, 3, 4].map((a, i) => `<path class="arc-${a}" fill="none" stroke-width="3" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${n(1 - g2)}" opacity="${n(o * 0.7)}" d="M${n(x - r + i * 4)} ${n(y)} A${n(r - i * 4)} ${n(r - i * 4)} 0 0 1 ${n(x + r - i * 4)} ${n(y)}"/>`).join(""); }
       const fingers = [-4.5, -1.5, 1.5, 4.5].map((dx, i) => `<ellipse cx="${n(x + dx)}" cy="${n(y - 8 - (i === 1 || i === 2 ? 1.5 : 0))}" rx="1.5" ry="2.6"/>`).join("");
       return `<g class="gl" opacity="${n(o * 0.95)}"><ellipse cx="${n(x)}" cy="${n(y)}" rx="5.5" ry="6.5"/>${fingers}</g>`;
     }).join("");
@@ -619,9 +692,10 @@ class Companion {
       this.asleep = true;
       return C.B.sleep();
     }
-    if (this.trips.guest && this.g.T > this.nextPrank) { // a guest: one of its tricks on their messages, now and then
-      this.nextPrank = this.g.T + rnd(25, 40);
-      const theirs = this.cx.theirs().filter((p) => p.y > 60 && p.y < this.g.GROUND - 60);
+    if (this.g.T > this.nextPrank) { // one of its tricks, now and then (a guest more often than the one who lives here)
+      this.nextPrank = this.g.T + (this.trips.guest ? rnd(25, 40) : rnd(60, 100));
+      const names = Object.keys(C.tricks), theirs = this.cx.theirs().filter((p) => p.y > 60 && p.y < this.g.GROUND - 60);
+      if (names.length && (Math.random() < 0.65 || !theirs.length)) return this.trick(null, pick(names));
       if (theirs.length) return this.trick(pick(theirs).el);
     }
     const friend = this.friend && !this.friend.gone ? this.friend : null;
@@ -683,6 +757,7 @@ class Companion {
     if (this.bumpT > 0) this.bumpT -= dt;
     for (let i = this.marks.length - 1; i >= 0; i--) if ((this.marks[i].t += dt) > this.marks[i].life) this.marks.splice(i, 1);
     if (this.prankEl && (this.prankEl.t -= dt) <= 0) this.unprank();
+    this.stage.step(dt);
     if (this.leaveAfter && !this.hand && !this.script) {
       this.leaveAfter = false;
       this.leave();
@@ -799,6 +874,7 @@ class Companion {
       if (!gr.moved) {
         if (this.pranking) { // caught in the middle of a trick!
           this.unprank();
+          this.stage.clear();
           this.pranking = false;
           this.nextPrank = this.g.T + rnd(40, 60);
           this.interrupt(this.C.caught());

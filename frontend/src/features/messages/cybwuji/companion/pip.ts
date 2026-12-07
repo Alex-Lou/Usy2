@@ -222,6 +222,33 @@ export const make: Make = (c) => {
       else { face("happy", "laugh"); yield* BH.twinkle(); }
       face("open", "smile");
     },
+    tricks: (() => {
+      const pickTheirs = () => { const l = c.theirs().filter((p) => p.y > 60 && p.y < g.GROUND - 60); return l.length ? pick(l) : null; };
+      return {
+        *photo() { face("happy", "laugh"); yield* c.onHeader("photo", "sit", 3.5, () => { P.w = 600; me.blush.t = 1; }); me.blush.t = 0; face("open", "smile"); },
+        *rewrite() { // he scribbles a word out, and writes it again his way, starry
+          const q = pickTheirs(); if (!q) return;
+          yield* flyTo((q.left + q.right) / 2, q.y - 24, 260, 10);
+          const at = c.rewrite(q.el, "caveat", 6); if (!at) return;
+          face("happy", "laugh"); P.max = 420;
+          for (let t = 0; t < 1.2; t += yield) { P.tx = at.x + Math.sin(t * 14) * 16; P.ty = at.y - 6 + Math.cos(t * 9) * 5; if (Math.random() < 0.5) fx("spark", me.x, me.y, rnd(-20, 20), rnd(10, 50), 0.5, 0.7); }
+          bit("✦", me.x, me.y - 30); yield* flyTo(me.x + rnd(-50, 50), me.y - 40, 160, 10); face("open", "smile");
+        },
+        *shootingStar() { // across the whole screen, a trail of sparks: « un vœu ! »
+          const fromLeft = Math.random() < 0.5, y0 = rnd(70, 160);
+          yield* flyTo(fromLeft ? 30 : g.W - 30, y0, 300, 12); face("wide", "laugh"); P.max = 900; P.w = 900;
+          P.tx = fromLeft ? g.W - 30 : 30; P.ty = y0 + rnd(120, 220);
+          for (let t = 0; t < 1.4 && Math.hypot(me.x - P.tx, me.y - P.ty) > 20; t += yield) for (let i = 0; i < 2; i++) fx("spark", me.x + rnd(-4, 4), me.y + rnd(-4, 4), rnd(-15, 15), rnd(-15, 15), 0.9, rnd(0.6, 1.1));
+          bit("un vœu !", me.x, me.y - 34); face("happy", "smile"); yield* wait(1); face("open", "smile");
+        },
+        *constellation() { // he joins their messages one to the next, dotted lines, like stars
+          const ps = c.theirs().filter((p) => p.y > 40 && p.y < g.GROUND - 40).slice(0, 4); if (ps.length < 2) return;
+          face("happy", "smile"); let prev: [number, number] | null = null;
+          for (const q of ps) { const pt: [number, number] = [(q.left + q.right) / 2, q.y - 4]; yield* flyTo(pt[0], pt[1] - 16, 300, 10); burst(pt[0], pt[1], 5); if (prev) c.glass("line", prev[0], prev[1], pt[0], pt[1]); prev = pt; }
+          bit("ta-da", me.x, me.y - 34); yield* wait(1); face("open", "smile");
+        },
+      };
+    })(),
     toyHue: 190,
     extent: [34, 17, 17],
   };
