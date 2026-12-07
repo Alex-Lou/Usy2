@@ -53,15 +53,15 @@ class CybwujiSettingsServiceTest {
 
     @Test
     void noRowGivesTheDefaults() {
-        assertThat(service.get("lou")).isEqualTo(new CybwujiSettingsDto(true, "last", "theirs"));
+        assertThat(service.get("lou")).isEqualTo(new CybwujiSettingsDto(true, "last", "theirs", "none"));
     }
 
     @Test
     void savedThenReadBack() {
-        CybwujiSettingsDto mine = new CybwujiSettingsDto(false, "open", "theme");
+        CybwujiSettingsDto mine = new CybwujiSettingsDto(false, "open", "theme", "luna");
         assertThat(service.save("lou", mine)).isEqualTo(mine);
         assertThat(service.get("lou")).isEqualTo(mine);
-        CybwujiSettingsDto again = new CybwujiSettingsDto(true, "closed", "theirs");
+        CybwujiSettingsDto again = new CybwujiSettingsDto(true, "closed", "theirs", "none");
         service.save("lou", again);
         assertThat(service.get("lou")).isEqualTo(again);
         assertThat(rows).hasSize(1);
@@ -75,10 +75,21 @@ class CybwujiSettingsServiceTest {
                 new CybwujiSettingsDto(true, "sometimes", "theirs"),
                 new CybwujiSettingsDto(true, "last", null),
                 new CybwujiSettingsDto(true, "last", "pink"),
-                new CybwujiSettingsDto(true, "LAST", "theirs")}) {
+                new CybwujiSettingsDto(true, "LAST", "theirs"),
+                new CybwujiSettingsDto(true, "last", "theirs", "garfield"),
+                new CybwujiSettingsDto(true, "last", "theirs", "MIKO")}) {
             assertThatThrownBy(() -> service.save("lou", bad)).isInstanceOf(ContentValidationException.class);
         }
         assertThat(rows).isEmpty();
+    }
+
+    @Test
+    void anOlderAppThatSaysNoCompanionKeepsTheOneChosen() {
+        service.save("lou", new CybwujiSettingsDto(true, "last", "theirs", "nuage"));
+
+        CybwujiSettingsDto saved = service.save("lou", new CybwujiSettingsDto(false, "open", "theme"));
+
+        assertThat(saved).isEqualTo(new CybwujiSettingsDto(false, "open", "theme", "nuage"));
     }
 
     @Test

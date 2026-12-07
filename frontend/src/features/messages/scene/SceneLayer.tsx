@@ -3,7 +3,16 @@ import type { SceneColors, SceneHandle } from "./engine";
 import type { SceneId } from "./messageScene";
 import type { ToSceneWorker } from "./sceneWorker";
 import { lessMotion, readScenePalette, watchMyColors } from "./palette";
-import type { ScenePalette } from "./sceneTypes";
+import type { SceneEventData, SceneEventType, ScenePalette } from "./sceneTypes";
+
+/* (✦) The companion plays with my scene (cybwuji/companion.ts): it pokes it where it is (screen px). */
+let poke: ((type: SceneEventType, d: SceneEventData) => void) | null = null;
+/** Whether a scene is on now (one to play with). */
+export const sceneIsOn = () => poke !== null;
+/** An event at a point of the screen (and a second point for a line), as the scene's own events. */
+export function pokeScene(type: SceneEventType, d: SceneEventData): void {
+  poke?.(type, d);
+}
 
 /**
  * My living scene (Options → Scène vivante), behind the whole screen it is put in (a .msg-app), over
@@ -45,8 +54,16 @@ function SceneCanvas({ scene }: { scene: SceneId }) {
       run = onThePage(canvas, scene, still);
     };
     let run: Run = canWork(canvas) ? inWorker(canvas, scene, still, onPageInstead) : onThePage(canvas, scene, still);
+    // Screen px → the canvas's own (it covers the screen it is put in).
+    const mine = (type: SceneEventType, d: SceneEventData) => {
+      if (still) return;
+      const r = canvas.getBoundingClientRect(), at = (v: number | undefined, o: number) => (v === undefined ? undefined : v - o);
+      run.on(type, { ...d, x: at(d.x, r.left), y: at(d.y, r.top), x2: at(d.x2, r.left), y2: at(d.y2, r.top) });
+    };
+    poke = mine;
     return () => {
       alive = false;
+      if (poke === mine) poke = null;
       run.stop();
       canvas.remove();
     };
@@ -56,6 +73,7 @@ function SceneCanvas({ scene }: { scene: SceneId }) {
 
 interface Run {
   stop: () => void;
+  on: (type: SceneEventType, d: SceneEventData) => void;
 }
 
 /** In its own worker: the canvas handed over, then only messages. */
@@ -87,6 +105,7 @@ function inWorker(canvas: HTMLCanvasElement, scene: SceneId, still: boolean, fai
   document.addEventListener("visibilitychange", visibility);
   const stopColors = watchMyColors((p) => send({ type: "palette", colors: colorsOf(p) })); // it follows my colours
   return {
+    on: (event, d) => send({ type: "on", event, d }),
     stop() {
       resize.disconnect();
       document.removeEventListener("visibilitychange", visibility);
@@ -121,6 +140,7 @@ function onThePage(canvas: HTMLCanvasElement, scene: SceneId, still: boolean): R
   document.addEventListener("visibilitychange", visibility);
   const stopColors = watchMyColors((p) => handle?.setPalette(colorsOf(p))); // it follows my colours
   return {
+    on: (type, d) => handle?.on(type, d),
     stop() {
       alive = false;
       resize.disconnect();

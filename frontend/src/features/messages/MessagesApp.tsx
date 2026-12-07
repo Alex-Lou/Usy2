@@ -54,6 +54,7 @@ import { askWorkshop } from "./kaomoji";
 import { useOurs } from "./kaomojiOurs";
 import { loadAll, useCatalogueWhole } from "./kaomojiCatalogue";
 import { warmKaomoji } from "./KaomojiDrawer";
+import { CybwujiCompanion } from "./cybwuji/Companion";
 import { useCybwuji } from "./cybwuji/settings";
 import { sendSticker } from "../mojilab/sent";
 import { keepCreation } from "../mojilab/store";
@@ -515,6 +516,7 @@ function ConversationScreen() {
       <CallSetupPrompt />
 
       <div className="relative flex min-h-0 flex-1 flex-col">
+      <CybwujiCompanion hidden={inSandbox || calm.on || !!call.call} /> {/* (✦) my companion: behind the conversation (over my scene), the bubbles are its perches */}
       {!inSandbox && chat.hasOlder && nearTop && (
         // ↑ Light, over the conversation: the page before loads above, nothing moves.
         <button
