@@ -8,6 +8,7 @@ import { BootSplash } from "./components/layout/BootSplash";
 import { UpdatingScreen } from "./components/layout/UpdatingScreen";
 import { AuthProvider } from "./features/auth/AuthContext";
 import { startLiveUpdates } from "./lib/appUpdate";
+import { watchLags } from "./lib/lags";
 import { applyLite } from "./lib/lite";
 import { handleBackButtonNatively, openExternalLinksNatively } from "./lib/native";
 import { registerServiceWorker } from "./registerSW";
@@ -34,6 +35,7 @@ openExternalLinksNatively();
 handleBackButtonNatively();
 applyLite(); // 🔋 a modest phone (or asked): the app saves its battery
 startLiveUpdates();
+watchLags(); // ⏱ what lags on this phone, for WuOS's console
 
 // After a new release, an open tab may ask for a page file that no longer exists: reload once to get the new ones.
 window.addEventListener("vite:preloadError", (event) => {

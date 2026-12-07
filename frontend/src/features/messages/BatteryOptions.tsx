@@ -45,7 +45,7 @@ export function BatteryOptions() {
       </div>
       {choice === "auto" && (
         <p className="text-xs text-text-muted">
-          {weakPhone() ? "Ce téléphone est modeste : l'économie est activée." : "Ce téléphone est assez puissant : l'économie reste désactivée."}
+          {weakPhone() ? "Ce téléphone est modeste : l'économie est activée." : "Ce téléphone est assez puissant : l'économie s'active seulement quand la batterie descend sous 20 %."}
         </p>
       )}
     </>
