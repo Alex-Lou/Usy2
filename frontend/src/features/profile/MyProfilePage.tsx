@@ -296,6 +296,8 @@ export function MyProfilePage() {
               onUpload={(f) => uploadPhoto(f, photo)}
               onFrame={() => setFraming(photo)}
               onRemove={() => edit(photo === "avatar" ? { avatarAssetId: null } : { coverAssetId: null })}
+              rain={photo === "cover" ? draft.theme.parts?.header?.weather === "rain" : undefined}
+              onRain={(on) => setPart("header", { ...(draft.theme.parts?.header ?? {}), weather: on ? "rain" : undefined })}
               onClose={() => choose({})}
             />
           ) : block && selected !== null ? (
@@ -426,9 +428,12 @@ function PanelHead({ title, onClose }: { title: string; onClose: () => void }) {
 }
 
 /** The cover or my photo: change, frame, remove. */
-function PhotoPanel({ which, hasPhoto, onUpload, onFrame, onRemove, onClose }: {
+function PhotoPanel({ which, hasPhoto, onUpload, onFrame, onRemove, rain, onRain, onClose }: {
   which: "avatar" | "cover";
   hasPhoto: boolean;
+  /** The cover: rain falls over it (undefined: not offered, my photo). */
+  rain?: boolean;
+  onRain: (on: boolean) => void;
   onUpload: (file: File) => void;
   onFrame: () => void;
   onRemove: () => void;
@@ -447,6 +452,13 @@ function PhotoPanel({ which, hasPhoto, onUpload, onFrame, onRemove, onClose }: {
             <button type="button" onClick={onFrame} className="flex items-center gap-3 rounded-token bg-surface-2 px-3 py-2.5 text-left text-sm font-semibold press">
               <Icon name="sliders" size={18} className="text-primary" /> Recadrer
             </button>
+            {rain !== undefined && (
+              <button type="button" role="switch" aria-checked={rain} onClick={() => onRain(!rain)} className="flex items-center gap-3 rounded-token bg-surface-2 px-3 py-2.5 text-left text-sm font-semibold press">
+                <span className="w-[18px] text-center text-primary" aria-hidden="true">☂</span>
+                <span className="flex-1">Pluie sur la couverture</span>
+                <span className={rain ? "text-primary" : "text-text-muted"}>{rain ? "Oui" : "Non"}</span>
+              </button>
+            )}
             <button type="button" onClick={onRemove} className="flex items-center gap-3 rounded-token px-3 py-2.5 text-left text-sm font-semibold text-danger press">
               <Icon name="trash" size={18} /> Retirer
             </button>

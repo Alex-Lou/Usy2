@@ -16,10 +16,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  *   "center", "right").
  * - photoAssetId + veil (0..90): the page only, a photo behind everything and
  *   a veil of the background colour over it to keep text readable.
+ * - weather ("rain"): the presentation card's cover lives (rain falling over it).
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PartStyleDto(String bg, String bg2, Integer opacity, String text, String accent,
                            String border, String borderColor, String radius, String shadow, Boolean glass,
                            String font, String size, Boolean bold, String align,
-                           Long photoAssetId, Integer veil) {
+                           Long photoAssetId, Integer veil, String weather) {
 }
