@@ -7,6 +7,7 @@ import { hover, touch } from "./bubbleTouch";
 import { Stage } from "./stage";
 import { behind } from "./nav";
 import { Spring, clamp, lerp, rnd, pick, n, type Ctx, type FxKind, type Gen, type GlassKind, type Make, type Me, type Pal, type Perch, type PetDef, type PrankKind, type World } from "./kit";
+import { liteOn } from "../../../../lib/lite";
 
 /*
  * (✦) My companion: one Cybwuji that lives in the conversation, a real little animal (the validated
@@ -29,7 +30,8 @@ const LOAD: Record<Who, () => Promise<{ make: Make }>> = {
   nuage: () => import("./nuage"),
 };
 
-const STEP = 1 / 30;
+/** One image every STEP s: 30 a second, 20 when the phone saves its battery (lib/lite.ts). */
+const STEP = liteOn() ? 1 / 20 : 1 / 30;
 /** Where a touch is not for it: on a bubble, its marks, anything that acts. */
 const NOT_MINE = ".msg-bubble, .cyb-mark, button, a, input, textarea, [role='button']";
 

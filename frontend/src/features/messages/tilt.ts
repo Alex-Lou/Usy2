@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { liteOn } from "../../lib/lite";
 
 /** How far the phone must lean (degrees) for the reflections to reach their edge. */
 const SIDE_RANGE = 30;
@@ -21,7 +22,7 @@ const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 export function useTilt(): void {
   useEffect(() => {
     if (!("DeviceOrientationEvent" in window)) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || liteOn()) return; // (🔋 saving the battery: no light following the tilt)
     const root = document.documentElement;
     let held: number | null = null;
     let target = { x: 0, y: 0 };
