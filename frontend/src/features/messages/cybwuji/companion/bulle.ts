@@ -1,4 +1,5 @@
 import { Spring, clamp, lerp, rnd, pick, n, DEG, ik, G, type Make, type Gen, type Perch } from "./kit";
+import { freeOn, nextPerch } from "./nav";
 
 /*
    Bulle, la bavarde: a speech bubble on two little legs. She hops everywhere (both feet together),
@@ -49,7 +50,24 @@ export const make: Make = (c) => {
     jump(clamp(edge + dir * 34, 24, g.W - 24), g.GROUND, null, 12); yield* until(() => B.ground, 3);
   }
   const BH: Record<string, () => Gen> = {
-    *hop() { face("open", "smile"); const p = perchOf(B.perchEl); yield* hopTo(p ? rnd(p.x0, p.x1) : rnd(40, g.W - 40)); me.look.x = me.x + rnd(-90, 90); me.look.y = me.y - rnd(10, 90); yield* wait(rnd(0.4, 1)); },
+    *parkour() { // from bubble to bubble, hop after hop, zigzagging
+      if (!B.perchEl) yield* BH.climb();
+      const seen = new Set<Element>();
+      for (let k = 0; k < 3 && B.perchEl; k++) {
+        const p = perchOf(B.perchEl); if (!p) break;
+        seen.add(p.el);
+        const q = nextPerch(g, p, me.x, me.y, seen); if (!q) break;
+        const tx = clamp(freeOn(g, q.x0 + 6, q.x1 - 6, q.y, 44), 24, g.W - 24);
+        yield* hopTo(clamp(tx, p.x0 + 4, p.x1 - 4), true);
+        me.face = Math.sign(tx - me.x) || me.face; me.look.x = tx; me.look.y = q.y; face("wide", "o"); talk(pick(["hop !", "!", "hiii"]), 0.8);
+        S.crouch.t = 1; S.sq.t = 3; yield* wait(0.16); S.crouch.t = 0; S.sq.t = 0;
+        const r = perchOf(q.el); if (!r) break;
+        jump(tx, r.y, r.el, r.y < me.y ? 18 : 10); yield* until(() => B.ground, 3);
+        face("happy", "laugh"); yield* wait(0.2);
+      }
+      face("open", "smile");
+    },
+    *hop() { face("open", "smile"); const p = perchOf(B.perchEl); yield* hopTo(p ? freeOn(g, p.x0, p.x1, p.y, 44) : freeOn(g, 40, g.W - 40, g.GROUND, 44)); me.look.x = me.x + rnd(-90, 90); me.look.y = me.y - rnd(10, 90); yield* wait(rnd(0.4, 1)); },
     *chatter() {
       face("happy", "laugh");
       for (const w of [pick(["bla", "bla bla"]), pick(["!", "?!"]), pick(["hihi", "oh !"]), pick(["♪", "bla"])]) {
@@ -106,7 +124,7 @@ export const make: Make = (c) => {
   };
   const springs = Object.values(S); // (once: not a new list each image)
   return {
-    life: [["hop", 4], ["chatter", 2], ["letter", 2.4], ["climb", 2], ["sit", 2]], B: BH,
+    life: [["hop", 3], ["chatter", 2], ["letter", 2.4], ["climb", 1.6], ["parkour", 2.2], ["sit", 2]], B: BH,
     calm() { B.hands = null; B.wag = 0; S.crouch.t = 0; S.tilt.t = 0; S.sq.t = 0; me.blush.t = 0; L.flap.t = 0; if (L.held) { L.held = false; L.ground = false; L.vy = -60; } },
     step(dt, t) {
       if (me.held) { follow(dt, 160, 20); S.swing.t = clamp(me.vx * 0.06, -24, 24); }
@@ -225,5 +243,6 @@ export const make: Make = (c) => {
       yield* until(() => B.ground, 4); talk("ouf"); face("happy", "smile"); yield* wait(0.8); face("open", "smile");
     },
     toyHue: 32,
+    extent: [40, 46, 2],
   };
 };

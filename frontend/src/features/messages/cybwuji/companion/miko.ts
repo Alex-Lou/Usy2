@@ -1,4 +1,5 @@
 import { Spring, clamp, lerp, rnd, pick, n, ik, G, type Make, type Me, type Perch, type Gen } from "./kit";
+import { freeOn, nextPerch } from "./nav";
 
 /*
  * Miko, en vrai chat (the validated mock-up, docs/maquettes/compagnon-vivant/index.html): a body that
@@ -16,6 +17,7 @@ type PoseKey = (typeof POSE)[number];
 type Cat = Me & {
   ground: boolean; perch: Perch | null; wantPerch: Element | null; held: boolean; gallop?: number; sleeping?: boolean;
   sp: Record<PoseKey | "headTilt" | "headTurn" | "squash" | "breathe" | "earL" | "earR", Spring>;
+  climb: { el: Element; done: boolean } | null; rot: Spring;
   tongue: boolean; legs: Leg[]; tail: { a: number[]; v: number[] }; mood: string; gait: number; touched: number;
 };
 
@@ -54,9 +56,10 @@ export const make: Make = (c) => {
           breathe: new Spring(0), earL: new Spring(0, 200, 9), earR: new Spring(0, 200, 9) },
     look: { x: 300, y: g.GROUND - 30 }, eyes: "open", mouth: "cat", tongue: false, blinkAt: 2, blinking: 0, blinkOpen: 1,
     tail: { a: Array(9).fill(0), v: Array(9).fill(0) }, mood: "up", gait: 0, paw: {},
-    sleepy: 0, touched: 0, wantPerch: null as Element | null, perch: null as Perch | null, legs: [] as Leg[],
+    sleepy: 0, touched: 0, wantPerch: null as Element | null, perch: null as Perch | null, legs: [] as Leg[], climb: null as Cat["climb"], rot: new Spring(0, 70, 14),
   });
   cat.fv = new Spring(1, 260, 26);
+  // (climb: up a bubble from behind, his whole body turned up: his walk becomes a climb; rot: that turn)
   // legs: front/back, near/far
   for (const [front, near] of [[1, 1], [1, 0], [0, 1], [0, 0]]) cat.legs.push({ front, near, fx: cat.x + (front ? 9 : -11) + (near ? 0 : 3), fy: g.GROUND, sx: 0, sy: 0, tx: 0, ty: 0, t: 1, step: false, override: null });
 
@@ -82,12 +85,13 @@ export const make: Make = (c) => {
   }
 
   /* ── Legs: planted on the ground, stepping in diagonal pairs ── */
-  function surfaceAt(x: number) { // the floor under him: his perch, or the ground
+  function surfaceAt(x: number) { // the floor under him: his perch, or the ground (or the bubble he climbs)
+    if (cat.climb) return cat.y;
     if (cat.perch && x > cat.perch.x0 - 4 && x < cat.perch.x1 + 4) return cat.perch.y;
     return g.GROUND;
   }
   function stepLegs(dt: number, P: Pts) {
-    const speed = Math.abs(cat.vx), f = P.f;
+    const speed = cat.climb && !cat.climb.done ? 42 : Math.abs(cat.vx), f = P.f;
     cat.gait = (cat.gait + (cat.ground ? speed * dt / (4 * (6 + speed * 0.07)) : 0)) % 1;
     cat.gallop = lerp(cat.gallop || 0, speed > 95 ? 1 : 0, 1 - Math.exp(-dt * 5));
     for (const [i, L] of cat.legs.entries()) {
@@ -201,9 +205,10 @@ export const make: Make = (c) => {
     const P = bodyPoints();
     const farLegs = cat.legs.filter((L) => !L.near), nearLegs = cat.legs.filter((L) => L.near);
     const curling = cat.sp.curl.v > 0.6 || cat.sp.loaf.v > 0.6;
-    const rig = (curling ? "" : farLegs.map((L) => drawLeg(L, P)).join("")) + drawTail(P) + drawTorso(P) + (curling ? "" : nearLegs.map((L) => drawLeg(L, P)).join("")) + drawHead(P);
+    const body = (curling ? "" : farLegs.map((L) => drawLeg(L, P)).join("")) + drawTail(P) + drawTorso(P) + (curling ? "" : nearLegs.map((L) => drawLeg(L, P)).join("")) + drawHead(P);
+    const rig = Math.abs(cat.rot.v) > 0.5 ? `<g transform="rotate(${n(cat.rot.v)} ${n(cat.x)} ${n(cat.y)})">${body}</g>` : body;
     const sy = surfaceAt(cat.x), air = clamp((sy - cat.y) / 80, 0, 1);
-    const sh = `<ellipse class="shadow" cx="${n(cat.x)}" cy="${n(sy + 1)}" rx="${n(19 * (1 - air * 0.5))}" ry="${n(2.6 * (1 - air * 0.5))}" opacity="${(0.35 * (1 - air)).toFixed(2)}"/>`;
+    const sh = cat.climb ? "" : `<ellipse class="shadow" cx="${n(cat.x)}" cy="${n(sy + 1)}" rx="${n(19 * (1 - air * 0.5))}" ry="${n(2.6 * (1 - air * 0.5))}" opacity="${(0.35 * (1 - air)).toFixed(2)}"/>`;
     return { shadow: sh, back: drawBall(), rig, front: "" };
   }
 
@@ -211,6 +216,14 @@ export const make: Make = (c) => {
   let target: number | null = null, speedWanted = 45;
   function stepBody(dt: number) {
     if (cat.held) { follow(dt, 140, 18); return; }
+    if (cat.climb) { // up the bubble, behind it, until his head is over its top
+      const q = perchOf(cat.climb.el);
+      if (!q) { cat.climb = null; cat.rot.t = 0; cat.ground = false; cat.vy = 0; return; }
+      cat.vx = cat.vy = 0; cat.ground = true;
+      if (cat.y > q.y + 8) cat.y -= 42 * dt;
+      else cat.climb.done = true;
+      return;
+    }
     if (cat.perch) { // his bubble, where it is now (the list scrolls); gone from the screen: he falls
       const q = perchOf(cat.perch.el);
       if (q) cat.perch = q;
@@ -256,7 +269,7 @@ export const make: Make = (c) => {
   function* turnHead(x: number, y: number, s = 0.6): Gen { cat.look.x = x; cat.look.y = y; yield* wait(s); }
   function* B_walk(): Gen {
     cat.mood = "up"; face("open");
-    const to = cat.perch ? rnd(cat.perch.x0, cat.perch.x1) : rnd(40, g.W - 40);
+    const to = cat.perch ? freeOn(g, cat.perch.x0, cat.perch.x1, cat.perch.y, 40) : freeOn(g, 40, g.W - 40, g.GROUND, 40); // (where he is seen)
     cat.look.x = to + cat.face * 40; cat.look.y = cat.y - 20;
     yield* walkTo(to, rnd(32, 52));
     yield* turnHead(cat.x + rnd(-80, 80), cat.y - rnd(10, 80), rnd(0.5, 1.2));
@@ -332,6 +345,41 @@ export const make: Make = (c) => {
     }
     face("happy"); cat.mood = "up"; yield* B_sit(1.5);
   }
+  /** Up a bubble from behind (seen through it), over its top edge, and onto it. */
+  function* B_climbBehind(): Gen {
+    const ps = g.PR.filter((p) => p.y > g.GROUND - 280 && p.y < g.GROUND - 70 && p.right - p.left > 70);
+    if (cat.perch || !ps.length) return yield* B_climb();
+    const p = pick(ps), x = clamp(rnd(p.left + 26, p.right - 26), 30, g.W - 30);
+    yield* walkTo(x, 55);
+    cat.face = Math.random() < 0.5 ? 1 : -1; cat.mood = "low"; face("wide");
+    cat.look.x = x; cat.look.y = p.y - 20;
+    pose({ crouch: 0.6 }); yield* wait(0.3); pose({});
+    cat.climb = { el: p.el, done: false }; cat.rot.t = -85 * cat.face;
+    yield* until(() => !cat.climb || cat.climb.done, 10);
+    const q = cat.climb ? perchOf(cat.climb.el) : null;
+    if (!q) return;
+    // over the top: he pulls himself up, and stands on it
+    cat.climb = null; cat.rot.t = 0; cat.perch = q; cat.ground = true; cat.y = q.y; cat.x = clamp(cat.x + cat.face * 6, q.x0 + 4, q.x1 - 4);
+    cat.sp.squash.kick(3); pose({ crouch: 0.7 }); cat.mood = "up"; face("happy"); yield* wait(0.35); pose({}); yield* wait(0.3); face("open");
+  }
+  /** From bubble to bubble: a crouch, a look, a jump, the next one, zigzagging. */
+  function* B_parkour(): Gen {
+    if (!cat.perch) yield* B_climbBehind();
+    const seen = new Set<Element>();
+    for (let k = 0; k < 3 && cat.perch; k++) {
+      seen.add(cat.perch.el);
+      const q = nextPerch(g, cat.perch, cat.x, cat.y, seen);
+      if (!q) break;
+      const tx = clamp(freeOn(g, q.x0 + 8, q.x1 - 8, q.y, 40), 26, g.W - 26);
+      yield* walkTo(clamp(tx, cat.perch.x0 + 6, cat.perch.x1 - 6), 60);
+      if (!cat.perch) break;
+      cat.face = Math.sign(tx - cat.x) || cat.face; cat.look.x = tx; cat.look.y = q.y - 10; face("wide");
+      pose({ crouch: 1 }); for (let i = 0; i < 3; i++) { cat.sp.wiggle.t = i % 2 ? 2 : -2; yield* wait(0.08); } cat.sp.wiggle.t = 0; pose({});
+      const r0 = perchOf(q.el); if (!r0) break;
+      jumpTo(tx, r0.y, r0.el, r0.y < cat.y ? 20 : 12); yield* until(() => cat.ground, 3);
+      face("open"); yield* wait(0.25);
+    }
+  }
   function* B_climb(): Gen {
     const ps = g.PR.filter((p) => p.x1 - p.x0 > 50 && p.y > 40);
     const p = cat.perch ? null : pick(ps);
@@ -386,8 +434,8 @@ export const make: Make = (c) => {
     while (t < 30 && cat.sleeping !== false) { cat.sp.breathe.t = Math.sin(t * 1.8) * 1; if (Math.random() < 0.012) bit("z", cat.x + cat.face * 10, cat.y - 22); t += yield; }
     cat.sleeping = undefined; face("open"); pose({ stretch: 0.8 }); yield* wait(0.8); pose({});
   }
-  const BEHAVIOURS = { walk: B_walk, sit: B_sit, groom: B_groom, stretch: B_stretch, knead: B_knead, ball: B_ball, climb: B_climb, zoomies: B_zoomies, sleep: B_sleep };
-  const LIFE: [string, number][] = [["walk", 4], ["sit", 3], ["groom", 2], ["stretch", 1.2], ["knead", 1], ["ball", 2.5], ["climb", 2.2], ["zoomies", 0.5]];
+  const BEHAVIOURS = { walk: B_walk, sit: B_sit, groom: B_groom, stretch: B_stretch, knead: B_knead, ball: B_ball, climb: B_climb, climbBehind: B_climbBehind, parkour: B_parkour, zoomies: B_zoomies, sleep: B_sleep };
+  const LIFE: [string, number][] = [["walk", 4], ["sit", 3], ["groom", 2], ["stretch", 1.2], ["knead", 1], ["ball", 2.5], ["climb", 1.2], ["climbBehind", 2], ["parkour", 2], ["zoomies", 0.5]];
   /* ═══ What the conversation does to him ═══ */
   function* B_message(b: Element): Gen {
     face("wide"); cat.mood = "up"; pose({});
@@ -423,10 +471,11 @@ export const make: Make = (c) => {
   const BH: Record<string, () => Gen> = BEHAVIOURS;
   const springs = Object.values(cat.sp); // (once: not a new list each image)
   return {
-    life: LIFE, B: BH, toyHue: 330,
-    calm() { for (const L of cat.legs) L.override = null; cat.sleeping = undefined; target = null; },
+    life: LIFE, B: BH, toyHue: 330, extent: [58, 42, 2],
+    calm() { for (const L of cat.legs) L.override = null; cat.sleeping = undefined; target = null; if (cat.climb) { cat.climb = null; cat.rot.t = 0; cat.ground = false; cat.vy = 0; } },
     step(dt, t) {
       for (const s of springs) s.step(dt);
+      cat.rot.step(dt);
       stepBody(dt);
       stepLegs(dt, bodyPoints());
       stepTail(dt, t);

@@ -398,6 +398,27 @@
   30% { filter: drop-shadow(0 0 9px hsl(var(--cyb-pet-h) 95% 60% / 0.75)); }
   100% { filter: drop-shadow(0 0 0 hsl(var(--cyb-pet-h) 95% 60% / 0)); }
 }
+/* Seen through a message: only its line, faint and dotted, its eyes (over the bubbles, never in the way). */
+.cyb-pet-ghost {
+  z-index: 3;
+  transition: none;
+}
+.cyb-pet-ghost .cyb-pet-svg * {
+  fill: none !important;
+  stroke-width: 1.4px !important;
+  stroke-dasharray: 3 2.2;
+  opacity: 0.75;
+}
+.cyb-pet-ghost .cyb-pet-svg {
+  filter: drop-shadow(0 0 1.5px var(--pg));
+}
+.cyb-pet-ghost .cyb-pet-svg .legin {
+  stroke: none !important;
+}
+.cyb-pet-ghost .cyb-pet-svg .ey {
+  fill: var(--pe) !important;
+  stroke: none !important;
+}
 .cyb-pet-bit {
   position: absolute;
   pointer-events: none;

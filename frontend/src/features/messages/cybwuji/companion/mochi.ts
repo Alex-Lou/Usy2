@@ -1,4 +1,5 @@
 import { Spring, clamp, lerp, rnd, pick, n, DEG, inPoly, type Make, type Gen } from "./kit";
+import { freeOn, nextPerch } from "./nav";
 
 /*
    Mochi, le gourmand tout mou: a real jelly. Eighteen points held to his shape (shape matching),
@@ -31,7 +32,24 @@ export const make: Make = (c) => {
     yield* inchTo(dir < 0 ? p.left - 34 : p.right + 34, 34); yield* until(() => M.contact && !M.perchEl, 3);
   }
   const BH: Record<string, () => Gen> = {
-    *inch() { face("open", "cat"); const p = perchOf(M.perchEl); yield* inchTo(p ? rnd(p.left + 24, p.right - 24) : rnd(40, g.W - 40), rnd(22, 34)); me.look.x = M.cx + rnd(-90, 90); me.look.y = M.cy - rnd(0, 80); yield* wait(rnd(0.5, 1.2)); },
+    *parkour() { // boing from bubble to bubble (his jelly squashes at each landing)
+      if (!M.perchEl) yield* BH.climb();
+      const seen = new Set<Element>();
+      for (let k = 0; k < 3 && M.perchEl; k++) {
+        const p = perchOf(M.perchEl); if (!p) break;
+        seen.add(p.el);
+        const q = nextPerch(g, p, M.cx, M.bottom, seen); if (!q) break;
+        const tx = clamp(freeOn(g, q.left + 24, q.right - 24, q.y, 36), 30, g.W - 30);
+        yield* inchTo(clamp(tx, p.left + 22, p.right - 22), 36);
+        me.face = Math.sign(tx - M.cx) || me.face; me.look.x = tx; me.look.y = q.y; face("wide", "cat");
+        shape(1.22, 0.7); yield* wait(0.3); shape(0.9, 1.15);
+        const r = perchOf(q.el); if (!r) break;
+        jumpTo(tx, r.y, r.y < M.bottom ? 30 : 16); yield* wait(0.15); shape(1, 1); yield* until(() => M.contact, 3);
+        face("happy", "cat"); yield* wait(0.35);
+      }
+      face("open", "cat");
+    },
+    *inch() { face("open", "cat"); const p = perchOf(M.perchEl); yield* inchTo(p ? freeOn(g, p.left + 24, p.right - 24, p.y, 36) : freeOn(g, 40, g.W - 40, g.GROUND, 36), rnd(22, 34)); me.look.x = M.cx + rnd(-90, 90); me.look.y = M.cy - rnd(0, 80); yield* wait(rnd(0.5, 1.2)); },
     *flop() { face("closed", "flat"); shape(1.38, 0.58, 0.12); yield* wait(0.6); bit("pfff", M.cx + me.face * 16, M.bottom - 30); yield* wait(rnd(2.5, 4)); face("open", "cat"); shape(1, 1); yield* wait(0.6); },
     *jiggle() { face("happy", "cat"); for (let i = 0; i < 8; i++) { shape(i % 2 ? 1.14 : 0.9, i % 2 ? 0.86 : 1.12); yield* wait(0.13); } shape(1, 1); yield* wait(0.5); face("open", "cat"); },
     *bean() {
@@ -78,7 +96,7 @@ export const make: Make = (c) => {
   };
   const springs = Object.values(S); // (once: not a new list each image)
   return {
-    life: [["inch", 4], ["flop", 1.6], ["jiggle", 1.2], ["bean", 2.4], ["hide", 1.2], ["climb", 1.8]], B: BH,
+    life: [["inch", 3], ["flop", 1.6], ["jiggle", 1.2], ["bean", 2.4], ["hide", 1.2], ["climb", 1.4], ["parkour", 1.8]], B: BH,
     calm() { M.want = null; M.armsT = 0; M.shearT = 0; shape(1, 1); S.dent.t = 0; me.blush.t = 0; if (M.fly) { M.fly = null; bean.vis = true; M.beanFront = false; } },
     step(dt) {
       const h = dt / 2, moving = M.want !== null && !me.held;
@@ -169,5 +187,6 @@ export const make: Make = (c) => {
     },
     *drop() { M.grab = -1; shape(1, 1); for (const p of pts) { p.px = p.x - clamp(p.x - p.px, -6, 6); p.py = p.y - clamp(p.y - p.py, -6, 6); } yield* until(() => M.contact, 4); face("closed", "flat"); shape(1.3, 0.65); yield* wait(0.35); shape(1, 1); face("happy", "cat"); yield* wait(0.7); face("open", "cat"); },
     toyHue: 355,
+    extent: [48, 36, 2],
   };
 };
