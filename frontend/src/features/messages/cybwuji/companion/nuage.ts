@@ -103,6 +103,9 @@ export const make: Make = (c) => {
       Nu.shake = Math.hypot(vx, vy) > 700 ? Nu.shake + 1 : Math.max(0, Nu.shake - 0.3);
       if (Nu.shake > 10 && !Nu.angry) { Nu.angry = true; face("closed", "flat"); S.sad.t = 1; bit("grr", me.x, me.y - 36); fx("bolt", me.x - 4, me.y + 12, 0, 0, 0.5); fx("bolt", me.x + 8, me.y + 12, 0, 0, 0.5); }
     },
+    *droppedOn(bub) { // set down on a message: shy, he hides behind it, then peeks over
+      Nu.angry = false; S.sad.t = 0; yield* hideBehind(bub);
+    },
     *drop() {
       me.vx = clamp(me.vx, -120, 120); me.vy = clamp(me.vy, -120, 120); Nu.tx = me.x + me.vx * 0.4; Nu.ty = me.y + me.vy * 0.4;
       if (Nu.angry) { Nu.rain = 0.6; yield* wait(1.5); Nu.rain = 0; S.sad.t = 0; Nu.angry = false; }

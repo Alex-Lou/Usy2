@@ -3,6 +3,7 @@ import { hueOf } from "../draw";
 import { onScene } from "../../scene/sceneBus";
 import { pokeScene } from "../../scene/SceneLayer";
 import { patch } from "./patcher";
+import { hover, touch } from "./bubbleTouch";
 import { Spring, clamp, lerp, rnd, n, type Ctx, type FxKind, type Gen, type Make, type Me, type Perch, type PetDef, type World } from "./kit";
 
 /*
@@ -84,7 +85,10 @@ class Companion {
   private off: (() => void)[] = [];
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  constructor(private layer: HTMLElement, who: Who, make: Make) {
+  /** The message it is carried over (it can be set down there). */
+  private over: HTMLElement | null = null;
+
+  constructor(private layer: HTMLElement, private who: Who, make: Make) {
     const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), glow = document.createElementNS(ns, "g");
     svg.setAttribute("class", "cyb-pet-svg");
     glow.setAttribute("class", "cyb-pet-glow");
@@ -106,6 +110,7 @@ class Companion {
     cancelAnimationFrame(this.raf);
     this.timers.forEach((t) => clearTimeout(t));
     this.io.disconnect();
+    this.setOver(null);
     this.off.forEach((f) => f());
     this.layer.replaceChildren();
   }
@@ -355,6 +360,18 @@ class Companion {
     patch(this.gs.fx, this.drawFx());
   }
 
+  /** The message under a point (its layer's px), from the perches read. */
+  private bubbleAt(x: number, y: number): HTMLElement | null {
+    const p = this.g.PR.find((q) => x > q.left - 6 && x < q.right + 6 && y > q.y - 6 && y < q.bottom + 6);
+    return (p?.el as HTMLElement | undefined) ?? null;
+  }
+  private setOver(b: HTMLElement | null) {
+    if (b === this.over) return;
+    if (this.over) hover(this.over, this.layer, false);
+    this.over = b;
+    if (b) hover(b, this.layer, true);
+  }
+
   /* ── Touch: its layer is under the list, so the list's own touches are read, and taken only when on it ── */
   private wire() {
     const box = this.layer.parentElement;
@@ -400,7 +417,10 @@ class Companion {
         this.me.vx = this.me.vy = 0;
         this.C.grab(x, y);
       }
-      if (gr.moved) this.C.drag(x, y, gr.vx, gr.vy);
+      if (gr.moved) {
+        this.C.drag(x, y, gr.vx, gr.vy);
+        this.setOver(this.bubbleAt(x, y));
+      }
     };
     const up = (e: PointerEvent) => {
       const gr = this.grab;
@@ -412,7 +432,13 @@ class Companion {
         this.poke(gr.x, gr.y);
       } else {
         this.me.held = false;
-        this.current = this.C.drop(gr.vx, gr.vy);
+        const b = this.over;
+        this.setOver(null);
+        if (b) { // set down on a message: the message feels it, and it goes onto it
+          touch(b, this.layer, this.who);
+          this.poke(gr.lx, gr.ly);
+          this.current = this.C.droppedOn(b);
+        } else this.current = this.C.drop(gr.vx, gr.vy);
       }
     };
     box.addEventListener("touchstart", touchStart, { passive: false, capture: true });

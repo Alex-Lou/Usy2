@@ -215,6 +215,11 @@ export const make: Make = (c) => {
     },
     grab() { B.ground = false; B.perchEl = null; face("wide", "o"); talk("hé !", 1.5); },
     drag(x, y) { hold.x = x; hold.y = y + 36; },
+    *droppedOn(bub) { // set down on a message: she hops up onto it, and says hello
+      const p = perchOf(bub); if (!p) return;
+      me.vx = me.vy = 0; jump(clamp(me.x, p.x0 + 6, p.x1 - 6), p.y, bub, 12); yield* until(() => B.ground, 3);
+      face("happy", "laugh"); talk("coucou !", 1.3); B.wag = 1; yield* wait(1.4); B.wag = 0; face("open", "smile");
+    },
     *drop() {
       me.vx = clamp(me.vx, -260, 260); me.vy = clamp(me.vy, -400, 250); B.want = "any";
       yield* until(() => B.ground, 4); talk("ouf"); face("happy", "smile"); yield* wait(0.8); face("open", "smile");
