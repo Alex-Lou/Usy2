@@ -10,7 +10,7 @@ import type { SkyFigure } from "./sky";
  * at once behind the whole screen, like the colours and the background: a calm backdrop that does
  * not react to the conversation (the bubbles have their own effects).
  */
-export function ScenePicker({ value, onChange, figure }: { value: SceneId | null; onChange: (id: SceneId | null) => void; /** the figure chosen for « Bélier »'s tile (its name, its picture) */ figure: SkyFigure }) {
+export function ScenePicker({ value, onChange, figure }: { value: SceneId | null; onChange: (id: SceneId | null) => void; /** the figure chosen, for the Constellation tile's picture */ figure: SkyFigure }) {
   const [defs, setDefs] = useState<Record<SceneId, SceneDef> | null>(null);
   const [skyThumb, setSkyThumb] = useState<((f: SkyFigure) => SceneDef["thumb"]) | null>(null);
   const figureThumb = useMemo(() => skyThumb?.(figure), [skyThumb, figure]);
@@ -41,14 +41,18 @@ export function ScenePicker({ value, onChange, figure }: { value: SceneId | null
           </span>
           <span className={value === null ? "font-bold" : "text-text-muted"}>Aucune</span>
         </button>
-        {SCENE_LIST.map((s) => (
-          <button key={s.id} type="button" role="radio" aria-checked={value === s.id} onClick={() => onChange(s.id)} className="flex flex-col items-center gap-1 text-[11.5px] press">
-            <span className={"msg-field msg-count msg-scene-tile " + (value === s.id ? "msg-count--on" : "")}>
-              {defs && <Thumb def={defs[s.id]} draw={s.id === "belier" ? figureThumb : undefined} palette={palette} />}
-            </span>
-            <span className={value === s.id ? "font-bold" : "text-text-muted"}>{s.id === "belier" ? figure.name : s.name}</span>
-          </button>
-        ))}
+        {SCENE_LIST.filter((s) => s.id !== "belier").map((s) => {
+          // « Constellation » is one tile: our sky or a figure (its own menu, SkyOptions, says which)
+          const sky = s.id === "constellation", on = value === s.id || (sky && value === "belier");
+          return (
+            <button key={s.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(sky && on ? value : sky ? "belier" : s.id)} className="flex flex-col items-center gap-1 text-[11.5px] press">
+              <span className={"msg-field msg-count msg-scene-tile " + (on ? "msg-count--on" : "")}>
+                {defs && <Thumb def={defs[s.id]} draw={sky && value === "belier" ? figureThumb : undefined} palette={palette} />}
+              </span>
+              <span className={on ? "font-bold" : "text-text-muted"}>{s.name}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
