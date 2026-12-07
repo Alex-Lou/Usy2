@@ -43,10 +43,30 @@ interface Fx {
   size: number;
 }
 
-export async function startCompanion(layer: HTMLElement, who: Who): Promise<{ stop(): void }> {
-  const { make } = await LOAD[who]();
-  return new Companion(layer, who, make);
+/** (✦) Its trips to the other phone (voyage.ts says where it is): what the engine is told and tells. */
+export interface CompanionTrips {
+  /** The edge toward the other phone, and whether it is open now (null: no one there). */
+  edge?: () => { side: "left" | "right"; open: boolean } | null;
+  /** Thrown out by that edge (or gone home by it), at height y (0 top … 1 bottom). */
+  onLeave?: (y: number) => void;
+  /** Coming in by an edge (back home, or visiting), with its word on arriving. */
+  enter?: { side: "left" | "right"; y: number; hello: string };
 }
+export interface CompanionHandle {
+  stop(): void;
+  /** Goes out by its edge (« à plus ! »): called back, or its visit is over. */
+  leave(): void;
+}
+
+export async function startCompanion(layer: HTMLElement, who: Who, trips: CompanionTrips = {}): Promise<CompanionHandle> {
+  const { make } = await LOAD[who]();
+  return new Companion(layer, who, make, trips);
+}
+
+/** The companions in each layer (mine, and a visitor): they find each other when one arrives. */
+const TOGETHER = new WeakMap<HTMLElement, Set<Companion>>();
+/** How fast a throw toward the other phone must be (px/s) to go through the edge. */
+const THROW = 650, FLY = 1100;
 
 class Companion {
   private g: World = { W: 0, H: 0, GROUND: 0, PR: [], T: 0 };
@@ -92,8 +112,18 @@ class Companion {
 
   /** The message it is carried over (it can be set down there). */
   private over: HTMLElement | null = null;
+  private svg: SVGSVGElement;
+  private bits = new Set<HTMLElement>();
+  /** An invisible hand that carries it (out through its edge, or in from it): from, to, in how long, then. */
+  private hand: { x0: number; y0: number; x1: number; y1: number; t: number; dur: number; then: () => void } | null = null;
+  /** Gone (out by its edge): nothing more until it is stopped. */
+  private gone = false;
+  /** The line to the other one, while they make a constellation together (s left). */
+  private link = 0;
+  private friend: Companion | null = null;
+  private leaveAfter = false;
 
-  constructor(private layer: HTMLElement, private who: Who, make: Make) {
+  constructor(private layer: HTMLElement, private who: Who, make: Make, private trips: CompanionTrips = {}) {
     const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), glow = document.createElementNS(ns, "g");
     svg.setAttribute("class", "cyb-pet-svg");
     glow.setAttribute("class", "cyb-pet-glow");
@@ -101,6 +131,7 @@ class Companion {
     for (const k of ["back", "rig", "front", "fx"] as const) glow.appendChild((gs[k] = document.createElementNS(ns, "g")));
     svg.append((gs.shadow = document.createElementNS(ns, "g")), glow);
     this.gs = gs;
+    this.svg = svg;
     layer.appendChild(svg);
     this.ghost = document.createElement("div");
     this.ghost.setAttribute("aria-hidden", "true");
@@ -109,13 +140,20 @@ class Companion {
     gsvg.appendChild((this.ghostG = document.createElementNS(ns, "g")));
     this.ghost.appendChild(gsvg);
     layer.parentElement?.appendChild(this.ghost);
-    layer.style.setProperty("--h", String(hueOf(who)));
+    // Its colours on its own drawing (a visitor has its own beside mine), unless the theme's are wanted.
+    const theme = layer.classList.contains("cyb-host--theme");
     this.measure();
     this.g.PR = this.perches();
     this.C = make(this.ctx());
-    layer.style.setProperty("--th", String(this.C.toyHue));
-    for (const k of ["--h", "--th"]) this.ghost.style.setProperty(k, layer.style.getPropertyValue(k));
+    for (const el of [svg, this.ghost]) {
+      if (!theme) el.style.setProperty("--h", String(hueOf(who)));
+      el.style.setProperty("--th", String(this.C.toyHue));
+    }
+    let all = TOGETHER.get(layer);
+    if (!all) TOGETHER.set(layer, (all = new Set()));
+    all.add(this);
     this.wire();
+    if (trips.enter) this.comeIn(trips.enter);
     this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -125,8 +163,100 @@ class Companion {
     this.io.disconnect();
     this.setOver(null);
     this.off.forEach((f) => f());
-    this.layer.replaceChildren();
+    this.svg.remove();
+    this.bits.forEach((b) => b.remove());
     this.ghost.remove();
+    TOGETHER.get(this.layer)?.delete(this);
+    if (this.friend?.friend === this) this.friend.friend = null;
+  }
+
+  /* ── Trips: carried by an invisible hand out through its edge, or in from it ── */
+  /** Out by its edge, fast, sparks behind; then it is gone (the other phone takes it). */
+  private launch(dir: number) {
+    const me = this.me, x1 = dir < 0 ? -70 : this.g.W + 70;
+    this.interrupt(null);
+    this.setOver(null);
+    me.held = true;
+    this.C.grab(me.x, me.y);
+    this.hand = {
+      x0: me.x, y0: me.y, x1, y1: clamp(me.y, 40, this.g.GROUND - 40), t: 0, dur: Math.max(0.2, Math.abs(x1 - me.x) / FLY),
+      then: () => {
+        this.gone = true;
+        this.svg.style.opacity = "0";
+        this.trips.onLeave?.(clamp(me.y / Math.max(1, this.g.H), 0, 1));
+      },
+    };
+  }
+  /** In from an edge: held out of sight a moment (its body gathers there), carried in, let go; « coucou ».
+   *  Where another one lives, it flies straight to it: they greet each other there, then it is let go. */
+  private comeIn(e: NonNullable<CompanionTrips["enter"]>) {
+    const me = this.me, dir = e.side === "left" ? 1 : -1, x0 = dir > 0 ? -40 : this.g.W + 40, y = clamp(e.y * this.g.H, 70, this.g.GROUND - 90);
+    me.held = true;
+    this.svg.style.opacity = "0";
+    this.C.grab(x0, y);
+    const release = (next: Gen) => {
+      this.hand = null;
+      me.held = false;
+      this.current = next;
+    };
+    this.hand = {
+      x0, y0: y, x1: x0, y1: y, t: 0, dur: 0.4,
+      then: () => {
+        this.svg.style.opacity = "";
+        const other = this.other();
+        if (!other) {
+          this.hand = { x0, y0: y, x1: x0 + dir * 130, y1: y - 20, t: 0, dur: 0.28, then: () => (this.bit(e.hello, me.x, me.y - 40), release(this.C.drop(dir * 420, -160))) };
+          return;
+        }
+        const side = other.me.x < this.g.W / 2 ? 1 : -1, x1 = clamp(other.me.x + side * 46, 24, this.g.W - 24), y1 = clamp(other.me.y - 8, 60, this.g.GROUND - 30);
+        this.hand = {
+          x0, y0: y, x1, y1, t: 0, dur: clamp(Math.hypot(x1 - x0, y1 - y) / 520, 0.45, 1.2),
+          then: () => {
+            this.bit(e.hello, x1, y1 - 40);
+            const pair = this.meet(other);
+            this.hand = { x0: x1, y0: y1, x1, y1: y1 - 6, t: 0, dur: 1.3, then: () => release(pair ? this.C.B.constellation() : this.C.B.twinkle ? this.C.B.twinkle() : this.C.drop(0, 0)) }; // (a moment face to face; Pip stays up there, twinkling)
+          },
+        };
+      },
+    };
+  }
+  private other(): Companion | null {
+    return [...(TOGETHER.get(this.layer) ?? [])].find((c) => c !== this && !c.gone) ?? null;
+  }
+  /** Face to face with the other one: they look at each other, a heart, sparks; it answers its way. Two Pips: one constellation (true). */
+  private meet(other: Companion): boolean {
+    this.friend = other;
+    other.friend = this;
+    const a = this.me, b = other.me, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    a.look = { x: b.x, y: b.y };
+    b.look = { x: a.x, y: a.y };
+    a.face = Math.sign(b.x - a.x) || 1;
+    b.face = -a.face;
+    this.bit("♡", mx, my - 34);
+    for (let i = 0; i < 10; i++) this.spark(mx + rnd(-20, 20), my + rnd(-14, 14), rnd(-50, 50), rnd(-60, 10), 0.8, rnd(0.6, 1));
+    const pair = this.who === "pip" && other.who === "pip" && !!this.C.B.constellation && !!other.C.B.constellation;
+    if (pair) this.link = other.link = 6;
+    other.interrupt(pair ? other.C.B.constellation() : other.C.petted(b.x, b.y));
+    return pair;
+  }
+  private spark(x: number, y: number, vx: number, vy: number, life: number, size: number) {
+    if (this.fxs.length >= 90) this.fxs.shift();
+    this.fxs.push({ kind: "spark", x, y, vx, vy, life, max: life, size });
+  }
+  /** Goes out by its edge: called back, or its visit is over. */
+  leave(): void {
+    const e = this.trips.edge?.();
+    if (!e || this.gone) return;
+    if (this.hand) { // (busy arriving or greeting: right after)
+      this.leaveAfter = true;
+      return;
+    }
+    this.bit("à plus !", this.me.x, this.me.y - 40);
+    const t = window.setTimeout(() => {
+      this.timers.delete(t);
+      if (!this.gone && !this.hand) this.launch(e.side === "left" ? -1 : 1);
+    }, 600);
+    this.timers.add(t);
   }
 
   /* ── The world: its layer's size, the bubbles' tops ── */
@@ -250,11 +380,13 @@ class Companion {
     e.textContent = txt;
     e.style.left = `${x}px`;
     e.style.top = `${y}px`;
+    for (const k of ["--h", "--th"]) if (this.svg.style.getPropertyValue(k)) e.style.setProperty(k, this.svg.style.getPropertyValue(k));
     this.layer.appendChild(e);
+    this.bits.add(e);
     e.animate(
       [{ transform: "translate(-50%,0) scale(.6)", opacity: 0 }, { transform: "translate(-50%,-14px) scale(1)", opacity: 1, offset: 0.3 }, { transform: "translate(-50%,-34px) scale(1.1)", opacity: 0 }],
       { duration: 1300, easing: "ease-out" },
-    ).finished.then(() => e.remove(), () => e.remove());
+    ).finished.then(() => (e.remove(), this.bits.delete(e)), () => (e.remove(), this.bits.delete(e)));
   }
 
   /* ── What it gives off: sparks, rain, splashes ── */
@@ -336,11 +468,25 @@ class Companion {
     const dt = STEP, me = this.me;
     this.acc = 0;
     this.g.T += dt;
+    if (this.gone) return;
     this.g.PR = this.perches();
     if (this.still) { // a still companion
       this.render();
       return;
     }
+    const h = this.hand;
+    if (h) { // carried by the invisible hand
+      h.t += dt;
+      const u = clamp(h.t / h.dur, 0, 1), x = lerp(h.x0, h.x1, u), y = lerp(h.y0, h.y1, u);
+      this.C.drag(x, y, (h.x1 - h.x0) / h.dur, (h.y1 - h.y0) / h.dur);
+      if (Math.abs(h.x1 - h.x0) > 200 && Math.random() < 0.8) this.spark(me.x + rnd(-6, 6), me.y + rnd(-6, 6), rnd(-20, 20), rnd(-20, 20), 0.5, rnd(0.6, 1));
+      if (u >= 1) h.then();
+    }
+    if (this.leaveAfter && !this.hand) {
+      this.leaveAfter = false;
+      this.leave();
+    }
+    if (this.link > 0) this.link -= dt;
     if (!me.held) {
       if (!this.current) this.current = this.choose();
       try {
@@ -371,7 +517,8 @@ class Companion {
     patch(this.gs.back, r.back);
     patch(this.gs.rig, r.rig);
     patch(this.gs.front, r.front);
-    patch(this.gs.fx, this.drawFx());
+    const f = this.friend, link = this.link > 0 && f && !f.gone ? `<path class="ln thin" stroke-dasharray="2 3" opacity="${n(Math.min(1, this.link) * 0.7)}" d="M${n(this.me.x)} ${n(this.me.y)} L${n(f.me.x)} ${n(f.me.y)}"/>` : "";
+    patch(this.gs.fx, this.drawFx() + link);
     // behind a message: its outline shows through (fading in and out), nothing drawn otherwise
     const me = this.me, [w, up, down] = this.C.extent, hidden = !me.held && behind(this.g, me.x, me.y + down, w, up + down);
     const a = hidden ? Math.min(1, this.ghostA + 0.2) : Math.max(0, this.ghostA - 0.12);
@@ -390,9 +537,9 @@ class Companion {
   }
   private setOver(b: HTMLElement | null) {
     if (b === this.over) return;
-    if (this.over) hover(this.over, this.layer, false);
+    if (this.over) hover(this.over, this.svg, false);
     this.over = b;
-    if (b) hover(b, this.layer, true);
+    if (b) hover(b, this.svg, true);
   }
 
   /* ── Touch: its layer is under the list, so the list's own touches are read, and taken only when on it ── */
@@ -414,7 +561,7 @@ class Companion {
       if (e.touches.length === 1 && t && onIt(Object.assign(e, { clientX: t.clientX, clientY: t.clientY }))) e.preventDefault();
     };
     const down = (e: PointerEvent) => {
-      if (this.grab || !e.isPrimary || !onIt(e)) return;
+      if (this.grab || this.gone || this.hand || !e.isPrimary || !onIt(e)) return;
       e.preventDefault();
       const [x, y] = at(e);
       this.grab = { x, y, lx: x, ly: y, lt: performance.now(), vx: 0, vy: 0, moved: false, id: e.pointerId };
@@ -457,8 +604,16 @@ class Companion {
         this.me.held = false;
         const b = this.over;
         this.setOver(null);
+        const edge = this.trips.edge?.(), dir = edge ? (edge.side === "left" ? -1 : 1) : 0;
+        if (!b && edge && Math.sign(gr.vx) === dir && Math.abs(gr.vx) > THROW && Math.abs(gr.vx) > Math.abs(gr.vy)) {
+          if (edge.open) { // thrown to the other phone: through the edge
+            this.launch(dir);
+            return;
+          }
+          this.bit("toc toc", dir < 0 ? 34 : this.g.W - 34, gr.ly - 30); // no one there now: the edge stays shut
+        }
         if (b) { // set down on a message: the message feels it, and it goes onto it
-          touch(b, this.layer, this.who);
+          touch(b, this.svg, this.who);
           this.poke(gr.lx, gr.ly);
           this.current = this.C.droppedOn(b);
         } else this.current = this.C.drop(gr.vx, gr.vy);

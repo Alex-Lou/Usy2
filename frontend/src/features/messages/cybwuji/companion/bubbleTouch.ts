@@ -21,18 +21,18 @@ const WAY: Record<Who, [Keyframe[], number]> = {
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Its hue on the bubble (the layer's: its own, or the theme's), for the glow. */
-function tint(b: HTMLElement, layer: HTMLElement) {
+function tint(b: HTMLElement, layer: Element) {
   b.style.setProperty("--cyb-pet-h", getComputedStyle(layer).getPropertyValue("--h").trim());
 }
 
 /** Carried over it (or not any more). */
-export function hover(b: HTMLElement, layer: HTMLElement, on: boolean): void {
+export function hover(b: HTMLElement, layer: Element, on: boolean): void {
   if (on) tint(b, layer);
   b.classList.toggle("cyb-pet-over", on);
 }
 
 /** Set down on it: the glow, and the bubble's move, its way. */
-export function touch(b: HTMLElement, layer: HTMLElement, who: Who): void {
+export function touch(b: HTMLElement, layer: Element, who: Who): void {
   b.classList.remove("cyb-pet-over");
   if (still()) return;
   tint(b, layer);
