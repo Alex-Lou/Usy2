@@ -42,11 +42,16 @@ export function useRichInput<T extends HTMLInputElement | HTMLTextAreaElement>()
 
 /** Grows a textarea with its content, up to `maxPx` (then it scrolls). */
 export function useAutoGrow(ref: RefObject<HTMLTextAreaElement>, text: string, maxPx = 132): void {
+  const length = useRef(text.length);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, maxPx)}px`;
+    // Measured again from nothing only when text went away (it may shrink): each letter typed
+    // would otherwise lay the whole screen out twice (a lagging keyboard on a modest phone).
+    if (text.length < length.current) el.style.height = "auto";
+    length.current = text.length;
+    const h = `${Math.min(el.scrollHeight, maxPx)}px`;
+    if (el.style.height !== h) el.style.height = h;
     // It scrolls only once taller than its maximum (no bar on a box that fits its text).
     el.style.overflowY = el.scrollHeight > maxPx ? "auto" : "hidden";
   }, [text, ref, maxPx]);

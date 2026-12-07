@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { kaomojiSpans } from "./kaomoji";
 import { loadAll, useCatalogueWhole } from "./kaomojiCatalogue";
 import { Kao } from "./KaomojiDrawer";
+import { liteOn } from "../../lib/lite";
 
 /*
  * The big catalogue (every kaomoji MemoChat knows, files of the app itself, never the server's
@@ -10,7 +11,7 @@ import { Kao } from "./KaomojiDrawer";
  */
 let asked = false;
 function askCatalogue() {
-  if (asked) return;
+  if (asked || liteOn()) return; // (🔋 saving the battery: not loaded for MemoCat's texts)
   asked = true;
   const go = () => void loadAll().catch(() => {});
   const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
