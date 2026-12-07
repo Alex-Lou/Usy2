@@ -4,8 +4,9 @@ import { CAST, type Who } from "./codes";
 import { CybwujiFace } from "./Cybwuji";
 import { saveCybwuji, useCybwuji, type CybwujiSettings } from "./settings";
 
-/** What each one is like as my companion, in the conversation (companion/). Miko is no longer one (Pip is the first). */
+/** What each one is like as my companion, in the conversation (companion/). Pip is the first. */
 const TRAITS: Partial<Record<Who, string>> = {
+  miko: "un vrai chat : se fait les griffes, mange une lettre, crache sa boule de poils, s'accroche aux messages, fait tomber ce qui dépasse",
   bulle: "sautille sur ses deux pattes, bavarde toute seule, lit sa lettre, grimpe lire les messages par-dessus",
   mochi: "une vraie gelée : se tortille, s'étale pour la sieste, dégouline du bord des messages, mange son haricot",
   pip: "file en traînant des étincelles, fait la roue sur ses pointes, joue avec sa comète, se dédouble en constellation",
@@ -14,7 +15,7 @@ const TRAITS: Partial<Record<Who, string>> = {
 };
 
 /** Those that can be my companion, Pip first. */
-const PETS = [...CAST.filter((c) => c.id === "pip"), ...CAST.filter((c) => c.id !== "pip" && c.id !== "miko")];
+const PETS = [...CAST.filter((c) => c.id === "pip"), ...CAST.filter((c) => c.id !== "pip")];
 
 /** The last one I had (this phone), to give it back when I turn the companion on again. */
 const LAST = "memocat.cybCompanionLast";

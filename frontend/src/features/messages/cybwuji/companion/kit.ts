@@ -198,21 +198,3 @@ export interface PetDef {
 }
 
 export type Make = (c: Ctx) => PetDef;
-
-/** Plain ways for one that has none of its own (Miko, no longer a companion): knocks, « oups », a smile. */
-export function plainWays(c: Ctx, goTo: (x: number, y: number) => Gen): Pick<PetDef, "goTo" | "stuck" | "prank" | "caught" | "play" | "playedWith" | "tricks"> {
-  const { me, face, wait, bit, glass, g } = c;
-  return {
-    goTo,
-    *stuck(side) {
-      const x = side < 0 ? 6 : g.W - 6;
-      for (let i = 0; i < 3; i++) { glass("knock", x, me.y - 20); yield* wait(0.3); }
-      bit("toc toc", me.x, me.y - 40); face("open", "sad"); yield* wait(1.5); face("open", "smile");
-    },
-    *prank() {},
-    tricks: {},
-    *caught() { face("wide", "o"); bit("oups", me.x, me.y - 40); yield* wait(1); face("open", "smile"); },
-    *play(o) { o.reach("sparkle"); face("happy", "laugh"); yield* wait(1.5); face("open", "smile"); },
-    *playedWith() { face("happy", "smile"); yield* wait(1.2); face("open", "smile"); },
-  };
-}

@@ -37,7 +37,7 @@ export const VISIT_S = 120;
 const MARGIN_S = 10, CAUGHT_MS = 2500;
 /** A visit by itself lasts a little less; they come rarely (every 20 to 40 minutes of conversation open). */
 const VISIT_BY_ITSELF_S = 80, EVERY_MIN_S = 20 * 60, EVERY_MAX_S = 40 * 60;
-const WHO: Who[] = ["bulle", "mochi", "pip", "luna", "nuage"]; // (Miko is no longer a companion)
+const WHO: Who[] = ["miko", "bulle", "mochi", "pip", "luna", "nuage"];
 
 export interface Voyage {
   /** Where the other phone is (null: not known yet). */

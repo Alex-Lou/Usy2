@@ -21,7 +21,7 @@ export const CYBWUJI_DEFAULTS: CybwujiSettings = { enabled: true, row: "last", c
 let current: CybwujiSettings = CYBWUJI_DEFAULTS;
 const listeners = new Set<() => void>();
 const set = (next: CybwujiSettings) => {
-  current = next.companion === "miko" ? { ...next, companion: "pip" } : next; // (Miko is no longer a companion: Pip takes his place)
+  current = next;
   listeners.forEach((l) => l());
 };
 
