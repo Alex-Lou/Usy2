@@ -31,7 +31,7 @@ interface PetMove {
 /** How long a visit lasts, and the margin before mine comes back on its own. */
 export const VISIT_S = 120;
 const MARGIN_S = 10, CAUGHT_MS = 2500;
-const WHO: Who[] = ["miko", "bulle", "mochi", "pip", "luna", "nuage"];
+const WHO: Who[] = ["bulle", "mochi", "pip", "luna", "nuage"]; // (Miko is no longer a companion)
 
 export interface Voyage {
   /** Where the other phone is (null: not known yet). */
