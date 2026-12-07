@@ -17,6 +17,8 @@ import { MojilabEntry } from "../mojilab/MojilabEntry";
 import { useOurs } from "./kaomojiOurs";
 import { readEcho } from "./sandbox";
 import { CybwujiOptions, cybwujiSummary } from "./cybwuji/CybwujiOptions";
+import { CompanionOptions, companionSummary } from "./cybwuji/CompanionOptions";
+import { CybwujiFace } from "./cybwuji/Cybwuji";
 import { useCybwuji } from "./cybwuji/settings";
 import { applyColors, EMERALD, inUse, PALETTES, sameColors, sameLook, sampleStyle, type MessageColors, type Tint } from "./messageColors";
 import { SCENE_LIST, tryMessageFx, tryMessageScene, tryMessageSparks, type SceneId } from "./scene/messageScene";
@@ -420,7 +422,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
             </OptionsSection>
           </OptionsGroup>
 
-          <OptionsGroup title="Expression" summary="Kaomoji · Cybwuji" open={group === "say"} onToggle={toggleGroup("say")}>
+          <OptionsGroup title="Expression" summary="Kaomoji · Cybwuji · Compagnon" open={group === "say"} onToggle={toggleGroup("say")}>
             <OptionsSection glyph="(◕ᴗ◕)" title="Kaomoji" who="pour nous deux" summary={sums.kao} open={open === "kao"} onToggle={toggle("kao")}>
               <p className="text-xs text-text-muted">Crée les tiens, pièce par pièce : ils vont dans ★ Les nôtres, chez toi et chez {partnerName}.</p>
               <button type="button" onClick={onOpenWorkshop} className="msg-cta self-start rounded-full px-4 py-2 text-[13px] font-bold press">
@@ -430,6 +432,10 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
 
             <OptionsSection glyph={<span className="text-[17px] leading-none">✦</span>} title="Cybwuji" who="pour moi" summary={cybwujiSummary(cyb)} open={open === "cyb"} onToggle={toggle("cyb")}>
               <CybwujiOptions partnerName={partnerName} />
+            </OptionsSection>
+
+            <OptionsSection glyph={<CybwujiFace who="miko" size={22} theme={cyb.colours === "theme"} />} title="Compagnon" who="pour moi" summary={companionSummary(cyb)} open={open === "pet"} onToggle={toggle("pet")}>
+              <CompanionOptions />
             </OptionsSection>
           </OptionsGroup>
 
