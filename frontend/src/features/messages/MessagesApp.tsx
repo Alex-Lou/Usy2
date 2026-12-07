@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LiveToast } from "../../components/layout/LiveToast";
 import { useNewVersion } from "../../components/layout/UpdateBanner";
@@ -12,10 +12,7 @@ import { NeonScreen } from "../../components/ui/NeonCat";
 import type { Asset } from "../../lib/api/assets";
 import { flashElement } from "../../lib/flash";
 import { useAuth } from "../auth/useAuth";
-import { MOJILAB_READY, useMojilabHint } from "../mojilab/hint";
 
-/** (⚗) Mojilab, loaded only when opened (its engine and its screens). */
-const MojilabScreen = lazy(() => import("../mojilab/MojilabScreen"));
 import type { Message } from "../chat/types";
 import { getAllProfiles } from "../profile/api";
 import type { Profile } from "../profile/types";
@@ -57,11 +54,6 @@ import { loadAll, useCatalogueWhole } from "./kaomojiCatalogue";
 import { warmKaomoji } from "./KaomojiDrawer";
 import { CybwujiCompanion } from "./cybwuji/Companion";
 import { useCybwuji } from "./cybwuji/settings";
-import { sendSticker } from "../mojilab/sent";
-import { keepCreation } from "../mojilab/store";
-import { shouldReopen } from "../mojilab/draft";
-import type { Recipe } from "../mojilab/render/recipe";
-import { rememberReaction } from "./reactionEmojis";
 
 const SEEK_PAGES = 10; // how far back a search result or a link may send us (10 × 30 messages)
 
@@ -127,26 +119,11 @@ function useNativeCalls(call: ReturnType<typeof useCall>, loaded: boolean, answe
   }, [answerId, call, forgetAnswer]);
 }
 
-/** (⚗) Mojilab already opened again by itself since the app started. */
-let reopenedMojilab = false;
-
 function ConversationScreen() {
   const { user } = useAuth();
-  // Mojilab, the first time: ⋮ pulses, then its entry in Options shines (hint.ts).
-  const hint = useMojilabHint(user?.id);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const view = params.get("v");
-  // (⚗) The app reloaded under Mojilab (new screens, or Android closed it): back in it, its work as it
-  // was (mojilab/draft.ts), Options behind it as when it was opened. Once per launch.
-  useEffect(() => {
-    if (!MOJILAB_READY || reopenedMojilab || !user) return;
-    reopenedMojilab = true;
-    if (view === null && shouldReopen(user.id)) {
-      setParams({ v: "options" });
-      setParams({ v: "mojilab" });
-    }
-  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
   const target = Number(params.get("m")) || null;
   // Search and info were opened over the conversation: closing them goes back to it
   // (same as the phone's back button), not one more step in the history.
@@ -375,36 +352,11 @@ function ConversationScreen() {
     />
   );
 
-  /**
-   * (⚗) Sent from Mojilab: a sticker frozen on the server, its code as the message (and ready to react
-   * with); a kaomoji as its text. Then back in the conversation, past Options (and a sheet left open).
-   */
-  const sendFromMojilab = async (r: Recipe) => {
-    const text = r.kind === "sticker" ? await sendSticker(r) : r.text;
-    if (r.kind === "sticker") rememberReaction(text);
-    stickToBottom.current = true;
-    chat.send(text, [], null);
-    const idx = window.history.state?.idx ?? 0;
-    const sheet = window.history.state?.sheet ? 1 : 0;
-    if (idx >= 2) window.history.go(-(2 + sheet));
-    else setParams({}, { replace: true });
-  };
-
   if (view === "search") {
     return (
       <div className="msg-app">
         {backdrop}
         <SearchView myName={user?.displayName ?? ""} onBack={closeView} onOpen={openFound} />
-        {callLayer}
-      </div>
-    );
-  }
-  if (view === "mojilab" && MOJILAB_READY) {
-    return (
-      <div className="msg-app">
-        <Suspense fallback={null}>
-          <MojilabScreen userId={user?.id} onBack={closeView} send={{ to: partnerName, onSend: sendFromMojilab }} />
-        </Suspense>
         {callLayer}
       </div>
     );
@@ -423,13 +375,6 @@ function ConversationScreen() {
             closeView();
           }}
           // ✎ His own tools, on his account alone; the sandbox opens in place of Options (or back to it).
-          mojilab={MOJILAB_READY ? {
-            fresh: hint.entry,
-            onOpen: () => {
-              hint.opened();
-              setParams({ v: "mojilab" }); // over Options: the back button comes back to them
-            },
-          } : null}
           owner={muted === null ? null : {
             muted,
             onOpenSandbox: () => (wantsSandbox ? closeView() : setParams({ c: "sable" }, { replace: true })),
@@ -506,12 +451,9 @@ function ConversationScreen() {
         )}
         <button
           type="button"
-          onClick={() => {
-            hint.seenOptions();
-            setParams(inSandbox ? { v: "options", c: "sable" } : { v: "options" });
-          }}
+          onClick={() => setParams(inSandbox ? { v: "options", c: "sable" } : { v: "options" })}
           aria-label="Options"
-          className={"-ml-1.5 grid h-10 w-8 place-items-center rounded-full press " + (hint.dots ? "mojilab-hint" : "")}
+          className="-ml-1.5 grid h-10 w-8 place-items-center rounded-full press"
         >
           <MsgIcon name="dots" size={21} strokeWidth={3.2} />
         </button>
@@ -587,12 +529,6 @@ function ConversationScreen() {
               chat.remove(m);
             }}
             onRestore={chat.restore}
-            onKeepSticker={MOJILAB_READY && user ? (r) => {
-              keepCreation(user.id, r).then(
-                () => setNotice("Enregistré dans tes stickers"),
-                () => setNotice("Pas enregistré : réessaie"),
-              );
-            } : undefined}
             onReply={(m) => {
               setEditing(null);
               setReplyTo(m);
