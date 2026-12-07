@@ -54,6 +54,7 @@ import { loadAll, useCatalogueWhole } from "./kaomojiCatalogue";
 import { warmKaomoji } from "./KaomojiDrawer";
 import { CybwujiCompanion } from "./cybwuji/Companion";
 import { useCybwuji } from "./cybwuji/settings";
+import { liteOn } from "../../lib/lite";
 
 const SEEK_PAGES = 10; // how far back a search result or a link may send us (10 × 30 messages)
 
@@ -160,6 +161,7 @@ function ConversationScreen() {
   // for each list the drawer asks for).
   useCatalogueWhole();
   useEffect(() => {
+    if (liteOn()) return; // (🔋 saving the battery: the catalogue only when the drawer opens, the phone's memory kept for its keyboard)
     const idle = (window as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
     // The drawer's fonts first (a moment), so its first opening is quick; then the whole catalogue.
     const both = () => void warmKaomoji().catch(() => {}).then(loadAll); // a failed warming never keeps the catalogue away
