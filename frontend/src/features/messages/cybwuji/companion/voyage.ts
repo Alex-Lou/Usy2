@@ -7,7 +7,7 @@ import type { Who } from "../codes";
  * the other edge (the validated mock-up, docs/maquettes/pip-voyage), lives there two minutes, then
  * comes back by itself; she can throw it back, I can call it back. Hers can come to me the same way.
  *
- * Over the live connection (/app/pet → /topic/pet, the server only passes it on, never keeps it):
+ * Over the live connection (/app/companion.trip → /topic/companion-trip, the server only passes it on, never keeps it):
  *  - door   this phone can welcome a visitor now (the conversation open, the Cybwuji on, motion
  *           allowed), or no longer; answered once when it opens, so each knows the other's;
  *  - go     mine leaves toward her (who, at what height); she answers caught, or it comes back;
@@ -57,7 +57,7 @@ const set = (patch: Partial<Voyage>) => {
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
 };
-const send = (m: PetMove) => publishLive("/app/pet", m);
+const send = (m: PetMove) => publishLive("/app/companion.trip", m);
 const clear = (k: keyof typeof timers) => {
   window.clearTimeout(timers[k]);
   timers[k] = 0;
@@ -109,7 +109,7 @@ function receive(m: PetMove) {
 export function startVoyage(myId: number, partnerId: number): () => void {
   me = myId;
   set({ side: myId < partnerId ? "left" : "right" });
-  const stopListening = listen<PetMove>("/topic/pet", receive);
+  const stopListening = listen<PetMove>("/topic/companion-trip", receive);
   const stopStatus = onLiveStatus((connected) => {
     if (connected && myDoor) send({ type: "door", open: true }); // back online: she learns it again
     if (!connected) set({ theirDoor: false });

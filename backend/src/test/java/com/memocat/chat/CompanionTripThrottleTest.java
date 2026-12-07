@@ -9,12 +9,12 @@ import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class PetThrottleTest {
+class CompanionTripThrottleTest {
 
     @Test
     void atMostTenInFiveSecondsPerPerson() {
-        PetThrottle throttle = new PetThrottle(Clock.fixed(Instant.parse("2026-12-07T10:00:00Z"), ZoneOffset.UTC));
-        for (int i = 0; i < PetThrottle.MAX; i++) {
+        CompanionTripThrottle throttle = new CompanionTripThrottle(Clock.fixed(Instant.parse("2026-12-07T10:00:00Z"), ZoneOffset.UTC));
+        for (int i = 0; i < CompanionTripThrottle.MAX; i++) {
             assertThat(throttle.allow("lou")).isTrue();
         }
         assertThat(throttle.allow("lou")).isFalse(); // the eleventh: dropped
@@ -24,12 +24,12 @@ class PetThrottleTest {
     @Test
     void againInTheNextWindow() {
         MutableClock clock = new MutableClock(Instant.parse("2026-12-07T10:00:00Z"));
-        PetThrottle throttle = new PetThrottle(clock);
-        for (int i = 0; i <= PetThrottle.MAX; i++) {
+        CompanionTripThrottle throttle = new CompanionTripThrottle(clock);
+        for (int i = 0; i <= CompanionTripThrottle.MAX; i++) {
             throttle.allow("lou");
         }
         assertThat(throttle.allow("lou")).isFalse();
-        clock.now = clock.now.plus(PetThrottle.WINDOW);
+        clock.now = clock.now.plus(CompanionTripThrottle.WINDOW);
         assertThat(throttle.allow("lou")).isTrue();
     }
 

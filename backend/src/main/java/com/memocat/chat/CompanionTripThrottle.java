@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** (✦) A companion's trips: at most {@link #MAX} messages per person in {@link #WINDOW}, whatever a client sends. */
 @Component
-public class PetThrottle {
+public class CompanionTripThrottle {
 
     static final Duration WINDOW = Duration.ofSeconds(5);
     static final int MAX = 10;
@@ -21,11 +21,11 @@ public class PetThrottle {
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
     private final Clock clock;
 
-    public PetThrottle() {
+    public CompanionTripThrottle() {
         this(Clock.systemUTC());
     }
 
-    PetThrottle(Clock clock) {
+    CompanionTripThrottle(Clock clock) {
         this.clock = clock;
     }
 
