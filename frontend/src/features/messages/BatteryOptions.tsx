@@ -24,7 +24,7 @@ export function BatteryOptions() {
   return (
     <>
       <p className="text-xs text-text-muted">
-        Moins de travail pour le téléphone, sans rien enlever : les animations en boucle jouent une fois puis se reposent, pas de flou derrière les panneaux, pas de reflets qui suivent l'inclinaison, la scène vivante et le compagnon plus calmes. Sur ce téléphone seulement.
+        Moins de travail pour le téléphone, sans rien enlever : les animations en boucle jouent une fois puis se reposent, pas de flou derrière les panneaux, pas de reflets qui suivent l'inclinaison, la scène vivante en image fixe, le compagnon plus calme. Sur ce téléphone seulement.
       </p>
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Économie de batterie">
         {CHOICES.map((o) => (

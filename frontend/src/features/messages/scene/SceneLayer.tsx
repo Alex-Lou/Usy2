@@ -43,7 +43,7 @@ function SceneCanvas({ scene, sky }: { scene: SceneId; sky: SkyChoice }) {
   useEffect(() => {
     const box = ref.current;
     if (!box) return;
-    const still = lessMotion();
+    const still = lessMotion() || liteOn(); // (🔋 saving the battery: the scene as a still picture, as beautiful, no GPU at work)
     // A canvas of its own each time (one handed to a worker cannot be used again).
     const fresh = () => box.appendChild(document.createElement("canvas"));
     let canvas = fresh();

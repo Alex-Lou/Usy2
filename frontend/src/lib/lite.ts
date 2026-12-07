@@ -2,7 +2,8 @@
  * 🔋 Économie de batterie: on a modest phone (little memory, few cores, or the phone's own data
  * saver), or when asked (MemoChat › Options), the app does less work all the time: the looping
  * animations play once and rest, no blur behind panels, no light following the phone's tilt, the
- * living scene and the companion run at 20 images a second. Nothing is taken away. Per device.
+ * living scene is a still picture and the companion runs at 20 images a second. Nothing is taken
+ * away. Per device.
  */
 export type LiteChoice = "auto" | "on" | "off";
 
