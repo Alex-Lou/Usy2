@@ -3,7 +3,13 @@
 {$DOMAIN} {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
-	reverse_proxy app:8080
+	# Pendant un déploiement, l'app redémarre (une minute environ) : Caddy garde les demandes et
+	# réessaie de la joindre chaque seconde, au lieu de répondre « 502 ». Les applis attendent un
+	# peu, puis tout repart, sans erreur ni redémarrage. Seulement quand l'app ne répond pas du tout.
+	reverse_proxy app:8080 {
+		lb_try_duration 120s
+		lb_try_interval 1s
+	}
 }
 
 # Les mises à jour de nos applis de téléphone (la famille de WuOS) : de simples fichiers, déposés par

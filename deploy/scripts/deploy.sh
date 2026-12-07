@@ -10,6 +10,12 @@ say "Construction de l'app et de la dictée (quelques minutes ; la première foi
 compose build app dictee
 say "Redémarrage"
 compose up -d
+# Caddy n'a pas le Caddyfile du dépôt (il vient de changer) : il redémarre pour le prendre (une
+# seconde ; monté en fichier seul, Caddy garde l'ancien tant qu'il ne redémarre pas).
+if ! compose exec -T caddy cat /etc/caddy/Caddyfile 2>/dev/null | cmp -s - deploy/Caddyfile; then
+  say "Nouveau Caddyfile : redémarrage de Caddy"
+  compose restart caddy
+fi
 docker image prune -f >/dev/null
 # Le cache de construction grossit à chaque déploiement (12 Go en une journée) : ce qui n'a pas
 # servi depuis 3 jours part. Jamais bloquant : au pire, le déploiement suivant retélécharge.
