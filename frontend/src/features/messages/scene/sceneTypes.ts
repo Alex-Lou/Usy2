@@ -1,4 +1,5 @@
 import type { SceneId } from "./messageScene";
+import type { SkyFigure } from "./sky";
 
 /** A colour as the scenes take it: red, green, blue from 0 to 255. */
 export type Rgb = [number, number, number];
@@ -11,6 +12,12 @@ export interface ScenePalette {
   /** MemoChat in light: the scene draws ink over the page instead of light. */
   light: boolean;
   css: (c: Rgb, alpha?: number) => string;
+}
+
+/** The « Constellation » scenes' choice: the figure drawn (none: the conversation draws it) and how bright (1: as it was). */
+export interface SkyChoice {
+  fig: SkyFigure | null;
+  k: number;
 }
 
 export type SceneEventType = "typing" | "msg" | "react" | "seen" | "reply" | "sleep";
@@ -67,6 +74,8 @@ export interface SceneRuntime {
   common(P: GlProgram, fog: Float32Array): Record<string, WebGLUniformLocation | null>;
   blendPoints(): void;
   bgParams<T>(o: T): T;
+  /** For the « Constellation » scenes. */
+  sky: SkyChoice;
 }
 
 export interface SceneInstance {

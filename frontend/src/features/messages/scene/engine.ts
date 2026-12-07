@@ -14,7 +14,7 @@
  */
 import { SCENES } from "./scenes";
 import type { SceneId } from "./messageScene";
-import type { GlAttr, GlKit, GlMesh, GlProgram, SceneEventData, SceneEventType, SceneInstance, ScenePalette, SceneRuntime } from "./sceneTypes";
+import type { GlAttr, GlKit, GlMesh, GlProgram, SceneEventData, SceneEventType, SceneInstance, ScenePalette, SceneRuntime, SkyChoice } from "./sceneTypes";
 
 /** The scene's handle (SceneLayer on the page, or sceneWorker.ts). */
 export interface SceneHandle {
@@ -234,7 +234,7 @@ const nextFrame = (cb: (now: number) => void): number =>
 const cancelFrame = (h: number) => (typeof cancelAnimationFrame === "function" ? cancelAnimationFrame(h) : clearTimeout(h));
 
 /** Starts a scene on this canvas; null when there is no WebGL (then nothing shows). */
-export function startScene(env: SceneEnv, id: SceneId, palette: SceneColors, still: boolean): SceneHandle | null {
+export function startScene(env: SceneEnv, id: SceneId, palette: SceneColors, still: boolean, sky: SkyChoice = { fig: null, k: 1 }): SceneHandle | null {
   const { canvas, phone } = env;
   const def = SCENES[id];
   const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" }) as WebGLRenderingContext | null;
@@ -271,6 +271,7 @@ export function startScene(env: SceneEnv, id: SceneId, palette: SceneColors, sti
       else gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     },
     bgParams: (o) => o,
+    sky,
   };
 
   // Its size on the page: told when it changes (never read at each image).

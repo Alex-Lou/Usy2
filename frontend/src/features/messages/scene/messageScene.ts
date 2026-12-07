@@ -95,3 +95,25 @@ export function useMessageFx(userId: number | undefined) {
   const { value, shown, save } = fxSetting.useIt(userId);
   return { fx: value, shown, save };
 }
+
+// The « Constellation » scenes: which figure (the Bélier unless chosen; « Constellation » itself is
+// drawn by the conversation) and how bright (SKY_LEVELS: 0 soft, 1 normal, 2 bright).
+export interface SkySetting {
+  fig: string;
+  level: number;
+}
+export const DEFAULT_SKY: SkySetting = { fig: "belier", level: 1 };
+const skySetting = phoneSetting<SkySetting>(
+  "messageSky",
+  (raw) => {
+    const [fig, level] = (raw ?? "").split("|");
+    const n = Number(level);
+    return { fig: /^[\w-]{1,40}$/.test(fig ?? "") ? fig : DEFAULT_SKY.fig, level: Number.isInteger(n) && n >= 0 && n <= 2 ? n : DEFAULT_SKY.level };
+  },
+  (v) => (v.fig === DEFAULT_SKY.fig && v.level === DEFAULT_SKY.level ? null : `${v.fig}|${v.level}`),
+);
+export const tryMessageSky = skySetting.tryIt;
+export function useMessageSky(userId: number | undefined) {
+  const { value, shown, save } = skySetting.useIt(userId);
+  return { sky: value, shown, save };
+}
