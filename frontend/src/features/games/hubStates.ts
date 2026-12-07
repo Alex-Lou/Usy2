@@ -7,7 +7,7 @@ import { cellName } from "../naval/Board";
 import { getNous } from "../nous/api";
 import { listGames as listPetitBac } from "../petitbac/api";
 import { getChallenges } from "../quiz/api";
-import { getGame as getMorpion } from "./api";
+import { getGame as getMorpion, getPartnerPresence, getSnakeBests, recordSnake } from "./api";
 
 /*
  * ✨ Where each game is, for its tile (docs/maquettes: « MemoCat vivant, la suite »): whose turn,
@@ -39,6 +39,15 @@ export interface HubStates {
   partnerName: string | null;
 }
 
+/** My best at Snake as kept on this phone (SnakePage, before the server kept it). */
+function localBest(): number {
+  try {
+    return Number(localStorage.getItem("memocat.snake.best")) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 const scoreOf = (me: number, them: number) =>
   me + them === 0 ? undefined : `${me} – ${them}${me > them ? " pour toi" : me < them ? " pour {her}" : ""}`;
 
@@ -48,6 +57,7 @@ export function useHubStates(meId: number | undefined): HubStates {
     const tiles: Record<string, TileState> = {};
     let nousDaily = false;
     let partnerName: string | null = null;
+    let online = false;
     const calls = [
       listPetitBac().then((games) => {
         const n = games.filter((g) => g.status === "a-toi" || g.status === "a-valider").length;
@@ -110,6 +120,16 @@ export function useHubStates(meId: number | undefined): HubStates {
           mine: waitsMe,
         };
       }),
+      getSnakeBests().then((b) => {
+        const mine = Math.max(b.mine, localBest());
+        if (localBest() > b.mine) recordSnake(localBest()).catch(() => {}); // (a record from before it was kept)
+        if (!mine && b.theirs == null) return;
+        tiles["/jeux/snake"] = {
+          line: `Ton record : ${mine}.${b.theirs != null ? ` {her} : ${b.theirs}.` : ""}`,
+          score: b.theirs != null && mine !== b.theirs ? (mine > b.theirs ? "Tu mènes 🏆" : "{her} mène 🏆") : undefined,
+        };
+      }),
+      getPartnerPresence().then((p) => void (online = p.online)),
       getNous().then((n) => {
         nousDaily = n.dailyTheirs && !n.dailyGuessed;
         partnerName = n.partnerName;
@@ -118,9 +138,10 @@ export function useHubStates(meId: number | undefined): HubStates {
     ];
     void Promise.allSettled(calls).then(() => {
       // Her name in the lines (never « elle »: either of us reads them).
+      if (online && !tiles["/jeux/direct"]) tiles["/jeux/direct"] = { pill: { text: "{her} est là", kind: "day" }, line: "Un duel ? {her} est sur MemoCat." }; // (a game going on says more)
       const her = partnerName ?? "L'autre";
-      const named = (t?: string) => t?.replace("{her}", her);
-      for (const t of Object.values(tiles)) Object.assign(t, { line: named(t.line), score: named(t.score) });
+      const named = (t?: string) => t?.split("{her}").join(her);
+      for (const t of Object.values(tiles)) Object.assign(t, { line: named(t.line), score: named(t.score), pill: t.pill && { ...t.pill, text: named(t.pill.text)! } });
       setStates({ tiles, nousDaily, partnerName });
     });
   }, [meId]);
