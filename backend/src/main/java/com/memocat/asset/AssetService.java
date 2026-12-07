@@ -192,9 +192,11 @@ public class AssetService {
 
     /**
      * A small copy of a photo for the media gallery's grid (see Thumbnails); the photo
-     * itself when none can be made. Only for images.
+     * itself when none can be made. Only for images. No transaction around it: the photo is read
+     * (its bytes come with it), then the database connection goes back at once, never held while
+     * the thumbnail waits its turn (two made at a time) and is made: many asked together must not
+     * take every connection and hold the whole app up.
      */
-    @Transactional(readOnly = true)
     public ServedFile thumbnail(Long assetId) {
         Asset asset = assetRepository.findById(assetId)
                 .orElseThrow(() -> new ResourceNotFoundException(AssetError.NOT_FOUND));
