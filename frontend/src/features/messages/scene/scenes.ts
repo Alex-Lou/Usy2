@@ -332,6 +332,15 @@ function thumbSky(g, s, p, pts, lines) {
     g.lineWidth = .9; g.strokeStyle = p.css(p.hi, .5); g.beginPath(); lines.forEach(([a, b]) => { g.moveTo(pts[a][0] * s, pts[a][1] * s); g.lineTo(pts[b][0] * s, pts[b][1] * s); }); g.stroke();
     pts.forEach(([x, y, r = .075, a = 1], i) => { const c = i % 2 ? p.b : p.a; r *= s; const gr = g.createRadialGradient(x * s, y * s, 0, x * s, y * s, r); gr.addColorStop(0, p.css(p.hi, a)); gr.addColorStop(.22, p.css(c, .85 * a)); gr.addColorStop(1, p.css(c, 0)); g.fillStyle = gr; g.beginPath(); g.arc(x * s, y * s, r, 0, 6.283); g.fill(); });
 }
+// Une figure choisie (sky.ts : x, y de 0 à 1, éclat b) → la scène, comme le Bélier ci-dessus (b → magnitude).
+function figureInScene(f) {
+    return { lines: f.lines, stars: f.stars.map((s) => ({ x: (s.x - .5) * 3, y: 2.1 - (s.y - .5) * 3, mag: (1.25 - s.b) / .2 })) };
+}
+/** La vignette d'une figure choisie (Options › Scène vivante). */
+export function skyThumb(f) {
+    const pts = f.stars.map((s) => [.12 + s.x * .76, .12 + s.y * .76, .03 + Math.max(0, s.b - .35) * .07, Math.max(.45, Math.min(1, s.b))]);
+    return (g, size, p) => thumbSky(g, size, p, pts, f.lines);
+}
 const CONSTELLATION_THUMB = [[.16, .28], [.36, .16], [.55, .34], [.4, .54], [.68, .5], [.82, .72], [.58, .84]];
 const ARIES_THUMB = ARIES.stars.map((f) => [.5 + f.x / 4.2, .5 - (f.y - 2.2) / 4.2, .035 + Math.max(0, 3.2 - f.mag) * .03 + (f.mag < 4 ? .02 : 0), Math.max(.45, Math.min(1, 1 - (f.mag - 2) * .22))]);
 
@@ -346,6 +355,7 @@ function constellation(id, name, figure, thumb) { return {
     id, name, seed: 13, thumb,
     create(S) {
         const { gl, K, G, rnd } = S;
+        const fig = figure && S.sky.fig ? figureInScene(S.sky.fig) : figure, bright = S.sky.k; // la figure choisie (le Bélier sinon), son intensité
         const sc = {
             fog: new Float32Array([7, .08, .12]),
             bg: S.bgParams({ glow: new Float32Array([0, .7, 1.1, .11]), glowRole: 'b', fx: new Float32Array([0, 0, -1, .7]), grad: new Float32Array([-1, 1.15]) }),
@@ -363,7 +373,7 @@ function constellation(id, name, figure, thumb) { return {
                 const data = new Float32Array(D);
                 this.mesh = K.mesh([['aD', K.buffer(data), 4]], data.length / 4);
                 this.prog = K.program(G.COMMON + `
-attribute vec4 aD; uniform vec4 uS[${CS}], uSA[${CS}], uLn[${CL}], uLm[${CL}], uTy, uSeen, uBu; uniform float uIdle, uTop, uHalfW, uBuK;
+attribute vec4 aD; uniform vec4 uS[${CS}], uSA[${CS}], uLn[${CL}], uLm[${CL}], uTy, uSeen, uBu; uniform float uIdle, uTop, uHalfW, uBuK, uK;
 vec3 side(float s){ return s < .5 ? uA : uB; }
 void main(){
   float kind = aD.x, spd = 1. - uIdle * .6, dim = 1. - uIdle * .45;
@@ -397,7 +407,7 @@ float on = step(u, grow + 1e-3), head = exp(-pow((u - grow) * 12., 2.)) * (1. - 
 float sp = clamp((uSeen.x - M.w * .34) / .5, 0., 1.), pulse = exp(-pow((seen - sp) * 13., 2.)) * step(.001, sp) * step(sp, .999) * uSeen.y;
 float top = 1. - smoothstep(uTop - 1.2, uTop + .2, q.y), shimmer = .75 + .25 * sin(u * 46. - uT * 1.4 * spd + aD.w * 6.);
 vec3 c = mix(side(M.y), side(mod(M.z, 2.)), u);
-emit(vec3(q, -1.), .95 + head * 2.4 + pulse * 2.6, mix(c, uHi, .15 + head * .55 + pulse * .55), ((.46 + rep * .14) * shimmer * on + head * .8 + pulse * .9) * top * dim); return; }
+emit(vec3(q, -1.), .95 + head * 2.4 + pulse * 2.6, mix(c, uHi, .15 + head * .55 + pulse * .55), ((.46 + rep * .14) * shimmer * on + head * .8 + pulse * .9) * top * dim * uK); return; }
   if (kind < 4.5) {         // l'étoile qui se forme pendant qu'on écrit : la matière s'enroule et se resserre
 float ph = fract(uT * .45 + aD.w), r = (.15 + aD.y * .7) * (1. - ph), an = aD.z * 6.2832 + uT * (1.2 + .4 / max(r, .08));
 vec3 p = vec3(uTy.xy + vec2(cos(an), sin(an) * .7) * r, -1.);
@@ -407,10 +417,11 @@ emit(p, 1. + ph * 1.6, mix(side(uTy.w), uHi, ph * .7), uTy.z * (.35 + ph * .65) 
   float age = uBu.z, an = aD.y * 6.2832 + age * .6, r = .08 + (1. - exp(-age * 2.6)) * (.55 + aD.z * .25);
   vec3 p = vec3(uBu.xy + vec2(cos(an), sin(an)) * r, -1.);
   emit(p, .9 + aD.w * 1.1, mix(side(uBu.w), uHi, .55), exp(-age * 1.5) * step(age, 3.5) * uBuK * (.5 + .5 * aD.w)); }`, G.FRAG_PT);
-                if (figure) {
-                    const order = figure.stars.map((_, i) => i).sort((a, b) => figure.stars[a].mag - figure.stars[b].mag);
-                    figure.stars.forEach((f, i) => this.stars.push({ x: f.x, y0: f.y, side: i % 2, age: 0, at: .3 + order.indexOf(i) * .25, fl: 0, base: Math.max(0, (3.2 - f.mag) * .35), life: Math.max(.45, Math.min(1, 1 - (f.mag - 2) * .22)), w: 1, fixed: true }));
-                    figure.lines.forEach(([a, b], k) => this.addLine(a, b, 0, 2.6 + k));
+                if (fig) {
+                    const order = fig.stars.map((_, i) => i).sort((a, b) => fig.stars[a].mag - fig.stars[b].mag);
+                    fig.stars.forEach((f, i) => this.stars.push({ x: f.x, y0: f.y, side: i % 2, age: 0, at: .3 + order.indexOf(i) * .25, fl: 0, base: Math.max(0, Math.min(.8, (3.2 - f.mag) * .35)), life: Math.max(.45, Math.min(1, 1 - (f.mag - 2) * .22)), w: 1, fixed: true }));
+                    const per = Math.min(1, 6 / Math.max(1, fig.lines.length)); // (tracée en 6 s au plus, même longue)
+                    fig.lines.forEach(([a, b], k) => this.addLine(a, b, 0, .3 + order.length * .25 + .4 + k * per));
                     return;
                 }
                 // Le ciel d'avant : quelques étoiles déjà reliées, en haut.
@@ -451,7 +462,7 @@ emit(p, 1. + ph * 1.6, mix(side(uTy.w), uHi, ph * .7), uTy.z * (.35 + ph * .65) 
                 this.stars = this.stars.filter((s) => s.fixed || this.y(s) < top + 1.5);
                 this.lines = this.lines.filter((l) => this.stars.includes(l.a) && this.stars.includes(l.b));
                 this.uS.fill(0); this.uSA.fill(0);
-                this.stars.forEach((s, i) => { s.age = s.at === undefined ? s.age + dt : t - s.at; s.fl = Math.max(s.base || 0, s.fl * Math.exp(-dt * .9)); const o = i * 4; this.uS[o] = s.x; this.uS[o + 1] = this.y(s); this.uS[o + 2] = -1; this.uS[o + 3] = s.life; this.uSA[o] = s.side; this.uSA[o + 1] = s.age; this.uSA[o + 2] = s.fl; this.uSA[o + 3] = s.w; });
+                this.stars.forEach((s, i) => { s.age = s.at === undefined ? s.age + dt : t - s.at; s.fl = Math.max(s.base || 0, s.fl * Math.exp(-dt * .9)); const o = i * 4; this.uS[o] = s.x; this.uS[o + 1] = this.y(s); this.uS[o + 2] = -1; this.uS[o + 3] = s.life * bright; this.uSA[o] = s.side; this.uSA[o + 1] = s.age; this.uSA[o + 2] = s.fl; this.uSA[o + 3] = s.w; });
                 for (let i = 0; i < CL; i++) this.uLm[i * 4] = 999;
                 const n = this.lines.length;
                 this.lines.forEach((l, i) => { l.age = l.at === undefined ? l.age + dt : t - l.at; const o = i * 4; this.uLn[o] = l.a.x; this.uLn[o + 1] = this.y(l.a); this.uLn[o + 2] = l.b.x; this.uLn[o + 3] = this.y(l.b); this.uLm[o] = l.age < 0 ? 999 : l.age; this.uLm[o + 1] = l.a.side; this.uLm[o + 2] = l.b.side + (l.rep ? 2 : 0); this.uLm[o + 3] = n - 1 - i; });
@@ -460,7 +471,7 @@ emit(p, 1. + ph * 1.6, mix(side(uTy.w), uHi, ph * .7), uTy.z * (.35 + ph * .65) 
                 S.ink = 0; S.blendPoints(); const f = Math.tan(this.fov / 2), hh = f * (this.CAMZ + 1);
                 const u = S.common(this.prog, this.fog);
                 gl.uniform4fv(u.uS, this.uS); gl.uniform4fv(u.uSA, this.uSA); gl.uniform4fv(u.uLn, this.uLn); gl.uniform4fv(u.uLm, this.uLm);
-                gl.uniform4fv(u.uTy, this.ty); gl.uniform4fv(u.uSeen, this.seen); gl.uniform4fv(u.uBu, this.bu); gl.uniform1f(u.uBuK, this.buK);
+                gl.uniform4fv(u.uTy, this.ty); gl.uniform4fv(u.uSeen, this.seen); gl.uniform4fv(u.uBu, this.bu); gl.uniform1f(u.uBuK, this.buK); gl.uniform1f(u.uK, bright);
                 gl.uniform1f(u.uIdle, this.idle); gl.uniform1f(u.uTop, hh); if (u.uHalfW) gl.uniform1f(u.uHalfW, hh * S.W / S.H);
                 K.draw(this.prog, this.mesh);
             },

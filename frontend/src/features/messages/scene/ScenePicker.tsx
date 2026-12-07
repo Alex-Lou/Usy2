@@ -1,21 +1,28 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../../components/ui/Icon";
 import { SCENE_LIST, type SceneId } from "./messageScene";
 import { readScenePalette } from "./palette";
 import type { SceneDef, ScenePalette } from "./sceneTypes";
+import type { SkyFigure } from "./sky";
 
 /**
  * Options → « Scène vivante » (inside its section, which has its title): none (MemoChat as before) or one of the eight. The one picked shows
  * at once behind the whole screen, like the colours and the background: a calm backdrop that does
  * not react to the conversation (the bubbles have their own effects).
  */
-export function ScenePicker({ value, onChange }: { value: SceneId | null; onChange: (id: SceneId | null) => void }) {
+export function ScenePicker({ value, onChange, figure }: { value: SceneId | null; onChange: (id: SceneId | null) => void; /** the figure chosen for « Bélier »'s tile (its name, its picture) */ figure: SkyFigure }) {
   const [defs, setDefs] = useState<Record<SceneId, SceneDef> | null>(null);
+  const [skyThumb, setSkyThumb] = useState<((f: SkyFigure) => SceneDef["thumb"]) | null>(null);
+  const figureThumb = useMemo(() => skyThumb?.(figure), [skyThumb, figure]);
   const [palette] = useState(readScenePalette); // read once for the eight little pictures
   useEffect(() => {
     let alive = true;
     import("./scenes")
-      .then((m) => alive && setDefs(m.SCENES))
+      .then((m) => {
+        if (!alive) return;
+        setDefs(m.SCENES);
+        setSkyThumb(() => m.skyThumb);
+      })
       .catch(() => {});
     return () => {
       alive = false;
@@ -37,9 +44,9 @@ export function ScenePicker({ value, onChange }: { value: SceneId | null; onChan
         {SCENE_LIST.map((s) => (
           <button key={s.id} type="button" role="radio" aria-checked={value === s.id} onClick={() => onChange(s.id)} className="flex flex-col items-center gap-1 text-[11.5px] press">
             <span className={"msg-field msg-count msg-scene-tile " + (value === s.id ? "msg-count--on" : "")}>
-              {defs && <Thumb def={defs[s.id]} palette={palette} />}
+              {defs && <Thumb def={defs[s.id]} draw={s.id === "belier" ? figureThumb : undefined} palette={palette} />}
             </span>
-            <span className={value === s.id ? "font-bold" : "text-text-muted"}>{s.name}</span>
+            <span className={value === s.id ? "font-bold" : "text-text-muted"}>{s.id === "belier" ? figure.name : s.name}</span>
           </button>
         ))}
       </div>
@@ -48,7 +55,7 @@ export function ScenePicker({ value, onChange }: { value: SceneId | null; onChan
 }
 
 /** Its little picture, in my colours. */
-function Thumb({ def, palette }: { def: SceneDef; palette: ScenePalette }) {
+function Thumb({ def, draw, palette }: { def: SceneDef; draw?: SceneDef["thumb"]; palette: ScenePalette }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -58,10 +65,11 @@ function Thumb({ def, palette }: { def: SceneDef; palette: ScenePalette }) {
     canvas.width = canvas.height = Math.round(size * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     try {
-      def.thumb(g, size, palette);
+      g.clearRect(0, 0, size, size);
+      (draw ?? def.thumb)(g, size, palette);
     } catch {
       // a picture that cannot be drawn stays empty
     }
-  }, [def, palette]);
+  }, [def, draw, palette]);
   return <canvas ref={ref} className="h-full w-full" />;
 }

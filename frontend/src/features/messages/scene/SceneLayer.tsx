@@ -3,7 +3,7 @@ import type { SceneColors, SceneHandle } from "./engine";
 import type { SceneId } from "./messageScene";
 import type { ToSceneWorker } from "./sceneWorker";
 import { lessMotion, readScenePalette, watchMyColors } from "./palette";
-import type { SceneEventData, SceneEventType, ScenePalette } from "./sceneTypes";
+import type { SceneEventData, SceneEventType, ScenePalette, SkyChoice } from "./sceneTypes";
 
 /* (✦) The companion plays with my scene (cybwuji/companion.ts): it pokes it where it is (screen px). */
 let poke: ((type: SceneEventType, d: SceneEventData) => void) | null = null;
@@ -22,11 +22,13 @@ export function pokeScene(type: SceneEventType, d: SceneEventData): void {
  * own worker when the phone can (then the page's work never makes it stutter, nor the other way
  * round); otherwise, or if that fails, on the page as before.
  */
-export function SceneLayer({ scene }: { scene: SceneId | null }) {
+export function SceneLayer({ scene, sky }: { scene: SceneId | null; sky: SkyChoice }) {
   if (!scene) return null;
+  // (a new figure or brightness: the scene starts again with it, as when it is chosen)
+  const skyKey = scene === "constellation" || scene === "belier" ? JSON.stringify(sky) : "";
   return (
     <div className="msg-scene" aria-hidden="true">
-      <SceneCanvas key={scene} scene={scene} />
+      <SceneCanvas key={scene + skyKey} scene={scene} sky={sky} />
     </div>
   );
 }
@@ -35,7 +37,7 @@ const colorsOf = (p: ScenePalette): SceneColors => ({ a: p.a, b: p.b, hi: p.hi, 
 const onAPhone = () => Math.min(innerWidth, innerHeight) < 600;
 const canWork = (canvas: HTMLCanvasElement) => typeof Worker !== "undefined" && typeof canvas.transferControlToOffscreen === "function";
 
-function SceneCanvas({ scene }: { scene: SceneId }) {
+function SceneCanvas({ scene, sky }: { scene: SceneId; sky: SkyChoice }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = ref.current;
@@ -51,9 +53,9 @@ function SceneCanvas({ scene }: { scene: SceneId }) {
       run.stop();
       canvas.remove();
       canvas = fresh();
-      run = onThePage(canvas, scene, still);
+      run = onThePage(canvas, scene, still, sky);
     };
-    let run: Run = canWork(canvas) ? inWorker(canvas, scene, still, onPageInstead) : onThePage(canvas, scene, still);
+    let run: Run = canWork(canvas) ? inWorker(canvas, scene, still, sky, onPageInstead) : onThePage(canvas, scene, still, sky);
     // Screen px → the canvas's own (it covers the screen it is put in).
     const mine = (type: SceneEventType, d: SceneEventData) => {
       if (still) return;
@@ -67,6 +69,7 @@ function SceneCanvas({ scene }: { scene: SceneId }) {
       run.stop();
       canvas.remove();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key starts it again when the figure changes
   }, [scene]);
   return <div ref={ref} className="h-full w-full" />;
 }
@@ -77,7 +80,7 @@ interface Run {
 }
 
 /** In its own worker: the canvas handed over, then only messages. */
-function inWorker(canvas: HTMLCanvasElement, scene: SceneId, still: boolean, failed: () => void): Run {
+function inWorker(canvas: HTMLCanvasElement, scene: SceneId, still: boolean, sky: SkyChoice, failed: () => void): Run {
   let worker: Worker | null = null;
   const send = (m: ToSceneWorker, transfer: Transferable[] = []) => worker?.postMessage(m, transfer);
   const give = () => {
@@ -91,7 +94,7 @@ function inWorker(canvas: HTMLCanvasElement, scene: SceneId, still: boolean, fai
     worker.onerror = give;
     const offscreen = canvas.transferControlToOffscreen();
     const p = colorsOf(readScenePalette());
-    send({ type: "start", canvas: offscreen, id: scene, colors: p, still, phone: onAPhone(), dpr: window.devicePixelRatio || 1, width: canvas.clientWidth, height: canvas.clientHeight }, [offscreen]);
+    send({ type: "start", canvas: offscreen, id: scene, colors: p, still, sky, phone: onAPhone(), dpr: window.devicePixelRatio || 1, width: canvas.clientWidth, height: canvas.clientHeight }, [offscreen]);
   } catch {
     // no worker here after all: the page runs it (with a new canvas)
     queueMicrotask(give);
@@ -120,14 +123,14 @@ function inWorker(canvas: HTMLCanvasElement, scene: SceneId, still: boolean, fai
 }
 
 /** On the page's own thread (no worker for it on this phone). */
-function onThePage(canvas: HTMLCanvasElement, scene: SceneId, still: boolean): Run {
+function onThePage(canvas: HTMLCanvasElement, scene: SceneId, still: boolean, sky: SkyChoice): Run {
   let handle: SceneHandle | null = null;
   let alive = true;
   import("./engine")
     .then(({ startScene }) => {
       if (!alive) return;
       const env = { canvas, phone: onAPhone(), dpr: window.devicePixelRatio || 1, width: canvas.clientWidth, height: canvas.clientHeight };
-      handle = startScene(env, scene, colorsOf(readScenePalette()), still);
+      handle = startScene(env, scene, colorsOf(readScenePalette()), still, sky);
       handle?.setVisible(document.visibilityState === "visible");
     })
     .catch(() => {}); // not loaded (offline, old screens): no scene, nothing else changes

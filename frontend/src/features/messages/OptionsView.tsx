@@ -21,7 +21,9 @@ import { CompanionOptions, companionSummary } from "./cybwuji/CompanionOptions";
 import { CybwujiFace } from "./cybwuji/Cybwuji";
 import { useCybwuji } from "./cybwuji/settings";
 import { applyColors, EMERALD, inUse, PALETTES, sameColors, sameLook, sampleStyle, type MessageColors, type Tint } from "./messageColors";
-import { SCENE_LIST, tryMessageFx, tryMessageScene, tryMessageSparks, type SceneId } from "./scene/messageScene";
+import { SCENE_LIST, tryMessageFx, tryMessageScene, tryMessageSky, tryMessageSparks, type SceneId, type SkySetting } from "./scene/messageScene";
+import { figureOf, SKY_LEVELS, type MyFigure, type SkyFigure } from "./scene/sky";
+import { SkyOptions } from "./scene/SkyOptions";
 import { emitScene } from "./scene/sceneBus";
 import { ScenePicker } from "./scene/ScenePicker";
 
@@ -48,7 +50,7 @@ const KINDS = [
  * {@code owner}: the guardian's own tools (« Rien que pour moi »), on his account alone; null elsewhere.
  * {@code calm}: « Calmer le jeu », for both (his among his own tools, hers on its own).
  */
-export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, savedFx, onSaveFx, savedSparks, onSaveSparks, onBack, partnerName, myName, calm, owner = null, onOpenWorkshop, mojilab = null }: {
+export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, savedFx, onSaveFx, savedSparks, onSaveSparks, savedSky, onSaveSky, myFigures, onBack, partnerName, myName, calm, owner = null, onOpenWorkshop, mojilab = null }: {
   saved: MessageColors;
   onSave: (colors: MessageColors) => Promise<void>;
   savedBackground: MessageBackground | null;
@@ -60,6 +62,10 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   /** The scenes with sparks round the bubbles (Scène vivante → Particules), on this phone. */
   savedSparks: SceneId[];
   onSaveSparks: (scenes: SceneId[]) => Promise<void>;
+  /** The constellations' figure and brightness (Scène vivante), on this phone; and the ones drawn here. */
+  savedSky: SkySetting;
+  onSaveSky: (sky: SkySetting) => Promise<void>;
+  myFigures: { mine: MyFigure[]; add: (f: SkyFigure) => string; remove: (id: string) => void };
   onBack: () => void;
   partnerName: string;
   /** My display name (the calm question is in my name). */
@@ -121,6 +127,15 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
     preview.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     window.setTimeout(() => emitScene({ type: "fxdemo" }), 450);
   };
+  // The constellations' figure and brightness, tried the same way.
+  const [sky, setSky] = useState(savedSky);
+  useEffect(() => tryMessageSky(sky), [sky]);
+  useEffect(() => () => tryMessageSky(undefined), []);
+  const changeSky = (next: SkySetting) => {
+    setSky(next);
+    setState({ busy: false, text: null });
+  };
+  const skyFigure = figureOf(sky.fig, myFigures.mine);
   const [uploading, setUploading] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const changeBackground = (next: MessageBackground | null) => {
@@ -191,14 +206,15 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   const sceneDirty = scene !== savedScene;
   const fxDirty = fxOn !== savedFx;
   const sparksDirty = [...sparks].sort().join() !== [...savedSparks].sort().join();
-  const dirty = colorsDirty || backgroundDirty || sceneDirty || fxDirty || sparksDirty;
+  const skyDirty = sky.fig !== savedSky.fig || sky.level !== savedSky.level;
+  const dirty = colorsDirty || backgroundDirty || sceneDirty || fxDirty || sparksDirty || skyDirty;
   const labels = draft.count === 1 ? ["Tout"] : ["Boutons", "Verre", "Reflet"];
 
   async function save() {
     setState({ busy: true, text: null });
-    const onAccount = colorsDirty || backgroundDirty, onPhone = sceneDirty || fxDirty || sparksDirty;
+    const onAccount = colorsDirty || backgroundDirty, onPhone = sceneDirty || fxDirty || sparksDirty || skyDirty;
     const ok = await saving.run(() =>
-      Promise.all([colorsDirty && onSave(draft), backgroundDirty && onSaveBackground(background), sceneDirty && onSaveScene(scene), fxDirty && onSaveFx(fxOn), sparksDirty && onSaveSparks(sparks)]),
+      Promise.all([colorsDirty && onSave(draft), backgroundDirty && onSaveBackground(background), sceneDirty && onSaveScene(scene), fxDirty && onSaveFx(fxOn), sparksDirty && onSaveSparks(sparks), skyDirty && onSaveSky(sky)]),
     );
     // Failed: the button says it (red, « Réessayer »).
     setState(ok ? { busy: false, ok: true, text: onAccount ? (onPhone ? "Couleurs et fond sur tous tes appareils, scène et effets sur ce téléphone." : "Sur tous tes appareils.") : "Sur ce téléphone." } : { busy: false, text: null });
@@ -210,6 +226,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
     setScene(savedScene);
     setFxOn(savedFx);
     setSparks(savedSparks);
+    setSky(savedSky);
     setState({ busy: false, text: null });
   }
 
@@ -220,7 +237,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   const sums = {
     colors: `${palette ? palette.name : "Sur mesure"} · ${COUNTS[draft.count - 1].label}${notKept(colorsDirty)}`,
     background: `${kind}${patternName ? ` · motif ${patternName}` : ""}${notKept(backgroundDirty)}`,
-    scene: `${SCENE_LIST.find((x) => x.id === scene)?.name ?? "Aucune"}${sparksOn ? " · particules" : ""}${notKept(sceneDirty || sparksDirty)}`,
+    scene: `${scene === "belier" ? skyFigure.name : (SCENE_LIST.find((x) => x.id === scene)?.name ?? "Aucune")}${scene === "belier" || scene === "constellation" ? ` · ${SKY_LEVELS[sky.level]?.label.toLowerCase()}` : ""}${sparksOn ? " · particules" : ""}${notKept(sceneDirty || sparksDirty || skyDirty)}`,
     fx: `${fxOn ? "Activés" : "Désactivés"}${notKept(fxDirty)}`,
     kao: ours.length ? `${ours.length} dans ★ Les nôtres` : "Crée les tiens, pièce par pièce",
     calm: calm.view.phase !== "NONE" ? "En pause" : "Proposer de parler calmement",
@@ -258,7 +275,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
 
           {mojilab && <MojilabEntry fresh={mojilab.fresh} onOpen={mojilab.onOpen} />}
 
-          <OptionsGroup title="Apparence" summary={`Couleurs · Fond · Scène · Effets${notKept(colorsDirty || backgroundDirty || sceneDirty || fxDirty || sparksDirty)}`} open={group === "look"} onToggle={toggleGroup("look")}>
+          <OptionsGroup title="Apparence" summary={`Couleurs · Fond · Scène · Effets${notKept(colorsDirty || backgroundDirty || sceneDirty || fxDirty || sparksDirty || skyDirty)}`} open={group === "look"} onToggle={toggleGroup("look")}>
             <OptionsSection glyph={<Icon name="palette" size={19} />} title="Couleurs" who="pour moi" summary={sums.colors} open={open === "colors"} onToggle={toggle("colors")}>
               <p className="text-xs text-text-muted">Rien que chez toi : {partnerName} garde les siennes.</p>
               {previewBox}
@@ -376,7 +393,10 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
             </OptionsSection>
 
             <OptionsSection glyph={glyph("scene")} title="Scène vivante" who="ce téléphone" summary={sums.scene} open={open === "scene"} onToggle={toggle("scene")}>
-              <ScenePicker value={scene} onChange={changeScene} />
+              <ScenePicker value={scene} onChange={changeScene} figure={skyFigure} />
+              {(scene === "belier" || scene === "constellation") && (
+                <SkyOptions value={sky} onChange={changeSky} withFigure={scene === "belier"} mine={myFigures.mine} onAdd={myFigures.add} onRemove={myFigures.remove} />
+              )}
               {scene && (
                 <>
                   <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Particules autour des bulles">
@@ -394,7 +414,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
                     )}
                   </div>
                   <p className="text-xs text-text-muted">
-                    Avec {SCENE_LIST.find((x) => x.id === scene)?.name} : un petit éclat de points à la couleur de qui écrit, autour d'un nouveau message, puis plus rien. Retenu pour chaque scène ; rien quand le téléphone demande moins d'animations.
+                    Avec {scene === "belier" ? skyFigure.name : SCENE_LIST.find((x) => x.id === scene)?.name} : un petit éclat de points à la couleur de qui écrit, autour d'un nouveau message, puis plus rien. Retenu pour chaque scène ; rien quand le téléphone demande moins d'animations.
                   </p>
                   {sparksOn && previewBox}
                 </>
@@ -463,7 +483,7 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
       </div>
       {(dirty || saving.state !== "idle") && (
         // Something tried and not kept: « Annuler » or « Enregistrer », always at hand.
-        <div className="msg-bar msg-savebar flex shrink-0 flex-col gap-1.5 px-4 pb-3 pt-2.5 animate-fade-up">
+        <div className="msg-bar msg-savebar flex shrink-0 flex-col gap-1.5 px-4 pt-2.5 animate-fade-up">
           {state.text && (
             <p role="status" className="flex items-center justify-center gap-1 text-center text-xs text-text-muted">
               {state.ok && <Icon name="check" size={13} className="text-primary" />}
