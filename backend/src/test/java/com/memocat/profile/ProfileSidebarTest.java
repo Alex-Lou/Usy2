@@ -55,7 +55,7 @@ class ProfileSidebarTest {
 
     private static WidgetDto quote(String text, Boolean sidebar) {
         PartStyleDto look = new PartStyleDto("#112233", null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null);
+                null, null, null, null, null);
         return new WidgetDto("quote", text, null, null, null, null, null, null, null, 2, 1, look, sidebar);
     }
 

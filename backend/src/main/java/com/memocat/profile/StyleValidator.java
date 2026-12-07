@@ -25,6 +25,7 @@ public final class StyleValidator {
     static final Set<String> SHADOWS = Set.of("none", "soft", "strong");
     static final Set<String> SIZES = Set.of("s", "m", "l", "xl");
     static final Set<String> ALIGNS = Set.of("left", "center", "right");
+    static final Set<String> WEATHERS = Set.of("rain");
     static final int MAX_VEIL = 90;
     private static final Pattern HEX = Pattern.compile("^#[0-9a-fA-F]{6}$");
 
@@ -63,6 +64,7 @@ public final class StyleValidator {
         oneOf(style.font(), ThemeValidator.FONTS, "font");
         oneOf(style.size(), SIZES, "size");
         oneOf(style.align(), ALIGNS, "align");
+        oneOf(style.weather(), WEATHERS, "weather");
         if (!page && (style.photoAssetId() != null || style.veil() != null)) {
             throw new ContentValidationException(ProfileError.BACKGROUND_PHOTO_PAGE_ONLY);
         }

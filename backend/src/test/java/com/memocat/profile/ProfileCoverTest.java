@@ -96,7 +96,7 @@ class ProfileCoverTest {
 
     private ProfileUpdateRequest withPagePhoto(Long assetId) {
         PartStyleDto page = new PartStyleDto("#101010", null, null, null, null, null, null, null, null, null, null, null,
-                null, null, assetId, 40);
+                null, null, assetId, 40, null);
         ThemeDto styled = new ThemeDto(theme.colors(), "trebuchet", "classic", "app", null, null, null, Map.of("page", page));
         return new ProfileUpdateRequest(styled, List.of(), null, null, null);
     }

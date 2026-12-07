@@ -40,7 +40,7 @@ class NousThemeServiceTest {
 
     private static PartStyleDto look(String bg, Long photo) {
         return new PartStyleDto(bg, null, null, "#ffffff", null, null, null, "round", null, null, null, null, null, null,
-                photo, photo == null ? null : 40);
+                photo, photo == null ? null : 40, null);
     }
 
     @BeforeEach

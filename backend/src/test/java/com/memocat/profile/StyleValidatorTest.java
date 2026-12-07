@@ -19,16 +19,16 @@ class StyleValidatorTest {
 
     private static PartStyleDto full() {
         return new PartStyleDto("#112233", "#445566", 80, "#ffffff", "#ff3d9a", "thick", "#abcdef", "round", "soft",
-                true, "caveat", "l", true, "center", null, null);
+                true, "caveat", "l", true, "center", null, null, null);
     }
 
     private static PartStyleDto colors(String bg, String text) {
-        return new PartStyleDto(bg, null, null, text, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new PartStyleDto(bg, null, null, text, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private static PartStyleDto photo(Long assetId, Integer veil) {
         return new PartStyleDto("#000000", null, null, null, null, null, null, null, null, null, null, null, null, null,
-                assetId, veil);
+                assetId, veil, null);
     }
 
     private static ThemeDto theme(Map<String, PartStyleDto> parts) {
@@ -41,7 +41,17 @@ class StyleValidatorTest {
                 "page", photo(7L, 40), "header", full(), "tabs", full(), "widgets", full())))).doesNotThrowAnyException();
         assertThatCode(() -> new ThemeValidator().validate(theme(null))).doesNotThrowAnyException();
         assertThatCode(() -> StyleValidator.validate(new PartStyleDto(null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null), false)).doesNotThrowAnyException();
+                null, null, null, null, null, null, null, null), false)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void theCoverMayHaveRainAndNothingElse() {
+        assertThatCode(() -> StyleValidator.validate(new PartStyleDto(null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, "rain"), false)).doesNotThrowAnyException();
+        for (String bad : List.of("snow", "rain;", "")) {
+            assertThatThrownBy(() -> StyleValidator.validate(new PartStyleDto(null, null, null, null, null, null, null, null, null,
+                    null, null, null, null, null, null, null, bad), false)).isInstanceOf(ContentValidationException.class);
+        }
     }
 
     @Test
@@ -57,19 +67,19 @@ class StyleValidatorTest {
         assertThatThrownBy(() -> new ThemeValidator().validate(theme(Map.of("footer", full()))))
                 .isInstanceOf(ContentValidationException.class);
         assertThatThrownBy(() -> StyleValidator.validate(new PartStyleDto(null, null, 101, null, null, null, null, null,
-                null, null, null, null, null, null, null, null), false)).isInstanceOf(ContentValidationException.class);
-        assertThatThrownBy(() -> StyleValidator.validate(new PartStyleDto(null, null, null, null, null, "dotted", null,
                 null, null, null, null, null, null, null, null, null), false)).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> StyleValidator.validate(new PartStyleDto(null, null, null, null, null, "dotted", null,
+                null, null, null, null, null, null, null, null, null, null), false)).isInstanceOf(ContentValidationException.class);
         assertThatThrownBy(() -> StyleValidator.validate(new PartStyleDto(null, null, null, null, null, null, null,
-                "blob", null, null, null, null, null, null, null, null), false)).isInstanceOf(ContentValidationException.class);
+                "blob", null, null, null, null, null, null, null, null, null), false)).isInstanceOf(ContentValidationException.class);
         assertThatThrownBy(() -> StyleValidator.validate(new PartStyleDto(null, null, null, null, null, null, null, null,
-                "huge", null, null, null, null, null, null, null), false)).isInstanceOf(ContentValidationException.class);
+                "huge", null, null, null, null, null, null, null, null), false)).isInstanceOf(ContentValidationException.class);
         assertThatThrownBy(() -> StyleValidator.validate(new PartStyleDto(null, null, null, null, null, null, null, null,
-                null, null, "Arial; color:red", null, null, null, null, null), false)).isInstanceOf(ContentValidationException.class);
+                null, null, "Arial; color:red", null, null, null, null, null, null), false)).isInstanceOf(ContentValidationException.class);
         assertThatThrownBy(() -> StyleValidator.validate(new PartStyleDto(null, null, null, null, null, null, null, null,
-                null, null, null, "xxl", null, null, null, null), false)).isInstanceOf(ContentValidationException.class);
+                null, null, null, "xxl", null, null, null, null, null), false)).isInstanceOf(ContentValidationException.class);
         assertThatThrownBy(() -> StyleValidator.validate(new PartStyleDto(null, null, null, null, null, null, null, null,
-                null, null, null, null, null, "justify", null, null), false)).isInstanceOf(ContentValidationException.class);
+                null, null, null, null, null, "justify", null, null, null), false)).isInstanceOf(ContentValidationException.class);
     }
 
     @Test
