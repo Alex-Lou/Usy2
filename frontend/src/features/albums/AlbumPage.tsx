@@ -20,6 +20,8 @@ import {
 import { PhotoUploader } from "./PhotoUploader";
 import { HiddenNotesPanel, PawLayer, useHiddenNotes } from "../hidden/HiddenNotes";
 import type { Album, Photo } from "./types";
+import { markAlbumSeen } from "./albumSeen";
+import { useAuth } from "../auth/useAuth";
 import { setProfilePhoto } from "../profile/api";
 
 async function loadAllPhotos(albumId: number): Promise<Photo[]> {
@@ -38,9 +40,14 @@ export function AlbumPage() {
   const { id } = useParams();
   const albumId = Number(id);
   const navigate = useNavigate();
+  const { user: me } = useAuth();
 
   const [album, setAlbum] = useState<Album | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
+  // Opened: what is in it is seen (its « +3 » on the shelf goes), my own photos added too.
+  useEffect(() => {
+    if (me && albumId) markAlbumSeen(me.id, albumId, album?.photoCount != null ? Math.max(album.photoCount, photos.length) : undefined);
+  }, [me, albumId, album?.photoCount, photos.length]);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
