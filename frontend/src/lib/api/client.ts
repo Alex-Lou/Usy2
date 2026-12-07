@@ -87,6 +87,32 @@ function calmWords(status: number): string {
   return "Ça n'est pas passé. Réessaie.";
 }
 
+/** Waits between tries while the server restarts (a deployment: about a minute), 2 minutes in all. */
+const STEADY_WAITS_MS = [1000, 2000, 4000, 8000, 15000, 15000, 15000, 20000, 20000, 20000];
+
+/** The server restarting, or not reached: worth asking again in a moment. */
+const restarting = (status: number) => status === 502 || status === 503 || status === 504;
+
+/**
+ * fetch(), steadier: a reading (GET) that meets the server restarting (a deployment), or no answer
+ * at all, is asked again by itself, a little later each time, for 2 minutes: the screen waits for
+ * the server instead of staying empty until the app is restarted. Never a write (it might be done
+ * twice), never while the phone says it is offline (the error at once).
+ */
+async function steadyFetch(url: string, init: RequestInit): Promise<Response> {
+  const reading = (init.method ?? "GET").toUpperCase() === "GET";
+  for (let attempt = 0; ; attempt++) {
+    const last = !reading || attempt >= STEADY_WAITS_MS.length || (typeof navigator !== "undefined" && navigator.onLine === false);
+    try {
+      const response = await fetch(url, init);
+      if (last || !restarting(response.status)) return response;
+    } catch (e) {
+      if (last) throw e;
+    }
+    await new Promise((resolve) => setTimeout(resolve, STEADY_WAITS_MS[attempt]));
+  }
+}
+
 interface RequestOptions {
   method?: string;
   body?: unknown;
@@ -114,7 +140,7 @@ export async function apiRequest<T>(
     }
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await steadyFetch(`${API_URL}${path}`, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -188,7 +214,7 @@ export async function fetchBlobUrl(path: string): Promise<string> {
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
-  const response = await fetch(`${API_URL}${path}`, { headers });
+  const response = await steadyFetch(`${API_URL}${path}`, { headers });
   if (!response.ok) {
     throw new ApiError(response.status, calmWords(response.status));
   }
