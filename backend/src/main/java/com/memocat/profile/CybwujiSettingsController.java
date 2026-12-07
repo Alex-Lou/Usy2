@@ -9,7 +9,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
 
-/** The current person's way with the Cybwuji (theirs only: nobody else can read or change it). */
+/**
+ * The current person's way with the Cybwuji (theirs only: nobody else can read or change it), and
+ * the other one's companion alone (who may come to visit: nothing else of their settings).
+ */
 @RestController
 @RequestMapping("/api/me/cybwuji")
 public class CybwujiSettingsController {
@@ -23,6 +26,14 @@ public class CybwujiSettingsController {
     @GetMapping
     public CybwujiSettingsDto get(Principal principal) {
         return settings.get(principal.getName());
+    }
+
+    public record PartnerCompanion(String companion) {
+    }
+
+    @GetMapping("/partner-companion")
+    public PartnerCompanion partnerCompanion(Principal principal) {
+        return new PartnerCompanion(settings.partnerCompanion(principal.getName()));
     }
 
     @PutMapping

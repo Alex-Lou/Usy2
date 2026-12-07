@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { apiRequest } from "../../../../lib/api/client";
 import { listen, onLiveStatus, publishLive } from "../../../../lib/api/live";
 import type { Who } from "../codes";
 
@@ -151,6 +152,13 @@ export function startVoyage(myId: number, partnerId: number): () => void {
   } catch {
     theirs = null;
   }
+  // Hers as chosen (the server says it), so it can come by even when we were never here together.
+  apiRequest<{ companion: string }>("/api/me/cybwuji/partner-companion")
+    .then((r) => {
+      const who = r.companion as Who;
+      if (WHO.includes(who)) remember(who);
+    })
+    .catch(() => {}); // (offline: the one last told stays)
   set({ side: myId < partnerId ? "left" : "right" });
   const stopListening = listen<PetMove>("/topic/companion-trip", receive);
   const stopStatus = onLiveStatus((connected) => {

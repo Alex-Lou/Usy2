@@ -52,6 +52,18 @@ class CybwujiSettingsServiceTest {
     }
 
     @Test
+    void theOtherOnesCompanionAlone_noneUntilChosen() {
+        User lou = users.findByUsername("lou").orElseThrow(), mia = new User("mia", "hash", "Mia");
+        ReflectionTestUtils.setField(mia, "id", 2L);
+        when(users.findAll()).thenReturn(java.util.List.of(lou, mia));
+        assertThat(service.partnerCompanion("lou")).isEqualTo("none");
+        CybwujiSettings hers = new CybwujiSettings(2L);
+        hers.setCompanion("pip");
+        rows.put(2L, hers);
+        assertThat(service.partnerCompanion("lou")).isEqualTo("pip");
+    }
+
+    @Test
     void noRowGivesTheDefaults() {
         assertThat(service.get("lou")).isEqualTo(new CybwujiSettingsDto(true, "last", "theirs", "none"));
     }

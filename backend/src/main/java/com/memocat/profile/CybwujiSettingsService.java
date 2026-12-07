@@ -36,6 +36,21 @@ public class CybwujiSettingsService {
                 .orElse(CybwujiSettingsDto.DEFAULTS);
     }
 
+    /**
+     * The other one's companion, and nothing else of their settings ("none" when they have none):
+     * so mine knows who may come to visit, even when we were never in the conversation together.
+     */
+    @Transactional(readOnly = true)
+    public String partnerCompanion(String username) {
+        Long me = requireUser(username).getId();
+        return users.findAll().stream()
+                .filter(u -> !u.getId().equals(me))
+                .findFirst()
+                .flatMap(u -> settings.findById(u.getId()))
+                .map(CybwujiSettings::getCompanion)
+                .orElse("none");
+    }
+
     /** Saves them (each one checked; nothing else is kept). No companion said: the one chosen before stays (older apps). */
     @Transactional
     public CybwujiSettingsDto save(String username, CybwujiSettingsDto request) {
