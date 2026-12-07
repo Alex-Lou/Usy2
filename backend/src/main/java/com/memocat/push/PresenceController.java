@@ -1,40 +1,29 @@
 package com.memocat.push;
 
-import com.memocat.domain.User;
-import com.memocat.repository.UserRepository;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import com.memocat.chat.ChatReceipts;
+import com.memocat.push.dto.PresenceReport;
+import org.springframework.messaging.handler.annotation.MessageMapping;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import org.springframework.stereotype.Controller;
 
 import java.security.Principal;
 
-/**
- * « Anya est là »: whether the other one is looking at the app right now (the same thing that keeps
- * a push from being sent; PresenceRegistry). Only yes or no, nothing about where or since when.
- */
-@RestController
-@RequestMapping("/api/presence")
+@Controller
 public class PresenceController {
 
-    public record Partner(boolean online) {
-    }
-
     private final PresenceRegistry presence;
-    private final UserRepository users;
+    private final ChatReceipts receipts;
 
-    public PresenceController(PresenceRegistry presence, UserRepository users) {
+    public PresenceController(PresenceRegistry presence, ChatReceipts receipts) {
         this.presence = presence;
-        this.users = users;
+        this.receipts = receipts;
     }
 
-    @GetMapping("/partner")
-    public Partner partner(Principal principal) {
-        boolean online = users.findAll().stream()
-                .filter(u -> !u.getUsername().equals(principal.getName()))
-                .map(User::getUsername)
-                .findFirst()
-                .map(presence::isLookingAtApp)
-                .orElse(false);
-        return new Partner(online);
+    /** /app/presence: the page became visible or hidden. User comes from the STOMP session. */
+    @MessageMapping("/presence")
+    public void report(PresenceReport report, Principal principal, SimpMessageHeaderAccessor headers) {
+        if (presence.report(headers.getSessionId(), principal.getName(), report.visible())) {
+            receipts.deliveredAllTo(principal.getName()); // the app is open: waiting messages arrived (✓✓)
+        }
     }
 }
