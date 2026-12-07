@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nos constellations</title>
+<!-- Maquette (ne pas fusionner) : la scène vivante « Constellation » avec le choix de la figure (le
+     Bélier présélectionné, les douze du zodiaque, quatre célèbres) et un atelier pour créer la sienne
+     (poser ses étoiles du doigt, les relier, la nommer). Les figures : leurs vraies étoiles (ascension
+     droite, déclinaison, magnitude), projetées nord en haut, est à gauche, comme le Bélier de l'appli.
+     Une image tous les 1/30 s, rien quand la page est cachée. -->
+<style>
+:root { --bg: #070a10; --surface: #121821; --line: #212b36; --text: #e6ebef; --muted: #8b97a3; --ac: 172; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: #05070a; color: var(--text); font-family: Inter, system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.stage { min-height: 100vh; display: flex; gap: 32px; justify-content: center; align-items: flex-start; padding: 24px 16px; }
+.phone { position: relative; width: 390px; height: 780px; flex: none; overflow: hidden; border-radius: 42px; background: var(--bg);
+  box-shadow: 0 0 0 10px #15191e, 0 0 0 11px #2a3139, 0 30px 80px #000c; display: flex; flex-direction: column; }
+@media (max-width: 860px) { .stage { padding: 0; } .side { display: none; } }
+@media (max-width: 430px) { .phone { width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; } }
+.top { height: 58px; flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 16px 0; font-weight: 700; font-size: 16px; }
+.top small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+.top .back { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); }
+.sky { position: relative; flex: none; height: 300px; margin: 6px 12px 0; border-radius: 24px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 0%, hsl(var(--ac) 50% 12% / .9), transparent 70%), #04070c; box-shadow: inset 0 0 0 1px hsl(var(--ac) 60% 70% / .1); }
+.sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sky .name { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: hsl(var(--ac) 60% 80% / .8); }
+.pick { flex: 1; overflow-y: auto; padding: 12px 12px 18px; }
+.pick h3 { margin: 12px 4px 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 700; }
+.pick p { margin: 0 4px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); }
+.tile .pic { width: 100%; aspect-ratio: 1; border-radius: 16px; background: #0b111a; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; display: grid; place-items: center; position: relative; }
+.tile .pic canvas { width: 100%; height: 100%; }
+.tile.on { color: var(--text); font-weight: 700; }
+.tile.on .pic { box-shadow: inset 0 0 0 2px hsl(var(--ac) 80% 62%), 0 0 14px hsl(var(--ac) 80% 50% / .35); }
+.tile .plus { font-size: 26px; color: hsl(var(--ac) 80% 70%); }
+.tile .badge { position: absolute; top: 4px; right: 5px; font-size: 9px; padding: 1px 5px; border-radius: 8px; background: hsl(var(--ac) 70% 40% / .55); color: #e9fffb; }
+/* The workshop */
+.atelier { position: absolute; inset: 0; background: var(--bg); display: none; flex-direction: column; z-index: 5; }
+.atelier.open { display: flex; }
+.atelier .sky { flex: 1; height: auto; margin-bottom: 0; touch-action: none; }
+.hint { min-height: 34px; margin: 8px 16px 0; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.tools { display: flex; gap: 6px; padding: 8px 12px 0; flex-wrap: wrap; }
+.tools button, .cta { height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.tools button:disabled { opacity: .4; }
+.row { display: flex; gap: 8px; padding: 10px 12px 16px; }
+.row input { flex: 1; height: 40px; border-radius: 20px; border: 0; padding: 0 14px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; outline: none; box-shadow: inset 0 0 0 1px var(--line); }
+.cta { height: 40px; background: hsl(var(--ac) 70% 38%); box-shadow: none; color: #eafffb; }
+.cta:disabled { opacity: .45; }
+.side { width: 360px; font-size: 14px; line-height: 1.5; color: #c7d0d8; }
+.side h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 18px 0 8px; }
+.side h2:first-child { margin-top: 0; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="top"><span class="back">‹</span><div>Scène vivante<small>Constellation · ce téléphone</small></div></div>
+    <div class="sky" id="skyBox"><canvas id="sky"></canvas><div class="name" id="skyName"></div></div>
+    <div class="pick" id="pick"></div>
+    <div class="atelier" id="atelier">
+      <div class="top"><button class="back" id="close">‹</button><div>Ta constellation<small>pose tes étoiles, relie-les</small></div></div>
+      <div class="sky" id="editBox"><canvas id="edit"></canvas></div>
+      <div class="hint" id="hint"></div>
+      <div class="tools"><button id="undo">Annuler</button><button id="clear">Tout effacer</button></div>
+      <div class="row"><input id="title" maxlength="24" placeholder="Son nom (ex. Nous deux)"><button class="cta" id="keep">Garder</button></div>
+    </div>
+  </div>
+  <aside class="side">
+    <h2>Constellation</h2>
+    <p>La scène vivante « Constellation » avec le choix de sa figure. Le <b>Bélier</b> est présélectionné. Les douze du zodiaque et quatre célèbres, avec leurs vraies étoiles, plus les tiennes. Choisie, elle s'allume de la plus brillante à la plus faible, puis se trace trait par trait.</p>
+    <h2>Créer la sienne</h2>
+    <p>« + Créer » ouvre l'atelier. Touche le ciel pour poser une étoile, touche-la encore pour la rendre plus ou moins brillante. Touche une étoile puis une autre pour les relier ; un appui long en enlève une. Donne-lui un nom, « Garder » : elle rejoint « Les tiennes ».</p>
+  </aside>
+</div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ═══ The figures: their real stars (right ascension, declination in degrees, J2000; magnitude) and lines ═══ */
+const S = (ra, dec, mag) => ({ ra, dec, mag });
+const FIG = {
+  belier: { name: "Bélier", stars: [S(31.79, 23.46, 2.0), S(28.66, 20.81, 2.64), S(28.38, 19.29, 3.86), S(42.70, 27.26, 3.63), S(47.91, 19.73, 4.35), S(44.80, 21.34, 4.63), S(41.98, 29.25, 4.51), S(40.86, 27.71, 4.65)], lines: [[2, 1], [1, 0], [0, 3]] },
+  taureau: { name: "Taureau", stars: [S(68.98, 16.51, 0.85), S(81.57, 28.61, 1.65), S(84.41, 21.14, 3.0), S(64.95, 15.63, 3.65), S(65.73, 17.54, 3.76), S(67.15, 19.18, 3.53), S(67.17, 15.87, 3.4), S(60.17, 12.49, 3.4), S(51.20, 9.03, 3.6), S(56.87, 24.11, 2.87)], lines: [[3, 4], [4, 5], [5, 1], [3, 6], [6, 0], [0, 2], [3, 7], [7, 8]] },
+  gemeaux: { name: "Gémeaux", stars: [S(113.65, 31.89, 1.58), S(116.33, 28.03, 1.14), S(99.43, 16.40, 1.93), S(100.98, 25.13, 2.98), S(95.74, 22.51, 2.87), S(93.72, 22.51, 3.3), S(110.03, 21.98, 3.53), S(106.03, 20.57, 3.79), S(107.78, 30.25, 4.4)], lines: [[0, 1], [0, 8], [8, 3], [3, 4], [4, 5], [1, 6], [6, 7], [7, 2]] },
+  cancer: { name: "Cancer", stars: [S(134.62, 11.86, 4.25), S(124.13, 9.19, 3.52), S(130.82, 21.47, 4.66), S(131.17, 18.15, 3.94), S(131.67, 28.76, 4.02)], lines: [[1, 3], [3, 0], [3, 2], [2, 4]] },
+  lion: { name: "Lion", stars: [S(152.09, 11.97, 1.35), S(177.26, 14.57, 2.14), S(154.99, 19.84, 2.28), S(168.53, 20.52, 2.56), S(168.56, 15.43, 3.33), S(146.46, 23.77, 2.98), S(148.19, 26.01, 3.88), S(154.17, 23.42, 3.43), S(151.83, 16.76, 3.48)], lines: [[0, 8], [8, 2], [2, 7], [7, 6], [6, 5], [2, 3], [3, 1], [1, 4], [4, 0]] },
+  vierge: { name: "Vierge", stars: [S(201.30, -11.16, 0.97), S(190.42, -1.45, 2.74), S(195.54, 10.96, 2.85), S(193.90, 3.40, 3.38), S(203.67, -0.60, 3.37), S(177.67, 1.76, 3.6), S(184.98, -0.67, 3.9), S(197.49, -5.54, 4.38), S(214.0, -6.0, 4.08), S(220.77, -5.66, 3.88)], lines: [[5, 6], [6, 1], [1, 3], [3, 2], [1, 7], [7, 0], [3, 4], [4, 0], [0, 8], [8, 9]] },
+  balance: { name: "Balance", stars: [S(222.72, -16.04, 2.75), S(229.25, -9.38, 2.61), S(226.02, -25.28, 3.29), S(233.88, -14.79, 3.91), S(234.66, -28.14, 3.6), S(234.94, -29.78, 3.66)], lines: [[2, 0], [0, 1], [1, 3], [3, 0], [3, 4], [4, 5]] },
+  scorpion: { name: "Scorpion", stars: [S(247.35, -26.43, 1.06), S(241.36, -19.81, 2.62), S(240.08, -22.62, 2.29), S(239.71, -26.11, 2.89), S(245.30, -25.59, 2.89), S(248.97, -28.22, 2.82), S(252.54, -34.29, 2.29), S(252.97, -38.05, 3.0), S(254.66, -42.36, 3.6), S(258.04, -43.24, 3.33), S(264.33, -43.0, 1.86), S(266.90, -40.13, 3.0), S(265.62, -39.03, 2.39), S(263.40, -37.10, 1.62), S(262.69, -37.30, 2.69)], lines: [[1, 2], [2, 3], [2, 4], [4, 0], [0, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, 13], [13, 14]] },
+  sagittaire: { name: "Sagittaire", stars: [S(276.04, -34.38, 1.85), S(283.82, -26.30, 2.05), S(285.65, -29.88, 2.6), S(275.25, -29.83, 2.7), S(276.99, -25.42, 2.8), S(271.45, -30.42, 2.99), S(281.41, -26.99, 3.17), S(286.74, -27.67, 3.3), S(274.41, -36.76, 3.1)], lines: [[5, 3], [3, 4], [4, 6], [6, 1], [1, 7], [7, 2], [2, 6], [2, 0], [0, 3], [0, 5], [0, 8]] },
+  capricorne: { name: "Capricorne", stars: [S(326.76, -16.13, 2.85), S(305.25, -14.78, 3.05), S(304.51, -12.54, 3.57), S(325.02, -16.66, 3.68), S(321.67, -22.41, 3.74), S(316.49, -17.23, 4.07), S(312.96, -26.92, 4.1), S(311.52, -25.27, 4.13), S(320.56, -16.83, 4.28)], lines: [[2, 1], [1, 7], [7, 6], [6, 4], [4, 0], [0, 3], [3, 8], [8, 5], [5, 1]] },
+  verseau: { name: "Verseau", stars: [S(322.89, -5.57, 2.87), S(331.45, -0.32, 2.94), S(343.66, -15.82, 3.27), S(337.21, -0.02, 3.65), S(335.41, -1.39, 3.84), S(338.84, -0.12, 4.0), S(336.32, 1.38, 4.66), S(343.15, -7.58, 3.74), S(311.92, -9.50, 3.77), S(334.21, -7.78, 4.16), S(342.40, -13.60, 4.0)], lines: [[8, 0], [0, 1], [1, 4], [4, 3], [3, 5], [3, 6], [1, 9], [9, 7], [7, 10], [10, 2]] },
+  poissons: { name: "Poissons", stars: [S(22.87, 15.35, 3.62), S(349.29, 3.28, 3.69), S(30.51, 2.76, 3.82), S(359.83, 6.86, 4.01), S(354.99, 5.63, 4.13), S(351.99, 6.38, 4.27), S(355.51, 1.78, 4.5), S(15.74, 7.89, 4.28), S(12.17, 7.59, 4.43), S(25.36, 5.49, 4.44), S(26.35, 9.16, 4.26), S(18.44, 24.58, 4.65), S(19.87, 27.26, 4.76), S(17.86, 30.09, 4.5)], lines: [[1, 5], [5, 4], [4, 6], [6, 1], [4, 3], [3, 8], [8, 7], [7, 9], [9, 2], [2, 10], [10, 0], [0, 11], [11, 12], [12, 13]] },
+  grandeourse: { name: "Grande Ourse", stars: [S(165.93, 61.75, 1.79), S(165.46, 56.38, 2.37), S(178.46, 53.69, 2.44), S(183.86, 57.03, 3.31), S(193.51, 55.96, 1.77), S(200.98, 54.93, 2.27), S(206.89, 49.31, 1.86)], lines: [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]] },
+  orion: { name: "Orion", stars: [S(88.79, 7.41, 0.5), S(78.63, -8.20, 0.13), S(81.28, 6.35, 1.64), S(83.00, -0.30, 2.23), S(84.05, -1.20, 1.69), S(85.19, -1.94, 1.77), S(86.94, -9.67, 2.06), S(83.78, 9.93, 3.39)], lines: [[0, 2], [0, 5], [2, 3], [3, 4], [4, 5], [5, 6], [3, 1], [0, 7], [2, 7]] },
+  cassiopee: { name: "Cassiopée", stars: [S(10.13, 56.54, 2.24), S(2.29, 59.15, 2.28), S(14.18, 60.72, 2.15), S(21.45, 60.24, 2.66), S(28.60, 63.67, 3.35)], lines: [[1, 0], [0, 2], [2, 3], [3, 4]] },
+  croix: { name: "Croix du Sud", stars: [S(186.65, -63.10, 0.77), S(191.93, -59.69, 1.25), S(187.79, -57.11, 1.64), S(183.79, -58.75, 2.79), S(185.34, -60.40, 3.59)], lines: [[0, 2], [1, 3]] },
+};
+const ZODIAC = ["belier", "taureau", "gemeaux", "cancer", "lion", "vierge", "balance", "scorpion", "sagittaire", "capricorne", "verseau", "poissons"];
+const FAMOUS = ["grandeourse", "orion", "cassiopee", "croix"];
+
+/** A figure's points in [0, 1]² (north up, east left, its shape kept), with each one's size from its magnitude. */
+function shape(fig) {
+  if (fig.pts) return fig.pts; // (one of mine: already there)
+  const ra = fig.stars.map((s) => s.ra), ref = ra[0];
+  const unwrap = ra.map((r) => (r - ref > 180 ? r - 360 : r - ref < -180 ? r + 360 : r)); // (across 0h)
+  const dec0 = fig.stars.reduce((a, s) => a + s.dec, 0) / fig.stars.length, k = Math.cos((dec0 * Math.PI) / 180);
+  const xy = fig.stars.map((s, i) => [-unwrap[i] * k, -s.dec]);
+  const xs = xy.map((p) => p[0]), ys = xy.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, m = Math.max(w, h) || 1;
+  return (fig.pts = xy.map(([x, y], i) => ({ x: 0.5 + (x - x0 - w / 2) / m, y: 0.5 + (y - y0 - h / 2) / m, b: clamp(1.25 - fig.stars[i].mag * 0.2, 0.35, 1.1) })));
+}
+
+/* ═══ Drawing a sky: a dust of stars, then the figure (stars by brightness, then its lines one by one) ═══ */
+const HUE = 172;
+const dust = Array.from({ length: 180 }, (_, i) => ({ x: (i * 0.618034) % 1, y: (i * 0.377 + 0.13 * Math.sin(i)) % 1, r: 0.4 + ((i * 7) % 5) * 0.18, tw: i * 1.7 }));
+function star(g, x, y, r, a, t, tw) {
+  const k = a * (0.85 + 0.15 * Math.sin(t * 2.2 + tw));
+  const gr = g.createRadialGradient(x, y, 0, x, y, r * 4);
+  gr.addColorStop(0, `hsl(${HUE} 100% 96% / ${k})`); gr.addColorStop(0.18, `hsl(${HUE} 90% 72% / ${0.8 * k})`); gr.addColorStop(1, `hsl(${HUE} 90% 60% / 0)`);
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * 4, 0, 6.283); g.fill();
+  if (r > 2.2) { g.strokeStyle = `hsl(${HUE} 100% 90% / ${0.35 * k})`; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x - r * 3.4, y); g.lineTo(x + r * 3.4, y); g.moveTo(x, y - r * 3.4); g.lineTo(x, y + r * 3.4); g.stroke(); }
+}
+function drawSky(g, W, H, fig, t, since, opts = {}) {
+  g.clearRect(0, 0, W, H);
+  for (const d of dust) { g.fillStyle = `hsl(${HUE} 60% 85% / ${0.18 + 0.14 * Math.sin(t * 1.3 + d.tw)})`; g.fillRect(d.x * W, d.y * H, d.r, d.r); }
+  if (!fig) return;
+  const pts = shape(fig), pad = opts.pad ?? 0.16, size = Math.min(W, H) * (1 - pad * 2), ox = (W - size) / 2, oy = (H - size) / 2 - (opts.lift ?? 0);
+  const P = pts.map((p) => [ox + p.x * size, oy + p.y * size, p.b]);
+  // order of lighting: brightest first; then the lines, one after the other (in 5 s), and it stays
+  const order = P.map((p, i) => i).sort((a, b) => P[b][2] - P[a][2]);
+  const lit = (i) => clamp((since - order.indexOf(i) * 0.18) / 0.5, 0, 1);
+  const lines = fig.lines, per = Math.min(0.6, 4 / Math.max(1, lines.length)), start = order.length * 0.18 + 0.3;
+  g.lineCap = "round";
+  lines.forEach(([a, b], k) => {
+    const u = clamp((since - start - k * per) / per, 0, 1); if (u <= 0) return;
+    const [x1, y1] = P[a], [x2, y2] = P[b], x = x1 + (x2 - x1) * u, y = y1 + (y2 - y1) * u;
+    g.strokeStyle = `hsl(${HUE} 90% 75% / .55)`; g.lineWidth = opts.thin ? 0.9 : 1.4; g.shadowColor = `hsl(${HUE} 90% 60%)`; g.shadowBlur = opts.thin ? 0 : 6;
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x, y); g.stroke(); g.shadowBlur = 0;
+  });
+  P.forEach(([x, y, b], i) => { const a = lit(i); if (a > 0) star(g, x, y, (opts.thin ? 1.1 : 1.9) * b + 0.4, a, t, i * 2.1); });
+}
+
+/* ═══ The picker: the twelve, the famous ones, mine (kept on this phone), « + Créer » ═══ */
+let mine = [];
+try { mine = JSON.parse(localStorage.getItem("memocat.constellations") || "[]"); } catch { mine = []; }
+const saveMine = () => { try { localStorage.setItem("memocat.constellations", JSON.stringify(mine.map(({ name, pts, lines }) => ({ name, pts, lines })))); } catch { /* (private browsing) */ } };
+let chosen = "belier", since = 0;
+const figOf = (id) => FIG[id] ?? mine.find((m) => m.id === id);
+function tile(id, fig, badge = "") {
+  return `<button class="tile${id === chosen ? " on" : ""}" data-id="${id}"><span class="pic"><canvas width="128" height="128" data-thumb="${id}"></canvas>${badge}</span>${fig.name}</button>`;
+}
+function renderPick() {
+  mine.forEach((m, i) => (m.id = "m" + i));
+  $("#pick").innerHTML =
+    `<p>La figure s'allume étoile par étoile, puis se trace. Rien que sur ce téléphone.</p>` +
+    `<h3>Zodiaque</h3><div class="grid">${ZODIAC.map((id) => tile(id, FIG[id], id === "belier" ? '<span class="badge">défaut</span>' : "")).join("")}</div>` +
+    `<h3>Célèbres</h3><div class="grid">${FAMOUS.map((id) => tile(id, FIG[id])).join("")}</div>` +
+    `<h3>Les tiennes</h3><div class="grid">${mine.map((m) => tile(m.id, m)).join("")}<button class="tile" id="create"><span class="pic"><span class="plus">+</span></span>Créer</button></div>`;
+  document.querySelectorAll("[data-thumb]").forEach((c) => { const g = c.getContext("2d"); drawSky(g, 128, 128, figOf(c.dataset.thumb), 4, 99, { pad: 0.14, thin: true }); });
+  document.querySelectorAll(".tile[data-id]").forEach((b) => (b.onclick = () => choose(b.dataset.id)));
+  $("#create").onclick = openAtelier;
+}
+function choose(id) { chosen = id; since = 0; $("#skyName").textContent = figOf(id).name; document.querySelectorAll(".tile[data-id]").forEach((b) => b.classList.toggle("on", b.dataset.id === id)); }
+
+/* ═══ The workshop: tap the sky for a star (again: brighter, dimmer), a star then another: a line; a long press removes one ═══ */
+const ed = { stars: [], lines: [], sel: -1, hist: [] };
+const B = [0.55, 0.85, 1.1];
+function hint() {
+  const n = ed.stars.length;
+  $("#hint").textContent = !n ? "Touche le ciel pour poser ta première étoile." : ed.sel >= 0 ? "Touche une autre étoile pour les relier (ou la même pour changer son éclat)." : n < 2 ? "Pose d'autres étoiles. Touche une étoile pour la choisir." : "Touche une étoile puis une autre pour les relier. Appui long : l'enlever.";
+  $("#undo").disabled = !ed.hist.length; $("#clear").disabled = !n; $("#keep").disabled = n < 2 || !ed.lines.length;
+}
+function snap() { ed.hist.push(JSON.stringify({ s: ed.stars, l: ed.lines })); if (ed.hist.length > 40) ed.hist.shift(); }
+function openAtelier() { Object.assign(ed, { stars: [], lines: [], sel: -1, hist: [] }); $("#title").value = ""; $("#atelier").classList.add("open"); sizeCanvas($("#edit")); hint(); }
+$("#close").onclick = () => $("#atelier").classList.remove("open");
+$("#undo").onclick = () => { const h = ed.hist.pop(); if (!h) return; const o = JSON.parse(h); ed.stars = o.s; ed.lines = o.l; ed.sel = -1; hint(); };
+$("#clear").onclick = () => { snap(); ed.stars = []; ed.lines = []; ed.sel = -1; hint(); };
+$("#keep").onclick = () => {
+  const name = $("#title").value.trim() || "Ma constellation";
+  mine.push({ name, pts: ed.stars.map((s) => ({ ...s })), lines: ed.lines.map((l) => [...l]) }); saveMine();
+  $("#atelier").classList.remove("open"); renderPick(); choose("m" + (mine.length - 1));
+};
+const editC = $("#edit");
+let press = null;
+editC.addEventListener("pointerdown", (e) => {
+  const r = editC.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  const hit = ed.stars.findIndex((s) => Math.hypot((s.x - x) * r.width, (s.y - y) * r.height) < 20);
+  press = { x, y, hit, t: performance.now(), timer: setTimeout(() => { if (hit >= 0) { snap(); ed.stars.splice(hit, 1); ed.lines = ed.lines.filter((l) => !l.includes(hit)).map((l) => l.map((v) => (v > hit ? v - 1 : v))); ed.sel = -1; press = null; hint(); } }, 550) };
+});
+editC.addEventListener("pointerup", () => {
+  if (!press) return; clearTimeout(press.timer); const { x, y, hit } = press; press = null;
+  if (hit < 0) { if (ed.stars.length >= 20) return; snap(); ed.stars.push({ x, y, b: B[1], at: performance.now() }); ed.sel = -1; }
+  else if (ed.sel < 0) ed.sel = hit;
+  else if (ed.sel === hit) { snap(); const s = ed.stars[hit]; s.b = B[(B.indexOf(s.b) + 1) % B.length]; ed.sel = -1; }
+  else { const a = ed.sel, b = hit; if (!ed.lines.some((l) => (l[0] === a && l[1] === b) || (l[0] === b && l[1] === a)) && ed.lines.length < 22) { snap(); ed.lines.push([a, b]); } ed.sel = -1; }
+  hint();
+});
+function drawEdit(t) {
+  const W = editC.clientWidth, H = editC.clientHeight, g = editC.getContext("2d"); g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  drawSky(g, W, H, null, t, 0);
+  g.lineCap = "round"; g.strokeStyle = `hsl(${HUE} 90% 75% / .6)`; g.lineWidth = 1.5;
+  for (const [a, b] of ed.lines) { const A = ed.stars[a], Bb = ed.stars[b]; g.beginPath(); g.moveTo(A.x * W, A.y * H); g.lineTo(Bb.x * W, Bb.y * H); g.stroke(); }
+  ed.stars.forEach((s, i) => {
+    const pop = clamp((performance.now() - (s.at || 0)) / 300, 0, 1);
+    star(g, s.x * W, s.y * H, (2 * s.b + 0.4) * (0.6 + 0.4 * pop), 1, t, i * 2.1);
+    if (i === ed.sel) { g.strokeStyle = `hsl(${HUE} 90% 75% / .8)`; g.lineWidth = 1.2; g.setLineDash([3, 3]); g.beginPath(); g.arc(s.x * W, s.y * H, 14, 0, 6.283); g.stroke(); g.setLineDash([]); }
+  });
+}
+
+/* ═══ The clock: one image every 1/30 s, nothing when the page is hidden, still when less motion ═══ */
+function sizeCanvas(c) { c.width = c.clientWidth * devicePixelRatio; c.height = c.clientHeight * devicePixelRatio; }
+const skyC = $("#sky");
+let last = performance.now(), acc = 0, t = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) { last = now; return; }
+  acc += Math.min(0.1, (now - last) / 1000); last = now;
+  if (acc < 1 / 30) return;
+  t += acc; since += acc; acc = 0;
+  const g = skyC.getContext("2d"); g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  drawSky(g, skyC.clientWidth, skyC.clientHeight, figOf(chosen), REDUCED ? 4 : t, REDUCED ? 99 : since, { lift: 8 });
+  if ($("#atelier").classList.contains("open")) drawEdit(REDUCED ? 4 : t);
+}
+sizeCanvas(skyC); renderPick(); choose("belier"); requestAnimationFrame(frame);
+addEventListener("resize", () => { sizeCanvas(skyC); sizeCanvas(editC); });
+window.__cons = { choose, openAtelier, ed };
+</script>
+</body>
+</html>
