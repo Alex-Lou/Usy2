@@ -456,13 +456,20 @@ class Companion {
   /* ── The world: its layer's size, the bubbles' tops ── */
   /** Its size. */
   private measure() {
-    const before = this.g.GROUND;
     this.g.W = this.layer.clientWidth;
     this.g.H = this.layer.clientHeight;
     this.g.GROUND = this.g.H - 10;
     this.placesStale = true;
-    if (before) this.floorMoved(before);
+    // Against the floor as it was before the keyboard started moving: it may slide in several steps.
+    if (!this.settled) this.settled = this.g.GROUND;
+    else if (Math.abs(this.g.GROUND - this.settled) >= 80) {
+      const before = this.settled;
+      this.settled = this.g.GROUND;
+      this.floorMoved(before);
+    }
   }
+  /** The floor last reacted to (see measure). */
+  private settled = 0;
   /**
    * The keyboard came or went (the conversation shrank or grew a lot under it): it is never left
    * under the keys. Up: a startled leap to stay above it. Down: it falls to the new floor. Not while
@@ -470,7 +477,7 @@ class Companion {
    */
   private floorMoved(before: number) {
     const d = this.g.GROUND - before, me = this.me;
-    if (Math.abs(d) < 80 || this.still || me.held || this.script || this.gone) return;
+    if (this.still || me.held || this.script || this.gone) return;
     if (d < 0 && me.y > this.g.GROUND - 40) {
       me.y = Math.min(me.y, this.g.GROUND);
       this.bit(pick(["oh !", "hop !", "ouh là"]), me.x, me.y - 40);
