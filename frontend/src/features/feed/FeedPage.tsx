@@ -18,7 +18,6 @@ import { PostCard } from "./PostCard";
 import { ShareChoice } from "./ShareChoice";
 import { handToChat, takeSharedContent, type SharedContent } from "./sharedContent";
 import type { Post } from "./types";
-import { AwayDigest } from "./AwayDigest";
 
 export function FeedPage() {
   const { user } = useAuth();
@@ -206,7 +205,6 @@ export function FeedPage() {
           )}
           {/* From xl it lives in the right rail (RightRail). */}
           <div className="xl:hidden"><CoupleStrip /></div>
-          <AwayDigest />
           <Composer onCreated={() => load(0)} seed={seed} />
           {shared && (
             <ShareChoice shared={shared} partnerName={partnerName} onPost={shareAsPost} onMessage={shareAsMessage} onCancel={() => setShared(null)} />

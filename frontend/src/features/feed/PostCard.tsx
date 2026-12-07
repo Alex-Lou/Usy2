@@ -16,7 +16,6 @@ import { glow } from "../../lib/seen";
 import { photoName, type Photo, type Post } from "./types";
 import { feel } from "../../lib/feel";
 import { withKao } from "../messages/kaoText";
-import { floatUp } from "./floatUp";
 
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -84,10 +83,7 @@ export function PostCard({
   const [reactionsEl, setReactionsEl] = useState<HTMLElement | null>(null);
   const [commentsEl, setCommentsEl] = useState<HTMLElement | null>(null);
   useOnScreen(card, news.post, (el) => markSeen(el, news.post));
-  useOnScreen(reactionsEl, news.reactions, (el) => {
-    markSeen(el, news.reactions);
-    floatUp(el, top.map((r) => r.emoji)); // (her reactions, new: they go up)
-  });
+  useOnScreen(reactionsEl, news.reactions, (el) => markSeen(el, news.reactions));
   useOnScreen(commentsEl, news.inComments, glow); // read once the comment itself is seen
 
   async function pick(emoji: string) {

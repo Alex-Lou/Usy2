@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
 import { ShareScore } from "./ShareScore";
-import { recordSnake } from "./api";
 
 const GRID = 15; // cells per side
 const SIZE = 360; // logical canvas px
@@ -99,7 +98,6 @@ export function SnakePage() {
   const endGame = useCallback(() => {
     setRunning(false);
     setOver(true);
-    if (scoreRef.current > 0) recordSnake(scoreRef.current).catch(() => {}); // (the other one sees it on the Jeux page)
     setBest((b) => {
       const nb = Math.max(b, scoreRef.current);
       try {

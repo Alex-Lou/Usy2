@@ -28,13 +28,11 @@ export function Memories({ compact = false }: { compact?: boolean }) {
         Ce jour-là · {yearsLabel(items[0].yearsAgo)}
       </p>
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 no-scrollbar">
-        {shown.map((m, i) => {
+        {shown.map((m) => {
           const body = (
             <>
               {m.assetId != null ? (
-                <span className={"block h-24 w-24 rounded-token " + (compact && i === 0 ? "mc-memory" : "overflow-hidden")}>
-                  <AssetImage assetId={m.assetId} className="h-24 w-24 object-cover" />
-                </span>
+                <AssetImage assetId={m.assetId} className="h-24 w-24 rounded-token object-cover" />
               ) : (
                 <div className="flex h-24 w-24 items-center overflow-hidden rounded-token bg-surface-2 p-2 text-xs text-text">
                   <span className="line-clamp-5">{m.text}</span>
