@@ -15,6 +15,7 @@ import { useMarkSeen, useOnScreen, usePostNews } from "./postNews";
 import { glow } from "../../lib/seen";
 import { photoName, type Photo, type Post } from "./types";
 import { feel } from "../../lib/feel";
+import { withKao } from "../messages/kaoText";
 
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -202,7 +203,7 @@ export function PostCard({
         </div>
       ) : (
         <p className="whitespace-pre-wrap break-words leading-relaxed">
-          {withMentions(post.text, people).map((n, i) => <Fragment key={i}>{n}</Fragment>)}
+          {withKao(post.text, (t) => withMentions(t, people).map((n, i) => <Fragment key={i}>{n}</Fragment>))}
         </p>
       )}
 

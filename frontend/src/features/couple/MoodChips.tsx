@@ -5,6 +5,7 @@ import type { Profile } from "../profile/types";
 import { MoodPicker } from "./MoodPicker";
 import type { Mood } from "./types";
 import { ago } from "./time";
+import { withKao } from "../messages/kaoText";
 
 /**
  * Both people's live mood, side by side. Mine is a button that opens the
@@ -37,7 +38,7 @@ export function MoodChips({
               <span className="flex min-w-0 flex-col text-left leading-tight">
                 <span className="truncate text-sm text-text">
                   {p.displayName}
-                  {mood?.label && <span className="text-text-muted"> · {mood.label}</span>}
+                  {mood?.label && <span className="text-text-muted"> · {withKao(mood.label)}</span>}
                 </span>
                 <span className="text-[11px] text-text-muted">{mood ? ago(mood.updatedAt) : isMe ? "Ton humeur ?" : "pas encore"}</span>
               </span>

@@ -14,6 +14,7 @@ import { ago, daysSince } from "../couple/time";
 import { useCouple } from "../couple/useCouple";
 import { getAllProfiles } from "../profile/api";
 import type { Profile } from "../profile/types";
+import { withKao } from "../messages/kaoText";
 
 interface Countdown {
   key: string;
@@ -156,7 +157,7 @@ export function CoupleStrip() {
 
           {notes.map((note) => (
             <div key={note.id} className="rounded-token border-l-4 border-primary bg-bg-2/60 px-3 py-2">
-              <p className="whitespace-pre-wrap break-words text-text">{linkify(note.text)}</p>
+              <p className="whitespace-pre-wrap break-words text-text">{withKao(note.text, linkify)}</p>
               {firstUrl(note.text) && <LinkPreview url={firstUrl(note.text)!} className="my-1.5 max-w-sm" />}
               <p className="text-[11px] text-text-muted">
                 <ProfileLink userId={note.author.id} className="hover:underline">

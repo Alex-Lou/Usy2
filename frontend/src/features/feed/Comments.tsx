@@ -18,6 +18,7 @@ import { MentionSuggest, usePeople, withMentions } from "./mentions";
 import { useMarkSeen, useOnScreen } from "./postNews";
 import { photoName, type Comment, type CommentReaction } from "./types";
 import type { NotificationEntry } from "../notifications/api";
+import { withKao } from "../messages/kaoText";
 
 /** A comment the bell still has news about (see postNews.ts): seen here, it glows and is read. */
 function SeenComment({ commentId, entries }: { commentId: number; entries: NotificationEntry[] }) {
@@ -318,7 +319,7 @@ export function Comments({
                   </button>
                 )}
               </div>
-              {c.text && <RichBody text={c.text} className="text-sm" renderText={(t) => withMentions(t, people)} />}
+              {c.text && <RichBody text={c.text} className="text-sm" renderText={(t) => [withKao(t, (s) => withMentions(s, people))]} />}
               {c.image && (
                 <button
                   type="button"
