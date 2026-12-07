@@ -14,14 +14,14 @@ const COLOURS: { v: CybwujiSettings["colours"]; label: string }[] = [
   { v: "theme", label: "Celles de mon thème" },
 ];
 
-/** What each one does as my companion, in the conversation (companion.ts). */
+/** What each one is like as my companion, in the conversation (companion/). */
 const TRAITS: Record<Who, string> = {
-  miko: "se met en boule et roule, chasse dans ta scène",
-  bulle: "se dégonfle en trois petits points, souffle des bulles de lumière",
-  mochi: "fond comme une flaque et reprend forme, rebondit de bulle en bulle",
-  pip: "file en étoile filante, dessine des étoiles dans ta scène",
-  luna: "change de phase, se suspend en haut, monte faire la nuit",
-  nuage: "se change en pluie et se reforme, fait pleuvoir sur les messages",
+  miko: "vit en vrai chat : se promène, fait sa toilette, pétrit, grimpe sur les messages, chasse sa pelote, dort en boule",
+  bulle: "sautille partout sur ses deux pattes, bavarde toute seule, lit sa lettre, grimpe lire les messages par-dessus",
+  mochi: "est une vraie gelée : il se tortille, s'étale pour la sieste, dégouline du bord des messages, mange son haricot",
+  pip: "file en traînant des étincelles, fait la roue sur ses pointes, joue avec sa comète, se dédouble en constellation",
+  luna: "flotte en rêvant, son étoile et sa petite planète avec elle, se berce sur les messages",
+  nuage: "dérive au vent, se cache derrière les messages pour jeter un œil, pleut quand il a le blues, jongle avec sa goutte",
 };
 
 /** What the closed section says. */
@@ -102,8 +102,8 @@ export function CybwujiOptions({ partnerName }: { partnerName: string }) {
             </div>
             <p className="text-xs text-text-muted">
               {s.companion === "none"
-                ? "Un Cybwuji peut vivre dans ta conversation : il se promène, s'endort si on le laisse, court lire les messages. Touche-le, porte-le, pose-le sur un message, secoue-le."
-                : `${CAST.find((c) => c.id === s.companion)!.name} ${TRAITS[s.companion]}. Touche-le, porte-le, pose-le sur un message (il y fait son geste, sans réagir pour toi), secoue-le.`}
+                ? "Un Cybwuji peut vivre dans ta conversation, derrière les messages : il a sa vie, son jouet, son caractère, court voir les messages qui arrivent, s'endort si on le laisse."
+                : `${CAST.find((c) => c.id === s.companion)!.name} ${TRAITS[s.companion]}. Touche-le là où il n'y a pas de message, ou porte-le du doigt.`}
             </p>
           </div>
           <div className="flex flex-col gap-2">

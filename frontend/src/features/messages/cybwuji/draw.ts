@@ -179,7 +179,7 @@ function emit(host: HTMLElement, html: string, from: Pt, to: Pt[], dur = 1200, c
 }
 const part = (host: HTMLElement, sel: string) => host.querySelector<SVGElement>(sel);
 const parts = (host: HTMLElement, sel: string) => [...host.querySelectorAll<SVGElement>(sel)];
-export function face(host: HTMLElement, eyesShape: string, mouthShape: string) {
+function face(host: HTMLElement, eyesShape: string, mouthShape: string) {
   const svg = host.querySelector<SVGElement>(".cyb");
   if (!svg) return;
   svg.dataset.eyes = eyesShape;
@@ -227,11 +227,6 @@ function drive(a: Animation): Animation {
   }
   return a;
 }
-/** An animation of mine on the clock (the companion's moves, companion.ts). */
-export function clocked(el: Element, kf: Keyframe[], o: KeyframeAnimationOptions): Animation {
-  return drive(el.animate(kf, o));
-}
-
 /** Its idle life (CSS, while data-live), on the clock too. */
 export function liven(host: HTMLElement): void {
   if (!host.hasAttribute("data-live")) return;
