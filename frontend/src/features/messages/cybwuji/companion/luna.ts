@@ -100,7 +100,7 @@ export const make: Make = (c) => {
       const last = chain[chain.length - 1], prev = chain[chain.length - 2], sa = Math.atan2(last.y - prev.y, last.x - prev.x) / DEG - 90;
       const thread = `<path class="ln thin" d="M${chain.map((p) => n(p.x) + " " + n(p.y)).join(" L")}"/><path class="fl" transform="translate(${n(last.x)} ${n(last.y)}) rotate(${n(sa)}) translate(0 3)" d="M0 -3.4 l1 2.2 2.4 .3 -1.8 1.6 .5 2.4 -2.1 -1.2 -2.1 1.2 .5 -2.4 -1.8 -1.6 2.4 -.3 z"/>`;
       const ps = 1 + planet.rz / 140, px = gm.cx + planet.rx, py = gm.cy + 5 + planet.rz * 0.3;
-      const pl = `<gm transform="translate(${n(px)} ${n(py)}) scale(${n(ps)})"><gm transform="rotate(-16)"><ellipse class="tln" stroke-width="1.4" rx="8" ry="2.3"/></gm><circle class="tln bd" r="4.6"/><circle class="tgl" r="4.6"/><gm transform="rotate(-16)"><path class="tln" stroke-width="1.4" d="M-8 0 A8 2.3 0 0 0 8 0"/></gm></gm>`;
+      const pl = `<g transform="translate(${n(px)} ${n(py)}) scale(${n(ps)})"><g transform="rotate(-16)"><ellipse class="tln" stroke-width="1.4" rx="8" ry="2.3"/></g><circle class="tln bd" r="4.6"/><circle class="tgl" r="4.6"/><g transform="rotate(-16)"><path class="tln" stroke-width="1.4" d="M-8 0 A8 2.3 0 0 0 8 0"/></g></g>`;
       const body = halo + `<path class="ln bd" d="${d}"/><path class="gl" d="${d}"/>` + faceSVG(fc[0], fc[1], { s, gap: 3.4, rot }) + thread;
       const front = planet.rz >= 0;
       return { shadow: shadow(gm.cx, me.y + R, 18), back: front ? "" : pl, rig: body, front: front ? pl : "" };

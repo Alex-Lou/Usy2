@@ -59,6 +59,9 @@ class Companion {
   private C: PetDef;
   private current: Gen | null = null;
   private last = "";
+  /** Asleep: it is drawn one image in two (it hardly moves; its physics keep their 30 steps). */
+  private asleep = false;
+  private tick = 0;
   private raf = 0;
   private acc = 0;
   private lastT = performance.now();
@@ -280,8 +283,10 @@ class Companion {
   private choose(): Gen {
     const C = this.C, me = this.me;
     me.sleepy += 1;
+    this.asleep = false;
     if (me.sleepy > 9 && Math.random() < 0.5) {
       me.sleepy = 0;
+      this.asleep = true;
       return C.B.sleep();
     }
     const opts = C.life.filter(([k]) => k !== this.last);
@@ -296,6 +301,7 @@ class Companion {
     this.C.calm();
     this.current = gen;
     this.me.sleepy = 0;
+    this.asleep = false;
   }
 
   /* ── The clock: one image every 1/30 s, nothing while the page is hidden ── */
@@ -338,7 +344,7 @@ class Companion {
     me.blush.step(dt);
     this.C.step(dt, this.g.T);
     this.stepFx(dt);
-    this.render();
+    if (!this.asleep || ++this.tick % 2 === 0) this.render();
   };
   private render() {
     const r = this.C.draw(this.g.T);
