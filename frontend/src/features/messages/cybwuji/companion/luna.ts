@@ -7,7 +7,6 @@ import { Spring, clamp, lerp, rnd, pick, n, DEG, type Make, type Gen, type Perch
     */
 export const make: Make = (c) => {
   const { g, me, hold, follow, face, wait, until, bit, faceSVG, shadow, perchOf } = c;
-  const say = (_what: string) => {}; // (what it is doing, in words: for the mock-up's panel only)
   const R = 20, RI = 15.5, K = 54400;
   const S = { psi: new Spring(-Math.PI / 2 + 0.7, 30, 8), d: new Spring(8.5, 30, 8), glow: new Spring(0, 30, 8) };
   const Lm: { mode: "float" | "rock"; tx: number; ty: number; th: number; om: number; x0: number; perchEl: Element | null; push: number; spin: number; flicked: boolean } = { mode: "float", tx: 220, ty: 240, th: 0, om: 0, x0: 0, perchEl: null, push: 0, spin: 1, flicked: false };
@@ -36,35 +35,36 @@ export const make: Make = (c) => {
   }
   const perchList = () => g.PR.filter((p) => p.right - p.left > 70 && p.y > 60);
   const BH: Record<string, () => Gen> = {
-    *drift() { say("elle flotte, rêveuse"); face("open", "smile"); yield* floatTo(rnd(50, g.W - 50), rnd(60, g.GROUND - 90), 6); me.look.x = me.x + rnd(-80, 80); me.look.y = me.y + rnd(-60, 40); yield* wait(rnd(1, 2)); },
-    *dream() { say("elle rêvasse"); face("closed", "smile"); for (let i = 0; i < 5; i++) { bit(pick(["✧", "·", "✦"]), me.x + rnd(-40, 40), me.y - rnd(20, 50)); yield* wait(0.7); } face("open", "smile"); },
+    *drift() { face("open", "smile"); yield* floatTo(rnd(50, g.W - 50), rnd(60, g.GROUND - 90), 6); me.look.x = me.x + rnd(-80, 80); me.look.y = me.y + rnd(-60, 40); yield* wait(rnd(1, 2)); },
+    *dream() { face("closed", "smile"); for (let i = 0; i < 5; i++) { bit(pick(["✧", "·", "✦"]), me.x + rnd(-40, 40), me.y - rnd(20, 50)); yield* wait(0.7); } face("open", "smile"); },
     *rock() {
-      say("elle se pose sur une bulle et se berce"); const ps = perchList(), p = ps.length && Math.random() < 0.8 ? pick(ps) : null;
+      const ps = perchList(), p = ps.length && Math.random() < 0.8 ? pick(ps) : null;
       yield* settle(p, p ? rnd(p.left + 26, p.right - 26) : rnd(50, g.W - 50)); face("closed", "smile");
       for (let tt = 0; tt < 7 && Lm.mode === "rock"; tt += yield) { Lm.push = Math.sin(tt * 2.65) * 1.1; if (Math.random() < 0.02) bit("♪", me.x + rnd(-10, 20), me.y - 30); }
       Lm.push = 0; yield* wait(1.2); face("open", "smile"); yield* floatTo(me.x, me.y - 40, 6);
     },
     *planet() {
-      say("elle joue avec sa petite planète"); face("open", "smile");
+      face("open", "smile");
       for (let tt = 0; tt < 6; tt += yield) {
         me.look.x = me.x + planet.rx; me.look.y = me.y + planet.rz * 0.3;
         if (tt > 1.5 && !Lm.flicked && planet.rz > 15) { Lm.flicked = true; planet.vx *= 1.8; planet.vz *= 1.8; face("happy", "laugh"); bit("hop", me.x + planet.rx, me.y - 10); }
       }
       Lm.flicked = false; face("open", "smile");
     },
-    *phases() { say("elle change de phase"); face("closed", "smile"); S.d.t = 16; yield* wait(1.6); S.d.t = 5.4; yield* wait(1.8); S.d.t = 8.5; yield* wait(1.2); face("open", "smile"); },
+    *phases() { face("closed", "smile"); S.d.t = 16; yield* wait(1.6); S.d.t = 5.4; yield* wait(1.8); S.d.t = 8.5; yield* wait(1.2); face("open", "smile"); },
     *sleep() {
-      say("elle s'endort en se berçant"); const ps = perchList(), p = ps.length ? pick(ps) : null;
+      const ps = perchList(), p = ps.length ? pick(ps) : null;
       yield* settle(p, p ? rnd(p.left + 26, p.right - 26) : rnd(50, g.W - 50)); face("closed", "smile");
       for (let tt = 0; tt < 20 && Lm.mode === "rock"; tt += yield) { Lm.push = Math.sin(tt * 2.65) * 0.45; if (Math.random() < 0.012) bit("z", me.x + 16, me.y - 28); }
       Lm.push = 0; face("open", "smile"); yield* floatTo(me.x, me.y - 40, 6);
     },
   };
+  const springs = Object.values(S); // (once: not a new list each image)
   return {
     life: [["drift", 4], ["dream", 1.6], ["rock", 2.4], ["planet", 2], ["phases", 1]], B: BH,
     calm() { Lm.push = 0; S.glow.t = 0; Lm.spin = 1; me.blush.t = 0; if (Lm.mode === "rock") { Lm.mode = "float"; Lm.tx = me.x; Lm.ty = me.y - 10; } },
     step(dt) {
-      for (const s of Object.values(S)) s.step(dt);
+      for (const s of springs) s.step(dt);
       const vx0 = me.vx;
       if (me.held) follow(dt, 70, 13); // floaty: she drifts after the finger
       else if (Lm.mode === "float") { // no weight: she glides toward where she wants to be, slows down softly
@@ -100,29 +100,29 @@ export const make: Make = (c) => {
       const last = chain[chain.length - 1], prev = chain[chain.length - 2], sa = Math.atan2(last.y - prev.y, last.x - prev.x) / DEG - 90;
       const thread = `<path class="ln thin" d="M${chain.map((p) => n(p.x) + " " + n(p.y)).join(" L")}"/><path class="fl" transform="translate(${n(last.x)} ${n(last.y)}) rotate(${n(sa)}) translate(0 3)" d="M0 -3.4 l1 2.2 2.4 .3 -1.8 1.6 .5 2.4 -2.1 -1.2 -2.1 1.2 .5 -2.4 -1.8 -1.6 2.4 -.3 z"/>`;
       const ps = 1 + planet.rz / 140, px = gm.cx + planet.rx, py = gm.cy + 5 + planet.rz * 0.3;
-      const pl = `<gm transform="translate(${n(px)} ${n(py)}) scale(${n(ps)})"><gm transform="rotate(-16)"><ellipse class="tln" stroke-width="1.4" rx="8" ry="2.3"/></gm><circle class="tln bd" r="4.6"/><circle class="tgl" r="4.6"/><gm transform="rotate(-16)"><path class="tln" stroke-width="1.4" d="M-8 0 A8 2.3 0 0 0 8 0"/></gm></gm>`;
+      const pl = `<g transform="translate(${n(px)} ${n(py)}) scale(${n(ps)})"><g transform="rotate(-16)"><ellipse class="tln" stroke-width="1.4" rx="8" ry="2.3"/></g><circle class="tln bd" r="4.6"/><circle class="tgl" r="4.6"/><g transform="rotate(-16)"><path class="tln" stroke-width="1.4" d="M-8 0 A8 2.3 0 0 0 8 0"/></g></g>`;
       const body = halo + `<path class="ln bd" d="${d}"/><path class="gl" d="${d}"/>` + faceSVG(fc[0], fc[1], { s, gap: 3.4, rot }) + thread;
       const front = planet.rz >= 0;
       return { shadow: shadow(gm.cx, me.y + R, 18), back: front ? "" : pl, rig: body, front: front ? pl : "" };
     },
     hit: (x, y) => Math.hypot(x - me.x, y - me.y) < R + 6,
     *message(bub) {
-      say("un message : « oh »"); face("wide", "o"); bit("oh", me.x, me.y - 34);
+      face("wide", "o"); bit("oh", me.x, me.y - 34);
       const p = perchOf(bub); if (!p) return; const mid = (p.left + p.right) / 2; me.look.x = mid; me.look.y = p.y + 10; yield* wait(0.8);
       yield* floatTo(clamp(mid + (me.x < mid ? -30 : 30), 30, g.W - 30), p.y - R - 14, 8); // just above it, to see it S.glow.t = 1; face("happy", "smile"); yield* wait(2.2); S.glow.t = 0; face("open", "smile");
     },
     *typing() {
-      say("elle écrit : son étoile bat la mesure"); face("wide", "smile"); yield* floatTo(90, g.GROUND - 60, 8);
+      face("wide", "smile"); yield* floatTo(90, g.GROUND - 60, 8);
       for (let tt = 0; tt < 3.6; tt += yield) { Lm.tx = 90 + Math.sin(tt * 4) * 12; me.look.x = 70; me.look.y = g.H + 20; }
       face("open", "smile");
     },
     *petted() {
-      say("caressée : elle rosit et brille"); face("happy", "smile"); me.blush.t = 1; S.glow.t = 1; Lm.spin = 1.6; chain[chain.length - 1].px -= 5; bit("♡", me.x, me.y - 36);
+      face("happy", "smile"); me.blush.t = 1; S.glow.t = 1; Lm.spin = 1.6; chain[chain.length - 1].px -= 5; bit("♡", me.x, me.y - 36);
       yield* wait(1.8); S.glow.t = 0; me.blush.t = 0; Lm.spin = 1; face("open", "smile");
     },
-    grab() { Lm.mode = "float"; Lm.perchEl = null; face("wide", "o"); say("attrapée : elle flotte au bout du doigt"); },
+    grab() { Lm.mode = "float"; Lm.perchEl = null; face("wide", "o"); },
     drag(x, y) { hold.x = x; hold.y = y; },
-    *drop() { me.vx = clamp(me.vx * 0.6, -100, 100); me.vy = clamp(me.vy * 0.6, -100, 100); Lm.tx = me.x + me.vx * 0.6; Lm.ty = me.y - 24; say("lâchée : elle remonte doucement, comme un ballon"); face("open", "smile"); yield* wait(1.5); },
+    *drop() { me.vx = clamp(me.vx * 0.6, -100, 100); me.vy = clamp(me.vy * 0.6, -100, 100); Lm.tx = me.x + me.vx * 0.6; Lm.ty = me.y - 24; face("open", "smile"); yield* wait(1.5); },
     toyHue: 25,
   };
 };

@@ -6,7 +6,6 @@ import { Spring, clamp, lerp, rnd, pick, n, DEG, inPoly, type Make, type Gen } f
     */
 export const make: Make = (c) => {
   const { g, me, face, wait, until, bit, faceSVG, shadow, perchOf, landY } = c;
-  const say = (_what: string) => {}; // (what it is doing, in words: for the mock-up's panel only)
   const N = 18, rest: [number, number][] = [];
   for (let i = 0; i < N; i++) { const a = -Math.PI / 2 + (i / N) * Math.PI * 2, s = Math.sin(a); rest.push([22 * Math.cos(a), s < 0 ? 20 * s : 10 * s]); }
   { let cx = 0, cy = 0; for (const r of rest) { cx += r[0]; cy += r[1]; } cx /= N; cy /= N; for (const r of rest) { r[0] -= cx; r[1] -= cy; } }
@@ -32,28 +31,28 @@ export const make: Make = (c) => {
     yield* inchTo(dir < 0 ? p.left - 34 : p.right + 34, 34); yield* until(() => M.contact && !M.perchEl, 3);
   }
   const BH: Record<string, () => Gen> = {
-    *inch() { say("il avance en se tortillant"); face("open", "cat"); const p = perchOf(M.perchEl); yield* inchTo(p ? rnd(p.left + 24, p.right - 24) : rnd(40, g.W - 40), rnd(22, 34)); me.look.x = M.cx + rnd(-90, 90); me.look.y = M.cy - rnd(0, 80); yield* wait(rnd(0.5, 1.2)); },
-    *flop() { say("il s'étale, tout mou"); face("closed", "flat"); shape(1.38, 0.58, 0.12); yield* wait(0.6); bit("pfff", M.cx + me.face * 16, M.bottom - 30); yield* wait(rnd(2.5, 4)); face("open", "cat"); shape(1, 1); yield* wait(0.6); },
-    *jiggle() { say("il gigote, tout content"); face("happy", "cat"); for (let i = 0; i < 8; i++) { shape(i % 2 ? 1.14 : 0.9, i % 2 ? 0.86 : 1.12); yield* wait(0.13); } shape(1, 1); yield* wait(0.5); face("open", "cat"); },
+    *inch() { face("open", "cat"); const p = perchOf(M.perchEl); yield* inchTo(p ? rnd(p.left + 24, p.right - 24) : rnd(40, g.W - 40), rnd(22, 34)); me.look.x = M.cx + rnd(-90, 90); me.look.y = M.cy - rnd(0, 80); yield* wait(rnd(0.5, 1.2)); },
+    *flop() { face("closed", "flat"); shape(1.38, 0.58, 0.12); yield* wait(0.6); bit("pfff", M.cx + me.face * 16, M.bottom - 30); yield* wait(rnd(2.5, 4)); face("open", "cat"); shape(1, 1); yield* wait(0.6); },
+    *jiggle() { face("happy", "cat"); for (let i = 0; i < 8; i++) { shape(i % 2 ? 1.14 : 0.9, i % 2 ? 0.86 : 1.12); yield* wait(0.13); } shape(1, 1); yield* wait(0.5); face("open", "cat"); },
     *bean() {
-      say("il pousse son haricot"); face("open", "cat"); yield* down();
+      face("open", "cat"); yield* down();
       if (!bean.vis) { Object.assign(bean, { vis: true, x: M.cx, y: M.cy - 20, vx: me.face * 120, vy: -200 }); yield* wait(1); }
       for (let k = 0; k < 2; k++) {
         const side = bean.x > M.cx ? -1 : 1; yield* inchTo(bean.x + side * 27, 34); me.face = -side; me.look.x = bean.x; me.look.y = bean.y;
         face("wide", "cat"); shape(1.16, 0.84); yield* wait(0.18); shape(0.9, 1.12); bean.vx = me.face * rnd(90, 150); bean.vy = -rnd(80, 160); face("happy", "cat"); yield* wait(0.25); shape(1, 1);
         for (let t = 0; t < 2.5 && Math.abs(bean.vx) > 5; t += yield) { me.look.x = bean.x; me.look.y = bean.y; }
       }
-      say("… et le mange : miam"); const side = bean.x > M.cx ? -1 : 1; yield* inchTo(bean.x + side * 23, 30); me.face = -side; face("wide", "o");
+      const side = bean.x > M.cx ? -1 : 1; yield* inchTo(bean.x + side * 23, 30); me.face = -side; face("wide", "o");
       M.armsT = 1; yield* wait(0.25); M.fly = { t: 0, x: bean.x, y: bean.y }; M.beanFront = true; yield* until(() => !bean.vis, 1); M.armsT = 0;
       for (let i = 0; i < 6; i++) { face("happy", i % 2 ? "cat" : "chomp"); shape(i % 2 ? 1 : 1.1, i % 2 ? 1 : 0.92); yield* wait(0.16); }
       shape(1, 1); bit("miam", M.cx, M.bottom - 46); yield* wait(1);
-      say("pop ! il le recrache"); face("wide", "o"); shape(0.9, 1.14); const m = mouthPt();
+      face("wide", "o"); shape(0.9, 1.14); const m = mouthPt();
       Object.assign(bean, { vis: true, x: m[0] + me.face * 4, y: m[1], vx: me.face * 150, vy: -230 }); M.beanFront = false; yield* wait(0.2); shape(1, 1); face("happy", "cat"); yield* wait(0.8); face("open", "cat");
     },
     *hide() {
       if (!bean.vis) return yield* BH.jiggle();
-      say("il cache son haricot sous lui"); face("open", "cat"); yield* down(); yield* inchTo(bean.x, 26);
-      say("… et fait l'innocent"); face("open", "smile"); me.look.x = M.cx - me.face * 70; me.look.y = M.cy - 60;
+      face("open", "cat"); yield* down(); yield* inchTo(bean.x, 26);
+      face("open", "smile"); me.look.x = M.cx - me.face * 70; me.look.y = M.cy - 60;
       for (let i = 0; i < 3; i++) { bit("♪", M.cx + me.face * 20, M.bottom - 36); yield* wait(0.8); }
       Object.assign(bean, { x: M.cx, y: M.bottom - 4, vx: -me.face * 170, vy: -220 }); face("wide", "o"); shape(0.9, 1.15); bit("!", M.cx, M.bottom - 48); yield* wait(0.3); shape(1, 1); face("happy", "cat"); yield* wait(0.8); face("open", "cat");
     },
@@ -61,22 +60,23 @@ export const make: Make = (c) => {
       const ps = g.PR.filter((p) => p.right - p.left > 80 && p.y > g.GROUND - 250 && p.y < g.GROUND - 40);
       if (M.perchEl || !ps.length) return yield* BH.inch();
       const p0 = pick(ps), under = clamp((p0.left + p0.right) / 2, 40, g.W - 40);
-      say("il vise une bulle"); face("wide", "cat"); yield* inchTo(under + (M.cx < under ? -48 : 48), 34); me.face = Math.sign(under - M.cx) || 1;
+      face("wide", "cat"); yield* inchTo(under + (M.cx < under ? -48 : 48), 34); me.face = Math.sign(under - M.cx) || 1;
       me.look.x = under; me.look.y = p0.y; shape(1.22, 0.68); yield* wait(0.4); shape(0.88, 1.16);
-      const q = perchOf(p0.el); if (!q) return; say("boing !"); jumpTo(under, q.y, 34); yield* wait(0.2); shape(1, 1); yield* until(() => M.contact, 3);
+      const q = perchOf(p0.el); if (!q) return; jumpTo(under, q.y, 34); yield* wait(0.2); shape(1, 1); yield* until(() => M.contact, 3);
       face("happy", "cat"); yield* wait(0.7);
       const r = perchOf(M.perchEl); if (!r) return;
       const dir = Math.random() < 0.5 ? -1 : 1, edge = dir < 0 ? r.left : r.right;
-      yield* inchTo(edge - dir * 6, 24); say("il dégouline du bord de la bulle"); face("closed", "smile"); shape(1.25, 0.72, 0.05); yield* wait(4);
-      say("… et se laisse tomber"); shape(1, 1, 0.2); yield* inchTo(edge + dir * 44, 30); yield* until(() => M.contact && !M.perchEl, 3);
+      yield* inchTo(edge - dir * 6, 24); face("closed", "smile"); shape(1.25, 0.72, 0.05); yield* wait(4);
+      shape(1, 1, 0.2); yield* inchTo(edge + dir * 44, 30); yield* until(() => M.contact && !M.perchEl, 3);
       face("wide", "o"); shape(1.3, 0.66); yield* wait(0.3); shape(1, 1); face("happy", "cat"); yield* wait(0.6); face("open", "cat");
     },
     *sleep() {
-      say("il fond de sommeil"); face("closed", "flat"); shape(1.32, 0.62, 0.14);
+      face("closed", "flat"); shape(1.32, 0.62, 0.14);
       for (let t = 0; t < 22; t += yield) { M.bsy = 0.62 + Math.sin(t * 1.7) * 0.03; M.bsx = 1.32 - Math.sin(t * 1.7) * 0.03; if (Math.random() < 0.012) bit("z", M.cx + me.face * 14, M.bottom - 26); }
       face("open", "cat"); shape(0.9, 1.2); yield* wait(0.4); shape(1, 1);
     },
   };
+  const springs = Object.values(S); // (once: not a new list each image)
   return {
     life: [["inch", 4], ["flop", 1.6], ["jiggle", 1.2], ["bean", 2.4], ["hide", 1.2], ["climb", 1.8]], B: BH,
     calm() { M.want = null; M.armsT = 0; M.shearT = 0; shape(1, 1); S.dent.t = 0; me.blush.t = 0; if (M.fly) { M.fly = null; bean.vis = true; M.beanFront = false; } },
@@ -85,7 +85,7 @@ export const make: Make = (c) => {
       if (moving) M.ph += dt * (M.speed / 6);
       S.sx.t = M.bsx * (moving ? 1 + 0.1 * Math.sin(M.ph) : 1); S.sy.t = M.bsy * (moving ? 1 - 0.1 * Math.sin(M.ph) : 1);
       S.shear.t = moving ? me.face * 0.22 * Math.sin(M.ph + 1.2) : M.shearT;
-      for (const s of Object.values(S)) s.step(dt);
+      for (const s of springs) s.step(dt);
       M.arms = lerp(M.arms, M.armsT, 0.25);
       for (let sub = 0; sub < 2; sub++) {
         let avx = 0; for (const p of pts) avx += p.x - p.px; avx /= N;
@@ -145,23 +145,23 @@ export const make: Make = (c) => {
     },
     hit: (x, y) => inPoly(x, y, pts) || Math.hypot(x - M.cx, y - M.cy) < 18,
     *message(bub) {
-      say("un message : il sursaute"); face("wide", "o"); bit("!", M.cx, M.bottom - 48); jumpTo(M.cx, M.bottom, 26); yield* until(() => M.contact, 2);
+      face("wide", "o"); bit("!", M.cx, M.bottom - 48); jumpTo(M.cx, M.bottom, 26); yield* until(() => M.contact, 2);
       const r = perchOf(bub); if (!r) return; const mid = (r.left + r.right) / 2; me.look.x = mid; me.look.y = r.y + 10;
       if (!M.perchEl) yield* inchTo(clamp(mid + (M.cx < mid ? -60 : 60), 40, g.W - 40), 40);
-      say("il s'étire pour voir"); shape(0.84, 1.3); face("open", "o"); yield* wait(2.2); shape(1, 1); face("happy", "cat"); yield* wait(0.5); face("open", "cat");
+      shape(0.84, 1.3); face("open", "o"); yield* wait(2.2); shape(1, 1); face("happy", "cat"); yield* wait(0.5); face("open", "cat");
     },
     *typing() {
-      say("elle écrit : il s'allonge pour voir"); yield* down(); yield* inchTo(70, 38); me.face = 1; me.look.x = 60; me.look.y = g.H + 20; face("wide", "cat");
+      yield* down(); yield* inchTo(70, 38); me.face = 1; me.look.x = 60; me.look.y = g.H + 20; face("wide", "cat");
       for (let i = 0; i < 6; i++) { shape(0.86, 1.26); M.shearT = i % 2 ? 0.25 : -0.25; yield* wait(0.5); }
       M.shearT = 0; shape(1, 1); face("open", "cat");
     },
     *petted(x) {
-      say("on appuie dessus : il s'enfonce, ravi"); M.dentX = x; S.dent.t = 1; face("happy", "cat"); me.blush.t = 1; bit("mmh", x, M.bottom - 46);
+      M.dentX = x; S.dent.t = 1; face("happy", "cat"); me.blush.t = 1; bit("mmh", x, M.bottom - 46);
       yield* wait(0.45); S.dent.t = 0; yield* wait(0.25); yield* BH.jiggle(); me.blush.t = 0;
     },
-    grab(x, y) { let best = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = i; } }); M.grab = best; M.gx = x; M.gy = y; M.ox = x - M.cx; M.oy = y - M.cy; M.want = null; shape(0.9, 1.14); face("wide", "o"); say("porté : il pend un peu, tout mou"); },
+    grab(x, y) { let best = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = i; } }); M.grab = best; M.gx = x; M.gy = y; M.ox = x - M.cx; M.oy = y - M.cy; M.want = null; shape(0.9, 1.14); face("wide", "o"); },
     drag(x, y) { M.gx = x; M.gy = y; },
-    *drop() { M.grab = -1; shape(1, 1); for (const p of pts) { p.px = p.x - clamp(p.x - p.px, -6, 6); p.py = p.y - clamp(p.y - p.py, -6, 6); } say("lâché : splatch"); yield* until(() => M.contact, 4); face("closed", "flat"); shape(1.3, 0.65); yield* wait(0.35); shape(1, 1); face("happy", "cat"); yield* wait(0.7); face("open", "cat"); },
+    *drop() { M.grab = -1; shape(1, 1); for (const p of pts) { p.px = p.x - clamp(p.x - p.px, -6, 6); p.py = p.y - clamp(p.y - p.py, -6, 6); } yield* until(() => M.contact, 4); face("closed", "flat"); shape(1.3, 0.65); yield* wait(0.35); shape(1, 1); face("happy", "cat"); yield* wait(0.7); face("open", "cat"); },
     toyHue: 355,
   };
 };

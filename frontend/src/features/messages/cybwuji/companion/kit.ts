@@ -116,7 +116,6 @@ export interface Ctx {
   faceSVG(cx: number, cy: number, o?: { s?: number; gap?: number; fx?: number; rot?: number; cheeks?: number; ref?: [number, number] }): string;
   shadow(x: number, y: number, w: number): string;
   perchOf(el: Element | null): Perch | null;
-  surfaceBelow(x: number, y: number): number;
   landY(x: number, py: number, y: number, r: number): { y: number; el: Element | null } | null;
   /** It touches my living scene there (if one is on). */
   poke(x: number, y: number): void;

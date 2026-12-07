@@ -2,6 +2,7 @@ import type { Who } from "../codes";
 import { hueOf } from "../draw";
 import { onScene } from "../../scene/sceneBus";
 import { pokeScene } from "../../scene/SceneLayer";
+import { patch } from "./patcher";
 import { Spring, clamp, lerp, rnd, n, type Ctx, type FxKind, type Gen, type Make, type Me, type Perch, type PetDef, type World } from "./kit";
 
 /*
@@ -26,7 +27,6 @@ const LOAD: Record<Who, () => Promise<{ make: Make }>> = {
 };
 
 const STEP = 1 / 30;
-const SVGNS = "http://www.w3.org/2000/svg";
 /** Where a touch is not for it: on a bubble, its marks, anything that acts. */
 const NOT_MINE = ".msg-bubble, .cyb-mark, button, a, input, textarea, [role='button']";
 
@@ -54,30 +54,49 @@ class Companion {
   };
   private hold = { x: 0, y: 0 };
   private fxs: Fx[] = [];
-  private svg: SVGSVGElement;
+  /** Its drawing: its shadow, then (under one glow) its toy behind it, itself, what is in front, what it gives off. */
   private gs: Record<"shadow" | "back" | "rig" | "front" | "fx", SVGGElement>;
   private C: PetDef;
   private current: Gen | null = null;
   private last = "";
+  /** Asleep: it is drawn one image in two (it hardly moves; its physics keep their 30 steps). */
+  private asleep = false;
+  private tick = 0;
   private raf = 0;
   private acc = 0;
   private lastT = performance.now();
-  private bubbleEls: Element[] = [];
-  private bubbleAge = 99;
+  /** The bubbles followed, and those on the screen now (only these are read: a long conversation has hundreds). */
+  private followed = new Set<Element>();
+  private seen = new Set<Element>();
+  private io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) this.seen.add(e.target);
+      else this.seen.delete(e.target);
+    }
+    this.placesStale = true;
+  });
+  /** The bubbles' places are read again only when something moved (a scroll, a change, a size), and every half second anyway. */
+  private listStale = true;
+  private placesStale = true;
+  private placesAge = 0;
+  private timers = new Set<number>();
   private grab: { x: number; y: number; lx: number; ly: number; lt: number; vx: number; vy: number; moved: boolean; id: number } | null = null;
   private off: (() => void)[] = [];
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(private layer: HTMLElement, who: Who, make: Make) {
-    this.svg = document.createElementNS(SVGNS, "svg");
-    this.svg.setAttribute("class", "cyb-pet-svg");
-    this.gs = {} as Companion["gs"];
-    for (const k of ["shadow", "back", "rig", "front", "fx"] as const) this.svg.appendChild((this.gs[k] = document.createElementNS(SVGNS, "g")));
-    layer.appendChild(this.svg);
+    const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), glow = document.createElementNS(ns, "g");
+    svg.setAttribute("class", "cyb-pet-svg");
+    glow.setAttribute("class", "cyb-pet-glow");
+    const gs = {} as Companion["gs"];
+    for (const k of ["back", "rig", "front", "fx"] as const) glow.appendChild((gs[k] = document.createElementNS(ns, "g")));
+    svg.append((gs.shadow = document.createElementNS(ns, "g")), glow);
+    this.gs = gs;
+    layer.appendChild(svg);
+    layer.style.setProperty("--h", String(hueOf(who)));
     this.measure();
     this.g.PR = this.perches();
     this.C = make(this.ctx());
-    layer.style.setProperty("--h", String(hueOf(who)));
     layer.style.setProperty("--th", String(this.C.toyHue));
     this.wire();
     this.raf = requestAnimationFrame(this.frame);
@@ -85,23 +104,36 @@ class Companion {
 
   stop(): void {
     cancelAnimationFrame(this.raf);
+    this.timers.forEach((t) => clearTimeout(t));
+    this.io.disconnect();
     this.off.forEach((f) => f());
     this.layer.replaceChildren();
   }
 
   /* ── The world: its layer's size, the bubbles' tops ── */
+  /** Its size. */
   private measure() {
     this.g.W = this.layer.clientWidth;
     this.g.H = this.layer.clientHeight;
     this.g.GROUND = this.g.H - 10;
+    this.placesStale = true;
   }
   private perches(): Perch[] {
-    if (++this.bubbleAge > 30) { // the list of bubbles, read again every second
-      this.bubbleAge = 0;
-      this.bubbleEls = [...(this.layer.parentElement ?? document).querySelectorAll(".msg-bubble")];
+    if (!this.placesStale && ++this.placesAge < 15) return this.g.PR;
+    this.placesStale = false;
+    this.placesAge = 0;
+    if (this.listStale) {
+      this.listStale = false;
+      const now = new Set((this.layer.parentElement ?? document).querySelectorAll(".msg-bubble"));
+      for (const b of now) if (!this.followed.has(b)) this.io.observe(b);
+      for (const b of this.followed) if (!now.has(b)) {
+        this.io.unobserve(b);
+        this.seen.delete(b);
+      }
+      this.followed = now;
     }
     const l = this.layer.getBoundingClientRect(), out: Perch[] = [];
-    for (const b of this.bubbleEls) {
+    for (const b of this.seen) {
       const r = b.getBoundingClientRect(), y = r.top - l.top;
       if (!r.height || y < 12 || y > this.g.GROUND - 24) continue; // only those I see (one scrolled away is no more a floor)
       const L = r.left - l.left, R = r.right - l.left;
@@ -146,7 +178,7 @@ class Companion {
       wait, until,
       bit: (txt, x, y) => this.bit(txt, x, y),
       fx: (kind, x, y, vx = 0, vy = 0, life = 0.8, size = 1) => {
-        if (this.fxs.length > 160) this.fxs.shift();
+        if (this.fxs.length >= 90) this.fxs.shift(); // (never more than that at once)
         this.fxs.push({ kind, x, y, vx, vy, life, max: life, size });
       },
       faceSVG: (cx, cy, o = {}) => this.faceSVG(cx, cy, o),
@@ -155,12 +187,8 @@ class Companion {
         return `<ellipse class="shadow" cx="${n(x)}" cy="${n(s + 1)}" rx="${n(w * (1 - air * 0.5))}" ry="${n(2.4 * (1 - air * 0.5))}" opacity="${n(0.35 * (1 - air))}"/>`;
       },
       perchOf: this.perchOf,
-      surfaceBelow: this.surfaceBelow,
       landY: this.landY,
-      poke: (x, y) => {
-        const l = this.layer.getBoundingClientRect();
-        pokeScene("react", { side: "me", x: l.left + x, y: l.top + y, k: 1 });
-      },
+      poke: (x, y) => this.poke(x, y),
     };
   }
 
@@ -246,7 +274,8 @@ class Companion {
       if (p.kind === "spark") return `<path class="fl" opacity="${o}" d="M${n(x)} ${n(y - r)} L${n(x + r * 0.28)} ${n(y - r * 0.28)} L${n(x + r)} ${n(y)} L${n(x + r * 0.28)} ${n(y + r * 0.28)} L${n(x)} ${n(y + r)} L${n(x - r * 0.28)} ${n(y + r * 0.28)} L${n(x - r)} ${n(y)} L${n(x - r * 0.28)} ${n(y - r * 0.28)} Z"/>`;
       if (p.kind === "rain") return `<path class="ln thin" opacity="${o}" d="M${n(x)} ${n(y - 4)} v4"/>`;
       if (p.kind === "bolt") return `<path class="ln" opacity="${o}" d="M${n(x)} ${n(y)} l-3.5 8 h5 l-3.5 9"/>`;
-      return `<circle class="fl" opacity="${o}" cx="${n(x)}" cy="${n(y)}" r="${n(1.1 * p.size)}"/>`;
+      const d = 1.1 * p.size; // (a dot, as a path too: all of them the same element, reused from one image to the next)
+      return `<path class="fl" opacity="${o}" d="M${n(x - d)} ${n(y)} a${n(d)} ${n(d)} 0 1 0 ${n(2 * d)} 0 a${n(d)} ${n(d)} 0 1 0 ${n(-2 * d)} 0"/>`;
     }).join("");
   }
 
@@ -254,8 +283,10 @@ class Companion {
   private choose(): Gen {
     const C = this.C, me = this.me;
     me.sleepy += 1;
+    this.asleep = false;
     if (me.sleepy > 9 && Math.random() < 0.5) {
       me.sleepy = 0;
+      this.asleep = true;
       return C.B.sleep();
     }
     const opts = C.life.filter(([k]) => k !== this.last);
@@ -270,6 +301,7 @@ class Companion {
     this.C.calm();
     this.current = gen;
     this.me.sleepy = 0;
+    this.asleep = false;
   }
 
   /* ── The clock: one image every 1/30 s, nothing while the page is hidden ── */
@@ -285,7 +317,6 @@ class Companion {
     const dt = STEP, me = this.me;
     this.acc = 0;
     this.g.T += dt;
-    this.measure();
     this.g.PR = this.perches();
     if (this.still) { // a still companion
       this.render();
@@ -313,15 +344,15 @@ class Companion {
     me.blush.step(dt);
     this.C.step(dt, this.g.T);
     this.stepFx(dt);
-    this.render();
+    if (!this.asleep || ++this.tick % 2 === 0) this.render();
   };
   private render() {
     const r = this.C.draw(this.g.T);
-    this.gs.shadow.innerHTML = r.shadow;
-    this.gs.back.innerHTML = r.back;
-    this.gs.rig.innerHTML = r.rig;
-    this.gs.front.innerHTML = r.front;
-    this.gs.fx.innerHTML = this.drawFx();
+    patch(this.gs.shadow, r.shadow);
+    patch(this.gs.back, r.back);
+    patch(this.gs.rig, r.rig);
+    patch(this.gs.front, r.front);
+    patch(this.gs.fx, this.drawFx());
   }
 
   /* ── Touch: its layer is under the list, so the list's own touches are read, and taken only when on it ── */
@@ -378,7 +409,7 @@ class Companion {
       if (this.still) return;
       if (!gr.moved) {
         this.interrupt(this.C.petted(gr.x, gr.y));
-        this.C_poke(gr.x, gr.y);
+        this.poke(gr.x, gr.y);
       } else {
         this.me.held = false;
         this.current = this.C.drop(gr.vx, gr.vy);
@@ -391,17 +422,26 @@ class Companion {
     box.addEventListener("pointercancel", up, true);
     const ro = new ResizeObserver(() => this.measure());
     ro.observe(this.layer);
+    // The bubbles' places: stale when the list scrolls or changes (not for my own words, in my layer).
+    const scrolled = () => (this.placesStale = true);
+    box.addEventListener("scroll", scrolled, { capture: true, passive: true });
+    const mo = new MutationObserver((records) => {
+      if (records.some((m) => !this.layer.contains(m.target))) this.listStale = this.placesStale = true;
+    });
+    mo.observe(box, { childList: true, subtree: true });
     // The conversation: a message of hers (it goes to it), her writing (it waits by the box).
     const offScene = onScene((ev) => {
       if (this.still || this.me.held) return;
       if (ev.type === "msg" && ev.side === "her") {
-        window.setTimeout(() => {
+        const t = window.setTimeout(() => {
+          this.timers.delete(t);
           const b = document.getElementById(`msg-${ev.id}`)?.querySelector(".msg-bubble");
           if (b) {
-            this.bubbleAge = 99;
+            this.listStale = this.placesStale = true;
             this.interrupt(this.C.message(b));
           }
         }, 160);
+        this.timers.add(t);
       } else if (ev.type === "typing" && ev.side === "her" && ev.on) this.interrupt(this.C.typing());
     });
     this.off.push(
@@ -411,10 +451,12 @@ class Companion {
       () => box.removeEventListener("pointerup", up, true),
       () => box.removeEventListener("pointercancel", up, true),
       () => ro.disconnect(),
+      () => box.removeEventListener("scroll", scrolled, { capture: true }),
+      () => mo.disconnect(),
       offScene,
     );
   }
-  private C_poke(x: number, y: number) {
+  private poke(x: number, y: number) {
     const l = this.layer.getBoundingClientRect();
     pokeScene("react", { side: "me", x: l.left + x, y: l.top + y, k: 1 });
   }

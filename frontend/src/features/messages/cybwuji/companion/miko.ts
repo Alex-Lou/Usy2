@@ -20,7 +20,7 @@ type Cat = Me & {
 };
 
 export const make: Make = (c) => {
-  const { g, me, follow, hold, wait, until, bit, perchOf } = c;
+  const { g, me, follow, hold, wait, until, bit, perchOf, poke } = c;
   /* ═══ The ball of yarn, and its thread ═══ */
   const ball: { x: number; y: number; r: number; vx: number; vy: number; rot: number; on: boolean; thread: { x: number; y: number; px: number; py: number }[] } = { x: 300, y: g.GROUND - 7, r: 7, vx: 0, vy: 0, rot: 0, on: true, thread: [] };
   for (let i = 0; i < 14; i++) ball.thread.push({ x: ball.x - i * 3, y: g.GROUND, px: ball.x - i * 3, py: g.GROUND });
@@ -237,6 +237,7 @@ export const make: Make = (c) => {
     cat.x = clamp(cat.x, 22, g.W - 22);
   }
   function land(p: Perch | null) {
+    if (cat.vy > 260) poke(cat.x, cat.y); // (a real jump: my scene feels it)
     cat.ground = true; cat.perch = p; cat.y = p ? p.y : g.GROUND;
     cat.sp.squash.kick(Math.min(9, cat.vy * 0.012)); cat.vy = 0; cat.vx *= 0.3; cat.wantPerch = null;
     for (const L of cat.legs) { L.fy = cat.y; L.step = false; }
@@ -251,18 +252,17 @@ export const make: Make = (c) => {
   /* ═══ What he does: little programs, one image at a time ═══ */
   function pose(p: Partial<Record<PoseKey, number>>) { const s = cat.sp; for (const k of POSE) s[k].t = p[k] ?? 0; }
   function face(e: string, m = "cat") { cat.eyes = e; cat.mouth = m; }
-  const say = (_what: string) => {}; // (what he is doing, in words: for the mock-up's panel only)
   function* walkTo(x: number, speed = 45): Gen { speedWanted = speed; target = clamp(x, 26, g.W - 26); pose({}); yield* until(() => Math.abs(cat.x - (target ?? cat.x)) < 2 && Math.abs(cat.vx) < 6, 12); target = null; }
   function* turnHead(x: number, y: number, s = 0.6): Gen { cat.look.x = x; cat.look.y = y; yield* wait(s); }
   function* B_walk(): Gen {
-    say("il se promène"); cat.mood = "up"; face("open");
+    cat.mood = "up"; face("open");
     const to = cat.perch ? rnd(cat.perch.x0, cat.perch.x1) : rnd(40, g.W - 40);
     cat.look.x = to + cat.face * 40; cat.look.y = cat.y - 20;
     yield* walkTo(to, rnd(32, 52));
     yield* turnHead(cat.x + rnd(-80, 80), cat.y - rnd(10, 80), rnd(0.5, 1.2));
   }
   function* B_sit(long = rnd(2.5, 5)): Gen {
-    say("il s'assoit"); target = null; cat.mood = "wrap"; pose({ sit: 1 });
+    target = null; cat.mood = "wrap"; pose({ sit: 1 });
     yield* wait(0.5);
     let t = 0;
     while (t < long) {
@@ -273,7 +273,7 @@ export const make: Make = (c) => {
     }
   }
   function* B_groom(): Gen {
-    say("il fait sa toilette"); target = null; cat.mood = "wrap"; pose({ sit: 1 }); yield* wait(0.5);
+    target = null; cat.mood = "wrap"; pose({ sit: 1 }); yield* wait(0.5);
     const paw = cat.legs[0];
     face("closed");
     paw.override = (_L, P) => [P.head[0] + P.f * 4, P.head[1] + 9];
@@ -286,13 +286,13 @@ export const make: Make = (c) => {
     paw.override = null; cat.sp.headDown.t = 0; face("open"); yield* wait(0.6);
   }
   function* B_stretch(): Gen {
-    say("il s'étire"); target = null; cat.mood = "up"; pose({ stretch: 1 });
+    target = null; cat.mood = "up"; pose({ stretch: 1 });
     for (const L of cat.legs) if (L.front) L.override = (LL, P) => [P.F[0] + P.f * 14 + (LL.near ? 0 : 2), surfaceAt(cat.x)];
     yield* wait(0.5); face("closed", "yawn"); yield* wait(1.2); face("open");
     yield* wait(0.4); for (const L of cat.legs) L.override = null; pose({}); yield* wait(0.5);
   }
   function* B_knead(): Gen {
-    say("il pétrit, les yeux mi-clos"); target = null; cat.mood = "wrap"; pose({ loaf: 0.35, crouch: 0.4 }); face("happy");
+    target = null; cat.mood = "wrap"; pose({ loaf: 0.35, crouch: 0.4 }); face("happy");
     const fr = cat.legs.filter((L) => L.front);
     for (let i = 0; i < 10; i++) {
       const L = fr[i % 2];
@@ -303,7 +303,7 @@ export const make: Make = (c) => {
     for (const L of fr) L.override = null; face("open"); pose({});
   }
   function* B_ball(): Gen {
-    say("il guette sa pelote"); if (cat.perch) yield* B_climbDown();
+    if (cat.perch) yield* B_climbDown();
     cat.look.x = ball.x; cat.look.y = ball.y;
     // closer, low and slow
     cat.mood = "low"; pose({ crouch: 1, headDown: 0.2 }); face("wide");
@@ -314,17 +314,17 @@ export const make: Make = (c) => {
     for (let i = 0; i < 7; i++) { cat.sp.wiggle.t = i % 2 ? 3 : -3; yield* wait(0.11); }
     cat.sp.wiggle.t = 0;
     // pounce
-    say("il bondit dessus !"); pose({}); cat.mood = "up";
+    pose({}); cat.mood = "up";
     jumpTo(ball.x - cat.face * 6, g.GROUND, null, 30);
     yield* until(() => cat.ground, 3);
     ball.vx = cat.face * rnd(140, 220); ball.vy = -rnd(60, 160);
     face("happy");
     // chase and bat, a few times
     for (let k = 0; k < 3; k++) {
-      say("il la poursuit"); cat.mood = "swish"; face("wide");
+      cat.mood = "swish"; face("wide");
       yield* walkTo(ball.x - Math.sign(ball.x - cat.x) * 16, 125);
       cat.face = Math.sign(ball.x - cat.x) || cat.face; cat.look.x = ball.x; cat.look.y = ball.y;
-      say("il la tape"); const paw = cat.legs[0];
+      const paw = cat.legs[0];
       paw.override = (_L, P) => [P.F[0] + P.f * 10, P.F[1] - 2]; yield* wait(0.12);
       paw.override = (_L, P) => [P.F[0] + P.f * 18, surfaceAt(cat.x) - 2]; yield* wait(0.08);
       if (Math.abs(ball.x - cat.x) < 34) { ball.vx = cat.face * rnd(120, 260); ball.vy = -rnd(30, 120); }
@@ -336,21 +336,21 @@ export const make: Make = (c) => {
     const ps = g.PR.filter((p) => p.x1 - p.x0 > 50 && p.y > 40);
     const p = cat.perch ? null : pick(ps);
     if (!p) return yield* B_walk();
-    say("il vise une bulle"); cat.mood = "up"; face("wide");
+    cat.mood = "up"; face("wide");
     const under = clamp(lerp(p.x0, p.x1, Math.random() < 0.5 ? 0.15 : 0.85), 30, g.W - 30);
     yield* walkTo(under + (cat.x < under ? -38 : 38), 50);
     cat.face = Math.sign(under - cat.x) || 1;
     yield* turnHead(under, p.y - 10, 0.5);
     pose({ crouch: 1 }); for (let i = 0; i < 4; i++) { cat.sp.wiggle.t = i % 2 ? 2 : -2; yield* wait(0.09); } cat.sp.wiggle.t = 0;
-    say("hop"); pose({}); jumpTo(under, p.y, p.el, 26);
+    pose({}); jumpTo(under, p.y, p.el, 26);
     yield* until(() => cat.ground, 3);
     face("open");
     if (cat.perch) {
-      say("il se promène sur la bulle"); yield* walkTo(rnd(cat.perch.x0 + 6, cat.perch.x1 - 6), 34);
+      yield* walkTo(rnd(cat.perch.x0 + 6, cat.perch.x1 - 6), 34);
       // to the edge, and sits with his paws over it
       const edge = Math.random() < 0.5 ? cat.perch.x0 + 4 : cat.perch.x1 - 4;
       yield* walkTo(edge, 30); cat.face = edge < (cat.perch.x0 + cat.perch.x1) / 2 ? -1 : 1;
-      say("assis au bord, les pattes dans le vide"); cat.mood = "hang"; pose({ sit: 1 });
+      cat.mood = "hang"; pose({ sit: 1 });
       for (const L of cat.legs) if (L.front) L.override = (LL, P) => [P.F[0] + P.f * (6 + Math.sin(performance.now() / 300 + (LL.near ? 0 : 2)) * 2), cat.y + 12];
       cat.look.x = cat.x + cat.face * 60; cat.look.y = cat.y + 80;
       yield* wait(rnd(3, 5));
@@ -359,7 +359,7 @@ export const make: Make = (c) => {
   }
   function* B_climbDown(): Gen {
     if (!cat.perch) return;
-    say("il redescend"); const p = cat.perch, edge = cat.x < (p.x0 + p.x1) / 2 ? p.x0 : p.x1, dir = edge === p.x0 ? -1 : 1;
+    const p = cat.perch, edge = cat.x < (p.x0 + p.x1) / 2 ? p.x0 : p.x1, dir = edge === p.x0 ? -1 : 1;
     yield* walkTo(edge - dir * 4, 34); cat.face = dir;
     yield* turnHead(cat.x + dir * 40, g.GROUND, 0.5);
     pose({ crouch: 0.6 }); yield* wait(0.25); pose({});
@@ -368,7 +368,7 @@ export const make: Make = (c) => {
   }
   function* B_zoomies(): Gen {
     if (cat.perch) yield* B_climbDown();
-    say("la folie du soir"); cat.mood = "swish"; face("wide");
+    cat.mood = "swish"; face("wide");
     for (let i = 0; i < 4; i++) {
       yield* walkTo(i % 2 ? 40 : g.W - 40, 170);
       if (Math.random() < 0.6) { jumpTo(cat.x - cat.face * 20, g.GROUND, null, 40); yield* until(() => cat.ground, 3); }
@@ -377,11 +377,11 @@ export const make: Make = (c) => {
   }
   function* B_sleep(): Gen {
     if (cat.perch) yield* B_climbDown();
-    say("il cherche un coin"); cat.mood = "up";
+    cat.mood = "up";
     yield* walkTo(Math.random() < 0.5 ? 46 : g.W - 46, 36);
     // turns round twice before lying down
     for (let i = 0; i < 2; i++) { cat.face *= -1; yield* wait(0.35); }
-    say("il dort, en boule"); pose({ curl: 1 }); cat.mood = "curl"; face("closed");
+    pose({ curl: 1 }); cat.mood = "curl"; face("closed");
     let t = 0;
     while (t < 30 && cat.sleeping !== false) { cat.sp.breathe.t = Math.sin(t * 1.8) * 1; if (Math.random() < 0.012) bit("z", cat.x + cat.face * 10, cat.y - 22); t += yield; }
     cat.sleeping = undefined; face("open"); pose({ stretch: 0.8 }); yield* wait(0.8); pose({});
@@ -390,7 +390,7 @@ export const make: Make = (c) => {
   const LIFE: [string, number][] = [["walk", 4], ["sit", 3], ["groom", 2], ["stretch", 1.2], ["knead", 1], ["ball", 2.5], ["climb", 2.2], ["zoomies", 0.5]];
   /* ═══ What the conversation does to him ═══ */
   function* B_message(b: Element): Gen {
-    say("un message arrive"); face("wide"); cat.mood = "up"; pose({});
+    face("wide"); cat.mood = "up"; pose({});
     cat.sp.earL.kick(-60); cat.sp.earR.kick(60);
     const r0 = perchOf(b); if (!r0) return;
     yield* turnHead((r0.left + r0.right) / 2, r0.y, 0.5);
@@ -406,14 +406,14 @@ export const make: Make = (c) => {
     }
   }
   function* B_typing(): Gen {
-    say("elle écrit : il attend près de la boîte"); face("wide"); if (cat.perch) yield* B_climbDown();
+    face("wide"); if (cat.perch) yield* B_climbDown();
     yield* walkTo(70, 60); cat.face = 1; pose({ sit: 1 }); cat.mood = "wrap"; cat.look.x = 60; cat.look.y = g.H + 20;
     for (let i = 0; i < 6; i++) { cat.sp.headTilt.t = (i % 2 ? 1 : -1) * 14; yield* wait(0.5); }
     cat.sp.headTilt.t = 0;
   }
 
   function* B_petted(): Gen {
-    target = null; say("caressé : il ronronne"); const wasAsleep = cat.sp.curl.v > 0.5;
+    target = null; const wasAsleep = cat.sp.curl.v > 0.5;
     if (wasAsleep) { face("open"); cat.sp.earL.kick(50); yield* wait(0.4); }
     face("happy"); cat.mood = "up"; pose({ sit: 0.6 });
     for (let i = 0; i < 4; i++) { cat.sp.headTilt.t = (i % 2 ? 1 : -1) * 16; bit("rrr", cat.x + cat.face * 14, cat.y - 38); yield* wait(0.45); }
@@ -421,11 +421,12 @@ export const make: Make = (c) => {
   }
 
   const BH: Record<string, () => Gen> = BEHAVIOURS;
+  const springs = Object.values(cat.sp); // (once: not a new list each image)
   return {
     life: LIFE, B: BH, toyHue: 330,
     calm() { for (const L of cat.legs) L.override = null; cat.sleeping = undefined; target = null; },
     step(dt, t) {
-      for (const s of Object.values(cat.sp)) s.step(dt);
+      for (const s of springs) s.step(dt);
       stepBody(dt);
       stepLegs(dt, bodyPoints());
       stepTail(dt, t);
