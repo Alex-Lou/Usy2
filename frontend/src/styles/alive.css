@@ -181,3 +181,10 @@
   .mc-album-pic, .mc-album-pic > *, .mc-album-new, .mc-away-row, .mc-envelope-paper, .mc-memory > * { animation: none !important; }
   .mc-floaty { display: none; }
 }
+
+/* (🔋) Saving the battery (lib/lite.ts, her phone): none of these moves, and no little cat on the bar. */
+html.lite .mc-bar-stone, html.lite .mc-album-face, html.lite .mc-album-back { transition: none; }
+html.lite .mc-tick, html.lite .mc-wave, html.lite .mc-beat, html.lite .mc-mood-pop, html.lite .mc-roll, html.lite .mc-fresh,
+html.lite .mc-pill-mine::before, html.lite .mc-radar::before, html.lite .mc-radar i, html.lite .mc-grid i.on,
+html.lite .mc-album-pic, html.lite .mc-album-pic > *, html.lite .mc-album-new, html.lite .mc-away-row, html.lite .mc-envelope-paper, html.lite .mc-memory > * { animation: none !important; }
+html.lite .mc-floaty, html.lite .mc-bar-cat { display: none; }

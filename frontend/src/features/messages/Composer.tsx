@@ -14,7 +14,7 @@ import { applySuggestion, forgetWorkshop, rememberUsed, suggestFor, workshopAske
 import { Kao, KaomojiDrawer } from "./KaomojiDrawer";
 import { CybwujiFace } from "./cybwuji/Cybwuji";
 import { StickerSheet } from "./cybwuji/Stickers";
-import { rememberSticker, useCybwuji } from "./cybwuji/settings";
+import { cybwujiOn, rememberSticker, useCybwuji } from "./cybwuji/settings";
 
 const MAX_TEXT = 2000;
 /** Photos or files sent together in one message (the server allows as many). */
@@ -360,7 +360,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
           >
             (◕ᴗ◕)
           </button>
-          {cyb.enabled && !editing && (
+          {cybwujiOn(cyb) && !editing && (
             <button
               type="button"
               onPointerDown={(e) => e.preventDefault()}

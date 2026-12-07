@@ -6,6 +6,7 @@ import { useInView } from "../../hooks/useInView";
 import { getAssetUrl } from "../../lib/api/blobCache";
 import { listPhotos } from "./api";
 import type { Album } from "./types";
+import { liteOn } from "../../lib/lite";
 
 /*
  * ✨ An album on the shelf (« MemoCat vivant, la suite »), light on the server: the page asks for
@@ -51,7 +52,7 @@ function addTurner(t: () => Promise<void>): () => void {
   };
 }
 
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const still = () => liteOn() || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function AlbumTile({ album, added }: { album: Album; added: number }) {
   const [ref, inView] = useInView<HTMLAnchorElement>();

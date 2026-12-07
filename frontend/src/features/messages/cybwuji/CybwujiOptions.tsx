@@ -3,6 +3,7 @@ import { Icon } from "../../../components/ui/Icon";
 import { CAST } from "./codes";
 import { CybwujiFace } from "./Cybwuji";
 import { saveCybwuji, useCybwuji, type CybwujiSettings } from "./settings";
+import { liteOn } from "../../../lib/lite";
 
 const ROWS: { v: CybwujiSettings["row"]; label: string }[] = [
   { v: "last", label: "Comme la dernière fois" },
@@ -56,6 +57,7 @@ export function CybwujiOptions({ partnerName }: { partnerName: string }) {
           ))}
         </div>
         {!s.enabled && <p className="text-xs text-text-muted">Plus de Cybwuji dans tes réactions, ni dans le « + », ni en stickers.</p>}
+        {s.enabled && liteOn() && <p className="text-xs text-text-muted">En pause sur ce téléphone tant que l'économie de batterie est activée (Options › Téléphone).</p>}
       </div>
       {s.enabled && (
         <>
