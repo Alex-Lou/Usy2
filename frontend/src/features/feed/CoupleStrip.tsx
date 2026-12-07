@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { LinkPreview } from "../../components/rich/LinkPreview";
 import { firstUrl, linkify } from "../../components/rich/links";
@@ -73,6 +73,10 @@ export function CoupleStrip() {
   const [writing, setWriting] = useState(false);
   const [folded, setFolded] = useState(readFolded);
   const bodyId = useId();
+  // ✨ A mood that changes while I look pops once (not those already there when the page opened).
+  const moodsSeen = useRef<Map<number, string> | null>(null);
+  if (couple && !moodsSeen.current) moodsSeen.current = new Map(couple.moods.map((m) => [m.userId, m.emoji]));
+  const popped = (userId: number, emoji: string) => moodsSeen.current?.get(userId) !== emoji;
 
   useEffect(() => {
     getAllProfiles().then(setPeople).catch(() => {});
@@ -98,7 +102,7 @@ export function CoupleStrip() {
       <div className="flex items-center justify-between gap-2">
         {couple.togetherSince && folded ? (
           // Folded: one short line.
-          <span className="flex min-w-0 items-center gap-1.5 truncate font-display font-bold text-text"><Icon name="hearts" glass size={17} className="shrink-0 text-primary" />{daysSince(couple.togetherSince).toLocaleString("fr-FR")} jours</span>
+          <DaysTogether since={couple.togetherSince} />
         ) : couple.togetherSince ? (
           <TogetherSince value={couple.togetherSince} />
         ) : (
@@ -110,7 +114,7 @@ export function CoupleStrip() {
               const name = people.find((p) => p.userId === m.userId)?.displayName ?? "";
               const text = `${name} : ${m.emoji}${m.label ? ` ${m.label}` : ""}`;
               return (
-                <span key={m.userId} className="mc-emoji text-lg leading-none" title={text} aria-label={text}>
+                <span key={`${m.userId}-${m.emoji}`} className={"mc-emoji text-lg leading-none " + (popped(m.userId, m.emoji) ? "mc-mood-pop" : "")} title={text} aria-label={text}>
                   {m.emoji}
                 </span>
               );
@@ -201,5 +205,30 @@ export function CoupleStrip() {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * ✨ « 2 305 jours »: the heart beats once on arriving; at midnight the number rolls to the next day;
+ * touched, little hearts go up.
+ */
+function DaysTogether({ since }: { since: string }) {
+  const [, setNow] = useState(0);
+  const [hearts, setHearts] = useState(0);
+  useEffect(() => { // (at midnight: the next day)
+    const d = new Date(), next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 2);
+    const t = window.setTimeout(() => setNow((n) => n + 1), next.getTime() - d.getTime());
+    return () => window.clearTimeout(t);
+  });
+  const days = daysSince(since);
+  const first = useRef(days);
+  return (
+    <button type="button" onClick={() => setHearts((h) => h + 1)} className="relative flex min-w-0 items-center gap-1.5 whitespace-nowrap font-display font-bold text-text">
+      <span key={hearts} className="mc-beat inline-flex shrink-0"><Icon name="hearts" glass size={17} className="text-primary" /></span>
+      <span key={days} className={days !== first.current ? "mc-roll" : ""}>{days.toLocaleString("fr-FR")} jours</span>
+      {hearts > 0 && [0, 1, 2, 3, 4].map((i) => (
+        <span key={`${hearts}-${i}`} aria-hidden="true" className="mc-floaty" style={{ left: 4 + i * 6, top: 0, animationDelay: `${i * 0.08}s`, ["--dx" as string]: `${(i - 2) * 9}px` }}>♥</span>
+      ))}
+    </button>
   );
 }
