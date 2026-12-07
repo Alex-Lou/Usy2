@@ -28,6 +28,7 @@ export function FeedPage() {
   const [emojis, setEmojis] = useState<string[]>([]);
   const [seed, setSeed] = useState<ComposerSeed | undefined>();
   const [freshFrom, setFreshFrom] = useState<string | null>(null); // partner posted while here
+  const [glowTop, setGlowTop] = useState(false);
   const [shared, setShared] = useState<SharedContent | null>(null); // waiting for "post or message?"
   const [partnerName, setPartnerName] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
@@ -95,6 +96,8 @@ export function FeedPage() {
 
   function showFresh() {
     setFreshFrom(null);
+    setGlowTop(true); // (her post, on top: it unfolds with a glow)
+    window.setTimeout(() => setGlowTop(false), 2500);
     void load(0);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -168,7 +171,7 @@ export function FeedPage() {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex items-center gap-2 animate-fade-up">
-        <p className="text-text-muted">Coucou {user?.displayName} 👋</p>
+        <p className="text-text-muted">{greeting()} {user?.displayName} <span className="mc-wave">👋</span></p>
         {newsOn && (
           <div role="tablist" aria-label="Fil" className="ml-auto flex gap-1 rounded-full border border-border bg-surface p-1">
             {(["nous", "actus"] as const).map((t) => (
@@ -227,9 +230,10 @@ export function FeedPage() {
             <EmptyState title="Rien encore ici" subtitle="Touche un « moment » ci-dessus ou écris le tout premier post." />
           ) : (
             <div className="flex flex-col gap-4">
-              {items.map((post) => (
+              {items.map((post, i) => (
                 <PostCard
                   key={post.id}
+                  className={glowTop && i === 0 ? "mc-fresh" : undefined}
                   post={post}
                   currentUserId={user?.id}
                   emojis={emojis}
@@ -248,4 +252,10 @@ export function FeedPage() {
       )}
     </div>
   );
+}
+
+/** « Coucou », or the time of day's word. */
+function greeting(): string {
+  const h = new Date().getHours();
+  return h >= 22 || h < 5 ? "Bonne nuit" : h >= 18 ? "Bonsoir" : "Coucou";
 }

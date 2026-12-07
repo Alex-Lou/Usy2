@@ -18,6 +18,7 @@
 @import "./style.css";
 @import "./neon.css";
 @import "./entry.css";
+@import "./alive.css";
 
 @tailwind base;
 @tailwind components;

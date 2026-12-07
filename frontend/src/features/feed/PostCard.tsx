@@ -34,6 +34,7 @@ export function PostCard({
   onDeleted,
   initialShowComments = false,
   highlightCommentId = null,
+  className,
 }: {
   post: Post;
   currentUserId: number | undefined;
@@ -43,7 +44,10 @@ export function PostCard({
   /** Opened from a comment notification: comments already shown. */
   initialShowComments?: boolean;
   highlightCommentId?: number | null;
+  /** (her new post, shown: « mc-fresh ») */
+  className?: string;
 }) {
+  const [beat, setBeat] = useState(0); // « J'aime » touched: its heart beats once
   const isOwn = post.author.id === currentUserId;
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState(post.text);
@@ -152,7 +156,7 @@ export function PostCard({
   }
 
   return (
-    <article ref={setCard} data-post-id={post.id} className="card animate-fade-up overflow-hidden p-4">
+    <article ref={setCard} data-post-id={post.id} className={"card animate-fade-up overflow-hidden p-4 " + (className ?? "")}>
       <header className="mb-3 flex items-center gap-3">
         <ProfileLink userId={post.author.id} className="shrink-0 rounded-full">
           <Avatar name={post.author.displayName} size={42} assetId={post.author.avatarAssetId} framing={post.author.avatarFraming} />
@@ -289,6 +293,7 @@ export function PostCard({
               return;
             }
             stopHold();
+            if (!mine.length) setBeat((b) => b + 1);
             void pick(mine[0] ?? "❤️");
           }}
           aria-label={mine.length ? "Retirer ma réaction (appui long : changer)" : "J'aime (appui long : autres réactions)"}
@@ -297,7 +302,7 @@ export function PostCard({
             (mine.length ? "text-primary" : "text-text-muted")
           }
         >
-          {mine.length ? <span className="text-base leading-none">{mine[0]}</span> : <Icon name="heart" size={18} />}
+          {mine.length ? <span key={beat} className={"text-base leading-none " + (beat ? "mc-beat" : "")}>{mine[0]}</span> : <Icon name="heart" size={18} />}
           {mine.length && mine[0] !== "❤️" ? "Réagi" : "J'aime"}
         </button>
         <button
