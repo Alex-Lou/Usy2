@@ -13,7 +13,6 @@ import { LumSlider } from "./LumSlider";
 import { QuickSandbox, QuietTools, SandboxTools } from "./OwnerTools";
 import { CalmTools, type CalmControls } from "./CalmTools";
 import { OptionsGroup, OptionsSection } from "./OptionsSection";
-import { MojilabEntry } from "../mojilab/MojilabEntry";
 import { useOurs } from "./kaomojiOurs";
 import { readEcho } from "./sandbox";
 import { CybwujiOptions, cybwujiSummary } from "./cybwuji/CybwujiOptions";
@@ -46,11 +45,11 @@ const KINDS = [
  * something changed) keeps it on my account, leaving without it goes back to the saved ones. The
  * living scene is tried the same way, and kept on this phone. Everything is put away in sections
  * that unfold (OptionsSection), one at a time, inside categories that unfold too (OptionsGroup), all
- * closed on arriving. {@code mojilab}: its entry, first on the page (null while it is not there).
+ * closed on arriving.
  * {@code owner}: the guardian's own tools (« Rien que pour moi »), on his account alone; null elsewhere.
  * {@code calm}: « Calmer le jeu », for both (his among his own tools, hers on its own).
  */
-export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, savedFx, onSaveFx, savedSparks, onSaveSparks, savedSky, onSaveSky, myFigures, onBack, partnerName, myName, calm, owner = null, onOpenWorkshop, mojilab = null }: {
+export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, savedScene, onSaveScene, savedFx, onSaveFx, savedSparks, onSaveSparks, savedSky, onSaveSky, myFigures, onBack, partnerName, myName, calm, owner = null, onOpenWorkshop }: {
   saved: MessageColors;
   onSave: (colors: MessageColors) => Promise<void>;
   savedBackground: MessageBackground | null;
@@ -74,8 +73,6 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
   owner?: { muted: boolean; onOpenSandbox: () => void } | null;
   /** (◕ᴗ◕) « ✎ Créer »: back to the conversation, the kaomoji drawer open on its workshop. */
   onOpenWorkshop: () => void;
-  /** Mojilab: its entry, shining the first time ({@code fresh}); null: not shown. */
-  mojilab?: { fresh: boolean; onOpen: () => void } | null;
 }) {
   const [draft, setDraft] = useState(saved);
   const [state, setState] = useState<{ busy: boolean; text: string | null; ok?: boolean }>({ busy: false, text: null });
@@ -273,7 +270,6 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
         <div className="mx-auto flex max-w-md flex-col gap-2 px-4 pb-10 pt-4">
           {owner && <QuickSandbox onOpen={owner.onOpenSandbox} />}
 
-          {mojilab && <MojilabEntry fresh={mojilab.fresh} onOpen={mojilab.onOpen} />}
 
           <OptionsGroup title="Apparence" summary={`Couleurs · Fond · Scène · Effets${notKept(colorsDirty || backgroundDirty || sceneDirty || fxDirty || sparksDirty || skyDirty)}`} open={group === "look"} onToggle={toggleGroup("look")}>
             <OptionsSection glyph={<Icon name="palette" size={19} />} title="Couleurs" who="pour moi" summary={sums.colors} open={open === "colors"} onToggle={toggle("colors")}>
