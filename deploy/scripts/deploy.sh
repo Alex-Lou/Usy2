@@ -4,6 +4,14 @@
 #   ./deploy/scripts/deploy.sh
 source "$(dirname "$0")/common.sh"
 need_env
+# Santé avant de remplacer l'app (seulement des chiffres : ce journal est public) : la mémoire de la
+# machine, celle de chaque service, et combien de fois l'app a redémarré seule depuis le dernier
+# déploiement (OOM : tuée faute de mémoire). Jamais bloquant.
+say "Santé avant déploiement"
+free -m | awk 'NR<=3' || true
+docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' 2>/dev/null || true
+app_id=$(compose ps -q app 2>/dev/null || true)
+[ -n "$app_id" ] && docker inspect "$app_id" --format 'app : redémarrages seuls {{.RestartCount}} · tuée faute de mémoire {{.State.OOMKilled}} · en marche depuis {{.State.StartedAt}}' 2>/dev/null || true
 say "Récupération du code"
 git pull --ff-only
 say "Construction de l'app et de la dictée (quelques minutes ; la première fois, le modèle de dictée se télécharge)"
