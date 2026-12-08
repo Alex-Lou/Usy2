@@ -18,6 +18,9 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -198,6 +201,14 @@ public class AssetService {
      * take every connection and hold the whole app up.
      */
     public ServedFile thumbnail(Long assetId) {
+        ServedFile kept = madeThumbnails.get(assetId);
+        if (kept != null) {
+            if (assetRepository.existsById(assetId)) {
+                return kept; // made before: neither the photo read nor decoded again
+            }
+            madeThumbnails.remove(assetId); // (gone since: a wiped message's photo)
+            throw new ResourceNotFoundException(AssetError.NOT_FOUND);
+        }
         Asset asset = assetRepository.findById(assetId)
                 .orElseThrow(() -> new ResourceNotFoundException(AssetError.NOT_FOUND));
         if (!asset.getContentType().startsWith("image/")) {
@@ -206,9 +217,26 @@ public class AssetService {
         AssetContent content = assetContentRepository.findById(assetId)
                 .orElseThrow(() -> new ResourceNotFoundException(AssetError.CONTENT_NOT_FOUND));
         byte[] small = Thumbnails.of(content.getBytes());
-        return small == null ? new ServedFile(content.getBytes(), asset.getContentType(), asset.getOriginalFilename())
-                : new ServedFile(small, "image/jpeg", asset.getOriginalFilename());
+        if (small == null) {
+            return new ServedFile(content.getBytes(), asset.getContentType(), asset.getOriginalFilename());
+        }
+        ServedFile made = new ServedFile(small, "image/jpeg", asset.getOriginalFilename());
+        madeThumbnails.put(assetId, made);
+        return made;
     }
+
+    /**
+     * The small copies made lately (a photo never changes): the profile photos and the grids ask
+     * for the same ones again and again, each time the photo read whole from the database and
+     * decoded. The {@link #KEPT_THUMBNAILS} last ones are kept (about 30 KB each, a few MB in all).
+     */
+    static final int KEPT_THUMBNAILS = 200;
+    private final Map<Long, ServedFile> madeThumbnails = Collections.synchronizedMap(new LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, ServedFile> eldest) {
+            return size() > KEPT_THUMBNAILS;
+        }
+    });
 
     public record ServedFile(byte[] content, String contentType, String filename) {
 
