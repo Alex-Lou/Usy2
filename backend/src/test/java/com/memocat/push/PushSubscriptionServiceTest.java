@@ -149,6 +149,21 @@ class PushSubscriptionServiceTest {
     }
 
     @Test
+    void memoChatSaysWhetherItShowsMessagesItselfAtEachStart() {
+        when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
+        when(appDevices.findByFcmToken("token-1")).thenReturn(Optional.empty());
+        service.registerApp("lou", "token-1", AppDevice.MEMOCHAT, true, true);
+        ArgumentCaptor<AppDevice> saved = ArgumentCaptor.forClass(AppDevice.class);
+        verify(appDevices).save(saved.capture());
+        assertThat(saved.getValue().hasNativeMessages()).isTrue();
+
+        AppDevice updated = saved.getValue();
+        when(appDevices.findByFcmToken("token-1")).thenReturn(Optional.of(updated));
+        service.registerApp("lou", "token-1", AppDevice.MEMOCHAT, true); // an older version: no more
+        assertThat(updated.hasNativeMessages()).isFalse();
+    }
+
+    @Test
     void anAppWronglyLabelledIsSetRightAtItsNextStart() {
         AppDevice existing = new AppDevice(lou, "token-1", AppDevice.MEMOCHAT); // really the MemoCat app
         when(users.findByUsername("lou")).thenReturn(Optional.of(lou));

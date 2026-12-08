@@ -58,6 +58,12 @@ public class PushSubscriptionService {
     /** Told at each start of the app: what changed since (account, app, calls) is saved. */
     @Transactional
     public void registerApp(String username, String fcmToken, String app, boolean nativeCalls) {
+        registerApp(username, fcmToken, app, nativeCalls, false);
+    }
+
+    /** The same, and whether this version shows messages itself (MemoChat, for WuOS's bands). */
+    @Transactional
+    public void registerApp(String username, String fcmToken, String app, boolean nativeCalls, boolean nativeMessages) {
         User user = users.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
         appDevices.findByFcmToken(fcmToken).ifPresentOrElse(
@@ -68,10 +74,12 @@ public class PushSubscriptionService {
                         existing.setApp(app);
                     }
                     existing.setNativeCalls(nativeCalls);
+                    existing.setNativeMessages(nativeMessages);
                 },
                 () -> {
                     AppDevice device = new AppDevice(user, fcmToken, app);
                     device.setNativeCalls(nativeCalls);
+                    device.setNativeMessages(nativeMessages);
                     appDevices.save(device);
                 });
 

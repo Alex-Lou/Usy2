@@ -37,6 +37,10 @@ public class AppDevice {
     @Column(name = "native_calls", nullable = false)
     private boolean nativeCalls;
 
+    /** This version of MemoChat shows messages itself, for WuOS's bands (data messages, see PushNotifier). */
+    @Column(name = "native_messages", nullable = false)
+    private boolean nativeMessages;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -85,6 +89,15 @@ public class AppDevice {
 
     public boolean hasNativeCalls() {
         return nativeCalls;
+    }
+
+    /** Told again at each start: an update can bring it. */
+    public void setNativeMessages(boolean nativeMessages) {
+        this.nativeMessages = nativeMessages;
+    }
+
+    public boolean hasNativeMessages() {
+        return nativeMessages;
     }
 
     public void setTrustedDeviceId(Long trustedDeviceId) {

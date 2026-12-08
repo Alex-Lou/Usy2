@@ -10,6 +10,13 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
+    /** The app on screen (a message then goes to it, not to a notification; no call band in WuOS). */
+    private static volatile boolean inFront;
+
+    static boolean inFront() {
+        return inFront;
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         // Before super: the bridge is built there.
@@ -18,8 +25,23 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ShareInboxPlugin.class);
         registerPlugin(FileSaverPlugin.class);
         registerPlugin(WuosPlugin.class);
+        registerPlugin(BandsPlugin.class);
         super.onCreate(savedInstanceState);
         if (savedInstanceState == null) handle(getIntent()); // (not again when Android only rebuilds the screen)
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        inFront = true;
+        CallService.hideBand(); // the call is on screen here: no band in WuOS over it
+    }
+
+    @Override
+    public void onPause() {
+        inFront = false;
+        CallService.showBand(); // a call going on, the app left: its band in WuOS
+        super.onPause();
     }
 
     @Override
