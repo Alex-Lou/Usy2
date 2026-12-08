@@ -149,4 +149,37 @@ class AssetServiceTest {
         org.assertj.core.api.Assertions.assertThat(
                 thumbnail.isAnnotationPresent(org.springframework.transaction.annotation.Transactional.class)).isFalse();
     }
+
+    private static byte[] jpeg(int w, int h) throws java.io.IOException {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "jpg", out);
+        return out.toByteArray();
+    }
+
+    @Test
+    void aThumbnailIsMadeOnceThenKept() throws Exception {
+        Asset photo = new Asset("k.jpg", "p.jpg", "image/jpeg", 10, lou);
+        when(assets.findById(7L)).thenReturn(Optional.of(photo));
+        when(assets.existsById(7L)).thenReturn(true);
+        when(contents.findById(7L)).thenReturn(Optional.of(new com.memocat.domain.AssetContent(7L, jpeg(1200, 900))));
+
+        AssetService.ServedFile first = service.thumbnail(7L);
+        AssetService.ServedFile again = service.thumbnail(7L);
+
+        org.assertj.core.api.Assertions.assertThat(again).isSameAs(first);
+        verify(contents, org.mockito.Mockito.times(1)).findById(7L);
+    }
+
+    @Test
+    void aKeptThumbnailOfAPhotoGoneSinceIsNotServed() throws Exception {
+        Asset photo = new Asset("k.jpg", "p.jpg", "image/jpeg", 10, lou);
+        when(assets.findById(8L)).thenReturn(Optional.of(photo));
+        when(contents.findById(8L)).thenReturn(Optional.of(new com.memocat.domain.AssetContent(8L, jpeg(1200, 900))));
+        service.thumbnail(8L);
+        when(assets.existsById(8L)).thenReturn(false);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.thumbnail(8L))
+                .isInstanceOf(com.memocat.web.ResourceNotFoundException.class);
+    }
 }
