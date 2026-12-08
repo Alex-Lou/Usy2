@@ -1,6 +1,8 @@
 // Thin fetch wrapper: base URL + JWT header + typed error. Keeps API calls
 // out of components and centralizes auth-token handling.
 
+import { noteDiag, pathOf, SLOW_MS } from "../diag";
+
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
 
 /** Full address of an API path, for a plain browser link (e.g. a download). */
@@ -118,6 +120,19 @@ async function fetchWithin(url: string, init: RequestInit, limitMs: number): Pro
  * twice: it fails after {@link WRITE_LIMIT_MS} instead), never while the phone says it is offline.
  */
 async function steadyFetch(url: string, init: RequestInit, limitMs = READ_LIMIT_MS): Promise<Response> {
+  const started = Date.now();
+  try {
+    const response = await steadierFetch(url, init, limitMs);
+    const ms = Date.now() - started;
+    if (ms >= SLOW_MS || response.status >= 500) noteDiag({ at: started, kind: "request", what: pathOf(url), ms, result: String(response.status) });
+    return response;
+  } catch (e) {
+    noteDiag({ at: started, kind: "request", what: pathOf(url), ms: Date.now() - started, result: "coupée" });
+    throw e;
+  }
+}
+
+async function steadierFetch(url: string, init: RequestInit, limitMs: number): Promise<Response> {
   const reading = (init.method ?? "GET").toUpperCase() === "GET";
   for (let attempt = 0; ; attempt++) {
     const last = !reading || attempt >= STEADY_WAITS_MS.length || (typeof navigator !== "undefined" && navigator.onLine === false);
@@ -129,6 +144,26 @@ async function steadyFetch(url: string, init: RequestInit, limitMs = READ_LIMIT_
     }
     await new Promise((resolve) => setTimeout(resolve, STEADY_WAITS_MS[attempt]));
   }
+}
+
+/** The same reading asked by several parts of a screen at once: one request, an answer each. */
+const reading = new Map<string, Promise<Response>>();
+
+/**
+ * A GET shared while it is on its way: the screens that ask for the same thing at the same moment
+ * (the profile, the couple, the widgets at the start) get it from one request, each its own copy
+ * of the answer. Nothing is kept once it has come: the next ask goes to the server.
+ */
+async function sharedRead(path: string, headers: Record<string, string>): Promise<Response> {
+  const key = `${headers["Authorization"] ?? ""}|${path}`;
+  let pending = reading.get(key);
+  if (!pending) {
+    pending = steadyFetch(`${API_URL}${path}`, { method: "GET", headers });
+    reading.set(key, pending);
+    const forget = () => reading.delete(key);
+    pending.then(forget, forget);
+  }
+  return (await pending).clone();
 }
 
 interface RequestOptions {
@@ -158,11 +193,14 @@ export async function apiRequest<T>(
     }
   }
 
-  const response = await steadyFetch(`${API_URL}${path}`, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  const response =
+    method === "GET" && body === undefined && !options.headers
+      ? await sharedRead(path, headers)
+      : await steadyFetch(`${API_URL}${path}`, {
+          method,
+          headers,
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+        });
 
   // The connection ran out (or was refused): renewed by itself on a trusted device, then once more.
   if (response.status === 401 && auth && options.renew !== false && getToken()) {

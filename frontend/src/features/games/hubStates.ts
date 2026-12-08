@@ -54,9 +54,16 @@ function localBest(): number {
 const scoreOf = (me: number, them: number) =>
   me + them === 0 ? undefined : `${me} – ${them}${me > them ? " pour toi" : me < them ? " pour {her}" : ""}`;
 
+/** The last states read, for a minute: the home and the Jeux page share them instead of asking again. */
+let lastRead: { meId: number | undefined; at: number; states: HubStates } | null = null;
+const FRESH_MS = 60_000;
+
 export function useHubStates(meId: number | undefined): HubStates {
-  const [states, setStates] = useState<HubStates>({ tiles: {}, nousDaily: false, partnerName: null });
-  const load = useCallback(() => {
+  const [states, setStates] = useState<HubStates>(() =>
+    lastRead && lastRead.meId === meId ? lastRead.states : { tiles: {}, nousDaily: false, partnerName: null },
+  );
+  const load = useCallback((force = false) => {
+    if (!force && lastRead && lastRead.meId === meId && Date.now() - lastRead.at < FRESH_MS) return setStates(lastRead.states);
     const tiles: Record<string, TileState> = {};
     let nousDaily = false;
     let partnerName: string | null = null;
@@ -147,10 +154,13 @@ export function useHubStates(meId: number | undefined): HubStates {
       const her = partnerName ?? "L'autre";
       const named = (t?: string) => t?.split("{her}").join(her);
       for (const t of Object.values(tiles)) Object.assign(t, { line: named(t.line), score: named(t.score), pill: t.pill && { ...t.pill, text: named(t.pill.text)! } });
-      setStates({ tiles, nousDaily, partnerName });
+      const next = { tiles, nousDaily, partnerName };
+      lastRead = { meId, at: Date.now(), states: next };
+      setStates(next);
     });
   }, [meId]);
-  useEffect(load, [load]);
-  useOnRefresh(load);
+  useEffect(() => load(), [load]);
+  const again = useCallback(() => load(true), [load]);
+  useOnRefresh(again); // (back after a while: read again)
   return states;
 }

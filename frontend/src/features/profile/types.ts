@@ -37,7 +37,7 @@ export interface PartStyle {
   align?: "left" | "center" | "right";
   photoAssetId?: number; // page only: a photo behind everything…
   veil?: number; // …under a veil of the background colour, 0..90
-  weather?: "rain"; // header only: rain falls over the cover (CoverRain)
+  weather?: "rain"; // (no longer drawn: the rain over the cover was removed; an old value stays harmless)
 }
 
 export interface ThemeColors {

@@ -8,7 +8,11 @@ function initials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-/** Identity avatar: the profile photo when there is one, else the initials on a quiet disc. */
+/**
+ * Identity avatar: the profile photo when there is one, else the initials on a quiet disc. Up to
+ * 120 px, its small copy (360 px on the shorter side, sharp enough on a dense screen): never the
+ * whole photo for a little circle.
+ */
 export function Avatar({
   name,
   size = 40,
@@ -27,7 +31,7 @@ export function Avatar({
     <span className={`relative inline-flex shrink-0 ${className}`} style={{ width: size, height: size }} aria-hidden="true">
       {assetId ? (
         <span className="block h-full w-full overflow-hidden rounded-full">
-          <AssetImage assetId={assetId} framing={framing} className="h-full w-full rounded-full object-cover" />
+          <AssetImage assetId={assetId} framing={framing} thumbnail={size <= 120} className="h-full w-full rounded-full object-cover" />
         </span>
       ) : (
         <span

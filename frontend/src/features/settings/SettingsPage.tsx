@@ -13,8 +13,9 @@ import { PasswordSetting } from "../profile/PasswordSetting";
 import { NotificationsSetting, PERMISSION_SUMMARY } from "./NotificationsSetting";
 import { SettingsCategory } from "./SettingsCategory";
 import { systemPermission } from "../notifications/systemNotify";
+import { DiagSetting, useIsFirstAccount } from "../profile/DiagSetting";
 
-type Category = "look" | "style" | "alerts" | "feed" | "security" | "memories";
+type Category = "look" | "style" | "alerts" | "feed" | "security" | "memories" | "diag";
 
 /** ?ouvrir=… opens one category on arrival (e.g. « Changer mon mot de passe » after a refused device). */
 const OPEN_FROM_LINK: Record<string, Category> = { securite: "security", notifications: "alerts" };
@@ -44,6 +45,7 @@ export function SettingsPage() {
   const [permission, setPermission] = useState(systemPermission);
   const onPermission = useCallback((p: typeof permission) => setPermission(p), []);
   const toggle = (c: Category) => () => setOpen((now) => (now === c ? null : c));
+  const first = useIsFirstAccount();
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-3 pb-10">
@@ -72,6 +74,12 @@ export function SettingsPage() {
         <DevicesSetting />
         <DangerZone />
       </SettingsCategory>
+
+      {first && (
+        <SettingsCategory glyph="clock" title="Lenteurs" who="ce téléphone" summary="Ce qui a été lent ici" open={open === "diag"} onToggle={toggle("diag")}>
+          <DiagSetting />
+        </SettingsCategory>
+      )}
 
       <SettingsCategory glyph="download" title="Nos souvenirs" summary="Tout télécharger en un fichier" open={open === "memories"} onToggle={toggle("memories")}>
         <ExportSetting />
