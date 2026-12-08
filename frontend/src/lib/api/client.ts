@@ -93,18 +93,36 @@ const STEADY_WAITS_MS = [1000, 2000, 4000, 8000, 15000, 15000, 15000, 20000, 200
 /** The server restarting, or not reached: worth asking again in a moment. */
 const restarting = (status: number) => status === 502 || status === 503 || status === 504;
 
+/** A reading's answer must start within this; a write's within WRITE_LIMIT_MS. */
+const READ_LIMIT_MS = 10_000;
+const WRITE_LIMIT_MS = 30_000;
+
+/** fetch(), given up after `limitMs` without an answer (a dead connection never answers). */
+async function fetchWithin(url: string, init: RequestInit, limitMs: number): Promise<Response> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), limitMs);
+  try {
+    return await fetch(url, { ...init, signal: stop.signal });
+  } finally {
+    clearTimeout(timer); // (the answer has started: its body may take the time it needs, a photo on 4G)
+  }
+}
+
 /**
  * fetch(), steadier: a reading (GET) that meets the server restarting (a deployment), or no answer
  * at all, is asked again by itself, a little later each time, for 2 minutes: the screen waits for
- * the server instead of staying empty until the app is restarted. Never a write (it might be done
- * twice), never while the phone says it is offline (the error at once).
+ * the server instead of staying empty until the app is restarted. A request whose answer does not
+ * start within {@link READ_LIMIT_MS} is given up and asked again on a fresh connection: after the
+ * phone slept or the network changed, the old one can be dead and would wait for ever (the feed,
+ * the photos, the profile empty until the app is restarted). Never a write again (it might be done
+ * twice: it fails after {@link WRITE_LIMIT_MS} instead), never while the phone says it is offline.
  */
-async function steadyFetch(url: string, init: RequestInit): Promise<Response> {
+async function steadyFetch(url: string, init: RequestInit, limitMs = READ_LIMIT_MS): Promise<Response> {
   const reading = (init.method ?? "GET").toUpperCase() === "GET";
   for (let attempt = 0; ; attempt++) {
     const last = !reading || attempt >= STEADY_WAITS_MS.length || (typeof navigator !== "undefined" && navigator.onLine === false);
     try {
-      const response = await fetch(url, init);
+      const response = await fetchWithin(url, init, reading ? limitMs : WRITE_LIMIT_MS);
       if (last || !restarting(response.status)) return response;
     } catch (e) {
       if (last) throw e;
