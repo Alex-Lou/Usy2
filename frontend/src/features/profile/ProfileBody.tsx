@@ -14,7 +14,6 @@ import { LookScope, lookOf } from "./LookScope";
 import { ProfileGrid, type GridEditing } from "./ProfileGrid";
 import { fontsApply, fontVars } from "./theme";
 import type { PartStyle, Profile, Theme, Widget } from "./types";
-import { CoverRain } from "./CoverRain";
 import { withKao } from "../messages/kaoText";
 
 /** Editing in place ("Mon profil"): the photos and the bio are touchable, the wall can be arranged. */
@@ -83,7 +82,6 @@ export function ProfileBody({
                 imgClassName="h-full w-full object-cover"
               />
             )}
-            {profile.coverAssetId && parts.header?.weather === "rain" && <CoverRain />}
             {editing && (
               <button type="button" onClick={() => editing.onPhoto("cover")} className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-bg/80 px-3 py-1.5 text-sm font-semibold text-text shadow-card backdrop-blur press">
                 <Icon name="camera" size={16} /> Couverture

@@ -1,6 +1,7 @@
 import { apiRequest, getToken } from "./api/client";
 import { liteOn } from "./lite";
 import { phoneApp } from "./native";
+import { noteDiag } from "./diag";
 
 /*
  * ⏱ The app's freezes (over 200 ms) on this phone, told to the server now and then (perf/LagService):
@@ -48,6 +49,7 @@ export function watchLags(): void {
     for (const entry of list.getEntries()) {
       if (entry.duration < AT_LEAST_MS) continue;
       waiting.push({ at: new Date().toISOString(), screen: screenOf(location.pathname), ms: Math.min(60_000, Math.round(entry.duration)) });
+      noteDiag({ at: Date.now(), kind: "freeze", what: screenOf(location.pathname), ms: Math.round(entry.duration) });
       if (waiting.length > LONGEST_KEPT) waiting.shift();
     }
   }).observe({ type: "longtask", buffered: true });
