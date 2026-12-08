@@ -182,10 +182,9 @@ public class GameService {
 
     private List<ScoreDto> scores(String type) {
         return userRepository.findAll().stream()
-                .map(u -> {
-                    GameScore s = score(type, u);
-                    return new ScoreDto(u.getId(), u.getDisplayName(), s.getWins(), s.getDraws(), s.getLosses());
-                })
+                .map(u -> scoreRepository.findByTypeAndUserId(type, u.getId()) // (read only: none yet is 0 – 0 – 0, never written here)
+                        .map(s -> new ScoreDto(u.getId(), u.getDisplayName(), s.getWins(), s.getDraws(), s.getLosses()))
+                        .orElseGet(() -> new ScoreDto(u.getId(), u.getDisplayName(), 0, 0, 0)))
                 .toList();
     }
 

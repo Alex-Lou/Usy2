@@ -6,7 +6,9 @@ import { updateThroughWuos } from "./wuos";
 /**
  * The Android apps (MemoChat, MemoCat) keep themselves up to date, in two ways:
  * - its screens (the web build inside the APK) come from our own server, in the background:
- *   a new version is downloaded, then used at « Redémarrer » or the next time the app is left
+ *   a new version is downloaded, then used at « Redémarrer » or at the next launch, while the
+ *   neon cat is on (never when the app is left: in the background Android pauses it, the new
+ *   screens could not say in time that they work, and the updater went back and forth)
  *   (useLiveUpdate() tells where it stands, shown in Infos)
  *   (Capgo's updater, self-hosted: nothing goes to Capgo, see capacitor.config.ts);
  * - a change of the app itself (rare: a permission, an icon) needs a new APK, from our server
@@ -77,6 +79,39 @@ const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).slic
 let lastCheck = 0;
 let readyBundle: { id: string; version: string } | null = null;
 
+/** The screens downloaded, kept for the next launch (this phone). `tried`: already switched to once. */
+const READY_KEY = "memocat.liveUpdate.ready";
+/** A version that did not start (the updater went back): not downloaded again. */
+const FAILED_KEY = "memocat.liveUpdate.failed";
+interface Kept {
+  id: string;
+  version: string;
+  tried?: boolean;
+}
+function readKept(): Kept | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(READY_KEY) ?? "null") as Kept | null;
+    return v && typeof v.id === "string" && typeof v.version === "string" ? v : null;
+  } catch {
+    return null;
+  }
+}
+function keep(v: Kept | null): void {
+  try {
+    if (v) localStorage.setItem(READY_KEY, JSON.stringify(v));
+    else localStorage.removeItem(READY_KEY);
+  } catch {
+    /* private storage refused: « Redémarrer » still works */
+  }
+}
+function failedVersion(): string | null {
+  try {
+    return localStorage.getItem(FAILED_KEY);
+  } catch {
+    return null;
+  }
+}
+
 async function fetchNewScreens(): Promise<void> {
   if (document.visibilityState !== "visible" || Date.now() - lastCheck < CHECK_EVERY_MS || state.status === "downloading" || state.status === "restarting") return;
   lastCheck = Date.now();
@@ -94,7 +129,7 @@ async function fetchNewScreens(): Promise<void> {
     setState({ running, latest: latest.version ?? null, status: "upToDate", error: null }); // (no version: a dev build)
     return;
   }
-  if (readyBundle?.version === latest.version) {
+  if (readyBundle?.version === latest.version || failedVersion() === latest.version) {
     setState({ running, latest: latest.version, status: "ready", error: null });
     return;
   }
@@ -102,8 +137,8 @@ async function fetchNewScreens(): Promise<void> {
   try {
     const { CapacitorUpdater } = await import("@capgo/capacitor-updater");
     const bundle = await CapacitorUpdater.download({ url: apiUrl(latest.url), version: latest.version, checksum: latest.checksum });
-    await CapacitorUpdater.next({ id: bundle.id }); // used at « Redémarrer », or when the app is next left
-    readyBundle = { id: bundle.id, version: latest.version };
+    readyBundle = { id: bundle.id, version: latest.version }; // used at « Redémarrer », or at the next launch
+    keep(readyBundle);
     setState({ status: "ready" });
   } catch (e) {
     setState({ status: "failed", error: reason(e) });
@@ -125,6 +160,7 @@ export async function restartOnNewScreens(): Promise<void> {
   setState({ status: "restarting", error: null });
   try {
     const { CapacitorUpdater } = await import("@capgo/capacitor-updater");
+    keep({ ...readyBundle, tried: true }); // (if they do not start, that version is left)
     await CapacitorUpdater.set({ id: readyBundle.id });
     // It reloads at once. Still here long after: never stuck under the cat, the button comes back.
     window.setTimeout(() => setState({ status: "ready" }), STILL_HERE_MS);
@@ -135,11 +171,41 @@ export async function restartOnNewScreens(): Promise<void> {
 
 /**
  * At start: tells the updater these screens work (without it, it goes back to the previous
- * ones after a few seconds), then looks for newer ones now and when the app comes back.
+ * ones after a few seconds). Screens downloaded before: switched to now, the app in front and
+ * the neon cat on (once: back on these, they did not start, and that version is left). Then
+ * looks for newer ones now and when the app comes back.
  */
 export function startLiveUpdates(): void {
   if (!isCapacitorApp()) return;
-  void import("@capgo/capacitor-updater").then(({ CapacitorUpdater }) => CapacitorUpdater.notifyAppReady()).catch(() => {});
+  void import("@capgo/capacitor-updater")
+    .then(async ({ CapacitorUpdater }) => {
+      await CapacitorUpdater.notifyAppReady();
+      const current = (await CapacitorUpdater.current()).bundle;
+      // Nothing waits for the app to be left any more (an older version asked for it).
+      await CapacitorUpdater.next({ id: current.id }).catch(() => {});
+      const kept = readKept();
+      if (!kept) return;
+      if (kept.id === current.id) return keep(null); // switched to, and started: done
+      if (kept.tried) {
+        try {
+          localStorage.setItem(FAILED_KEY, kept.version);
+        } catch {
+          /* then it may be tried again once */
+        }
+        return keep(null);
+      }
+      if (document.visibilityState !== "visible") return; // only in front
+      keep({ ...kept, tried: true });
+      setState({ status: "restarting", error: null });
+      try {
+        await CapacitorUpdater.set({ id: kept.id }); // the app reloads on them, under the neon cat
+        window.setTimeout(() => setState({ status: "idle" }), STILL_HERE_MS); // (still here: never stuck under the cat)
+      } catch (e) {
+        keep(null);
+        setState({ status: "failed", error: reason(e) });
+      }
+    })
+    .catch(() => {});
   void appInfo().then((info) => setState({ apk: info?.build ?? null }));
   void fetchNewScreens();
   document.addEventListener("visibilitychange", () => void fetchNewScreens());

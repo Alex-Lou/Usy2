@@ -178,4 +178,16 @@ class GameServiceTest {
                 .findFirst()
                 .orElseThrow();
     }
+
+    @Test
+    void readingTheStateBeforeAnyGameWritesNothing() {
+        when(gameRepository.findFirstByTypeAndStatus("morpion", "active")).thenReturn(Optional.empty());
+        when(gameRepository.findFirstByTypeOrderByUpdatedAtDesc("morpion")).thenReturn(Optional.empty());
+        when(scoreRepository.findByTypeAndUserId(org.mockito.ArgumentMatchers.eq("morpion"), org.mockito.ArgumentMatchers.anyLong())).thenReturn(Optional.empty());
+
+        var state = service.currentState("morpion");
+
+        org.assertj.core.api.Assertions.assertThat(state.scores()).extracting(com.memocat.game.dto.ScoreDto::wins).containsExactly(0, 0);
+        verify(scoreRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
 }
