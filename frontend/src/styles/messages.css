@@ -46,6 +46,16 @@
 }
 /* The status bar's zone (under the clock), painted as the bar under it: the bar reaches the top,
    nothing of the background shows above it (on every screen of MemoChat). */
+/* MemoChat scrolls everywhere, without showing the scroll bar. */
+.msg-app,
+.msg-app * {
+  scrollbar-width: none;
+}
+.msg-app::-webkit-scrollbar,
+.msg-app ::-webkit-scrollbar {
+  display: none;
+}
+
 .msg-app::before {
   content: "";
   position: absolute;
