@@ -7,6 +7,7 @@ public enum MojilabError implements ErrorCode {
     RECIPE_INVALID("mojilab.recipeInvalid"),
     RECIPE_VERSION("mojilab.recipeVersion"),
     RECIPE_TOO_BIG("mojilab.recipeTooBig"),
+    RECIPE_TOO_MANY_LOOKS("mojilab.tooManyLooks"),
     TOO_MANY("mojilab.tooMany"),
     TOO_MANY_TODAY("mojilab.tooManyToday"),
     TOO_FAST("mojilab.tooFast"),

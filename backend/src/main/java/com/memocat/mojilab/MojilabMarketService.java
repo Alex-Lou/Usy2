@@ -127,12 +127,12 @@ public class MojilabMarketService {
         }
         if (m == null) {
             try {
-                m = market.saveAndFlush(new MojilabMarket(me, clientId, checked.kind(), checked.json(), MojilabRecipes.VERSION, now));
+                m = market.saveAndFlush(new MojilabMarket(me, clientId, checked.kind(), checked.json(), checked.version(), now));
             } catch (DataIntegrityViolationException e) {
                 throw new ConflictException(MojilabError.SAVED_TWICE); // deposited at the same moment from two places
             }
         } else {
-            m.deposit(checked.kind(), checked.json(), MojilabRecipes.VERSION, now);
+            m.deposit(checked.kind(), checked.json(), checked.version(), now);
         }
         log.info("mojilab.market.deposited account={} deposit={} kind={} bytes={}", me.getId(), m.getId(), checked.kind(), checked.json().length());
         return new ItemDto(m.getId(), m.getKind(), json.readTree(m.getRecipe()), me.getDisplayName(), true, clientId, false, m.getDepositedAt());

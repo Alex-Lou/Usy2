@@ -54,9 +54,55 @@ class MojilabRecipesTest {
 
     @Test
     void anotherVersionIsRefusedPolitely() throws Exception {
-        assertThatThrownBy(() -> recipes.check(read(STICKER.replace("'v':1", "'v':2"))))
+        assertThatThrownBy(() -> recipes.check(read(STICKER.replace("'v':1", "'v':3"))))
                 .isInstanceOf(ContentValidationException.class)
                 .extracting(e -> ((ApiException) e).code()).isEqualTo(MojilabError.RECIPE_VERSION);
+        assertThatThrownBy(() -> recipes.check(read(STICKER.replace("'v':1", "'v':0"))))
+                .isInstanceOf(ContentValidationException.class)
+                .extracting(e -> ((ApiException) e).code()).isEqualTo(MojilabError.RECIPE_VERSION);
+    }
+
+    /** Version 2: a material stroke with its own material and colour. */
+    private static final String STICKER2 = "{'v':2,'kind':'sticker','mat':'gummy','hue':345,'glow':false,'neon':false,'shadow':true,'anim':'none',"
+            + "'items':[{'k':'fill','l':'mat','p':[2048,1000,2200,1200,1900,1200],'w':0},"
+            + "{'k':'line','l':'mat','p':[100,100,900,900],'w':106,'m':'chrome','h':200},"
+            + "{'k':'line','l':'ink','p':[1600,2000,1700,2100],'w':90,'c':'ink','m':'glass','h':10}]}";
+
+    @Test
+    void aStrokeKeepsItsOwnMaterialAndColourInVersion2() throws Exception {
+        MojilabRecipes.Checked out = recipes.check(read(STICKER2));
+        assertThat(out.version()).isEqualTo(2);
+        JsonNode back = json.readTree(out.json());
+        assertThat(back.get("v").intValue()).isEqualTo(2);
+        JsonNode items = back.get("items");
+        assertThat(items.get(0).has("m")).isFalse();
+        assertThat(items.get(0).has("h")).isFalse();
+        assertThat(items.get(1).get("m").stringValue()).isEqualTo("chrome");
+        assertThat(items.get(1).get("h").intValue()).isEqualTo(200);
+        // Ink has no material: its m and h are not kept.
+        assertThat(items.get(2).has("m")).isFalse();
+        assertThat(items.get(2).has("h")).isFalse();
+    }
+
+    @Test
+    void aVersion1RecipeStaysVersion1WithoutItsStrokesOwnLook() throws Exception {
+        MojilabRecipes.Checked out = recipes.check(read(STICKER2.replace("'v':2", "'v':1")));
+        assertThat(out.version()).isEqualTo(1);
+        JsonNode back = json.readTree(out.json());
+        assertThat(back.get("v").intValue()).isEqualTo(1);
+        assertThat(back.get("items").get(1).has("m")).isFalse();
+        assertThat(back.get("items").get(1).has("h")).isFalse();
+        assertThat(recipes.check(read(STICKER)).version()).isEqualTo(1);
+    }
+
+    @Test
+    void aStrokesOwnLookComesFromTheSameLists() {
+        assertThatThrownBy(() -> recipes.check(read(STICKER2.replace("'m':'chrome'", "'m':'lava'")))).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> recipes.check(read(STICKER2.replace("'m':'chrome'", "'m':3")))).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> recipes.check(read(STICKER2.replace("'h':200", "'h':360")))).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> recipes.check(read(STICKER2.replace("'h':200", "'h':-1")))).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> recipes.check(read(STICKER2.replace("'h':200", "'h':'#fff'")))).isInstanceOf(ContentValidationException.class);
+        assertThatThrownBy(() -> recipes.check(read(STICKER2.replace("'h':200", "'h':20.5")))).isInstanceOf(ContentValidationException.class);
     }
 
     @Test
@@ -68,6 +114,29 @@ class MojilabRecipesTest {
         String big = "{'v':1,'kind':'sticker','mat':'chrome','hue':0,'glow':false,'neon':false,'shadow':false,'anim':'none',"
                 + "'items':[{'k':'line','l':'mat','p':[" + p + "],'w':40}]}";
         assertThatThrownBy(() -> recipes.check(read(big))).extracting(e -> ((ApiException) e).code()).isEqualTo(MojilabError.RECIPE_TOO_BIG);
+    }
+
+    /** A version 2 sticker whose material strokes have {@code n} distinct looks (the first one the sticker's own). */
+    private static String withLooks(int n) {
+        StringBuilder items = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            items.append(i == 0 ? "" : ",").append("{'k':'line','l':'mat','p':[10,10,20,20],'w':40")
+                    .append(i == 0 ? "" : ",'m':'chrome','h':" + i).append("}");
+        }
+        // Ink and eraser strokes never count as a look.
+        items.append(",{'k':'line','l':'ink','p':[10,10,20,20],'w':40,'c':'ink'},{'k':'line','l':'erase','p':[10,10,20,20],'w':40}");
+        return "{'v':2,'kind':'sticker','mat':'gummy','hue':0,'glow':false,'neon':false,'shadow':false,'anim':'none','items':[" + items + "]}";
+    }
+
+    @Test
+    void atMostEightLooksPerSticker() throws Exception {
+        assertThat(recipes.check(read(withLooks(MojilabRecipes.MAX_LOOKS))).version()).isEqualTo(2);
+        assertThatThrownBy(() -> recipes.check(read(withLooks(MojilabRecipes.MAX_LOOKS + 1))))
+                .isInstanceOf(ContentValidationException.class)
+                .extracting(e -> ((ApiException) e).code()).isEqualTo(MojilabError.RECIPE_TOO_MANY_LOOKS);
+        // The same look written out or taken from the sticker is one look.
+        String same = withLooks(MojilabRecipes.MAX_LOOKS).replace("'w':40}", "'w':40,'m':'gummy','h':0}");
+        assertThat(recipes.check(read(same)).version()).isEqualTo(2);
     }
 
     @Test

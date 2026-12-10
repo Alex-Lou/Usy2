@@ -14,6 +14,9 @@ export interface DrawUi {
   ink: string;
   pane: string;
   group: string;
+  /** The brush: the material and colour of what is drawn next. */
+  mat?: string;
+  hue?: number;
 }
 
 export interface Draft {
