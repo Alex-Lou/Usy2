@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../../components/ui/Icon";
+import { usePageVisible } from "../../hooks/usePageVisible";
 import { type PendingLogin, waitForApproval } from "./api";
 import { useAuth } from "./useAuth";
 
@@ -16,10 +17,14 @@ export function DeviceWait({ pending, onCancel }: { pending: PendingLogin; onCan
   const [left, setLeft] = useState(() => secondsLeft(pending.expiresAt));
   const [ended, setEnded] = useState<"refused" | "expired" | null>(null);
 
+  const visible = usePageVisible();
+
   useEffect(() => {
+    if (!visible) return; // out of sight: no countdown
+    setLeft(secondsLeft(pending.expiresAt));
     const tick = window.setInterval(() => setLeft(secondsLeft(pending.expiresAt)), 1000);
     return () => window.clearInterval(tick);
-  }, [pending.expiresAt]);
+  }, [pending.expiresAt, visible]);
 
   useEffect(() => {
     let stopped = false;

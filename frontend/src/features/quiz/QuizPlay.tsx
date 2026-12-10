@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../lib/api/client";
+import { usePageVisible } from "../../hooks/usePageVisible";
 import { Confetti } from "../games/Confetti";
 import { ShareScore } from "../games/ShareScore";
 import { answerRun, type QuizQuestion, type QuizResult, type QuizRun } from "./api";
@@ -188,12 +189,16 @@ export function QuizPlay({ begin, color, title, partnerName, onExit, onNext, onD
 /** The ring that empties over the question's time (the real limit is kept by the server). */
 function Countdown({ seconds, running, color }: { seconds: number; running: boolean; color: string }) {
   const [left, setLeft] = useState(seconds);
+  const visible = usePageVisible();
+  const start = useRef(0);
   useEffect(() => {
-    if (!running) return;
-    const start = Date.now();
-    const t = window.setInterval(() => setLeft(Math.max(0, seconds - Math.floor((Date.now() - start) / 1000))), 250);
-    return () => window.clearInterval(t);
+    if (running) start.current = Date.now();
   }, [seconds, running]);
+  useEffect(() => {
+    if (!running || !visible) return; // out of sight: the ring is not drawn (its start is kept)
+    const t = window.setInterval(() => setLeft(Math.max(0, seconds - Math.floor((Date.now() - start.current) / 1000))), 250);
+    return () => window.clearInterval(t);
+  }, [seconds, running, visible]);
   const r = 18;
   const c = 2 * Math.PI * r;
   return (

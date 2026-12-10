@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../../lib/api/client";
+import { usePageVisible } from "../../hooks/usePageVisible";
 import { useAuth } from "../auth/useAuth";
 import { Confetti } from "../games/Confetti";
 import { ShareScore } from "../games/ShareScore";
@@ -165,11 +166,13 @@ function Start({ onCreate, onCancel }: { onCreate: (kind: LiveKind, theme: strin
 /** Ticks every quarter second while {@code on} (for the countdowns). */
 function useNow(on: boolean): number {
   const [now, setNow] = useState(() => Date.now());
+  const visible = usePageVisible();
   useEffect(() => {
-    if (!on) return;
+    if (!on || !visible) return; // out of sight: no ticks
+    setNow(Date.now());
     const t = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(t);
-  }, [on]);
+  }, [on, visible]);
   return now;
 }
 

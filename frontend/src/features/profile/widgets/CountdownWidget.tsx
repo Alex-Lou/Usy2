@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../../../components/ui/Icon";
+import { usePageVisible } from "../../../hooks/usePageVisible";
 
 function remaining(target: number): { days: number; hours: number; minutes: number; past: boolean } {
   const diff = target - Date.now();
@@ -17,11 +18,14 @@ function remaining(target: number): { days: number; hours: number; minutes: numb
 export function CountdownWidget({ date, label }: { date: string; label?: string }) {
   const target = new Date(date).getTime();
   const [, tick] = useState(0);
+  const visible = usePageVisible();
 
   useEffect(() => {
+    if (!visible) return; // out of sight: no clock
+    tick((n) => n + 1);
     const id = setInterval(() => tick((n) => n + 1), 60_000);
     return () => clearInterval(id);
-  }, []);
+  }, [visible]);
 
   if (Number.isNaN(target)) return null;
   const r = remaining(target);

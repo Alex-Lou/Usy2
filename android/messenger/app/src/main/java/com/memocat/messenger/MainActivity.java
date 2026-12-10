@@ -60,4 +60,14 @@ public class MainActivity extends BridgeActivity {
             else getWindow().clearFlags(flags);
         }
     }
+
+    /**
+     * Android short of memory (or the app out of sight): the page empties its caches at once
+     * (frontend/src/lib/memory.ts listens to this event).
+     */
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_RUNNING_LOW && bridge != null) bridge.triggerWindowJSEvent("usytrimmemory");
+    }
 }
