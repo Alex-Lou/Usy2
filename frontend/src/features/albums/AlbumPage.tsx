@@ -180,7 +180,7 @@ export function AlbumPage() {
               aria-label={photo.caption ? `Agrandir : ${photo.caption}` : "Agrandir la photo"}
               className="relative block aspect-square w-full overflow-hidden bg-surface-2"
             >
-              <AssetImage assetId={photo.assetId} className="h-full w-full object-cover transition hover:opacity-90" />
+              <AssetImage assetId={photo.assetId} thumbnail className="h-full w-full object-cover transition hover:opacity-90" />
             </button>
           ))}
         </div>
@@ -195,7 +195,7 @@ export function AlbumPage() {
                 }}
                 className="block aspect-square w-full bg-surface-2 press"
               >
-                <AssetImage assetId={photo.assetId} className="h-full w-full object-cover" />
+                <AssetImage assetId={photo.assetId} thumbnail className="h-full w-full object-cover" />
               </button>
               <div className="p-2">
                 <input

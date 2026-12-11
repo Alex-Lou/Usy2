@@ -15,6 +15,32 @@ const MAX_ENTRIES = 60;
 const SERVED_AS = "v=2";
 const cache = new Map<string, Promise<string>>(); // by address; insertion order = recency
 
+/**
+ * At most AT_ONCE images on their way at a time, for the whole app, the latest asked first (the
+ * screen just opened before the one just left). An album opened used to ask for all its photos at
+ * once: the server, each one read whole, filled every request thread and connection (the profile
+ * and everything else « Chargement… »), and the phone gave up after 10 s and asked again.
+ */
+const AT_ONCE = 3;
+let running = 0;
+const waiting: (() => void)[] = [];
+
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const run = () => {
+      running++;
+      work()
+        .then(resolve, reject)
+        .finally(() => {
+          running--;
+          waiting.pop()?.();
+        });
+    };
+    if (running < AT_ONCE) run();
+    else waiting.push(run);
+  });
+}
+
 export function getAssetUrl(assetId: number): Promise<string> {
   return cached(`/api/assets/${assetId}?${SERVED_AS}`);
 }
@@ -31,7 +57,7 @@ function cached(path: string): Promise<string> {
     cache.set(path, hit); // mark as recently used
     return hit;
   }
-  const pending = fetchBlobUrl(path);
+  const pending = inTurn(() => fetchBlobUrl(path));
   cache.set(path, pending);
   pending.catch(() => cache.delete(path)); // retry next time
   while (cache.size > MAX_ENTRIES) {
