@@ -11,6 +11,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.nio.charset.StandardCharsets;
@@ -48,14 +49,14 @@ class ChatMediaControllerTest {
     }
 
     @Test
-    void theLinkDownloadsTheFileOnceSandboxed() throws Exception {
+    void theLinkDownloadsTheFileAgainSandboxed() throws Exception {
         when(media.checkDownload(List.of(7L))).thenReturn(List.of(7L));
         when(assets.serve(7L)).thenReturn(new AssetService.ServedFile(
                 "Coucou é".getBytes(StandardCharsets.UTF_8), "text/plain", "liste de courses.txt"));
         String token = tokenOf(controller.fileLink(7L));
 
         MockHttpServletResponse raw = new MockHttpServletResponse();
-        controller.file(token, raw);
+        controller.file(token, new MockHttpServletRequest("GET", "/"), raw);
 
         assertThat(raw.getContentAsByteArray()).isEqualTo("Coucou é".getBytes(StandardCharsets.UTF_8));
         assertThat(raw.getContentType()).startsWith("text/plain");
@@ -63,15 +64,21 @@ class ChatMediaControllerTest {
                 .startsWith("attachment;").contains("filename*=UTF-8''liste%20de%20courses.txt");
         assertThat(raw.getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
         assertThat(raw.getContentLengthLong()).isEqualTo("Coucou é".getBytes(StandardCharsets.UTF_8).length);
-        // one whole download: no pieces asked again with a link already used up
+        // one whole download, in one response
         assertThat(raw.getHeader("Accept-Ranges")).isNull();
         assertThat(raw.getHeader("Content-Security-Policy")).isEqualTo("sandbox");
 
-        assertThatThrownBy(() -> controller.file(token, new MockHttpServletResponse())) // used up
-                .isInstanceOfSatisfying(ResourceNotFoundException.class, e -> {
-                    assertThat(e.status()).isEqualTo(HttpStatus.NOT_FOUND);
-                    assertThat(e.code()).isEqualTo(CommonError.LINK_EXPIRED);
-                });
+        // the phone's download manager asks again with the same link: it still works
+        MockHttpServletResponse again = new MockHttpServletResponse();
+        controller.file(token, new MockHttpServletRequest("GET", "/"), again);
+        assertThat(again.getContentAsByteArray()).isEqualTo("Coucou é".getBytes(StandardCharsets.UTF_8));
+
+        // checked first with HEAD: the headers, no file
+        MockHttpServletResponse head = new MockHttpServletResponse();
+        controller.file(token, new MockHttpServletRequest("HEAD", "/"), head);
+        assertThat(head.getContentLengthLong()).isEqualTo("Coucou é".getBytes(StandardCharsets.UTF_8).length);
+        assertThat(head.getHeader(HttpHeaders.CONTENT_DISPOSITION)).startsWith("attachment;");
+        assertThat(head.getContentAsByteArray()).isEmpty();
     }
 
     @Test
@@ -85,8 +92,8 @@ class ChatMediaControllerTest {
     void aZipTokenOrAnUnknownOneServesNothing() {
         String zipToken = tokens.issue(List.of(1L, 2L));
 
-        assertThatThrownBy(() -> controller.file(zipToken, new MockHttpServletResponse())).isInstanceOf(ResourceNotFoundException.class);
-        assertThatThrownBy(() -> controller.file("nope", new MockHttpServletResponse())).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> controller.file(zipToken, new MockHttpServletRequest(), new MockHttpServletResponse())).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> controller.file("nope", new MockHttpServletRequest(), new MockHttpServletResponse())).isInstanceOf(ResourceNotFoundException.class);
         verify(assets, never()).serve(anyLong());
     }
 }

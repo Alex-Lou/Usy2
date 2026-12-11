@@ -16,7 +16,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * Single-use links to download files picked in the media gallery as a ZIP (or a single
  * file, opened or saved in the Android apps): the browser follows a plain link (no
  * Authorization header), so the logged-in user first gets a random token for these files,
- * valid a few minutes and only once (like ExportTokens).
+ * valid a few minutes. Not used up on the first download: the phone's browser opens the link,
+ * then its download manager asks for it again (Xiaomi: « Échec », « download.jpg »).
  * Kept in memory: a restart just voids them.
  */
 @Component
@@ -49,9 +50,9 @@ public class MediaDownloadTokens {
         return token;
     }
 
-    /** The files the token was issued for, if it is valid; it is used up either way. */
+    /** The files the token was issued for, while it is valid (it can be used again until then). */
     public Optional<List<Long>> redeem(String token) {
-        Entry e = token == null ? null : tokens.remove(token);
+        Entry e = token == null ? null : tokens.get(token);
         return e == null || clock.instant().isAfter(e.expiresAt()) ? Optional.empty() : Optional.of(e.assetIds());
     }
 }

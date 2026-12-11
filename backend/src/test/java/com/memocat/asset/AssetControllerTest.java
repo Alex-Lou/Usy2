@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.util.List;
@@ -38,7 +39,7 @@ class AssetControllerTest {
     }
 
     @Test
-    void theLinkDownloadsThePhotoOnceSandboxed() throws Exception {
+    void theLinkDownloadsThePhotoAgainSandboxed() throws Exception {
         byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
         when(assets.serve(5L)).thenReturn(new AssetService.ServedFile(jpeg, "image/jpeg", "plage.jpg"));
         String url = controller.downloadLink(5L).url();
@@ -46,7 +47,7 @@ class AssetControllerTest {
         String token = url.substring(url.indexOf('=') + 1);
 
         MockHttpServletResponse raw = new MockHttpServletResponse();
-        controller.download(token, raw);
+        controller.download(token, new MockHttpServletRequest("GET", "/"), raw);
 
         assertThat(raw.getContentAsByteArray()).isEqualTo(jpeg);
         assertThat(raw.getContentType()).startsWith("image/jpeg");
@@ -54,15 +55,21 @@ class AssetControllerTest {
                 .startsWith("attachment;").contains("plage.jpg");
         assertThat(raw.getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
         assertThat(raw.getContentLengthLong()).isEqualTo(jpeg.length);
-        // one whole download: no pieces asked again with a link already used up
+        // one whole download, in one response
         assertThat(raw.getHeader("Accept-Ranges")).isNull();
         assertThat(raw.getHeader("Content-Security-Policy")).isEqualTo("sandbox");
 
-        assertThatThrownBy(() -> controller.download(token, new MockHttpServletResponse())) // used up
-                .isInstanceOfSatisfying(ResourceNotFoundException.class, e -> {
-                    assertThat(e.status()).isEqualTo(HttpStatus.NOT_FOUND);
-                    assertThat(e.code()).isEqualTo(CommonError.LINK_EXPIRED);
-                });
+        // the phone's download manager asks again with the same link: it still works
+        MockHttpServletResponse again = new MockHttpServletResponse();
+        controller.download(token, new MockHttpServletRequest("GET", "/"), again);
+        assertThat(again.getContentAsByteArray()).isEqualTo(jpeg);
+
+        // checked first with HEAD: the headers, no file
+        MockHttpServletResponse head = new MockHttpServletResponse();
+        controller.download(token, new MockHttpServletRequest("HEAD", "/"), head);
+        assertThat(head.getContentLengthLong()).isEqualTo(jpeg.length);
+        assertThat(head.getHeader(HttpHeaders.CONTENT_DISPOSITION)).startsWith("attachment;");
+        assertThat(head.getContentAsByteArray()).isEmpty();
     }
 
     @Test
@@ -76,8 +83,8 @@ class AssetControllerTest {
     void aZipTokenOrAnUnknownOneServesNothing() {
         String zipToken = tokens.issue(List.of(1L, 2L));
 
-        assertThatThrownBy(() -> controller.download(zipToken, new MockHttpServletResponse())).isInstanceOf(ResourceNotFoundException.class);
-        assertThatThrownBy(() -> controller.download("nope", new MockHttpServletResponse())).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> controller.download(zipToken, new MockHttpServletRequest(), new MockHttpServletResponse())).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> controller.download("nope", new MockHttpServletRequest(), new MockHttpServletResponse())).isInstanceOf(ResourceNotFoundException.class);
         verify(assets, never()).serve(anyLong());
     }
 }

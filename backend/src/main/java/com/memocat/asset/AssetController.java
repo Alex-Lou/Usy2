@@ -5,6 +5,7 @@ import com.memocat.asset.dto.StorageUsageDto;
 import com.memocat.chat.MediaDownloadTokens;
 import com.memocat.web.CommonError;
 import com.memocat.web.ResourceNotFoundException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
@@ -105,7 +106,7 @@ public class AssetController {
 
     /**
      * « Enregistrer » a photo in the Android apps: their web view can't save a file itself,
-     * so the phone's browser downloads it from this single-use link (a few minutes).
+     * so the phone's browser downloads it from this link, valid a few minutes.
      */
     @PostMapping("/{id}/download-link")
     public DownloadLink downloadLink(@PathVariable Long id) {
@@ -115,18 +116,20 @@ public class AssetController {
 
     /** Public route (the token is the key): see SecurityConfig. Always a download, sandboxed. */
     @GetMapping("/download")
-    public void download(@RequestParam String token, HttpServletResponse raw) throws IOException {
+    public void download(@RequestParam String token, HttpServletRequest request, HttpServletResponse raw) throws IOException {
         Long id = tokens.redeem(token).filter(ids -> ids.size() == 1).map(ids -> ids.get(0))
                 .orElseThrow(() -> new ResourceNotFoundException(CommonError.LINK_EXPIRED));
-        writeAttachment(assetService.serve(id), raw);
+        writeAttachment(assetService.serve(id), request, raw);
     }
 
     /**
-     * Writes a file reached by a single-use link, whole, in one response. Not a Resource body:
+     * Writes a file reached by a download link, whole, in one response. Not a Resource body:
      * Spring would announce « Accept-Ranges: bytes », and phone download managers (Xiaomi's)
-     * then fetch it again in pieces, with a link already used up: « Échec ».
+     * would then fetch it in pieces. Asked with HEAD (a download manager checking first): the
+     * headers alone, the file is not read.
      */
-    public static void writeAttachment(AssetService.ServedFile served, HttpServletResponse raw) throws IOException {
+    public static void writeAttachment(AssetService.ServedFile served, HttpServletRequest request,
+                                       HttpServletResponse raw) throws IOException {
         Resource body = served.body();
         raw.setContentType(served.contentType());
         raw.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
@@ -134,6 +137,9 @@ public class AssetController {
         raw.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
         raw.addHeader("Content-Security-Policy", "sandbox");
         raw.setContentLengthLong(body.contentLength());
+        if ("HEAD".equals(request.getMethod())) {
+            return;
+        }
         try (InputStream in = body.getInputStream()) {
             in.transferTo(raw.getOutputStream());
         }

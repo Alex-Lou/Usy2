@@ -13,12 +13,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MediaDownloadTokensTest {
 
     @Test
-    void aLinkWorksOnceForItsFiles() {
+    void aLinkWorksForItsFilesUntilItExpires() {
         MediaDownloadTokens tokens = new MediaDownloadTokens();
         String token = tokens.issue(List.of(3L, 5L));
 
         assertThat(tokens.redeem(token)).contains(List.of(3L, 5L));
-        assertThat(tokens.redeem(token)).isEmpty(); // used up
+        assertThat(tokens.redeem(token)).contains(List.of(3L, 5L)); // the download manager asks again
         assertThat(tokens.redeem("made-up")).isEmpty();
         assertThat(tokens.redeem(null)).isEmpty();
     }
