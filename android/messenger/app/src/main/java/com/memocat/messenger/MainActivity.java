@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FileSaverPlugin.class);
         registerPlugin(WuosPlugin.class);
         super.onCreate(savedInstanceState);
+        bridge.addWebViewListener(new PageRescue(this)); // the page dead: the screen again, not the app closed
         if (savedInstanceState == null) handle(getIntent()); // (not again when Android only rebuilds the screen)
     }
 
