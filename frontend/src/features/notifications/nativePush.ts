@@ -1,6 +1,7 @@
 import type { PluginListenerHandle } from "@capacitor/core";
 import type { PushNotificationsPlugin } from "@capacitor/push-notifications";
-import { apiRequest } from "../../lib/api/client";
+import { ApiError, apiRequest } from "../../lib/api/client";
+import { noteDiag } from "../../lib/diag";
 import { phoneApp } from "../../lib/native";
 import { forgetCallSession, hasNativeCalls, shareCallSession } from "../calls/callBridge";
 
@@ -50,32 +51,53 @@ async function fcmToken(push: PushNotificationsPlugin): Promise<string> {
 }
 
 let registering: Promise<boolean> | null = null;
+let lastFailure: string | null = null;
+
+/** Why the last registration failed, in a few words (null: it did not), for the line in Messages. */
+export const nativePushFailure = () => lastFailure;
 
 /**
- * Tells the server this phone has this app (idempotent; once at a time).
+ * Tells the server this phone has this app (idempotent; once at a time). A failure says where:
+ * Google's side (no Firebase token) or ours (the server), kept for the screen and in the slowness
+ * record (Réglages), instead of a bare « could not register ».
  * @return true when the server knows this phone, false without permission or on failure
  */
 export function ensureNativePush(): Promise<boolean> {
   registering ??= (async () => {
+    const started = Date.now();
+    let step: "firebase" | "server" | "other" = "other";
     try {
       const { PushNotifications: push } = await load();
       if ((await push.checkPermissions()).receive !== "granted") return false;
       await push.createChannel(CHANNEL);
+      step = "firebase";
+      const token = await fcmToken(push);
+      step = "server";
       // Which app, so the server rings the right one (messages: MemoChat, the rest: MemoCat), and
       // whether it shows calls itself (then it gets them as data, see PushNotifier).
       await apiRequest("/api/push/app-devices", {
         method: "POST",
-        body: { token: await fcmToken(push), app: await phoneApp(), nativeCalls: await hasNativeCalls() },
+        body: { token, app: await phoneApp(), nativeCalls: await hasNativeCalls() },
       });
       await shareCallSession();
+      lastFailure = null;
       return true;
-    } catch {
-      return false; // retried on next start
+    } catch (e) {
+      lastFailure = failureWords(step, e);
+      noteDiag({ at: started, kind: "request", what: "inscription aux notifications", ms: Date.now() - started, result: lastFailure });
+      return false; // retried by itself (NotifPrompt, and at each start)
     } finally {
       registering = null;
     }
   })();
   return registering;
+}
+
+function failureWords(step: "firebase" | "server" | "other", e: unknown): string {
+  const said = e instanceof Error ? e.message : String(e);
+  if (step === "firebase") return said === "no Firebase token" ? "Google n'a pas répondu (jeton Firebase)" : `Google : ${said}`;
+  if (step === "server") return e instanceof ApiError && e.status ? `serveur : ${e.status}` : "serveur injoignable";
+  return said;
 }
 
 /** Logout: this install's token is deleted, so the server drops it on its next send. */

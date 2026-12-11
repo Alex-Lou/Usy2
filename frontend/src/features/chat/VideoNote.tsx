@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../../components/ui/Icon";
+import { useInView } from "../../hooks/useInView";
 import { fetchBlobUrl } from "../../lib/api/client";
 import type { Asset } from "../../lib/api/assets";
 import { formatSize } from "./attachments";
@@ -7,16 +8,24 @@ import { formatSize } from "./attachments";
 /**
  * A video in a message: a card first (name, size, ▶), the file is only fetched
  * when tapped (up to 100 MB: never downloaded just by scrolling past), then it
- * plays right there with the phone's own controls.
+ * plays right there with the phone's own controls. Played to the end, or scrolled away, it goes
+ * back to its card and its file leaves the phone's memory (a 100 MB video kept for as long as the
+ * conversation stays open, a few of them took the app past its memory); a tap fetches it again.
  */
 export function VideoNote({ asset, mine }: { asset: Asset; mine: boolean }) {
   const [src, setSrc] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  const [ref, onScreen] = useInView<HTMLDivElement>();
 
   useEffect(() => () => {
     if (src) URL.revokeObjectURL(src);
   }, [src]);
+
+  // Scrolled away: back to the card (the effect above lets the file go).
+  useEffect(() => {
+    if (!onScreen && src) setSrc(null);
+  }, [onScreen, src]);
 
   async function open() {
     if (loading || src) return;
@@ -31,10 +40,10 @@ export function VideoNote({ asset, mine }: { asset: Asset; mine: boolean }) {
     }
   }
 
-  if (src) {
-    return <video src={src} controls autoPlay playsInline className="block max-h-80 w-64 max-w-full rounded-token bg-black" />;
-  }
-  return (
+  // One box for the card and the video: the screen watcher stays on it whichever shows.
+  return <div ref={ref}>{src ? (
+    <video src={src} controls autoPlay playsInline onEnded={() => setSrc(null)} className="block max-h-80 w-64 max-w-full rounded-token bg-black" />
+  ) : (
     <button
       type="button"
       onClick={() => void open()}
@@ -57,5 +66,5 @@ export function VideoNote({ asset, mine }: { asset: Asset; mine: boolean }) {
         </span>
       </span>
     </button>
-  );
+  )}</div>;
 }
