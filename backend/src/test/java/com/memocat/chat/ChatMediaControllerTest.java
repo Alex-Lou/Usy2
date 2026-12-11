@@ -8,10 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -57,13 +55,16 @@ class ChatMediaControllerTest {
         String token = tokenOf(controller.fileLink(7L));
 
         MockHttpServletResponse raw = new MockHttpServletResponse();
-        ResponseEntity<Resource> response = controller.file(token, raw);
+        controller.file(token, raw);
 
-        assertThat(response.getBody().getContentAsByteArray()).isEqualTo("Coucou é".getBytes(StandardCharsets.UTF_8));
-        assertThat(response.getHeaders().getContentType()).hasToString("text/plain");
-        assertThat(response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION))
+        assertThat(raw.getContentAsByteArray()).isEqualTo("Coucou é".getBytes(StandardCharsets.UTF_8));
+        assertThat(raw.getContentType()).startsWith("text/plain");
+        assertThat(raw.getHeader(HttpHeaders.CONTENT_DISPOSITION))
                 .startsWith("attachment;").contains("filename*=UTF-8''liste%20de%20courses.txt");
-        assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
+        assertThat(raw.getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
+        assertThat(raw.getContentLengthLong()).isEqualTo("Coucou é".getBytes(StandardCharsets.UTF_8).length);
+        // one whole download: no pieces asked again with a link already used up
+        assertThat(raw.getHeader("Accept-Ranges")).isNull();
         assertThat(raw.getHeader("Content-Security-Policy")).isEqualTo("sandbox");
 
         assertThatThrownBy(() -> controller.file(token, new MockHttpServletResponse())) // used up
