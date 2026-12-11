@@ -1,11 +1,14 @@
 package com.memocat.chat;
 
+import com.memocat.asset.AssetBytes;
 import com.memocat.chat.dto.MediaItemDto;
 import com.memocat.chat.dto.MediaSummaryDto;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -114,16 +117,21 @@ public class ChatMediaQueries {
         return Boolean.TRUE.equals(jdbc.queryForObject(sql, new MapSqlParameterSource("id", assetId), Boolean.class));
     }
 
-    /** A stored file, read straight from the database (not kept in memory once written out). */
-    public record StoredFile(String filename, Instant createdAt, byte[] bytes) {
+    /** A stored file: its name and date; its bytes are copied a piece at a time (see {@link #copyBytes}). */
+    public record StoredFile(String filename, Instant createdAt) {
     }
 
     public Optional<StoredFile> file(long assetId) {
-        return jdbc.query("select a.original_filename, a.created_at, c.bytes from asset a"
+        return jdbc.query("select a.original_filename, a.created_at from asset a"
                         + " join asset_content c on c.asset_id = a.id where a.id = :id",
                 new MapSqlParameterSource("id", assetId),
-                rs -> rs.next() ? Optional.of(new StoredFile(rs.getString(1), rs.getTimestamp(2).toInstant(), rs.getBytes(3)))
+                rs -> rs.next() ? Optional.of(new StoredFile(rs.getString(1), rs.getTimestamp(2).toInstant()))
                         : Optional.<StoredFile>empty());
+    }
+
+    /** Copies a stored file's bytes to {@code out}, never whole in memory (a 100 MB video). */
+    public void copyBytes(long assetId, OutputStream out) throws IOException {
+        new AssetBytes(jdbc.getJdbcTemplate()).copyTo(assetId, out);
     }
 
     private static Integer nullableInt(ResultSet rs, String column) throws SQLException {

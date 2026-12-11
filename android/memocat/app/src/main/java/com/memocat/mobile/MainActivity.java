@@ -10,5 +10,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WuosPlugin.class);
         registerPlugin(MemoChatPlugin.class);
         super.onCreate(savedInstanceState);
+        bridge.addWebViewListener(new PageRescue(this)); // the page dead: the screen again, not the app closed
     }
 }

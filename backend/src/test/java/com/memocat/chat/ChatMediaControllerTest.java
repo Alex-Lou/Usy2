@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -49,16 +50,16 @@ class ChatMediaControllerTest {
     }
 
     @Test
-    void theLinkDownloadsTheFileOnceSandboxed() {
+    void theLinkDownloadsTheFileOnceSandboxed() throws Exception {
         when(media.checkDownload(List.of(7L))).thenReturn(List.of(7L));
         when(assets.serve(7L)).thenReturn(new AssetService.ServedFile(
                 "Coucou é".getBytes(StandardCharsets.UTF_8), "text/plain", "liste de courses.txt"));
         String token = tokenOf(controller.fileLink(7L));
 
         MockHttpServletResponse raw = new MockHttpServletResponse();
-        ResponseEntity<byte[]> response = controller.file(token, raw);
+        ResponseEntity<Resource> response = controller.file(token, raw);
 
-        assertThat(response.getBody()).isEqualTo("Coucou é".getBytes(StandardCharsets.UTF_8));
+        assertThat(response.getBody().getContentAsByteArray()).isEqualTo("Coucou é".getBytes(StandardCharsets.UTF_8));
         assertThat(response.getHeaders().getContentType()).hasToString("text/plain");
         assertThat(response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION))
                 .startsWith("attachment;").contains("filename*=UTF-8''liste%20de%20courses.txt");

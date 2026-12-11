@@ -4,6 +4,7 @@ import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
+import com.memocat.asset.AssetBytes;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -134,17 +135,16 @@ public class ExportService {
     }
 
     private void writeFiles(ZipOutputStream zip) throws IOException {
+        AssetBytes files = new AssetBytes(jdbc);
         List<Map<String, Object>> assets = jdbc.queryForList(
                 "select a.id, a.original_filename from asset a where not (" + OWN_FILE.formatted("a") + ") order by a.id");
         for (Map<String, Object> a : assets) {
             long id = ((Number) a.get("id")).longValue();
-            byte[] bytes = jdbc.query("select bytes from asset_content where asset_id = ?",
-                    rs -> rs.next() ? rs.getBytes(1) : null, id);
-            if (bytes == null) {
+            if (files.length(id).isEmpty()) {
                 continue;
             }
             zip.putNextEntry(new ZipEntry("fichiers/" + id + "-" + safe(String.valueOf(a.get("original_filename")))));
-            zip.write(bytes);
+            files.copyTo(id, zip); // a piece at a time: never a whole video in memory
             zip.closeEntry();
         }
     }

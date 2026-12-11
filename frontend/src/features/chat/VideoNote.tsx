@@ -6,7 +6,7 @@ import { formatSize } from "./attachments";
 
 /**
  * A video in a message: a card first (name, size, ▶), the file is only fetched
- * when tapped (up to 50 MB: never downloaded just by scrolling past), then it
+ * when tapped (up to 100 MB: never downloaded just by scrolling past), then it
  * plays right there with the phone's own controls.
  */
 export function VideoNote({ asset, mine }: { asset: Asset; mine: boolean }) {

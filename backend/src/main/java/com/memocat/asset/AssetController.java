@@ -6,6 +6,7 @@ import com.memocat.chat.MediaDownloadTokens;
 import com.memocat.web.CommonError;
 import com.memocat.web.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -72,12 +73,12 @@ public class AssetController {
 
     /** A small copy of a photo, for the media gallery's grid (only images). */
     @GetMapping("/{id}/thumb")
-    public ResponseEntity<byte[]> thumbnail(@PathVariable Long id) {
+    public ResponseEntity<Resource> thumbnail(@PathVariable Long id) {
         AssetService.ServedFile served = assetService.thumbnail(id);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(served.contentType()))
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePrivate())
-                .body(served.content());
+                .body(served.body());
     }
 
     /**
@@ -85,7 +86,7 @@ public class AssetController {
      * case one is opened directly, so their content can never run in the app.
      */
     @GetMapping("/{id}")
-    public ResponseEntity<byte[]> serve(@PathVariable Long id, HttpServletResponse raw) {
+    public ResponseEntity<Resource> serve(@PathVariable Long id, HttpServletResponse raw) {
         AssetService.ServedFile served = assetService.serve(id);
         ResponseEntity.BodyBuilder response = ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(served.contentType()))
@@ -97,7 +98,7 @@ public class AssetController {
             // browser enforces both (an entity header of the same name would be dropped).
             raw.addHeader("Content-Security-Policy", "sandbox");
         }
-        return response.body(served.content());
+        return response.body(served.body());
     }
 
     /**
@@ -112,7 +113,7 @@ public class AssetController {
 
     /** Public route (the token is the key): see SecurityConfig. Always a download, sandboxed. */
     @GetMapping("/download")
-    public ResponseEntity<byte[]> download(@RequestParam String token, HttpServletResponse raw) {
+    public ResponseEntity<Resource> download(@RequestParam String token, HttpServletResponse raw) {
         Long id = tokens.redeem(token).filter(ids -> ids.size() == 1).map(ids -> ids.get(0))
                 .orElseThrow(() -> new ResourceNotFoundException(CommonError.LINK_EXPIRED));
         AssetService.ServedFile served = assetService.serve(id);
@@ -122,6 +123,6 @@ public class AssetController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(served.filename(), StandardCharsets.UTF_8).build().toString())
                 .cacheControl(CacheControl.noStore())
-                .body(served.content());
+                .body(served.body());
     }
 }

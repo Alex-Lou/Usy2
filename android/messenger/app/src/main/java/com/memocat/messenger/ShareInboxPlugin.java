@@ -40,7 +40,7 @@ import java.util.concurrent.CompletableFuture;
 public class ShareInboxPlugin extends Plugin {
 
     /** As much as an attachment may weigh (the server's limit). */
-    private static final long MAX_BYTES = 50L * 1024 * 1024;
+    private static final long MAX_BYTES = 100L * 1024 * 1024;
     private static final int MAX_FILES = 10;
     static final String SHARE_CATEGORY = "com.memocat.messenger.category.SHARE_TARGET";
 

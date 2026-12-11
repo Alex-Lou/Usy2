@@ -9,6 +9,7 @@ import com.memocat.web.CommonError;
 import com.memocat.web.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -98,7 +99,7 @@ public class ChatMediaController {
 
     /** Public route (the token is the key): see SecurityConfig. Always a download, sandboxed like AssetController's. */
     @GetMapping("/file")
-    public ResponseEntity<byte[]> file(@RequestParam String token, HttpServletResponse raw) {
+    public ResponseEntity<Resource> file(@RequestParam String token, HttpServletResponse raw) {
         List<Long> assetIds = tokens.redeem(token).filter(ids -> ids.size() == 1)
                 .orElseThrow(() -> new ResourceNotFoundException(CommonError.LINK_EXPIRED));
         AssetService.ServedFile served = assets.serve(assetIds.get(0));
@@ -108,6 +109,6 @@ public class ChatMediaController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(served.filename(), StandardCharsets.UTF_8).build().toString())
                 .cacheControl(CacheControl.noStore())
-                .body(served.content());
+                .body(served.body());
     }
 }
