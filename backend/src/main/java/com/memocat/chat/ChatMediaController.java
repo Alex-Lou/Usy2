@@ -8,6 +8,7 @@ import com.memocat.chat.dto.MediaSummaryDto;
 import com.memocat.chat.dto.MessageDto;
 import com.memocat.web.CommonError;
 import com.memocat.web.ResourceNotFoundException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -93,9 +94,9 @@ public class ChatMediaController {
 
     /** Public route (the token is the key): see SecurityConfig. Always a download, sandboxed like AssetController's. */
     @GetMapping("/file")
-    public void file(@RequestParam String token, HttpServletResponse raw) throws IOException {
+    public void file(@RequestParam String token, HttpServletRequest request, HttpServletResponse raw) throws IOException {
         List<Long> assetIds = tokens.redeem(token).filter(ids -> ids.size() == 1)
                 .orElseThrow(() -> new ResourceNotFoundException(CommonError.LINK_EXPIRED));
-        AssetController.writeAttachment(assets.serve(assetIds.get(0)), raw);
+        AssetController.writeAttachment(assets.serve(assetIds.get(0)), request, raw);
     }
 }
