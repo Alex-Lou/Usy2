@@ -5,6 +5,7 @@ import { paintStrokes, type Stroke } from "./draw";
 import { paintFinish, type Finish, type Tint } from "./looks";
 import { sharpen, SIGMA_OF_WIDTH } from "./sharpen";
 import { ensureFont, paintText, type TextLook } from "./textStyle";
+import { decodeBounded } from "../../../lib/image/decode";
 
 export interface Frame {
   rotation: 0 | 90 | 180 | 270;
@@ -163,19 +164,13 @@ export async function exportPhoto(
   );
 }
 
-/** Decodes a picked photo, applying its EXIF orientation. */
+/**
+ * The longest side the studio works on: more than the export needs (MAX_LONG), a margin for a
+ * close crop, and never a phone's whole 50 Mpx photo held for the whole edit (see decodeBounded).
+ */
+const STUDIO_MAX_SIDE = 2560;
+
+/** Decodes a picked photo, applying its EXIF orientation, no larger than STUDIO_MAX_SIDE. */
 export async function decodeSource(file: File): Promise<Source & { release: () => void }> {
-  if (typeof createImageBitmap === "function") {
-    try {
-      const bmp = await createImageBitmap(file, { imageOrientation: "from-image" } as ImageBitmapOptions);
-      return { image: bmp, width: bmp.width, height: bmp.height, release: () => bmp.close() };
-    } catch {
-      /* fall back to <img> */
-    }
-  }
-  const url = URL.createObjectURL(file);
-  const img = new Image();
-  img.src = url;
-  await img.decode();
-  return { image: img, width: img.naturalWidth, height: img.naturalHeight, release: () => URL.revokeObjectURL(url) };
+  return decodeBounded(file, STUDIO_MAX_SIDE);
 }

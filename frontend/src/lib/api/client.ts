@@ -228,8 +228,19 @@ export async function apiRequest<T>(
   return (await response.json()) as T;
 }
 
-/** Uploads a single file as multipart/form-data (field name "file"). */
-export async function uploadFile<T>(path: string, file: File): Promise<T> {
+/**
+ * An upload is given UPLOAD_BASE_MS plus the time its file takes at UPLOAD_SLOWEST_BYTES_PER_S (a
+ * 100 MB video: about half an hour; a photo: a minute): a connection that died on the way (4G lost)
+ * used to leave the button turning for ever.
+ */
+const UPLOAD_BASE_MS = 60_000;
+const UPLOAD_SLOWEST_BYTES_PER_S = 50 * 1024;
+
+/**
+ * Uploads a single file as multipart/form-data (field name "file"). Never sent again by itself (it
+ * might be stored twice), except after a run-out connection (401: nothing was stored), renewed first.
+ */
+export async function uploadFile<T>(path: string, file: File, renew = true): Promise<T> {
   const form = new FormData();
   form.append("file", file);
 
@@ -239,11 +250,32 @@ export async function uploadFile<T>(path: string, file: File): Promise<T> {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
-    method: "POST",
-    headers,
-    body: form,
-  });
+  const url = `${API_URL}${path}`;
+  const started = Date.now();
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), UPLOAD_BASE_MS + (file.size / UPLOAD_SLOWEST_BYTES_PER_S) * 1000);
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: form,
+      signal: stop.signal,
+    });
+  } catch {
+    noteDiag({ at: started, kind: "request", what: pathOf(url), ms: Date.now() - started, result: "coupée" });
+    throw new ApiError(0, "L'envoi n'a pas abouti : connexion coupée ou trop lente. Réessaie.");
+  } finally {
+    clearTimeout(timer);
+  }
+  const ms = Date.now() - started;
+  if (ms >= SLOW_MS || response.status >= 500) noteDiag({ at: started, kind: "request", what: pathOf(url), ms, result: String(response.status) });
+
+  // The connection ran out: renewed by itself on a trusted device, then sent once more.
+  if (response.status === 401 && renew && getToken()) {
+    if ((await renewConnection()) === "renewed") return uploadFile<T>(path, file, false);
+  }
+
   if (!response.ok) {
     let message = calmWords(response.status);
     let body: Record<string, unknown> | undefined;
