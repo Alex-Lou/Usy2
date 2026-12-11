@@ -33,11 +33,31 @@ interface Options {
   onState: (state: RTCPeerConnectionState) => void;
 }
 
-const camera = (facingMode: "user" | "environment") => navigator.mediaDevices.getUserMedia({ video: { facingMode } });
+/**
+ * The camera asked for: required (exact), since a plain wish is ignored by some phones' web view,
+ * which then open the back camera at the start of a video call; only a phone that cannot honour
+ * it (no such camera) gets the wish instead.
+ */
+async function camera(facingMode: "user" | "environment"): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: facingMode } } });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "NotAllowedError") throw e; // refused: asking again changes nothing
+    return navigator.mediaDevices.getUserMedia({ video: { facingMode } });
+  }
+}
 
 /** Opens the microphone (and the camera for a video call) first: Android asks here. */
 export async function createPeer({ iceServers, video, onIce, onState }: Options): Promise<Peer> {
-  const local = await navigator.mediaDevices.getUserMedia({ audio: true, video: video ? { facingMode: "user" } : false });
+  const local = await navigator.mediaDevices.getUserMedia({ audio: true });
+  if (video) {
+    try {
+      local.addTrack((await camera("user")).getVideoTracks()[0]); // the front camera, as in a mirror
+    } catch (e) {
+      local.getTracks().forEach((t) => t.stop());
+      throw e;
+    }
+  }
   const remote = new MediaStream();
   const pc = new RTCPeerConnection({ iceServers });
   let facing: "user" | "environment" = "user";
