@@ -12,12 +12,15 @@ import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
 import com.memocat.web.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -40,6 +43,7 @@ public class AssetService {
     private final DocumentUploadValidator documentUploadValidator;
     private final AudioUploadValidator audioUploadValidator;
     private final VideoUploadValidator videoUploadValidator;
+    private final AssetBytes assetBytes;
     private final long quotaBytes;
 
     public AssetService(AssetRepository assetRepository,
@@ -48,6 +52,7 @@ public class AssetService {
                         ImageUploadValidator imageUploadValidator,
                         DocumentUploadValidator documentUploadValidator,
                         AudioUploadValidator audioUploadValidator, VideoUploadValidator videoUploadValidator,
+                        AssetBytes assetBytes,
                         @Value("${memocat.storage.quota-mb:800}") long quotaMb) {
         this.assetRepository = assetRepository;
         this.assetContentRepository = assetContentRepository;
@@ -56,6 +61,7 @@ public class AssetService {
         this.documentUploadValidator = documentUploadValidator;
         this.audioUploadValidator = audioUploadValidator;
         this.videoUploadValidator = videoUploadValidator;
+        this.assetBytes = assetBytes;
         this.quotaBytes = quotaMb * 1024 * 1024;
     }
 
@@ -85,11 +91,32 @@ public class AssetService {
         return store(username, file, file.getOriginalFilename(), type.extension(), type.contentType(), null);
     }
 
-    /** A video picked on the device (up to 50 MB); keeps its name. */
+    /**
+     * A video picked on the device (up to 100 MB); keeps its name. Never whole in memory: the
+     * upload (kept on disk by the server while it arrives) goes to the database as it is read.
+     */
     @Transactional
     public AssetDto uploadVideo(String username, MultipartFile file) {
         VideoUploadValidator.VideoType type = videoUploadValidator.validate(file);
-        return store(username, file, file.getOriginalFilename(), type.extension(), type.contentType(), null);
+        long size = file.getSize();
+        User uploader = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
+        if (assetRepository.totalSizeBytes() + size > quotaBytes) {
+            throw new ContentValidationException(AssetError.STORAGE_FULL);
+        }
+        String key = UUID.randomUUID() + "." + type.extension();
+        Asset asset = assetRepository.saveAndFlush(new Asset(
+                key,
+                safeName(file.getOriginalFilename(), key),
+                type.contentType(),
+                size,
+                uploader));
+        try (InputStream in = file.getInputStream()) {
+            assetBytes.insert(asset.getId(), in, size);
+        } catch (IOException e) {
+            throw new ContentValidationException(AssetError.FILE_UNREADABLE);
+        }
+        return AssetDto.from(asset);
     }
 
     @Transactional(readOnly = true)
@@ -173,10 +200,20 @@ public class AssetService {
         return name.isEmpty() ? fallback : name;
     }
 
+    /**
+     * The file to send. Images (5 MB at most, a GIF slowed down, see GifLoops) come whole; anything
+     * else (videos up to 100 MB, documents, audio) is read from the database a piece at a time as it
+     * is sent (see AssetBytes), never whole in memory.
+     */
     @Transactional(readOnly = true)
     public ServedFile serve(Long assetId) {
         Asset asset = assetRepository.findById(assetId)
                 .orElseThrow(() -> new ResourceNotFoundException(AssetError.NOT_FOUND));
+        if (!asset.getContentType().startsWith("image/")) {
+            long length = assetBytes.length(assetId)
+                    .orElseThrow(() -> new ResourceNotFoundException(AssetError.CONTENT_NOT_FOUND));
+            return new ServedFile(assetBytes.resource(assetId, length), asset.getContentType(), asset.getOriginalFilename());
+        }
         AssetContent content = assetContentRepository.findById(assetId)
                 .orElseThrow(() -> new ResourceNotFoundException(AssetError.CONTENT_NOT_FOUND));
         byte[] bytes = content.getBytes();
@@ -238,7 +275,12 @@ public class AssetService {
         }
     });
 
-    public record ServedFile(byte[] content, String contentType, String filename) {
+    /** A file to send: {@code body} whole in memory (an image) or read as it is sent (see AssetBytes). */
+    public record ServedFile(Resource body, String contentType, String filename) {
+
+        public ServedFile(byte[] content, String contentType, String filename) {
+            this(new ByteArrayResource(content), contentType, filename);
+        }
 
         /** Only images are shown inline; everything else is a download. */
         public boolean inline() {

@@ -15,8 +15,8 @@ import java.io.InputStream;
 @Component
 public class VideoUploadValidator {
 
-    /** About 30 s to 1 min of phone video; the server's upload limit is set just above. */
-    public static final long MAX_SIZE_BYTES = 50L * 1024 * 1024;
+    /** About 1 to 2 min of phone video; the server's upload limit is set just above. */
+    public static final long MAX_SIZE_BYTES = 100L * 1024 * 1024;
 
     public record VideoType(String extension, String contentType) {
     }

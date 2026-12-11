@@ -12,7 +12,7 @@ export const AUDIO_ACCEPT = `audio/*,${AUDIO_EXTENSIONS.join(",")}`;
 export const PDF_ACCEPT = ".pdf,application/pdf";
 const VIDEO_EXTENSIONS = [".mp4", ".mov", ".webm", ".3gp", ".m4v"];
 export const VIDEO_ACCEPT = `video/*,${VIDEO_EXTENSIONS.join(",")}`;
-const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
 export function isVideo(asset: Pick<Asset, "contentType">): boolean {
   return asset.contentType.startsWith("video/");
@@ -56,7 +56,7 @@ export function formatSize(bytes: number): string {
 
 /** Early, friendly check before a long upload (the server re-checks everything). */
 export function checkFile(file: File): string | null {
-  if (isVideoFile(file)) return file.size > MAX_VIDEO_BYTES ? "Vidéo trop lourde (max 50 Mo)" : null;
+  if (isVideoFile(file)) return file.size > MAX_VIDEO_BYTES ? "Vidéo trop lourde (max 100 Mo)" : null;
   if (!isImageFile(file) && file.size > MAX_DOCUMENT_BYTES) return "Fichier trop lourd (max 10 Mo)";
   return null;
 }

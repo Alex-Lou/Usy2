@@ -31,10 +31,11 @@ spring:
     enabled: true
   servlet:
     multipart:
-      # Videos up to 50 MB; documents, audio files and images keep their own lower caps
+      # Videos up to 100 MB (kept on disk while they arrive, never whole in memory: see
+      # asset/AssetBytes); documents, audio files and images keep their own lower caps
       # (10 MB, 10 MB, 5 MB) in their validators.
-      max-file-size: 50MB
-      max-request-size: 51MB
+      max-file-size: 100MB
+      max-request-size: 101MB
 
 server:
   # PORT is injected by most PaaS (e.g. Render); falls back to MEMOCAT_SERVER_PORT then 8080.

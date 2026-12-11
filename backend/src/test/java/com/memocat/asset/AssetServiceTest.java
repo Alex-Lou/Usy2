@@ -31,6 +31,7 @@ class AssetServiceTest {
     @Mock private AssetRepository assets;
     @Mock private AssetContentRepository contents;
     @Mock private UserRepository users;
+    @Mock private AssetBytes bytes;
 
     private AssetService service;
     private final User lou = new User("lou", "h", "Lou");
@@ -38,7 +39,7 @@ class AssetServiceTest {
     @BeforeEach
     void setUp() {
         service = new AssetService(assets, contents, users, new ImageUploadValidator(), new DocumentUploadValidator(),
-                new AudioUploadValidator(), new VideoUploadValidator(), 1);
+                new AudioUploadValidator(), new VideoUploadValidator(), bytes, 1);
         lenient().when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
     }
 
@@ -181,5 +182,55 @@ class AssetServiceTest {
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.thumbnail(8L))
                 .isInstanceOf(com.memocat.web.ResourceNotFoundException.class);
+    }
+
+    private static MockMultipartFile mp4(int size) {
+        byte[] b = new byte[size];
+        System.arraycopy(new byte[] {0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'}, 0, b, 0, 12);
+        return new MockMultipartFile("file", "plage.mp4", "video/mp4", b);
+    }
+
+    @Test
+    void aVideoGoesToTheDatabaseAsAStreamNeverWholeInMemory() throws Exception {
+        when(assets.totalSizeBytes()).thenReturn(0L);
+        when(assets.saveAndFlush(any(Asset.class))).thenAnswer(inv -> {
+            Asset a = inv.getArgument(0);
+            org.springframework.test.util.ReflectionTestUtils.setField(a, "id", 42L);
+            return a;
+        });
+
+        var dto = service.uploadVideo("lou", mp4(1000));
+
+        assertThat(dto.contentType()).isEqualTo("video/mp4");
+        verify(bytes).insert(org.mockito.ArgumentMatchers.eq(42L), any(java.io.InputStream.class),
+                org.mockito.ArgumentMatchers.eq(1000L));
+        verify(contents, never()).save(any(AssetContent.class));
+    }
+
+    @Test
+    void aVideoOverTheQuotaIsRefusedBeforeAnythingIsStored() {
+        when(assets.totalSizeBytes()).thenReturn(1024L * 1024 - 10);
+
+        assertThatThrownBy(() -> service.uploadVideo("lou", mp4(1000))).isInstanceOf(ContentValidationException.class);
+        verify(assets, never()).saveAndFlush(any(Asset.class));
+        verify(bytes, never()).insert(org.mockito.ArgumentMatchers.anyLong(), any(), org.mockito.ArgumentMatchers.anyLong());
+    }
+
+    @Test
+    void aVideoIsServedAPieceAtATimeAnImageWhole() throws Exception {
+        when(assets.findById(9L)).thenReturn(Optional.of(new Asset("k.mp4", "plage.mp4", "video/mp4", 5, lou)));
+        when(bytes.length(9L)).thenReturn(Optional.of(5L));
+        when(bytes.resource(9L, 5L)).thenReturn(new org.springframework.core.io.ByteArrayResource(new byte[5]));
+
+        AssetService.ServedFile video = service.serve(9L);
+
+        assertThat(video.body().contentLength()).isEqualTo(5L);
+        verify(contents, never()).findById(9L);
+
+        when(assets.findById(10L)).thenReturn(Optional.of(new Asset("k.jpg", "p.jpg", "image/jpeg", 3, lou)));
+        when(contents.findById(10L)).thenReturn(Optional.of(new AssetContent(10L, new byte[] {1, 2, 3})));
+
+        assertThat(service.serve(10L).body().getContentAsByteArray()).containsExactly(1, 2, 3);
+        verify(bytes, never()).length(10L);
     }
 }

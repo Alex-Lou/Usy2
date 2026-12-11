@@ -115,7 +115,7 @@ export function Composer({ partnerName, myId, replyTo, editing, onSend, onSaveEd
       if (shared.text) setText((t) => (t ? `${t}\n${shared.text}` : shared.text));
       const files = shared.files ?? (shared.file ? [shared.file] : []);
       if (files.length) pick(files);
-      if (shared.refused?.length) setError(`Trop lourd pour être envoyé (max 50 Mo) : ${shared.refused.join(", ")}`);
+      if (shared.refused?.length) setError(`Trop lourd pour être envoyé (max 100 Mo) : ${shared.refused.join(", ")}`);
     };
     take();
     return onHandedToChat(take);

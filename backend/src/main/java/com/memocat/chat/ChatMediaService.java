@@ -138,7 +138,7 @@ public class ChatMediaService {
                     continue; // deleted meanwhile
                 }
                 zip.putNextEntry(new ZipEntry(unique(names, zipName(file.createdAt(), file.filename()))));
-                zip.write(file.bytes());
+                queries.copyBytes(id, zip);
                 zip.closeEntry();
             }
         }

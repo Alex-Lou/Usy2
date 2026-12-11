@@ -184,7 +184,7 @@ class ApiExceptionHandlerTest {
         mvc.perform(get("/probe/heavy"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("common.fileTooLarge"))
-                .andExpect(jsonPath("$.message").value("Fichier trop lourd (images : 5 Mo, documents : 10 Mo)"));
+                .andExpect(jsonPath("$.message").value("Fichier trop lourd (images : 5 Mo, documents : 10 Mo, vidéos : 100 Mo)"));
     }
 
     @Test

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,7 +40,7 @@ class AssetControllerTest {
     }
 
     @Test
-    void theLinkDownloadsThePhotoOnceSandboxed() {
+    void theLinkDownloadsThePhotoOnceSandboxed() throws Exception {
         byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
         when(assets.serve(5L)).thenReturn(new AssetService.ServedFile(jpeg, "image/jpeg", "plage.jpg"));
         String url = controller.downloadLink(5L).url();
@@ -47,9 +48,9 @@ class AssetControllerTest {
         String token = url.substring(url.indexOf('=') + 1);
 
         MockHttpServletResponse raw = new MockHttpServletResponse();
-        ResponseEntity<byte[]> response = controller.download(token, raw);
+        ResponseEntity<Resource> response = controller.download(token, raw);
 
-        assertThat(response.getBody()).isEqualTo(jpeg);
+        assertThat(response.getBody().getContentAsByteArray()).isEqualTo(jpeg);
         assertThat(response.getHeaders().getContentType()).hasToString("image/jpeg");
         assertThat(response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION))
                 .startsWith("attachment;").contains("plage.jpg");
