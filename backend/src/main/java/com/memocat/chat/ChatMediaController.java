@@ -1,5 +1,6 @@
 package com.memocat.chat;
 
+import com.memocat.asset.AssetController;
 import com.memocat.asset.AssetService;
 import com.memocat.chat.dto.MediaPageDto;
 import com.memocat.chat.dto.MediaSelection;
@@ -9,12 +10,6 @@ import com.memocat.web.CommonError;
 import com.memocat.web.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import org.springframework.core.io.Resource;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
@@ -99,16 +93,9 @@ public class ChatMediaController {
 
     /** Public route (the token is the key): see SecurityConfig. Always a download, sandboxed like AssetController's. */
     @GetMapping("/file")
-    public ResponseEntity<Resource> file(@RequestParam String token, HttpServletResponse raw) {
+    public void file(@RequestParam String token, HttpServletResponse raw) throws IOException {
         List<Long> assetIds = tokens.redeem(token).filter(ids -> ids.size() == 1)
                 .orElseThrow(() -> new ResourceNotFoundException(CommonError.LINK_EXPIRED));
-        AssetService.ServedFile served = assets.serve(assetIds.get(0));
-        raw.addHeader("Content-Security-Policy", "sandbox");
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(served.contentType()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                        .filename(served.filename(), StandardCharsets.UTF_8).build().toString())
-                .cacheControl(CacheControl.noStore())
-                .body(served.body());
+        AssetController.writeAttachment(assets.serve(assetIds.get(0)), raw);
     }
 }

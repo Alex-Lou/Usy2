@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.time.Duration;
@@ -113,16 +115,27 @@ public class AssetController {
 
     /** Public route (the token is the key): see SecurityConfig. Always a download, sandboxed. */
     @GetMapping("/download")
-    public ResponseEntity<Resource> download(@RequestParam String token, HttpServletResponse raw) {
+    public void download(@RequestParam String token, HttpServletResponse raw) throws IOException {
         Long id = tokens.redeem(token).filter(ids -> ids.size() == 1).map(ids -> ids.get(0))
                 .orElseThrow(() -> new ResourceNotFoundException(CommonError.LINK_EXPIRED));
-        AssetService.ServedFile served = assetService.serve(id);
+        writeAttachment(assetService.serve(id), raw);
+    }
+
+    /**
+     * Writes a file reached by a single-use link, whole, in one response. Not a Resource body:
+     * Spring would announce « Accept-Ranges: bytes », and phone download managers (Xiaomi's)
+     * then fetch it again in pieces, with a link already used up: « Échec ».
+     */
+    public static void writeAttachment(AssetService.ServedFile served, HttpServletResponse raw) throws IOException {
+        Resource body = served.body();
+        raw.setContentType(served.contentType());
+        raw.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                .filename(served.filename(), StandardCharsets.UTF_8).build().toString());
+        raw.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
         raw.addHeader("Content-Security-Policy", "sandbox");
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(served.contentType()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                        .filename(served.filename(), StandardCharsets.UTF_8).build().toString())
-                .cacheControl(CacheControl.noStore())
-                .body(served.body());
+        raw.setContentLengthLong(body.contentLength());
+        try (InputStream in = body.getInputStream()) {
+            in.transferTo(raw.getOutputStream());
+        }
     }
 }

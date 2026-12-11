@@ -8,10 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.util.List;
@@ -48,13 +46,16 @@ class AssetControllerTest {
         String token = url.substring(url.indexOf('=') + 1);
 
         MockHttpServletResponse raw = new MockHttpServletResponse();
-        ResponseEntity<Resource> response = controller.download(token, raw);
+        controller.download(token, raw);
 
-        assertThat(response.getBody().getContentAsByteArray()).isEqualTo(jpeg);
-        assertThat(response.getHeaders().getContentType()).hasToString("image/jpeg");
-        assertThat(response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION))
+        assertThat(raw.getContentAsByteArray()).isEqualTo(jpeg);
+        assertThat(raw.getContentType()).startsWith("image/jpeg");
+        assertThat(raw.getHeader(HttpHeaders.CONTENT_DISPOSITION))
                 .startsWith("attachment;").contains("plage.jpg");
-        assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
+        assertThat(raw.getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
+        assertThat(raw.getContentLengthLong()).isEqualTo(jpeg.length);
+        // one whole download: no pieces asked again with a link already used up
+        assertThat(raw.getHeader("Accept-Ranges")).isNull();
         assertThat(raw.getHeader("Content-Security-Policy")).isEqualTo("sandbox");
 
         assertThatThrownBy(() -> controller.download(token, new MockHttpServletResponse())) // used up
