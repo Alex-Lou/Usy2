@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indice Mojilab</title>
+<!-- Maquette (ne pas fusionner) : Bulle, le Cybwuji vert, montre l'entrée Mojilab la première fois. -->
+<style>
+:root {
+  --bg: hsl(210 20% 7.8%); --surface: hsl(213 20% 10.8%); --elev: hsl(212 21% 13.9%); --line: hsl(212 19% 17.8%);
+  --text: #e6ebef; --muted: #8b97a3; --accent: hsl(164.4 52% 51%);
+  --h: 155;
+  --cyb-line: hsl(var(--h) 95% 68%); --cyb-glow: hsl(var(--h) 95% 58% / .75); --cyb-fill: hsl(var(--h) 95% 62% / .13);
+  --cyb-eye: hsl(var(--h) 100% 93%); --cyb-cheek: hsl(345 100% 72% / .55); --cyb-shade: hsl(var(--h) 80% 50% / .25);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #07090b; color: var(--text); font-family: Inter, system-ui, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.stage { min-height: 100vh; display: flex; gap: 36px; justify-content: center; align-items: flex-start; padding: 28px 16px; }
+.phone { position: relative; width: 390px; height: 844px; flex: none; overflow: hidden; border-radius: 46px; background: radial-gradient(120% 70% at 30% 100%, hsl(170 40% 12% / .6), transparent 60%), var(--bg);
+  box-shadow: 0 0 0 10px #15191e, 0 0 0 11px #2a3139, 0 30px 80px #000c; }
+@media (max-width: 860px) { .stage { padding: 0; } .side { display: none; } }
+@media (max-width: 430px) { .phone { width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; } }
+.status { height: 30px; display: flex; justify-content: space-between; align-items: center; padding: 0 26px 0 30px; font-size: 13px; font-weight: 700; }
+.bar { height: 54px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-bottom: 1px solid var(--line); }
+.bar .b { width: 40px; height: 40px; display: grid; place-items: center; font-size: 24px; }
+.bar h1 { font-size: 15px; margin: 0; }
+.page { padding: 40px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+
+/* l'entrée Mojilab (comme dans la PR #382) */
+.entry { position: relative; width: 100%; min-height: 68px; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; text-align: left;
+  background: var(--surface); border: 1px solid var(--line); transition: transform .15s; overflow: visible; }
+.entry:active { transform: scale(.98); }
+.entry .glyph { width: 44px; height: 44px; border-radius: 16px; display: grid; place-items: center; background: hsl(164 52% 51% / .16); color: var(--accent); flex: none; }
+.entry b { display: block; font-size: 15px; } .entry small { display: block; font-size: 12px; color: var(--muted); }
+.entry.fresh { border-color: hsl(164 52% 51% / .65); animation: breathe 2.6s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 22px hsl(164 52% 51% / .38); } }
+.group { margin: 10px 4px 0; display: flex; align-items: center; padding: 6px 0; }
+.group span { flex: 1; } .group b { display: block; font-size: 11px; letter-spacing: .09em; color: var(--muted); }
+.group small { display: block; font-size: 12px; color: var(--muted); opacity: .8; }
+.group i { font-style: normal; color: var(--muted); }
+
+/* ── Bulle ── */
+.bulle { position: absolute; width: 84px; height: 84px; pointer-events: none; z-index: 3; filter: drop-shadow(0 0 3px var(--cyb-glow)) drop-shadow(0 0 9px hsl(var(--h) 95% 55% / .35)); }
+.bulle svg { width: 100%; height: 100%; overflow: visible; }
+.ln { fill: none; stroke: var(--cyb-line); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.gl { fill: var(--cyb-fill); }
+.ey { fill: var(--cyb-eye); } .shine { fill: #fff; } .cheek { fill: var(--cyb-cheek); } .tip { fill: var(--cyb-line); }
+.bob { animation: bob 2.2s ease-in-out infinite; transform-origin: 60px 100px; }
+.eyes { animation: blink 4.2s infinite; transform-box: fill-box; transform-origin: center; }
+.point { animation: tap 1.1s ease-in-out infinite; transform-box: fill-box; }
+@keyframes bob { 50% { transform: translateY(-3px) rotate(-2deg); } }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.12); } }
+@keyframes tap { 0%, 100% { transform: translate(0, 0); } 45% { transform: translate(var(--tx), var(--ty)); } }
+.happy .v-open { display: none; } .v-happy { display: none; } .happy .v-happy { display: inline; }
+.bulle.bye { animation: bye .7s cubic-bezier(.3,1.4,.5,1) forwards; }
+@keyframes bye { 30% { transform: translateY(-14px) scale(1.1); } 100% { transform: translateY(-30px) scale(.2); opacity: 0; } }
+.spark { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: hsl(var(--h) 95% 70%); box-shadow: 0 0 8px hsl(var(--h) 95% 60%); pointer-events: none; z-index: 4; }
+.say { position: absolute; z-index: 3; padding: 5px 10px; border-radius: 12px 12px 12px 4px; background: #0b1512ee; border: 1px solid hsl(var(--h) 80% 55% / .7);
+  box-shadow: 0 0 12px hsl(var(--h) 90% 50% / .35); font-size: 12px; font-weight: 700; color: hsl(var(--h) 90% 80%); white-space: nowrap; animation: sayin .5s .4s both; pointer-events: none; }
+@keyframes sayin { from { opacity: 0; transform: translateY(6px) scale(.9); } }
+
+/* variantes */
+.va .bulle { right: -8px; top: -32px; } .va .point { --tx: -3px; --ty: 1px; }
+.vb .bulle { right: 30px; top: -58px; } .vb .point { --tx: -1px; --ty: 3px; }
+.vc .bulle { right: -8px; top: -32px; } .vc .point { --tx: -3px; --ty: 1px; } .vc .say { right: 70px; top: -30px; }
+
+.side { width: 380px; font-size: 14px; line-height: 1.5; color: #c7d0d8; }
+.side h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin: 6px 0 10px; }
+.chips { display: flex; flex-direction: column; gap: 8px; }
+.chip { text-align: left; padding: 10px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.chip.on { border-color: var(--accent); box-shadow: 0 0 14px hsl(164 52% 51% / .35); }
+.chip b { display: block; font-size: 14px; color: var(--text); } .chip span { font-size: 12.5px; color: var(--muted); }
+.replay { margin-top: 14px; padding: 9px 14px; border-radius: 12px; background: var(--accent); color: #05201a; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="status"><span>9:41</span><span>●●●● ▮</span></div>
+    <div class="bar"><span class="b">‹</span><h1>Options</h1></div>
+    <div class="page">
+      <div id="slot"></div>
+      <div class="group"><span><b>APPARENCE</b><small>Couleurs · Fond · Scène · Effets</small></span><i>⌄</i></div>
+      <div class="group"><span><b>EXPRESSION</b><small>Kaomoji · Cybwuji</small></span><i>⌄</i></div>
+      <div class="group"><span><b>CONVERSATION</b><small>Calmer le jeu</small></span><i>⌄</i></div>
+    </div>
+  </div>
+  <aside class="side">
+    <h2>Bulle montre Mojilab</h2>
+    <p>La première fois seulement, à la place de la pastille « Nouveau ». Au premier toucher, Bulle fait un petit saut de joie et s'en va dans quelques étincelles. Ensuite, plus jamais.</p>
+    <div class="chips" id="chips">
+      <button class="chip" data-v="a"><b>A · Au bout du bouton</b><span>Assis sur le coin droit, il pointe le bouton du doigt.</span></button>
+      <button class="chip" data-v="b"><b>B · Sur le bord</b><span>Perché sur le haut du bouton, il pointe vers le bas.</span></button>
+      <button class="chip" data-v="c"><b>C · Avec un mot</b><span>Comme A, plus une petite bulle « Viens voir ! ».</span></button>
+    </div>
+    <button class="replay" id="replay">↺ Rejouer</button>
+  </aside>
+</div>
+<script>
+"use strict";
+/* Bulle (frontend/src/features/messages/cybwuji/draw.ts), with one arm that points. */
+const ARM = {
+  a: '<g class="point"><path class="ln" d="M24 56 q-9 0 -15 -1"/><circle class="tip" cx="8" cy="55" r="2.2"/></g>',
+  b: '<g class="point"><path class="ln" d="M24 60 q-7 5 -10 14"/><circle class="tip" cx="13.6" cy="75" r="2.2"/></g>',
+};
+ARM.c = ARM.a;
+function bulle(v) {
+  const otherArm = v === "b" ? '<path class="ln" d="M96 56 q9 1 11 -8"/>' : '<path class="ln" d="M96 56 q9 1 11 -8"/>';
+  return `<svg viewBox="0 0 120 120" aria-hidden="true"><g class="bob">
+    <path class="ln gl" d="M24 38 Q24 24 38 24 H82 Q96 24 96 38 V64 Q96 78 82 78 H60 L46 92 L49 78 H38 Q24 78 24 64 Z"/>
+    ${ARM[v]}${otherArm}
+    <ellipse class="cheek" cx="40" cy="58" rx="4.4" ry="2.5"/><ellipse class="cheek" cx="80" cy="58" rx="4.4" ry="2.5"/>
+    <g class="eyes"><g class="v-open"><ellipse class="ey" cx="48" cy="48" rx="3.6" ry="4.6"/><circle class="shine" cx="49.3" cy="46.2" r="1.2"/><ellipse class="ey" cx="72" cy="48" rx="3.6" ry="4.6"/><circle class="shine" cx="73.3" cy="46.2" r="1.2"/></g>
+      <g class="v-happy"><path class="ln" d="M44 49.6 q4 -5.6 8 0"/><path class="ln" d="M68 49.6 q4 -5.6 8 0"/></g></g>
+    <path class="ln" d="M55 59 q5 5 10 0"/>
+  </g></svg>`;
+}
+let v = new URLSearchParams(location.search).get("v") || "a";
+function render() {
+  document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.dataset.v === v));
+  $slot.className = "v" + v;
+  $slot.innerHTML = `<button class="entry fresh" id="entry">
+      <span class="glyph"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h5M10.5 3v5.5L5.2 17.6A2 2 0 0 0 7 20.6h10a2 2 0 0 0 1.8-3L13.5 8.5V3"/><path d="M7.6 14.5h8.8"/></svg></span>
+      <span><b>Mojilab</b><small>Crée tes kaomoji et tes stickers</small></span>
+      <span class="bulle" id="bulle">${bulle(v)}</span>
+      ${v === "c" ? '<span class="say">Viens voir !</span>' : ""}
+    </button>`;
+  $("#entry").onclick = bye;
+}
+function bye() {
+  const b = $("#bulle"); if (!b || b.classList.contains("bye")) return;
+  b.classList.add("happy"); $slot.querySelector(".say")?.remove();
+  const r = b.getBoundingClientRect(), ph = $("#phone").getBoundingClientRect();
+  setTimeout(() => {
+    b.classList.add("bye");
+    for (let i = 0; i < 10; i++) {
+      const s = document.createElement("i"); s.className = "spark"; $("#phone").appendChild(s);
+      const x = r.left - ph.left + r.width / 2, y = r.top - ph.top + r.height / 2, a = i / 10 * Math.PI * 2, d = 30 + Math.random() * 26;
+      s.animate([{ transform: `translate(${x}px,${y}px) scale(1)`, opacity: 1 }, { transform: `translate(${x + Math.cos(a) * d}px,${y + Math.sin(a) * d}px) scale(.3)`, opacity: 0 }], { duration: 700, easing: "ease-out" }).finished.then(() => s.remove());
+    }
+    setTimeout(() => { $("#entry").classList.remove("fresh"); b.remove(); }, 700);
+  }, 350);
+}
+const $ = (s) => document.querySelector(s), $slot = $("#slot");
+document.querySelectorAll(".chip").forEach((c) => (c.onclick = () => { v = c.dataset.v; render(); }));
+$("#replay").onclick = render;
+render();
+</script>
+</body>
+</html>
