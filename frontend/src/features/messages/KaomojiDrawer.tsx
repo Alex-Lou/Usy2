@@ -5,7 +5,7 @@ import { Icon } from "../../components/ui/Icon";
 import { useBackCloses } from "../../lib/useBackCloses";
 import { ApiError } from "../../lib/api/client";
 import {
-  buildKao, catalogueLook, chosenFor, HUES2, kaomojiSpans, LIVES2, lookOf, PIECES, readFavourites, readRecent, recognition,
+  buildKao, catalogueLook, chosenFor, familyOf, HUES2, kaomojiSpans, LIVES2, lookOf, PIECES, readFavourites, readRecent, recognition, strongKao,
   type Look,
 } from "./kaomoji";
 import {
@@ -63,8 +63,12 @@ function partsOf(k: string, rainbow = false, hue = 0): { sign: string; cls: stri
 }
 
 /** Its classes: the way it lives (the old ways read as the new), and no right arm (the left one waves). */
-const kaoClass = (k: string, look: Look) =>
-  `kao kao-l-${lifeOf(k, look.body)}${anatomy(k).roles.includes("ar") ? "" : " kao-noar"}${look.rainbow ? " kao-rainbow" : ""}`;
+const kaoClass = (k: string, look: Look) => {
+  const family = familyOf(look.mood);
+  return `kao kao-l-${lifeOf(k, look.body)}${anatomy(k).roles.includes("ar") ? "" : " kao-noar"}${look.rainbow ? " kao-rainbow" : ""}${
+    family ? ` kao-f-${family}${strongKao(k) ? " kao-strong" : ""}` : ""
+  }`;
+};
 
 /**
  * A kaomoji in its colour, alive its way while on the screen, part by part (its arms, eyes, mouth,

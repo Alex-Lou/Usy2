@@ -142,6 +142,28 @@ for (const m of MOODS) {
     if (!CHOSEN.get(cat)!.includes(k)) CHOSEN.get(cat)!.push(k);
   }
 }
+/* ── Its family of feeling: each moves its own way, softer in a sentence, stronger alone
+   (messages.css: .kao-f-*). Categories without one (animals, seasons…) keep their own life. ── */
+
+const FAMILY: Record<string, string> = {
+  rire: "rire",
+  gene: "gene",
+  triste: "triste", emu: "triste", pluie: "triste",
+  fache: "colere", crise: "colere", boude: "colere",
+  amour: "amour", bisous: "amour", calins: "amour", valentin: "amour",
+  peur: "peur",
+  surpris: "surpris",
+  content: "joie", excite: "joie", hourra: "joie",
+  fatigue: "fatigue", dodo: "fatigue", affale: "fatigue",
+  fier: "fier", top: "fier", force: "fier",
+  pense: "pense", viens: "pense",
+  malice: "malice", clin: "malice",
+};
+/** The family of a kaomoji's mood (its catalogue category, or one of the first moods), or null. */
+export const familyOf = (mood: string | null): string | null => (mood ? FAMILY[MOOD_CAT[mood] ?? mood] ?? null : null);
+/** A kaomoji strong by itself (arms up, tears, trembling, rage, a « Σ »…): alone, it plays the strongest. */
+export const strongKao = (k: string): boolean => /[＼／ﾉノ٩۶ψ╥ಥ益╬Σ≧≦]|\(\(\(|!!|！！/.test(k);
+
 /** The ones chosen by hand for a category of the big catalogue (shown first there). */
 export const chosenFor = (catId: string): string[] => CHOSEN.get(catId) ?? [];
 
