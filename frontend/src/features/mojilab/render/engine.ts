@@ -1,4 +1,4 @@
-import { MATS, unpack, type Anim, type Ink, type Item, type StickerRecipe } from "./recipe";
+import { lookOf, looksIn, MATS, MAX_LOOKS, unpack, type Anim, type Ink, type Item, type StickerRecipe, type StrokeLook } from "./recipe";
 
 /**
  * (⚗) The material engine: a sticker's recipe drawn as glass, chrome, jelly… (validated mock-up,
@@ -15,6 +15,10 @@ import { MATS, unpack, type Anim, type Ink, type Item, type StickerRecipe } from
  * not redraw each other's): the masks, the height map and the halo, made again only when its shape
  * changes (a blink, a stroke drawing itself); otherwise a frame is only the shader and the movement
  * (and the textures sent again when another sticker was drawn in between).
+ * Strokes of their own material or colour (recipe version 2): each look gets its own mask (each
+ * pixel to the stroke drawn last there), made with the others; a frame lights them one after the
+ * other on the shared volume, then the ink. One look only (the sticker's, or the one all strokes
+ * have): drawn as before, in that look. At most MAX_LOOKS masks (more: all in the sticker's look).
  */
 
 const S = 512;
@@ -29,6 +33,7 @@ const FS = `precision highp float;
 varying vec2 v;
 uniform sampler2D tM, tH, tI;
 uniform vec3 col; uniform int mat; uniform float t, wave, px; uniform vec2 lp;
+uniform int uPass; /* 0: all at once; 1: one look's material, without the ink; 2: the ink alone */
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
@@ -47,8 +52,8 @@ vec3 env(vec3 r){
 void main(){
   vec2 u = v;
   if (wave > 0.) u += vec2(sin(u.y*13. + t*5.), cos(u.x*11. + t*4.)) * .011 * wave;
-  float m = texture2D(tM, u).a;
-  vec4 ink = texture2D(tI, u);
+  float m = uPass == 2 ? 0. : texture2D(tM, u).a;
+  vec4 ink = uPass == 1 ? vec4(0.) : texture2D(tI, u);
   if (m < .003 && ink.a < .003) { gl_FragColor = vec4(0.); return; }
   float h = hgt(u);
   float e = px * 3.;
@@ -64,6 +69,11 @@ void main(){
   float fres = pow(1. - ndv, 3.);
   float dif = max(dot(N, L), 0.);
   float sp = pow(max(dot(N, Hh), 0.), 90.);
+  if (uPass == 2) {
+    vec3 inkOnly = ink.rgb * (.75 + .3*dif) + vec3(pow(max(dot(N, Hh), 0.), 60.)) * (mat == 7 ? 0. : .5);
+    gl_FragColor = vec4(clamp(inkOnly, 0., 1.), ink.a);
+    return;
+  }
   vec3 c; float a = m;
   if (mat == 0) {
     vec3 tint = mix(col, vec3(1.), .3) * .7;
@@ -126,6 +136,13 @@ const canvas = (w = S, h = S) => Object.assign(document.createElement("canvas"),
 /** Recipes whose layers are kept at once (about 4 MB each): the stickers on the screen, the last ones seen. */
 const SHAPES = 6;
 
+/** One look's own mask (strokes of several looks only). */
+interface Layer {
+  look: StrokeLook;
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+}
+
 /** One recipe's layers: its material mask, its ink, its height map, its halo, and what they were made for. */
 interface Shape {
   mat: HTMLCanvasElement;
@@ -136,8 +153,15 @@ interface Shape {
   cInk: CanvasRenderingContext2D;
   cH: CanvasRenderingContext2D;
   cHalo: CanvasRenderingContext2D;
-  key: { neon: boolean; blink: number; progress: number } | null;
+  key: { neon: boolean; blink: number; progress: number; base: string } | null;
   haloKey: string;
+  /** Its looks, in the order first drawn (at least the sticker's own). */
+  looks: StrokeLook[];
+  /** One mask per look when there are several (the canvases kept for the next time); else none in use. */
+  layers: Layer[];
+  /** Layers in use (0 when one look: the material mask alone). */
+  nLayers: number;
+  hasInk: boolean;
 }
 
 function newShape(): Shape {
@@ -145,8 +169,24 @@ function newShape(): Shape {
   return {
     mat, ink, height, halo,
     cMat: mat.getContext("2d")!, cInk: ink.getContext("2d")!, cH: height.getContext("2d")!, cHalo: halo.getContext("2d")!,
-    key: null, haloKey: "",
+    key: null, haloKey: "", looks: [], layers: [], nLayers: 0, hasInk: false,
   };
+}
+
+/**
+ * The looks of a recipe's material strokes, in the order first drawn; the sticker's own when none, or
+ * when there are more than MAX_LOOKS (refused by the server and the workshop: then all in the sticker's).
+ */
+function looksOf(r: StickerRecipe): StrokeLook[] {
+  const seen = looksIn(r);
+  return seen.size && seen.size <= MAX_LOOKS ? [...seen.values()] : [{ mat: r.mat, hue: r.hue }];
+}
+const sameLook = (a: StrokeLook, b: StrokeLook) => a.mat === b.mat && a.hue === b.hue;
+
+/** The shader's colour for a look. */
+function colourOf(look: StrokeLook): [number, number, number] {
+  const metal = look.mat === "chrome" || look.mat === "brushed";
+  return hsl2rgb(look.hue, metal ? 55 : 88, look.mat === "gummy" ? 55 : 58);
 }
 
 function hsl2rgb(h: number, s: number, l: number): [number, number, number] {
@@ -247,6 +287,8 @@ export class StickerEngine {
   private gl: WebGLRenderingContext | null = null;
   private uni: Record<string, WebGLUniformLocation | null> = {};
   private textures: WebGLTexture[] = [];
+  /** The looks' masks on the GPU (strokes of several looks), sent with the shape's other layers. */
+  private lookTextures: WebGLTexture[] = [];
   private readonly glints = new WeakMap<Item[], [number, number, number][]>();
   private warned = false;
 
@@ -262,6 +304,7 @@ export class StickerEngine {
 
   private startGl() {
     this.textures = [];
+    this.lookTextures = []; // the old context's are gone with it
     this.onGpu = null;
     try {
       this.initGl();
@@ -276,13 +319,15 @@ export class StickerEngine {
     const blink = Math.round(pose.blink * 50) / 50, progress = Math.round(pose.progress * 100) / 100;
     const shape = this.shapeOf(r.items);
     const k0 = shape.key;
-    if (!k0 || k0.neon !== r.neon || k0.blink !== blink || k0.progress !== progress) {
+    const base = `${r.mat}:${r.hue}`; // the look of strokes without their own
+    if (!k0 || k0.neon !== r.neon || k0.blink !== blink || k0.progress !== progress || k0.base !== base) {
       this.rasterize(shape, r, { ...pose, blink, progress });
-      shape.key = { neon: r.neon, blink, progress };
+      shape.key = { neon: r.neon, blink, progress, base };
       shape.haloKey = "";
       if (this.onGpu === shape) this.onGpu = null;
     }
-    const lit = this.gl ? this.shade(shape, r, t, pose) : false;
+    const several = shape.nLayers > 1;
+    const lit = this.gl && !several ? this.shade(shape, t, pose) : false;
     ctx.clearRect(0, 0, size, size);
     ctx.save();
     const k = size / S;
@@ -290,9 +335,11 @@ export class StickerEngine {
     ctx.rotate(pose.rot);
     ctx.scale(pose.scale * pose.sx, pose.scale * pose.sy);
     ctx.translate(-size / 2, -size / 2 + (pose.sy < 1 ? (1 - pose.sy) * size * 0.3 : 0));
-    if (r.glow || r.mat === "neon" || r.shadow) this.halo(ctx, size, r, shape);
-    if (lit) ctx.drawImage(this.glCanvas, 0, 0, size, size);
-    else this.flat(ctx, size, r, shape);
+    if (r.glow || r.shadow || shape.looks.some((l) => l.mat === "neon")) this.halo(ctx, size, r, shape);
+    if (several) {
+      if (!(this.gl && this.shadeLayers(ctx, size, shape, r, t, pose))) this.flatLayers(ctx, size, shape);
+    } else if (lit) ctx.drawImage(this.glCanvas, 0, 0, size, size);
+    else this.flat(ctx, size, shape);
     if (r.anim === "sparkle" && animate) this.sparkles(ctx, size, t, r.items, shape);
     ctx.restore();
   }
@@ -306,7 +353,7 @@ export class StickerEngine {
       const [oldest, taken] = this.shapes.entries().next().value!;
       this.shapes.delete(oldest);
       if (this.onGpu === taken) this.onGpu = null;
-      shape = Object.assign(taken, { key: null, haloKey: "" });
+      shape = Object.assign(taken, { key: null, haloKey: "", nLayers: 0 });
     } else {
       shape = newShape();
     }
@@ -318,18 +365,44 @@ export class StickerEngine {
     const { cMat, cInk, cH } = shape;
     cMat.clearRect(0, 0, S, S);
     cInk.clearRect(0, 0, S, S);
+    shape.looks = looksOf(r);
+    shape.hasInk = r.items.some((it) => it.l === "ink");
+    shape.nLayers = shape.looks.length > 1 ? shape.looks.length : 0;
+    for (let j = 0; j < shape.nLayers; j++) {
+      if (!shape.layers[j]) {
+        const c = canvas();
+        shape.layers[j] = { look: shape.looks[j], canvas: c, ctx: c.getContext("2d")! };
+      }
+      shape.layers[j].look = shape.looks[j];
+      shape.layers[j].ctx.clearRect(0, 0, S, S);
+    }
+    // Masks no longer used given back at once (1 MB each), not kept for later.
+    for (const ly of shape.layers.splice(shape.nLayers)) ly.canvas.width = ly.canvas.height = 0;
+    const layers = shape.layers.slice(0, shape.nLayers);
+    const cut = (c: CanvasRenderingContext2D, it: Item, frac: number, blink: number) => {
+      c.save();
+      c.globalCompositeOperation = "destination-out";
+      this.drawItem(c, { ...it, l: "mat" }, r.neon, frac, blink);
+      c.restore();
+    };
     const f = pose.progress * r.items.length;
     r.items.forEach((it, i) => {
       if (i > f) return;
       const frac = Math.min(1, f - i);
       if (it.l === "erase") {
-        for (const c of [cMat, cInk]) {
-          c.save();
-          c.globalCompositeOperation = "destination-out";
-          this.drawItem(c, { ...it, l: "mat" }, r.neon, frac, 0);
-          c.restore();
+        for (const c of [cMat, cInk]) cut(c, it, frac, 0);
+        for (const ly of layers) cut(ly.ctx, it, frac, 0);
+      } else {
+        this.drawItem(it.l === "ink" ? cInk : cMat, it, r.neon, frac, pose.blink);
+        if (it.l === "mat" && layers.length) {
+          // Its look's mask gets it, the others lose it: each pixel to the stroke drawn last there.
+          const look = lookOf(it, r);
+          for (const ly of layers) {
+            if (sameLook(ly.look, look)) this.drawItem(ly.ctx, it, r.neon, frac, pose.blink);
+            else cut(ly.ctx, it, frac, pose.blink);
+          }
         }
-      } else this.drawItem(it.l === "ink" ? cInk : cMat, it, r.neon, frac, pose.blink);
+      }
     });
     // Height: a broad dome (blurred small, cheap) and two finer blurs: a soft pillow.
     cH.clearRect(0, 0, S, S);
@@ -382,29 +455,40 @@ export class StickerEngine {
     ctx.restore();
   }
 
-  /** Its glow (or neon light) behind it, or a soft shadow under it: blurred once per shape and colour. */
+  /**
+   * Its glow (or neon light) behind it, or a soft shadow under it: blurred once per shape and colour.
+   * Each look glows in its own colour (all with Glow, else its neon strokes); the others cast the shadow.
+   */
   private halo(ctx: CanvasRenderingContext2D, size: number, r: StickerRecipe, shape: Shape) {
-    const glow = r.glow || r.mat === "neon";
-    const key = `${glow ? "glow" : "shadow"}:${r.hue}`;
+    const masks = shape.nLayers ? shape.layers.slice(0, shape.nLayers).map((ly) => ({ look: ly.look, mask: ly.canvas })) : [{ look: shape.looks[0], mask: shape.mat }];
+    const glows = (l: StrokeLook) => r.glow || l.mat === "neon";
+    const key = masks.map(({ look }) => (glows(look) ? `glow:${look.hue}` : "shadow")).join(",") + (r.shadow ? "" : ":flat");
     if (key !== shape.haloKey) {
       const { cTint } = this;
       const { cHalo } = shape;
-      cTint.clearRect(0, 0, S, S);
-      cTint.globalCompositeOperation = "source-over";
-      cTint.drawImage(shape.mat, 0, 0);
-      cTint.globalCompositeOperation = "source-in";
-      cTint.fillStyle = glow ? `hsl(${r.hue} 95% 60%)` : "#000000";
-      cTint.fillRect(0, 0, S, S);
-      cTint.globalCompositeOperation = "source-over";
       cHalo.clearRect(0, 0, S, S);
-      if (glow) {
+      const tinted = (list: HTMLCanvasElement[], fill: string) => {
+        cTint.clearRect(0, 0, S, S);
+        cTint.globalCompositeOperation = "source-over";
+        for (const m of list) cTint.drawImage(m, 0, 0);
+        cTint.globalCompositeOperation = "source-in";
+        cTint.fillStyle = fill;
+        cTint.fillRect(0, 0, S, S);
+        cTint.globalCompositeOperation = "source-over";
+      };
+      for (const { look, mask } of masks) {
+        if (!glows(look)) continue;
+        tinted([mask], `hsl(${look.hue} 95% 60%)`);
         cHalo.filter = "blur(22px)";
         cHalo.globalAlpha = 0.85;
         cHalo.drawImage(this.tint, 0, 0);
         cHalo.filter = "blur(7px)";
         cHalo.globalAlpha = 0.7;
         cHalo.drawImage(this.tint, 0, 0);
-      } else {
+      }
+      const shaded = masks.filter(({ look }) => !glows(look)).map(({ mask }) => mask);
+      if (r.shadow && shaded.length) {
+        tinted(shaded, "#000000");
         cHalo.filter = "blur(9px)";
         cHalo.globalAlpha = 0.5;
         cHalo.drawImage(this.tint, 0, 10);
@@ -416,18 +500,34 @@ export class StickerEngine {
     ctx.drawImage(shape.halo, 0, 0, size, size);
   }
 
-  /** Without WebGL: the shape in its colour, the ink on it. */
-  private flat(ctx: CanvasRenderingContext2D, size: number, r: StickerRecipe, shape: Shape) {
+  /** Without WebGL: the shape in its colour (its one look, maybe not the sticker's), the ink on it. */
+  private flat(ctx: CanvasRenderingContext2D, size: number, shape: Shape) {
     const { cTint } = this;
     cTint.globalCompositeOperation = "source-over";
     cTint.clearRect(0, 0, S, S);
     cTint.drawImage(shape.mat, 0, 0);
     cTint.globalCompositeOperation = "source-in";
-    cTint.fillStyle = `hsl(${r.hue} 80% 62%)`;
+    cTint.fillStyle = `hsl(${shape.looks[0].hue} 80% 62%)`;
     cTint.fillRect(0, 0, S, S);
     cTint.globalCompositeOperation = "source-over";
     cTint.drawImage(shape.ink, 0, 0);
     ctx.drawImage(this.tint, 0, 0, size, size);
+  }
+
+  /** Without WebGL, several looks: each mask in its colour, the ink on them. */
+  private flatLayers(ctx: CanvasRenderingContext2D, size: number, shape: Shape) {
+    const { cTint } = this;
+    for (const ly of shape.layers.slice(0, shape.nLayers)) {
+      cTint.globalCompositeOperation = "source-over";
+      cTint.clearRect(0, 0, S, S);
+      cTint.drawImage(ly.canvas, 0, 0);
+      cTint.globalCompositeOperation = "source-in";
+      cTint.fillStyle = `hsl(${ly.look.hue} 80% 62%)`;
+      cTint.fillRect(0, 0, S, S);
+      cTint.globalCompositeOperation = "source-over";
+      ctx.drawImage(this.tint, 0, 0, size, size);
+    }
+    ctx.drawImage(shape.ink, 0, 0, size, size);
   }
 
   /** Little four-point stars that come and go on the shape. */
@@ -484,7 +584,7 @@ export class StickerEngine {
     const loc = gl.getAttribLocation(prog, "p");
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ["tM", "tH", "tI", "col", "mat", "t", "wave", "px", "lp"]) this.uni[n] = gl.getUniformLocation(prog, n);
+    for (const n of ["tM", "tH", "tI", "col", "mat", "t", "wave", "px", "lp", "uPass"]) this.uni[n] = gl.getUniformLocation(prog, n);
     ["tM", "tH", "tI"].forEach((n, i) => {
       const tx = gl.createTexture()!;
       gl.activeTexture(gl.TEXTURE0 + i);
@@ -500,7 +600,7 @@ export class StickerEngine {
   }
 
   /** Lit by the shader; false when it could not be (then drawn flat). */
-  private shade(shape: Shape, r: StickerRecipe, t: number, pose: Pose): boolean {
+  private shade(shape: Shape, t: number, pose: Pose): boolean {
     const gl = this.gl;
     if (!gl) return false;
     // Lost before its event comes: what it would draw is nothing (every picture blank, all alike).
@@ -520,9 +620,10 @@ export class StickerEngine {
       gl.viewport(0, 0, S, S);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      const metal = r.mat === "chrome" || r.mat === "brushed";
-      gl.uniform3fv(this.uni.col, hsl2rgb(r.hue, metal ? 55 : 88, r.mat === "gummy" ? 55 : 58));
-      gl.uniform1i(this.uni.mat, MATS.indexOf(r.mat));
+      // Its one look: the sticker's, or the one all its strokes have of their own.
+      gl.uniform1i(this.uni.uPass, 0);
+      gl.uniform3fv(this.uni.col, colourOf(shape.looks[0]));
+      gl.uniform1i(this.uni.mat, MATS.indexOf(shape.looks[0].mat));
       gl.uniform1f(this.uni.t, t);
       gl.uniform1f(this.uni.wave, pose.wave);
       gl.uniform1f(this.uni.px, 1 / S);
@@ -533,6 +634,74 @@ export class StickerEngine {
       this.fail(e);
       return false;
     }
+  }
+
+  /**
+   * Several looks, lit one after the other into ctx (already moved), on the shared volume, then the
+   * ink; false when it could not be (then drawn flat). The masks are sent once per shape, like the rest
+   * (another shape drawn next sends its own again, texture unit 0 included).
+   */
+  private shadeLayers(ctx: CanvasRenderingContext2D, size: number, shape: Shape, r: StickerRecipe, t: number, pose: Pose): boolean {
+    const gl = this.gl;
+    if (!gl) return false;
+    if (gl.isContextLost()) {
+      this.fail(new Error("contexte WebGL perdu"));
+      return false;
+    }
+    try {
+      const layers = shape.layers.slice(0, shape.nLayers);
+      if (this.onGpu !== shape) {
+        [shape.height, shape.ink].forEach((c, i) => {
+          gl.activeTexture(gl.TEXTURE1 + i);
+          gl.bindTexture(gl.TEXTURE_2D, this.textures[i + 1]);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+        });
+        gl.activeTexture(gl.TEXTURE0);
+        layers.forEach((ly, j) => {
+          this.lookTextures[j] ??= this.newTexture(gl);
+          gl.bindTexture(gl.TEXTURE_2D, this.lookTextures[j]);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ly.canvas);
+        });
+        this.onGpu = shape;
+      }
+      gl.viewport(0, 0, S, S);
+      gl.clearColor(0, 0, 0, 0);
+      gl.uniform1f(this.uni.t, t);
+      gl.uniform1f(this.uni.wave, pose.wave);
+      gl.uniform1f(this.uni.px, 1 / S);
+      gl.uniform2fv(this.uni.lp, pose.light);
+      gl.uniform1i(this.uni.uPass, 1);
+      gl.activeTexture(gl.TEXTURE0);
+      layers.forEach((ly, j) => {
+        gl.bindTexture(gl.TEXTURE_2D, this.lookTextures[j]);
+        gl.uniform3fv(this.uni.col, colourOf(ly.look));
+        gl.uniform1i(this.uni.mat, MATS.indexOf(ly.look.mat));
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        ctx.drawImage(this.glCanvas, 0, 0, size, size);
+      });
+      if (shape.hasInk) {
+        gl.uniform1i(this.uni.uPass, 2);
+        gl.uniform1i(this.uni.mat, MATS.indexOf(r.mat));
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        ctx.drawImage(this.glCanvas, 0, 0, size, size);
+      }
+      return true;
+    } catch (e) {
+      this.fail(e);
+      return false;
+    }
+  }
+
+  private newTexture(gl: WebGLRenderingContext): WebGLTexture {
+    const tx = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tx);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tx;
   }
 
   private fail(e: unknown) {

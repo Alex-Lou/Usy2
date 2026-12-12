@@ -98,7 +98,7 @@ public class MojilabSentService {
         if (!"sticker".equals(checked.kind())) {
             throw new ContentValidationException(MojilabError.RECIPE_INVALID); // a kaomoji is sent as its text
         }
-        MojilabSent s = sent.save(new MojilabSent(me, checked.json(), MojilabRecipes.VERSION, clock.instant()));
+        MojilabSent s = sent.save(new MojilabSent(me, checked.json(), checked.version(), clock.instant()));
         String code = MojilabCode.of(s.getId());
         log.info("mojilab.sticker.sent account={} code={} bytes={}", me.getId(), code, checked.json().length());
         return new SentDto(code);

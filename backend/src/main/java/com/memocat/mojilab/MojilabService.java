@@ -146,14 +146,14 @@ public class MojilabService {
         }
         if (c == null) {
             try {
-                c = creations.saveAndFlush(new MojilabCreation(me, clientId, checked.kind(), checked.json(), MojilabRecipes.VERSION, now));
+                c = creations.saveAndFlush(new MojilabCreation(me, clientId, checked.kind(), checked.json(), checked.version(), now));
             } catch (DataIntegrityViolationException e) {
                 // The same one sent at the same moment from two places: the other went first.
                 log.info("mojilab.creation.saved_twice account={} creation={}", me.getId(), clientId);
                 throw new ConflictException(MojilabError.SAVED_TWICE);
             }
         } else {
-            c.change(checked.kind(), checked.json(), MojilabRecipes.VERSION, now);
+            c.change(checked.kind(), checked.json(), checked.version(), now);
         }
         log.info("mojilab.creation.saved account={} creation={} kind={} bytes={}", me.getId(), clientId, checked.kind(), checked.json().length());
         return dto(c);
