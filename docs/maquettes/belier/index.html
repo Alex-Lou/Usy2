@@ -1,0 +1,365 @@
+<title>Bélier, scène vivante</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="utf-8">
+<style>
+/* VOICE everyday, calme : une maquette de décor pour MemoChat
+   IDEA trois téléphones posés côte à côte, la nuit, le même ciel
+   PICTURE les trois scènes WebGL réelles (shaders copiés de scenes.ts), en largeur téléphone
+   COLOUR fond nuit, encre claire ; les couleurs des scènes viennent des thèmes MemoChat
+   TYPE système (comme MemoChat)
+   LAYOUT 3 téléphones en ligne sur portable, empilés sur téléphone ; réglages au-dessus, notes dessous */
+:root{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--line:#2a313b;--ink:#e8edf2;--muted:#9aa6b2;--accent:#7dd3c0}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:24px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px}
+h2{font-size:20px;margin:28px 0 8px}
+p{margin:6px 0;max-width:70ch}
+.muted{color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 6px}
+button,select{font:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:40px;cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}
+button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 22%,var(--panel));border-color:var(--accent)}
+.phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:18px;margin-top:12px}
+.phone{display:flex;flex-direction:column;gap:8px}
+.phone h3{margin:0;font-size:16px}
+.phone .sub{font-size:13px;color:var(--muted);min-height:3em}
+.screen{position:relative;width:100%;max-width:340px;aspect-ratio:9/17;border-radius:26px;overflow:hidden;border:6px solid #000;box-shadow:0 0 0 1px var(--line);touch-action:manipulation;cursor:crosshair}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.screen .chat{position:absolute;left:0;right:0;bottom:0;padding:10px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.bub{max-width:70%;padding:7px 11px;border-radius:16px;font-size:13px;line-height:1.3}
+.bub.in{align-self:flex-start;background:var(--m-in);color:var(--m-text)}
+.bub.out{align-self:flex-end;background:var(--m-out);color:var(--m-text)}
+.screen .top{position:absolute;top:0;left:0;right:0;height:44px;background:var(--m-bar);color:var(--m-text);display:flex;align-items:center;padding:0 14px;font-size:14px;font-weight:600;pointer-events:none}
+.screen .hint{position:absolute;left:10px;right:10px;top:52px;font-size:12px;color:var(--m-muted);pointer-events:none;text-align:center}
+.tiles{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;padding:14px;border-radius:16px;background:var(--m-bg);color:var(--m-text);width:max-content;max-width:100%}
+.tile{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;width:72px;text-align:center}
+.tile canvas{width:64px;height:64px;border-radius:14px;border:1px solid var(--m-line);background:var(--m-elev)}
+.tile.on canvas{outline:2px solid var(--m-accent)}
+.tile.on span{font-weight:700}
+table{border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.scroll{overflow-x:auto}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:24px}
+.note{border-left:3px solid var(--accent);padding:4px 12px;background:var(--panel);border-radius:0 10px 10px 0}
+ul{padding-left:20px;margin:6px 0}
+li{margin:3px 0}
+</style>
+
+<div class="band">
+  <h1>Bélier, scène vivante</h1>
+  <p class="muted">Maquette, pas du code de production. À gauche la scène Constellation telle qu’elle tourne aujourd’hui (mêmes shaders que <code>scene/scenes.ts</code>), puis deux mises en scène du Bélier. Touche un écran pour agir.</p>
+  <div class="bar">
+    <label for="theme" class="muted">Thème</label>
+    <select id="theme"></select>
+    <button id="replay" type="button">Rejouer</button>
+    <button id="msgHer" type="button">Message reçu (simulé)</button>
+    <button id="msgMe" type="button">Message envoyé (simulé)</button>
+    <button id="still" type="button" aria-pressed="false">Moins d’animations</button>
+  </div>
+  <p class="muted" style="font-size:13px">« Simulé » : le code des réactions existe dans la scène mais MemoChat ne le branche pas aujourd’hui (le décor ne réagit pas aux messages). Les boutons montrent ce qu’il ferait.</p>
+
+  <div class="phones" id="phones"></div>
+
+  <h2>Dans Options → Scène vivante</h2>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="cols">
+    <div>
+      <h2>Les deux variantes</h2>
+      <p><b>A. Le Bélier se trace</b> (recommandée). À l’ouverture, les étoiles s’allument de la plus brillante à la plus faible, puis la figure se dessine trait par trait (Mesarthim → Sheratan → Hamal → 41 Ari) avec la tête lumineuse des traits actuels. En 5 secondes c’est fini et la figure reste, comme les étoiles « d’avant » de la Constellation. Rien de neuf à brancher : même moteur, mêmes événements, image fixe complète si « moins d’animations ».</p>
+      <p><b>B. Relie les étoiles</b>. Les étoiles du Bélier sont là, sans traits. On touche une étoile puis sa voisine dans la figure : le trait se dessine. Figure complète : un éclat autour de Hamal. Plus ludique, mais il faut faire passer le toucher jusqu’à la scène, qui est derrière la conversation (aujourd’hui <code>aria-hidden</code> et sans aucun toucher) : conflit avec le défilement et les bulles. Avec « moins d’animations », la figure est montrée complète d’emblée.</p>
+      <p class="note">Je recommande A : fidèle au comportement actuel, aucune nouvelle entrée, quelques lignes de données en plus dans la scène existante.</p>
+    </div>
+    <div>
+      <h2>La figure</h2>
+      <p class="muted">Positions J2000 projetées (nord en haut, est à gauche), à quelques minutes d’arc près. Tracé classique γ–β–α–41 Ari ; les autres étoiles sont posées sans trait.</p>
+      <div class="scroll"><table id="stars"><thead><tr><th>Étoile</th><th>AD</th><th>Déc.</th><th>Mag.</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+
+  <h2>Ce qu’il faudra savoir pour la suite</h2>
+  <ul>
+    <li>Le Bélier ne monte pas avec la conversation : ses étoiles restent fixes dans le ciel et ne sont jamais retirées quand de nouvelles étoiles arrivent (seules les étoiles des messages bougent).</li>
+    <li>Éclat par magnitude : Hamal plus grosse et plus vive, les étoiles de magnitude 4 à 5 plus discrètes.</li>
+    <li>Performance identique à Constellation : 30 images/s, rien quand l’écran est caché, mêmes réglages de qualité.</li>
+  </ul>
+</div>
+
+<script>
+{
+/* ── Thèmes MemoChat (tokens.css : --msg-scene-me / -her / -hi, sombre et clair) ── */
+const THEMES = [
+  { name: "Émeraude, sombre", stone: 156, glass: 177, glow: 177, light: false },
+  { name: "Améthyste, sombre", stone: 272, glass: 262, glow: 262, light: false },
+  { name: "Aurore, sombre", stone: 318, glass: 196, glow: 268, light: false },
+  { name: "Émeraude, clair", stone: 156, glass: 177, glow: 177, light: true },
+  { name: "Ambre, clair", stone: 32, glass: 26, glow: 26, light: true },
+];
+const hsl = (h, s, l) => { s /= 100; l /= 100; const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l); const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return [f(0) * 255, f(8) * 255, f(4) * 255].map(Math.round); };
+const css = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+function palette(t) {
+  if (!t.light) return { a: hsl(t.stone - 1.6, 66.3, 50), b: hsl(t.glass + 9.4, 52.4, 50.8), hi: hsl(t.glow, 70, 84), light: false,
+    page: { bg: "hsl(210 20% 7.84%)", in: "hsl(212 21% 13.9%)", out: `hsl(${t.glass - 5} 40% 22%)`, text: "#eef2f5", muted: "#93a0ad", bar: "hsla(212,20%,10.8%,.85)", line: "hsl(212 19% 17.8%)", elev: "hsl(212 21% 13.9%)", accent: `hsl(${t.glass + 9.4} 52% 51%)` } };
+  return { a: hsl(t.stone, 60, 36), b: hsl(t.glass + 9.4, 62, 40), hi: hsl(t.glow, 70, 50), light: true,
+    page: { bg: `hsl(${t.glass} 30% 94%)`, in: `hsl(${t.glass} 30% 97.5%)`, out: `hsl(${t.glass - 5} 45% 88%)`, text: `hsl(${t.glass} 35% 11%)`, muted: `hsl(${t.glass} 12% 40%)`, bar: `hsla(${t.glass},30%,97.5%,.85)`, line: `hsl(${t.glass} 22% 86%)`, elev: `hsl(${t.glass} 30% 97.5%)`, accent: `hsl(${t.glass + 9.4} 62% 33%)` } };
+}
+
+/* ── Le Bélier : J2000, magnitude ── */
+const ARIES = [
+  { n: "Hamal (α)", ra: 31.793, dec: 23.462, mag: 2.0 },
+  { n: "Sheratan (β)", ra: 28.660, dec: 20.808, mag: 2.64 },
+  { n: "Mesarthim (γ)", ra: 28.383, dec: 19.294, mag: 3.86 },
+  { n: "41 Ari (Bharani)", ra: 42.700, dec: 27.260, mag: 3.63 },
+  { n: "Botein (δ)", ra: 47.907, dec: 19.727, mag: 4.35 },
+  { n: "ε Ari", ra: 44.803, dec: 21.340, mag: 4.63 },
+  { n: "39 Ari", ra: 41.977, dec: 29.247, mag: 4.51 },
+  { n: "35 Ari", ra: 40.863, dec: 27.707, mag: 4.65 },
+];
+const FIG = [[2, 1], [1, 0], [0, 3]]; // γ–β, β–α, α–41 Ari
+const RA0 = 38.3, DEC0 = 24.2, KX = 0.2 * Math.cos(24 * Math.PI / 180), KY = 0.2, Y0 = 2.2;
+ARIES.forEach((s) => { s.x = -(s.ra - RA0) * KX; s.y = (s.dec - DEC0) * KY + Y0; s.life = Math.max(.45, Math.min(1, 1 - (s.mag - 2) * .22)); s.base = Math.max(0, (3.2 - s.mag) * .35); });
+const hms = (d) => { const h = d / 15, m = (h % 1) * 60; return `${Math.floor(h)} h ${m.toFixed(1).padStart(4, "0")} min`; };
+document.querySelector("#stars tbody").innerHTML = ARIES.map((s) => `<tr><td>${s.n}</td><td>${hms(s.ra)}</td><td>+${s.dec.toFixed(2)}°</td><td>${s.mag.toFixed(2)}</td></tr>`).join("");
+
+/* ── Moteur (copie réduite de scene/engine.ts) ── */
+const FRAG_PT = `precision mediump float;
+varying vec3 vCol; varying float vA;
+void main(){ vec2 d = gl_PointCoord - .5; float r = dot(d, d);
+  if (r > .25) discard;
+  float core = exp(-r * 38.), halo = exp(-r * 9.);
+  float a = (core * .9 + halo * .35) * vA;
+  gl_FragColor = vec4(vCol * (1. + core * .6), min(a, 1.)); }`;
+const COMMON = `precision highp float;
+uniform mat4 uProj, uView; uniform float uT, uDpr; uniform vec3 uA, uB, uHi, uFog;
+varying vec3 vCol; varying float vA;
+void emit(vec3 p, float sz, vec3 col, float a){
+  vec4 v = uView * vec4(p, 1.); gl_Position = uProj * v;
+  float persp = 4.2 / max(.4, -v.z);
+  gl_PointSize = max(1.5, sz * uDpr * persp * 2.4);
+  float fog = clamp(1.25 - (-v.z - uFog.x) * uFog.y, uFog.z, 1.);
+  vCol = col; vA = a * fog; }
+`;
+const CS = 24, CL = 22;
+/* Le shader de Constellation, tel quel. */
+const VS = COMMON + `
+attribute vec4 aD; uniform vec4 uS[${CS}], uSA[${CS}], uLn[${CL}], uLm[${CL}], uTy, uSeen, uBu; uniform float uIdle, uTop, uHalfW, uBuK;
+vec3 side(float s){ return s < .5 ? uA : uB; }
+void main(){
+  float kind = aD.x, spd = 1. - uIdle * .6, dim = 1. - uIdle * .45;
+  if (kind < .5) {
+vec3 p = vec3((aD.y - .5) * 13., (aD.z - .5) * 18., -9. + aD.w * 5.);
+float tw = .5 + .5 * sin(uT * (.5 + aD.w * 1.5) * spd + aD.y * 80.);
+emit(p, .5 + tw * .4, mix(uHi, mix(uA, uB, aD.w), .5), (.07 + .2 * tw * tw) * dim); return; }
+  if (kind < 1.5) {
+float u = aD.y; vec3 p = vec3((u - .5) * 9., (u - .5) * -7. + (aD.z - .5) * 2.6, -7. + aD.w * 2.);
+p.x += sin(uT * .05 + aD.z * 9.) * .3;
+emit(p, 12. + aD.w * 10., mix(uA, uB, u), .018 * dim); return; }
+  if (kind < 2.5) {
+int si = int(aD.y + .5); vec4 X = uS[si], A = uSA[si];
+if (X.w < .005) { emit(vec3(0., 0., -50.), 0., uHi, 0.); return; }
+float age = A.y, born = smoothstep(0., .6, age), pop = 1. + 1.1 * exp(-age * 2.2) * smoothstep(0., .25, age) * A.w;
+float tw = .78 + .22 * sin(uT * (1.3 + fract(float(si) * .37)) * spd + float(si) * 2.1);
+float fl = A.z, top = 1. - smoothstep(uTop - 1.2, uTop + .2, X.y);
+vec3 c = side(A.x), p = X.xyz; float life = X.w * top * born * dim;
+if (aD.z < .5) { emit(p, (3.4 + fl * 2.) * pop * tw, mix(c, uHi, .65), (1. + fl * .4) * life); return; }
+if (aD.z < 1.5) { emit(p, (17. + fl * 10.) * pop, c, (.1 + fl * .14) * life); return; }
+float arm = floor(aD.w / 6.), j = mod(aD.w, 6.), an = arm * 1.5708 + .785 + uT * .04;
+vec2 dir = vec2(cos(an), sin(an)); float len = (j + 1.) * (.065 + fl * .035) * pop;
+emit(p + vec3(dir * len, 0.), (1.1 - j * .12) * (1. + fl * .6), mix(c, uHi, .5), (.62 - j * .09) * tw * life); return; }
+  if (kind < 3.5) {
+int li = int(aD.y + .5); vec4 L = uLn[li], M = uLm[li];
+if (M.x > 900.) { emit(vec3(0., 0., -50.), 0., uHi, 0.); return; }
+float u = aD.z, rep = step(1.5, M.z); vec2 a = L.xy, b = L.zw, d = b - a, n = normalize(vec2(-d.y, d.x) + 1e-5);
+vec2 q = mix(a, b, u) + n * rep * sin(u * 3.1416) * length(d) * .32;
+float grow = smoothstep(0., 1., M.x / .9), seen = 1. - u;
+float on = step(u, grow + 1e-3), head = exp(-pow((u - grow) * 12., 2.)) * (1. - smoothstep(.85, 1.2, M.x));
+float sp = clamp((uSeen.x - M.w * .34) / .5, 0., 1.), pulse = exp(-pow((seen - sp) * 13., 2.)) * step(.001, sp) * step(sp, .999) * uSeen.y;
+float top = 1. - smoothstep(uTop - 1.2, uTop + .2, q.y), shimmer = .75 + .25 * sin(u * 46. - uT * 1.4 * spd + aD.w * 6.);
+vec3 c = mix(side(M.y), side(mod(M.z, 2.)), u);
+emit(vec3(q, -1.), .95 + head * 2.4 + pulse * 2.6, mix(c, uHi, .15 + head * .55 + pulse * .55), ((.46 + rep * .14) * shimmer * on + head * .8 + pulse * .9) * top * dim); return; }
+  if (kind < 4.5) {
+float ph = fract(uT * .45 + aD.w), r = (.15 + aD.y * .7) * (1. - ph), an = aD.z * 6.2832 + uT * (1.2 + .4 / max(r, .08));
+vec3 p = vec3(uTy.xy + vec2(cos(an), sin(an) * .7) * r, -1.);
+float beat = .7 + .3 * sin(uT * 15.);
+emit(p, 1. + ph * 1.6, mix(side(uTy.w), uHi, ph * .7), uTy.z * (.35 + ph * .65) * beat); return; }
+  float age = uBu.z, an = aD.y * 6.2832 + age * .6, r = .08 + (1. - exp(-age * 2.6)) * (.55 + aD.z * .25);
+  vec3 p = vec3(uBu.xy + vec2(cos(an), sin(an)) * r, -1.);
+  emit(p, .9 + aD.w * 1.1, mix(side(uBu.w), uHi, .55), exp(-age * 1.5) * step(age, 3.5) * uBuK * (.5 + .5 * aD.w)); }`;
+
+function camera() {
+  const proj = new Float32Array(16), view = new Float32Array(16);
+  return { proj, view,
+    perspective(fov, asp, n, f) { const t = 1 / Math.tan(fov / 2); proj.fill(0); proj[0] = t / asp; proj[5] = t; proj[10] = (f + n) / (n - f); proj[11] = -1; proj[14] = (2 * f * n) / (n - f); },
+    lookAt(ex, ey, ez, tx, ty, tz) { let zx = ex - tx, zy = ey - ty, zz = ez - tz; let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l; let xx = zz, xz = -zx; l = Math.hypot(xx, xz) || 1; xx /= l; xz /= l; const yx = zy * xz, yy = zz * xx - zx * xz, yz = -zy * xx; view.set([xx, yx, zx, 0, 0, yy, zy, 0, xz, yz, zz, 0, -(xx * ex + xz * ez), -(yx * ex + yy * ey + yz * ez), -(zx * ex + zy * ey + zz * ez), 1]); } };
+}
+
+/* La scène : la logique JS de Constellation ; `mode` ajoute le Bélier (fixe, jamais retiré). */
+function makeScene(S, mode) {
+  let seed = 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const sc = { fog: new Float32Array([7, .08, .12]), CAMZ: 7, fov: 1, idle: 0, since: 0, sleep: false, typing: false, ty: new Float32Array(4),
+    stars: [], lines: [], off: 0, offT: 0, seen: new Float32Array([99, 1, 0, 0]), bu: new Float32Array([0, 0, 99, 0]), buK: 1, lit: [], done: false,
+    uS: new Float32Array(CS * 4), uSA: new Float32Array(CS * 4), uLn: new Float32Array(CL * 4), uLm: new Float32Array(CL * 4) };
+  const D = [];
+  for (let i = 0; i < 1500; i++) D.push(0, rnd(), rnd(), rnd());
+  for (let i = 0; i < 260; i++) D.push(1, rnd(), rnd(), rnd());
+  for (let s = 0; s < CS; s++) { D.push(2, s, 0, 0); D.push(2, s, 1, 0); for (let j = 0; j < 24; j++) D.push(2, s, 2, j); }
+  for (let l = 0; l < CL; l++) for (let i = 0; i < 80; i++) D.push(3, l, i / 79, rnd());
+  for (let i = 0; i < 110; i++) D.push(4, rnd(), rnd(), rnd());
+  for (let i = 0; i < 48; i++) D.push(5, i / 48, rnd(), rnd());
+  sc.data = new Float32Array(D);
+  sc.addLine = (A, B, rep, at) => { if (!A || !B) return; sc.lines.push({ a: A, b: B, age: rep ? 0 : (B.age > 5 ? 9 : 0), rep, at }); while (sc.lines.length > CL) sc.lines.shift(); };
+  const Y = (s) => s.y0 + (s.fixed ? 0 : sc.off);
+  if (mode === "now") {
+    const past = [[-1.2, 1.4], [-.35, 2.05], [.55, 1.55], [1.25, 2.4], [.2, 2.95], [-.9, 3.1]];
+    past.forEach(([x, y], i) => { sc.stars.push({ x, y0: y, side: i % 2, age: 9 + i, fl: 0, life: 1, w: 0 }); if (i) sc.addLine(sc.stars[i - 1], sc.stars[i], 0); });
+  } else {
+    // Ordre d'allumage : de la plus brillante à la plus faible ; A : en 0,25 s d'écart puis les traits.
+    const order = ARIES.map((s, i) => i).sort((p, q) => ARIES[p].mag - ARIES[q].mag);
+    ARIES.forEach((s, i) => sc.stars.push({ x: s.x, y0: s.y, side: i % 2, age: 9, fl: s.base, base: s.base, life: s.life, w: 1, fixed: true, at: mode === "trace" ? .3 + order.indexOf(i) * .25 : undefined }));
+    if (mode === "trace") FIG.forEach(([a, b], k) => sc.addLine(sc.stars[a], sc.stars[b], 0, 2.6 + k * 1.0));
+  }
+  sc.nearest = (x, y, max = 1e9) => { let best = -1, bd = max; sc.stars.forEach((s, i) => { const d = Math.hypot(s.x - x, Y(s) - y); if (d < bd) { bd = d; best = i; } }); return best; };
+  sc.finger = (x, y) => { const f = Math.tan(sc.fov / 2), dist = sc.CAMZ + 1; return [(x / S.W * 2 - 1) * f * S.W / S.H * dist, (1 - y / S.H * 2) * f * dist]; };
+  sc.on = (type, d) => {
+    sc.since = 0; const k = 1, f = sc.finger;
+    if (type === "msg") {
+      sc.offT += .7;
+      const p = f(d.x, d.y), x = p[0] * .55 + (rnd() - .5) * .25, y = p[1] + .15;
+      sc.stars.push({ x, y0: y - sc.offT, side: d.side === "her" ? 1 : 0, age: 0, fl: .4 * k, life: 1, w: k });
+      while (sc.stars.length > CS) { const i = sc.stars.findIndex((s) => !s.fixed); const o = sc.stars.splice(i, 1)[0]; sc.lines = sc.lines.filter((l) => l.a !== o && l.b !== o); }
+      const mine = sc.stars.filter((s) => !s.fixed);
+      if (mine.length > 1) sc.addLine(mine[mine.length - 2], mine[mine.length - 1], 0);
+    } else if (type === "tap") { // variante B : relier
+      const p = f(d.x, d.y), i = sc.nearest(p[0], p[1], .55); if (i < 0 || !sc.stars[i].fixed) return;
+      const s = sc.stars[i]; s.fl = Math.max(s.fl, .9);
+      const prev = sc.lit[sc.lit.length - 1];
+      if (prev !== undefined && prev !== i) {
+        const ok = FIG.some(([a, b]) => (a === prev && b === i) || (a === i && b === prev));
+        const has = sc.lines.some((l) => (l.a === sc.stars[prev] && l.b === s) || (l.b === sc.stars[prev] && l.a === s));
+        if (ok && !has) { sc.addLine(sc.stars[prev], s, 0); sc.lines[sc.lines.length - 1].age = 0; }
+      }
+      sc.lit.push(i);
+      if (!sc.done && FIG.every(([a, b]) => sc.lines.some((l) => (l.a === sc.stars[a] && l.b === sc.stars[b]) || (l.a === sc.stars[b] && l.b === sc.stars[a])))) {
+        sc.done = true; const h = sc.stars[0]; sc.bu[0] = h.x; sc.bu[1] = Y(h); sc.bu[2] = 0; sc.bu[3] = 0; sc.buK = 1; sc.stars.forEach((s) => s.fixed && (s.fl = 1));
+      }
+    }
+  };
+  sc.complete = () => { FIG.forEach(([a, b]) => { if (!sc.lines.some((l) => l.a === sc.stars[a] && l.b === sc.stars[b])) sc.addLine(sc.stars[a], sc.stars[b], 0); }); sc.lines.forEach((l) => (l.age = 9)); sc.done = true; };
+  sc.update = () => {
+    const t = S.t, dt = S.dt; S.M.perspective(sc.fov, S.W / S.H, .1, 60); S.M.lookAt(Math.sin(t * .05) * .3, Math.sin(t * .04) * .15, sc.CAMZ, 0, 0, 0);
+    sc.since += dt; const want = sc.since > 14 ? Math.min(1, (sc.since - 14) / 6) : 0; sc.idle += (want - sc.idle) * (1 - Math.exp(-dt * (want > sc.idle ? .6 : 3)));
+    sc.off += (sc.offT - sc.off) * (1 - Math.exp(-dt * 2.2)); sc.seen[0] += dt; sc.bu[2] += dt;
+    const top = Math.tan(sc.fov / 2) * (sc.CAMZ + 1);
+    sc.stars = sc.stars.filter((s) => s.fixed || Y(s) < top + 1.5);
+    sc.lines = sc.lines.filter((l) => sc.stars.includes(l.a) && sc.stars.includes(l.b));
+    sc.uS.fill(0); sc.uSA.fill(0);
+    sc.stars.forEach((s, i) => { if (s.at !== undefined) s.age = t - s.at; else s.age += dt; s.fl = Math.max(s.base || 0, s.fl * Math.exp(-dt * .9)); const o = i * 4; sc.uS[o] = s.x; sc.uS[o + 1] = Y(s); sc.uS[o + 2] = -1; sc.uS[o + 3] = s.life; sc.uSA[o] = s.side; sc.uSA[o + 1] = s.age; sc.uSA[o + 2] = s.fl; sc.uSA[o + 3] = s.w; });
+    for (let i = 0; i < CL; i++) sc.uLm[i * 4] = 999;
+    const n = sc.lines.length;
+    sc.lines.forEach((l, i) => { if (l.at !== undefined) l.age = t - l.at; else l.age += dt; const o = i * 4; sc.uLn[o] = l.a.x; sc.uLn[o + 1] = Y(l.a); sc.uLn[o + 2] = l.b.x; sc.uLn[o + 3] = Y(l.b); sc.uLm[o] = l.age < 0 ? 999 : l.age; sc.uLm[o + 1] = l.a.side; sc.uLm[o + 2] = l.b.side + (l.rep ? 2 : 0); sc.uLm[o + 3] = n - 1 - i; });
+  };
+  return sc;
+}
+
+function Phone(el, mode) {
+  const canvas = el.querySelector("canvas");
+  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+  const cam = camera();
+  const S = { t: 0, dt: 0, W: 1, H: 1, dpr: 1, M: cam };
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const P = gl.createProgram(); gl.attachShader(P, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(P, sh(gl.FRAGMENT_SHADER, FRAG_PT)); gl.linkProgram(P); gl.useProgram(P);
+  const U = (n) => gl.getUniformLocation(P, n), aD = gl.getAttribLocation(P, "aD"), buf = gl.createBuffer();
+  let sc, col, light, still = false;
+  const ph = { mode, el,
+    build() { S.t = 0; sc = makeScene(S, mode); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, sc.data, gl.STATIC_DRAW); gl.enableVertexAttribArray(aD); gl.vertexAttribPointer(aD, 4, gl.FLOAT, false, 0, 0); if (still && mode === "touch") sc.complete(); },
+    setPalette(p) { col = [p.a, p.b, p.hi].map((c) => c.map((v) => v / 255)); light = p.light; },
+    setStill(v) { still = v; },
+    on(type, d) { if (!still) sc.on(type, d); },
+    size() { const r = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 1.75); const w = Math.max(2, Math.round(r.width * dpr)), h = Math.max(2, Math.round(r.height * dpr)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); } S.W = r.width || 1; S.H = r.height || 1; S.dpr = w / S.W; },
+    render() {
+      ph.size(); sc.update();
+      gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.colorMask(true, true, true, light);
+      gl.enable(gl.BLEND); if (light) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE); else gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      gl.uniformMatrix4fv(U("uProj"), false, cam.proj); gl.uniformMatrix4fv(U("uView"), false, cam.view); gl.uniform1f(U("uT"), S.t); gl.uniform1f(U("uDpr"), S.dpr);
+      gl.uniform3fv(U("uA"), col[0]); gl.uniform3fv(U("uB"), col[1]); gl.uniform3fv(U("uHi"), col[2]); gl.uniform3fv(U("uFog"), sc.fog);
+      gl.uniform4fv(U("uS"), sc.uS); gl.uniform4fv(U("uSA"), sc.uSA); gl.uniform4fv(U("uLn"), sc.uLn); gl.uniform4fv(U("uLm"), sc.uLm);
+      gl.uniform4fv(U("uTy"), sc.ty); gl.uniform4fv(U("uSeen"), sc.seen); gl.uniform4fv(U("uBu"), sc.bu); gl.uniform1f(U("uBuK"), sc.buK); gl.uniform1f(U("uIdle"), sc.idle);
+      gl.uniform1f(U("uTop"), Math.tan(sc.fov / 2) * (sc.CAMZ + 1));
+      gl.drawArrays(gl.POINTS, 0, sc.data.length / 4);
+    },
+    still() { S.t = 7; S.dt = 0; ph.render(); },
+    step(dt) { S.dt = dt; S.t += dt; ph.render(); },
+    visible: true };
+  el.addEventListener("pointerdown", (e) => { const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (mode === "touch") ph.on("tap", { x, y }); else ph.on("msg", { x, y, side: (ph.n = (ph.n || 0) + 1) % 2 ? "her" : "me" }); if (still) ph.still(); });
+  return ph;
+}
+
+/* ── Les trois écrans ── */
+const DEF = [
+  { mode: "now", title: "Constellation (aujourd’hui)", sub: "Six étoiles « d’avant » déjà reliées. Toucher : un message simulé.", hint: "" },
+  { mode: "trace", title: "Bélier A · se trace", sub: "La figure se dessine en 5 s puis reste. Toucher : un message simulé.", hint: "" },
+  { mode: "touch", title: "Bélier B · relie les étoiles", sub: "Touche une étoile puis sa voisine dans la figure.", hint: "Mesarthim → Sheratan → Hamal → 41 Ari" },
+];
+const BUBBLES = `<div class="bub in">Tu as vu le ciel ce soir ?</div><div class="bub out">Oui ! On voyait le Bélier</div><div class="bub in">Hamal, la plus brillante</div>`;
+document.getElementById("phones").innerHTML = DEF.map((d) => `<div class="phone"><h3>${d.title}</h3><div class="sub">${d.sub}</div><div class="screen" data-mode="${d.mode}"><canvas></canvas><div class="top">MemoChat</div>${d.hint ? `<div class="hint">${d.hint}</div>` : ""}<div class="chat">${BUBBLES}</div></div></div>`).join("");
+const phones = [...document.querySelectorAll(".screen")].map((el) => Phone(el, el.dataset.mode));
+
+let still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const stillBtn = document.getElementById("still");
+const sel = document.getElementById("theme");
+sel.innerHTML = THEMES.map((t, i) => `<option value="${i}">${t.name}</option>`).join("");
+function applyTheme() {
+  const p = palette(THEMES[+sel.value]);
+  const root = document.documentElement.style;
+  for (const [k, v] of Object.entries(p.page)) root.setProperty("--m-" + k, v);
+  document.querySelectorAll(".screen").forEach((s) => (s.style.background = p.page.bg));
+  phones.forEach((ph) => ph.setPalette(p));
+  if (still) phones.forEach((ph) => ph.still());
+  drawTiles(p);
+}
+function restart() { phones.forEach((ph) => { ph.setStill(still); ph.build(); if (still) ph.still(); }); stillBtn.setAttribute("aria-pressed", String(still)); }
+sel.onchange = applyTheme;
+document.getElementById("replay").onclick = restart;
+stillBtn.onclick = () => { still = !still; restart(); };
+const sim = (side) => phones.forEach((ph) => { if (ph.mode === "touch") return; const r = ph.el.getBoundingClientRect(); ph.on("msg", { x: side === "me" ? r.width * .75 : r.width * .25, y: r.height * .8, side }); if (still) ph.still(); });
+document.getElementById("msgHer").onclick = () => sim("her");
+document.getElementById("msgMe").onclick = () => sim("me");
+
+/* 30 images/s au plus, seulement les écrans visibles, rien quand la page est cachée. */
+const io = new IntersectionObserver((es) => es.forEach((e) => { const ph = phones.find((p) => p.el === e.target); if (ph) ph.visible = e.isIntersecting; }));
+phones.forEach((ph) => io.observe(ph.el));
+let last = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (still || document.hidden) { last = 0; return; }
+  const step = last ? now - last : 1000 / 30; if (step < 1000 / 30 - 2) return; last = now;
+  const dt = Math.min(.06, step / 1000);
+  phones.forEach((ph) => ph.visible && ph.step(dt));
+}
+
+/* ── Les vignettes du choix (Options → Scène vivante) ── */
+function thumbConstellation(g, s, p) {
+  for (let i = 0; i < 70; i++) { g.fillStyle = css(p.hi, .25 + (i % 3) * .12); g.fillRect((i * .618 % 1) * s, (i * .377 % 1) * s, 1, 1); }
+  const pts = [[.16, .28], [.36, .16], [.55, .34], [.4, .54], [.68, .5], [.82, .72], [.58, .84]];
+  g.lineWidth = .9; g.strokeStyle = css(p.hi, .5); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x * s, y * s) : g.moveTo(x * s, y * s))); g.stroke();
+  pts.forEach(([x, y], i) => { const c = i % 2 ? p.b : p.a, r = s * .075; const gr = g.createRadialGradient(x * s, y * s, 0, x * s, y * s, r); gr.addColorStop(0, css(p.hi, 1)); gr.addColorStop(.22, css(c, .85)); gr.addColorStop(1, css(c, 0)); g.fillStyle = gr; g.beginPath(); g.arc(x * s, y * s, r, 0, 6.283); g.fill(); });
+}
+function thumbAries(g, s, p) {
+  for (let i = 0; i < 70; i++) { g.fillStyle = css(p.hi, .25 + (i % 3) * .12); g.fillRect((i * .618 % 1) * s, (i * .377 % 1) * s, 1, 1); }
+  const pt = (st) => [s * .5 + st.x / 4.2 * s, s * .5 - (st.y - Y0) / 4.2 * s];
+  g.lineWidth = .9; g.strokeStyle = css(p.hi, .5); g.beginPath(); FIG.forEach(([a, b]) => { const A = pt(ARIES[a]), B = pt(ARIES[b]); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); }); g.stroke();
+  ARIES.forEach((st, i) => { const [x, y] = pt(st), c = i % 2 ? p.b : p.a, r = s * (.035 + st.base * .09 + (st.mag < 4 ? .02 : 0)); const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, css(p.hi, st.life)); gr.addColorStop(.22, css(c, .85 * st.life)); gr.addColorStop(1, css(c, 0)); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); });
+}
+function drawTiles(p) {
+  const tiles = [["Aucune", null], ["Constellation", thumbConstellation], ["Bélier", thumbAries, true]];
+  const box = document.getElementById("tiles");
+  box.innerHTML = tiles.map(([n, , on]) => `<div class="tile${on ? " on" : ""}"><canvas width="128" height="128"></canvas><span>${n}</span></div>`).join("");
+  box.querySelectorAll("canvas").forEach((c, i) => { const g = c.getContext("2d"); g.setTransform(2, 0, 0, 2, 0, 0); if (tiles[i][1]) tiles[i][1](g, 64, p); else { g.strokeStyle = p.page.muted; g.lineWidth = 1.5; g.beginPath(); g.moveTo(26, 26); g.lineTo(38, 38); g.moveTo(38, 26); g.lineTo(26, 38); g.stroke(); } });
+}
+
+applyTheme(); restart(); requestAnimationFrame(frame);
+window.__maquette = { phones, restart, sim, applyTheme, sel, setStill: (v) => { still = v; restart(); } };
+}
+</script>
