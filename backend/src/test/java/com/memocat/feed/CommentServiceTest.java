@@ -158,4 +158,46 @@ class CommentServiceTest {
         assertThatThrownBy(() -> commentService.create("lou", 9L, "", null, 5L))
                 .isInstanceOf(com.memocat.web.ForbiddenException.class);
     }
+
+    @Test
+    void myOwnCommentCanBeEditedAndIsMarkedChanged() {
+        User lou = user(1L, "lou");
+        Comment c = new Comment(new Post(lou, "hi", null), lou, "joli");
+        ReflectionTestUtils.setField(c, "id", 50L);
+        when(userRepository.findByUsername("lou")).thenReturn(Optional.of(lou));
+        when(commentRepository.findById(50L)).thenReturn(Optional.of(c));
+
+        var dto = commentService.edit("lou", 50L, "trop joli");
+
+        assertThat(dto.text()).isEqualTo("trop joli");
+        assertThat(dto.editedAt()).isNotNull();
+        verify(events, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void theSameWordsAgainChangeNothing() {
+        User lou = user(1L, "lou");
+        Comment c = new Comment(new Post(lou, "hi", null), lou, "joli");
+        when(userRepository.findByUsername("lou")).thenReturn(Optional.of(lou));
+        when(commentRepository.findById(50L)).thenReturn(Optional.of(c));
+
+        assertThat(commentService.edit("lou", 50L, "joli").editedAt()).isNull();
+    }
+
+    @Test
+    void onlyItsAuthorEditsACommentAndNeverToBlank() {
+        User lou = user(1L, "lou");
+        User sam = user(2L, "sam");
+        Comment c = new Comment(new Post(lou, "hi", null), lou, "joli");
+        when(userRepository.findByUsername("sam")).thenReturn(Optional.of(sam));
+        when(userRepository.findByUsername("lou")).thenReturn(Optional.of(lou));
+        when(commentRepository.findById(50L)).thenReturn(Optional.of(c));
+
+        assertThatThrownBy(() -> commentService.edit("sam", 50L, "pirate"))
+                .isInstanceOf(com.memocat.web.ForbiddenException.class);
+        assertThatThrownBy(() -> commentService.edit("lou", 50L, "  "))
+                .isInstanceOf(ContentValidationException.class);
+        assertThat(c.getText()).isEqualTo("joli");
+        assertThat(c.getEditedAt()).isNull();
+    }
 }

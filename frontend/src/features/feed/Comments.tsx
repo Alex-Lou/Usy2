@@ -13,7 +13,7 @@ import { flashElement } from "../../lib/flash";
 import { useAuth } from "../auth/useAuth";
 import { LongPress, ReactionBar, ReactionPills } from "../chat/MessageReactions";
 import { onCommentReactions } from "./activity";
-import { addComment, deleteComment, listComments, reactToComment } from "./api";
+import { addComment, deleteComment, editComment, listComments, reactToComment } from "./api";
 import { MentionSuggest, usePeople, withMentions } from "./mentions";
 import { useMarkSeen, useOnScreen } from "./postNews";
 import { photoName, type Comment, type CommentReaction } from "./types";
@@ -109,6 +109,42 @@ export function Comments({
   const [caret, setCaret] = useState(0);
   // Answering a comment: its thread (the top-level comment) and whom.
   const [replyTo, setReplyTo] = useState<{ id: number; name: string } | null>(null);
+  // Changing one of my comments: the box holds its words until sent (or let go).
+  const [editing, setEditing] = useState<Comment | null>(null);
+
+  function startEdit(c: Comment) {
+    setReplyTo(null);
+    setPhoto(null);
+    setEditing(c);
+    setText(c.text);
+    requestAnimationFrame(() => {
+      ref.current?.focus();
+      ref.current?.setSelectionRange(c.text.length, c.text.length);
+      setCaret(c.text.length);
+    });
+  }
+
+  function stopEdit() {
+    setEditing(null);
+    setText("");
+  }
+
+  async function saveEdit() {
+    const c = editing;
+    if (!c || busy) return;
+    if (!text.trim() && !c.image) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await editComment(c.id, text);
+      setItems((list) => list.map((x) => (x.id === saved.id ? { ...x, text: saved.text, editedAt: saved.editedAt } : x)));
+      stopEdit();
+    } catch {
+      setError("La modification n'a pas pu partir, réessaie.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function reply(c: Comment) {
     setReplyTo({ id: c.parentId ?? c.id, name: c.author.displayName });
@@ -173,7 +209,8 @@ export function Comments({
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    void send(text, true);
+    if (editing) void saveEdit();
+    else void send(text, true);
   }
 
   // Deleting a comment takes its replies with it (the server does the same).
@@ -182,12 +219,21 @@ export function Comments({
     const gone = items.filter((c) => c.id === id || c.parentId === id).length;
     setItems((prev) => prev.filter((c) => c.id !== id && c.parentId !== id));
     if (replyTo?.id === id) setReplyTo(null);
+    if (editing && (editing.id === id || editing.parentId === id)) stopEdit();
     onCountChange(-gone);
   }
 
   return (
     <div className="mt-3 border-t border-border pt-3">
       {/* The box comes first: nothing moves when the comments finish loading. */}
+      {editing && (
+        <p className="mb-1.5 flex items-center gap-2 text-xs text-text-muted">
+          <span className="flex items-center gap-1"><Icon name="edit" size={13} className="text-primary" /> Modification de ton commentaire</span>
+          <button type="button" onClick={stopEdit} aria-label="Annuler la modification" className="press hover:text-text">
+            <Icon name="x" size={12} />
+          </button>
+        </p>
+      )}
       {replyTo && (
         <p className="mb-1.5 flex items-center gap-2 text-xs text-text-muted">
           <span className="flex items-center gap-1"><Icon name="reply" size={13} className="text-primary" /> Réponse à <b className="text-text">{replyTo.name}</b></span>
@@ -280,7 +326,7 @@ export function Comments({
         />
         <RichPicker onEmoji={insert} onSticker={(token) => void send(token, false)} />
         {gifs && <GifPicker onPick={(asset) => void send("", false, asset)} onClose={() => setGifs(false)} />}
-        <button type="submit" disabled={busy || (!text.trim() && !photo)} aria-label="Envoyer" className="grid h-10 w-10 shrink-0 place-items-center rounded-full btn-brand disabled:opacity-50 press">
+        <button type="submit" disabled={busy || (!text.trim() && !photo && !editing?.image)} aria-label={editing ? "Enregistrer" : "Envoyer"} className="grid h-10 w-10 shrink-0 place-items-center rounded-full btn-brand disabled:opacity-50 press">
           <Icon name="send" size={16} />
         </button>
       </form>
@@ -320,6 +366,7 @@ export function Comments({
                 )}
               </div>
               {c.text && <RichBody text={c.text} className="text-sm" renderText={(t) => [withKao(t, (s) => withMentions(s, people))]} />}
+              {c.editedAt && <span className="text-[11px] italic text-text-muted">modifié</span>}
               {c.image && (
                 <button
                   type="button"
@@ -369,6 +416,10 @@ export function Comments({
           emojis={emojis}
           current={myReaction(menu.comment)}
           copyText={menu.comment.text}
+          onEdit={user?.id === menu.comment.author.id ? () => {
+            startEdit(menu.comment);
+            setMenu(null);
+          } : undefined}
           onPick={(emoji) => {
             react(menu.comment.id, myReaction(menu.comment) === emoji ? null : emoji);
             setMenu(null);

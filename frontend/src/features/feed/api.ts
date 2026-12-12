@@ -64,6 +64,11 @@ export function addComment(postId: number, text: string, parentId: number | null
   });
 }
 
+/** New words for my own comment (its photo stays). */
+export function editComment(id: number, text: string): Promise<Comment> {
+  return apiRequest<Comment>(`/api/comments/${id}`, { method: "PUT", body: { text } });
+}
+
 export function deleteComment(id: number): Promise<void> {
   return apiRequest<void>(`/api/comments/${id}`, { method: "DELETE" });
 }
