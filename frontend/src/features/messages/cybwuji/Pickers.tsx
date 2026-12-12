@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../../../components/ui/Icon";
+import { usePageVisible } from "../../../hooks/usePageVisible";
 import { CAST, codeOf, GESTURE_WORDS, ownOf, parseCybwuji, REACTION_ROW, sharedOf, type Gesture, type Who } from "./codes";
 import { CybwujiFace } from "./Cybwuji";
 
 /** One alive at a time among n (its turn every few seconds); none when the phone asks for less motion. */
 function useTurn(n: number, ms: number): number {
   const [turn, setTurn] = useState(-1);
+  const visible = usePageVisible();
   useEffect(() => {
-    if (!n || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!n || !visible || matchMedia("(prefers-reduced-motion: reduce)").matches) return; // out of sight: no turns
     const t = window.setInterval(() => setTurn((x) => (x + 1 + Math.floor(Math.random() * (n - 1))) % n), ms);
     return () => window.clearInterval(t);
-  }, [n, ms]);
+  }, [n, ms, visible]);
   return turn;
 }
 

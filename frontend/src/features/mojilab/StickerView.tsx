@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { onMemoryTrim } from "../../lib/memory";
 import { LOOP, StickerEngine } from "./render/engine";
 import type { StickerRecipe } from "./render/recipe";
 
@@ -36,29 +37,41 @@ export function StickerView({ recipe, size, still = false, plays, replay = 0, cl
     const moving = !still && !reduced() && recipe.anim !== "none";
     engine.render(ctx, px, live.current, 0, false);
     if (!moving) return;
-    let seen = true, raf = 0, last = 0, played = 0;
+    let seen = true, raf = 0, last = 0, played = 0, rested = false;
     const end = plays ? plays * LOOP[recipe.anim] : Infinity; // seconds of animation, then at rest
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame);
-      if (!seen || document.hidden || now - last < 33) {
-        if (!seen || document.hidden) last = 0; // time away is not counted
+      raf = 0;
+      if (!seen || document.hidden) {
+        last = 0; // time away is not counted; the loop stops (started again by wake)
         return;
       }
+      raf = requestAnimationFrame(frame);
+      if (now - last < 33) return;
       played += last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
       if (played >= end) {
         cancelAnimationFrame(raf);
+        raf = 0;
+        rested = true;
         engine.render(ctx, px, live.current, 0, false); // at rest, as drawn
         return;
       }
       engine.render(ctx, px, live.current, played, true);
     };
-    const io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((e) => (seen = e.some((x) => x.isIntersecting)));
+    const wake = () => {
+      if (!raf && !rested && seen && !document.hidden) raf = requestAnimationFrame(frame);
+    };
+    const io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((e) => {
+      seen = e.some((x) => x.isIntersecting);
+      wake();
+    });
     io?.observe(c);
+    document.addEventListener("visibilitychange", wake);
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
       io?.disconnect();
+      document.removeEventListener("visibilitychange", wake);
     };
   }, [recipe, size, still, plays, replay]);
 
@@ -75,8 +88,9 @@ export function StickerView({ recipe, size, still = false, plays, replay = 0, cl
   );
 }
 
-const thumbs = new WeakMap<StickerRecipe, string>();
-/** A still picture of it (kept: a list shows many, each drawn once). */
+let thumbs = new WeakMap<StickerRecipe, string>();
+onMemoryTrim(() => (thumbs = new WeakMap())); // drawn again when shown again
+/** A still picture of it (kept: a list shows many, each drawn once; let go with its recipe, or when memory is given back). */
 export function stickerThumb(recipe: StickerRecipe, px = 200): string {
   const known = thumbs.get(recipe);
   if (known) return known;

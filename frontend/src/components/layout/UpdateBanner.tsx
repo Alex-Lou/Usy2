@@ -32,11 +32,21 @@ export function useNewVersion(): boolean {
           /* offline: try again later */
         });
     };
-    const timer = window.setInterval(check, CHECK_EVERY_MS);
-    document.addEventListener("visibilitychange", check);
+    // Out of sight: no clock (checked again at the return).
+    let timer = 0;
+    const watch = () => {
+      window.clearInterval(timer);
+      timer = document.visibilityState === "visible" ? window.setInterval(check, CHECK_EVERY_MS) : 0;
+    };
+    const onVisibility = () => {
+      watch();
+      check();
+    };
+    watch();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", check);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
   return fresh;

@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../../../components/ui/Icon";
+import { usePageVisible } from "../../../hooks/usePageVisible";
 
 // Live clock, updates every second.
 export function ClockWidget({ label }: { label?: string }) {
   const [now, setNow] = useState(() => new Date());
+  const visible = usePageVisible();
 
   useEffect(() => {
+    if (!visible) return; // out of sight: no clock
+    setNow(new Date());
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [visible]);
 
   const time = now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 

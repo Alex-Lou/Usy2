@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/ui/Icon";
 import { ApiError } from "../../lib/api/client";
+import { usePageVisible } from "../../hooks/usePageVisible";
 import { ago } from "../couple/time";
 import { approveRequest, DEVICES_CHANGED, fetchDevices, of, refuseRequest, type DeviceRequest } from "./api";
 
@@ -202,10 +203,13 @@ export function DeviceRequests() {
 /** « expire dans 9:52 », ticking. */
 function Countdown({ until }: { until: string }) {
   const [now, setNow] = useState(() => Date.now());
+  const visible = usePageVisible();
   useEffect(() => {
+    if (!visible) return; // out of sight: no ticks
+    setNow(Date.now());
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(tick);
-  }, []);
+  }, [visible]);
   const left = Math.max(0, Math.round((new Date(until).getTime() - now) / 1000));
   return (
     <span className="text-xs text-text-muted">
