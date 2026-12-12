@@ -1,5 +1,6 @@
 package com.memocat.feed;
 
+import com.memocat.feed.dto.CommentDto;
 import com.memocat.feed.dto.CommentReactionsDto;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,6 +33,16 @@ public class CommentController {
     @PutMapping("/{id}/reaction")
     public CommentReactionsDto react(Principal principal, @PathVariable Long id, @RequestBody ReactRequest request) {
         return reactionService.react(principal.getName(), id, request.emoji());
+    }
+
+    /** Body of PUT /{id}: the comment's new words. */
+    public record EditRequest(String text) {
+    }
+
+    /** Changes the words of my own comment (see CommentService#edit). */
+    @PutMapping("/{id}")
+    public CommentDto edit(Principal principal, @PathVariable Long id, @RequestBody EditRequest request) {
+        return commentService.edit(principal.getName(), id, request.text());
     }
 
     @DeleteMapping("/{id}")

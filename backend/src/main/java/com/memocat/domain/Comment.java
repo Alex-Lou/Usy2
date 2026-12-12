@@ -45,6 +45,10 @@ public class Comment {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** When its author last changed it; null: never. */
+    @Column(name = "edited_at")
+    private Instant editedAt;
+
     protected Comment() {
         // for JPA
     }
@@ -97,5 +101,15 @@ public class Comment {
 
     public Comment getParent() {
         return parent;
+    }
+
+    public Instant getEditedAt() {
+        return editedAt;
+    }
+
+    /** Its author's new words (already checked), marked as changed at {@code at}. */
+    public void edit(String text, Instant at) {
+        this.text = text;
+        this.editedAt = at;
     }
 }

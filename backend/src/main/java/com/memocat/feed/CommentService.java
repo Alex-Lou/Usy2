@@ -26,6 +26,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -115,6 +116,24 @@ public class CommentService {
         commentRepository.delete(comment);
     }
 
+    /** Changes the words of my own comment (its photo stays); the same words again change nothing. */
+    @Transactional
+    public CommentDto edit(String username, Long commentId, String text) {
+        User user = requireUser(username);
+        Comment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new ResourceNotFoundException(FeedError.COMMENT_NOT_FOUND));
+        if (!comment.getAuthor().getId().equals(user.getId())) {
+            throw new ForbiddenException(FeedError.COMMENT_NOT_YOURS);
+        }
+        String words = validateText(text, comment.getImageAsset() != null);
+        if (!words.equals(comment.getText())) {
+            comment.edit(words, Instant.now());
+        }
+        List<CommentReactionDto> reactions = reactionRepository.findByCommentIdOrderByCreatedAtAsc(commentId).stream()
+                .map(CommentReactionDto::from).toList();
+        return toDto(comment, reactions);
+    }
+
     private CommentDto toDto(Comment comment, List<CommentReactionDto> reactions) {
         return new CommentDto(
                 comment.getId(),
@@ -123,7 +142,8 @@ public class CommentService {
                 comment.getCreatedAt(),
                 reactions,
                 comment.getParent() == null ? null : comment.getParent().getId(),
-                comment.getImageAsset() == null ? null : PhotoDto.from(comment.getImageAsset()));
+                comment.getImageAsset() == null ? null : PhotoDto.from(comment.getImageAsset()),
+                comment.getEditedAt());
     }
 
     /** Text is optional when the comment carries a photo or GIF. */

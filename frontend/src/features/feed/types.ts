@@ -47,6 +47,7 @@ export interface Comment {
   reactions: CommentReaction[]; // one emoji per person, oldest first
   parentId?: number | null; // the top-level comment it answers
   image?: Photo | null; // a photo or GIF with (or instead of) the text
+  editedAt?: string | null; // when its author changed it (« modifié »)
 }
 
 export interface CommentReaction {
