@@ -29,6 +29,12 @@ apps.{$DOMAIN} {
 		Cache-Control "public, max-age=31536000, immutable"
 		defer
 	}
+	# « Regarder ensemble » de WuCiné : son relais (conteneur wucine-relay, réseau memocat_default,
+	# aucun port ouvert) ne fait que passer des messages chiffrés de bout en bout entre deux
+	# téléphones. Seul ce chemin y va ; le reste de apps.DOMAIN ne change pas.
+	handle /cine/ws* {
+		reverse_proxy wucine-relay:8786
+	}
 	root * /srv/apps
 	file_server {
 		hide .*
