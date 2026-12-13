@@ -11,6 +11,7 @@ import com.memocat.push.PushSubscriptionService;
 import com.memocat.security.JwtService;
 import com.memocat.security.TokenGate;
 import com.memocat.web.ContentValidationException;
+import com.memocat.web.ForbiddenException;
 import com.memocat.web.TooSoonException;
 import com.memocat.web.UnauthorizedException;
 import org.junit.jupiter.api.BeforeEach;
@@ -295,6 +296,42 @@ class AuthServiceTest {
         verify(ipBans).honeytoken(CLIENT, "connexion");
         verifyNoInteractions(userRepository, jwtService, throttle);
         verify(passwordEncoder, never()).matches(any(), any());
+    }
+
+    @Test
+    void aBlockedAccountIsToldSoWithItsRightPasswordAndGetsNoConnection() {
+        user.block(Instant.now(), false);
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.login("alice", RIGHT, DEVICE, null, CLIENT))
+                .isInstanceOfSatisfying(ForbiddenException.class, e -> assertThat(e.code()).isEqualTo(AuthError.ACCOUNT_BLOCKED));
+        verify(jwtService, never()).generate(anyString(), anyLong());
+        verify(throttle, never()).succeeded(any(), any(), any());
+    }
+
+    @Test
+    void aBlockedAccountWithAWrongPasswordLearnsNothingMore() {
+        user.block(Instant.now(), true);
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(WRONG, STORED)).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.login("alice", WRONG, DEVICE, null, CLIENT))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    void stoppedAtTheDoorABlockedAccountIsNotLetIn() {
+        user.block(Instant.now(), false);
+        when(userRepository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user));
+        when(devices.trusts(user, DEVICE)).thenReturn(true);
+        when(devices.helpable(user)).thenReturn(true);
+        when(passwordEncoder.matches(RIGHT, STORED)).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.login("alice", RIGHT, DEVICE, "MemoChat", CLIENT, "adresse bannie"))
+                .isInstanceOf(ForbiddenException.class);
+        verify(devices, never()).admit(any(), any(), any(), any(), any());
+        verify(jwtService, never()).generate(anyString(), anyLong());
     }
 
     @Test

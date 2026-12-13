@@ -18,7 +18,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Decides whether a connection token still opens the app: valid signature and
  * expiry, issued after the account last chose "log out all my devices", and its
- * device still trusted (removing a device ends its tokens at once, see auth/Devices).
+ * device still trusted (removing a device ends its tokens at once, see auth/Devices), its
+ * account not blocked (Réglages › Comptes, see auth/AccountsAdmin).
  * Both are cached (one lookup, then memory: the app runs as a single server), so
  * each request costs a map read. A token from before trusted devices names none:
  * it still opens until it runs out (a day), and its device can then be trusted (adopt).
@@ -32,6 +33,7 @@ public class TokenGate {
     private final Clock clock;
     private final Map<String, Optional<Instant>> validAfter = new ConcurrentHashMap<>();
     private final Map<Long, Boolean> deviceTrusted = new ConcurrentHashMap<>();
+    private final Map<String, Boolean> blocked = new ConcurrentHashMap<>();
 
     @Autowired
     public TokenGate(JwtService jwt, UserRepository users, TrustedDeviceRepository devices) {
@@ -68,6 +70,7 @@ public class TokenGate {
 
     private Optional<JwtService.Verified> check(String token) {
         return jwt.verify(token)
+                .filter(v -> !blocked(v.username()))
                 .filter(v -> validAfter(v.username()).map(after -> !v.issuedAt().isBefore(after)).orElse(true))
                 .filter(v -> v.deviceId() == null || deviceTrusted.computeIfAbsent(v.deviceId(), devices::existsById));
     }
@@ -79,6 +82,7 @@ public class TokenGate {
      */
     public Optional<JwtService.Verified> renewable(String token, Duration within) {
         return jwt.verifyRenewable(token, within)
+                .filter(v -> !blocked(v.username()))
                 .filter(v -> validAfter(v.username()).map(after -> !v.issuedAt().isBefore(after)).orElse(true))
                 .filter(v -> deviceTrusted.computeIfAbsent(v.deviceId(), devices::existsById));
     }
@@ -102,8 +106,33 @@ public class TokenGate {
         validAfter.put(username, Optional.of(cut));
     }
 
+    /** This account was blocked or unblocked (auth/AccountsAdmin): its tokens open, or not, from now on. */
+    public void setBlocked(String username, boolean isBlocked) {
+        blocked.put(username, isBlocked);
+    }
+
+    private boolean blocked(String username) {
+        Boolean known = blocked.get(username);
+        if (known == null) {
+            read(username);
+            known = blocked.get(username);
+        }
+        return known;
+    }
+
     private Optional<Instant> validAfter(String username) {
-        return validAfter.computeIfAbsent(username,
-                u -> users.findByUsername(u).map(User::getTokensValidAfter));
+        Optional<Instant> known = validAfter.get(username);
+        if (known == null) {
+            read(username);
+            known = validAfter.get(username);
+        }
+        return known;
+    }
+
+    /** One lookup of the account for both (what a change put there since is kept). */
+    private void read(String username) {
+        Optional<User> user = users.findByUsername(username);
+        validAfter.putIfAbsent(username, user.map(User::getTokensValidAfter));
+        blocked.putIfAbsent(username, user.map(User::isBlocked).orElse(false));
     }
 }

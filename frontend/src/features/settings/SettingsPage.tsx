@@ -4,6 +4,7 @@ import { AppCredit } from "../../components/layout/AppCredit";
 import { Icon } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useAuth } from "../auth/useAuth";
+import { AccountsSetting } from "../profile/AccountsSetting";
 import { DangerZone } from "../profile/DangerZone";
 import { DevicesSetting } from "../profile/DevicesSetting";
 import { ExportSetting } from "../profile/ExportSetting";
@@ -15,7 +16,7 @@ import { SettingsCategory } from "./SettingsCategory";
 import { systemPermission } from "../notifications/systemNotify";
 import { DiagSetting, useIsFirstAccount } from "../profile/DiagSetting";
 
-type Category = "look" | "style" | "alerts" | "feed" | "security" | "memories" | "diag";
+type Category = "look" | "style" | "alerts" | "feed" | "security" | "accounts" | "memories" | "diag";
 
 /** ?ouvrir=… opens one category on arrival (e.g. « Changer mon mot de passe » after a refused device). */
 const OPEN_FROM_LINK: Record<string, Category> = { securite: "security", notifications: "alerts" };
@@ -74,6 +75,12 @@ export function SettingsPage() {
         <DevicesSetting />
         <DangerZone />
       </SettingsCategory>
+
+      {first && (
+        <SettingsCategory glyph="user" title="Comptes" who="toi seul" summary="Bloquer ou débloquer un compte" open={open === "accounts"} onToggle={toggle("accounts")}>
+          <AccountsSetting />
+        </SettingsCategory>
+      )}
 
       {first && (
         <SettingsCategory glyph="clock" title="Lenteurs" who="ce téléphone" summary="Ce qui a été lent ici" open={open === "diag"} onToggle={toggle("diag")}>

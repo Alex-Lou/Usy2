@@ -129,6 +129,7 @@ public class AuthService {
                 }
                 throw new ForbiddenException(CommonError.FORBIDDEN);
             }
+            refuseIfBlocked(user);
             if (!manyMistakes(user)) {
                 return admitted(user, devices.admit(user, client, app, deviceSecret, held), client);
             }
@@ -138,6 +139,7 @@ public class AuthService {
             if (trustedDevice && devices.helpable(user)) {
                 // Her own device, her account locked: the right password asks Ilya to let her in.
                 if (passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
+                    refuseIfBlocked(user);
                     return new LoginOutcome(null, pending(devices.ask(user, client, app, deviceSecret, Devices.LOCKED)));
                 }
                 PendingLogin help = helpAfterFailures(user, client, app, deviceSecret, true);
@@ -169,6 +171,7 @@ public class AuthService {
             }
             throw new UnauthorizedException(AuthError.BAD_CREDENTIALS);
         }
+        refuseIfBlocked(user);
         if (passwordEncoder.upgradeEncoding(user.getPasswordHash())) {
             user.setPasswordHash(passwordEncoder.encode(rawPassword));
             userRepository.save(user);
@@ -203,6 +206,16 @@ public class AuthService {
             devices.tellFailed(user, client, app, failures);
         }
         return null;
+    }
+
+    /**
+     * Blocked by account n°1 (Réglages › Comptes): said only once the password was right, so a
+     * stranger learns nothing. TokenGate refuses its tokens anyway; this is the words on the screen.
+     */
+    private static void refuseIfBlocked(User user) {
+        if (user.isBlocked()) {
+            throw new ForbiddenException(AuthError.ACCOUNT_BLOCKED);
+        }
     }
 
     /** Wrong as many times as it takes to lock, lately: then Ilya decides (with the number), even with the right password. */
@@ -251,6 +264,7 @@ public class AuthService {
             return new WaitResponse(waited.status(), null);
         }
         User user = waited.user();
+        refuseIfBlocked(user);
         throttle.succeeded(LoginEvent.Kind.LOGIN_OK, user, client);
         JwtService.IssuedToken issued = jwtService.generate(user.getUsername(), waited.deviceId());
         return new WaitResponse(waited.status(), new LoginResponse(issued.token(), issued.expiresAt(), UserDto.from(user)));
