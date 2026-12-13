@@ -67,6 +67,29 @@ class TokenGateTest {
     }
 
     @Test
+    void aBlockedAccountsTokensOpenNothingNorRenewUntilUnblocked() {
+        when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
+        String token = jwt.generate("lou", 1L).token();
+        TokenGate gate = gateAt(Instant.now());
+        assertThat(gate.authenticate(token)).contains("lou");
+
+        gate.setBlocked("lou", true);
+
+        assertThat(gate.authenticate(token)).isEmpty();
+        assertThat(gate.renewable(token, java.time.Duration.ofDays(90))).isEmpty();
+        gate.setBlocked("lou", false);
+        assertThat(gate.authenticate(token)).contains("lou");
+    }
+
+    @Test
+    void anAccountBlockedInTheDatabaseIsRefusedFromTheFirstToken() {
+        lou.block(Instant.now(), false);
+        when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
+
+        assertThat(gateAt(Instant.now()).authenticate(jwt.generate("lou", 1L).token())).isEmpty();
+    }
+
+    @Test
     void tokensIssuedAfterTheCutStillOpen() {
         when(users.findByUsername("lou")).thenReturn(Optional.of(lou));
         TokenGate gate = gateAt(Instant.now().minusSeconds(10));

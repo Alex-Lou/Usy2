@@ -68,7 +68,9 @@ export function LoginPage() {
           ? "Identifiant ou mot de passe incorrect."
           : err instanceof ApiError && err.status === 429
             ? "Trop d'essais : réessaie plus tard."
-            : "Connexion impossible. Réessaie plus tard.",
+            : err instanceof ApiError && err.status === 403
+              ? err.message // « Ce compte est bloqué. » (Réglages › Comptes)
+              : "Connexion impossible. Réessaie plus tard.",
       );
     } finally {
       setSubmitting(false);
