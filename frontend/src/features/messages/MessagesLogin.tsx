@@ -48,7 +48,9 @@ export function MessagesLogin() {
           ? "Identifiant ou mot de passe incorrect."
           : err instanceof ApiError && err.status === 429
             ? "Trop d'essais : réessaie plus tard."
-            : "Connexion impossible. Réessaie plus tard.",
+            : err instanceof ApiError && err.data?.code === "auth.accountBlocked"
+              ? err.message // « Ce compte est bloqué. » (Réglages › Comptes)
+              : "Connexion impossible. Réessaie plus tard.",
       );
     } finally {
       setBusy(false);

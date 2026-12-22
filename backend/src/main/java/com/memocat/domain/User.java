@@ -66,6 +66,14 @@ public class User {
     @Column(name = "news_reddit_feed")
     private String newsRedditFeed;
 
+    /** Blocked by account n°1 (Réglages › Comptes): it opens nothing any more (null: open). */
+    @Column(name = "blocked_at")
+    private Instant blockedAt;
+
+    /** Blocked for good: it can no longer be unblocked from the app. */
+    @Column(name = "blocked_for_good", nullable = false)
+    private boolean blockedForGood;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -169,5 +177,33 @@ public class User {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public boolean isBlocked() {
+        return blockedAt != null;
+    }
+
+    public Instant getBlockedAt() {
+        return blockedAt;
+    }
+
+    public boolean isBlockedForGood() {
+        return blockedForGood;
+    }
+
+    /** Blocks this account (for good, if asked: never undone). Already blocked: its date stays. */
+    public void block(Instant at, boolean forGood) {
+        if (blockedAt == null) {
+            blockedAt = at;
+        }
+        blockedForGood = blockedForGood || forGood;
+    }
+
+    /** Opens it again: never once blocked for good. */
+    public void unblock() {
+        if (blockedForGood) {
+            throw new IllegalStateException("blocked for good");
+        }
+        blockedAt = null;
     }
 }
