@@ -5,6 +5,7 @@ import { Icon } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useAuth } from "../auth/useAuth";
 import { AccountsSetting } from "../profile/AccountsSetting";
+import { FestiveSetting } from "../profile/FestiveSetting";
 import { DangerZone } from "../profile/DangerZone";
 import { DevicesSetting } from "../profile/DevicesSetting";
 import { ExportSetting } from "../profile/ExportSetting";
@@ -16,7 +17,7 @@ import { SettingsCategory } from "./SettingsCategory";
 import { systemPermission } from "../notifications/systemNotify";
 import { DiagSetting, useIsFirstAccount } from "../profile/DiagSetting";
 
-type Category = "look" | "style" | "alerts" | "feed" | "security" | "accounts" | "memories" | "diag";
+type Category = "look" | "style" | "alerts" | "feed" | "security" | "accounts" | "festive" | "memories" | "diag";
 
 /** ?ouvrir=… opens one category on arrival (e.g. « Changer mon mot de passe » after a refused device). */
 const OPEN_FROM_LINK: Record<string, Category> = { securite: "security", notifications: "alerts" };
@@ -79,6 +80,12 @@ export function SettingsPage() {
       {first && (
         <SettingsCategory glyph="user" title="Comptes" who="toi seul" summary="Bloquer ou débloquer un compte" open={open === "accounts"} onToggle={toggle("accounts")}>
           <AccountsSetting />
+        </SettingsCategory>
+      )}
+
+      {first && (
+        <SettingsCategory glyph="gift" title="Ambiance de Noël" who="toi seul" summary="MemoCat et MemoChat à Noël, pour vous deux" open={open === "festive"} onToggle={toggle("festive")}>
+          <FestiveSetting />
         </SettingsCategory>
       )}
 

@@ -1,0 +1,81 @@
+/* 🎄 The Christmas look's snow and garland (components/layout/FestiveLook.tsx). Neither ever takes a
+   tap. Only transform and opacity move, so the phone barely works for it; in battery saving
+   (html.lite) or with reduced motion, all of it stands still. */
+.fest-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 29; /* under the top and bottom bars (z-30), over the page */
+  overflow: hidden;
+  pointer-events: none;
+}
+.fest-flake {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  background: var(--fest-snow);
+  animation-name: fest-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes fest-fall {
+  0% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(14px, 52vh, 0); }
+  100% { transform: translate3d(-6px, 105vh, 0); }
+}
+
+.fest-garland {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  left: 0;
+  right: 0;
+  z-index: 31; /* along the top bar */
+  height: 18px;
+  pointer-events: none;
+}
+.fest-wire {
+  position: absolute;
+  inset: 0 0 auto 0;
+  width: 100%;
+  height: 14px;
+  overflow: visible;
+}
+.fest-wire path {
+  fill: none;
+  stroke: var(--fest-wire);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.fest-bulb {
+  position: absolute;
+  width: 7px;
+  height: 9px;
+  margin-left: -3.5px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  animation: fest-blink 2.6s ease-in-out infinite;
+}
+.fest-bulb-1 { background: var(--fest-red); }
+.fest-bulb-2 { background: var(--fest-gold); box-shadow: 0 0 6px var(--fest-bulb-glow); }
+.fest-bulb-3 { background: var(--fest-green); }
+@keyframes fest-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+html.lite .fest-flake,
+html.lite .fest-bulb {
+  animation: none;
+}
+/* Still, the flakes stay where each one is given (--fy), here and there on the screen. */
+html.lite .fest-flake {
+  top: var(--fy);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fest-flake,
+  .fest-bulb {
+    animation: none;
+  }
+  .fest-flake {
+    top: var(--fy);
+  }
+}

@@ -458,6 +458,42 @@
   --grad: linear-gradient(135deg, var(--app-accent), var(--app-glint)) !important;
 }
 
+/* 🎄 The Christmas look (Réglages › Ambiance de Noël, see components/layout/FestiveLook.tsx): red,
+   pine green and gold, over every other colour while it is on (each person's « Mes couleurs » and
+   MemoCat's style included), back to them as they were once it is off. MemoChat keeps its own
+   backgrounds and takes only the red accent. */
+:root {
+  --fest-red: hsl(355 74% 59%);
+  --fest-red-ink: hsl(355 60% 8%);
+  --fest-gold: hsl(42 86% 63%);
+  --fest-green: hsl(145 46% 53%);
+  --fest-wire: hsl(140 26% 23%);
+  --fest-snow: hsl(0 0% 100% / 0.75);
+  --fest-bulb-glow: hsl(42 86% 63% / 0.55);
+  --fest-bg: hsl(150 30% 6.5%);
+  --fest-bg-2: hsl(150 28% 8%);
+  --fest-surface: hsl(150 24% 11%);
+  --fest-surface-2: hsl(150 22% 14.5%);
+  --fest-border: hsl(150 20% 20%);
+}
+:root[data-festive-colors]:not(.msg-mode) {
+  --color-primary: var(--fest-red) !important;
+  --color-accent: var(--fest-red) !important;
+  --color-primary-foreground: var(--fest-red-ink) !important;
+  --color-accent-2: var(--fest-gold) !important;
+  --grad: linear-gradient(135deg, var(--fest-red), var(--fest-gold)) !important;
+  --color-bg: var(--fest-bg) !important;
+  --app-bg: var(--fest-bg) !important;
+  --color-bg-2: var(--fest-bg-2) !important;
+  --color-surface: var(--fest-surface) !important;
+  --color-surface-2: var(--fest-surface-2) !important;
+  --color-border: var(--fest-border) !important;
+}
+:root.msg-mode[data-festive-colors] {
+  --msg-accent: var(--fest-red) !important;
+  --msg-on-accent: var(--fest-red-ink) !important;
+}
+
 /* 🎨 MemoCat's style, for both (Style de MemoCat, see features/couple/coupleStyle.ts): the same three
    colours as « Mes couleurs », the same way, a layer under them (no !important: each person's own
    colours above win on their screens). A profile's own look (profile/LookScope, .mc-look) the same

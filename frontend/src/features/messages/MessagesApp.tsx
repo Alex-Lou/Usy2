@@ -6,6 +6,7 @@ import { installApk, restartOnNewScreens, useApkUpdate, useLiveUpdate } from "..
 import { ImageViewer } from "../../components/photo/ImageViewer";
 import { DeviceRequests } from "../devices/DeviceRequests";
 import { NotificationsListener } from "../notifications/NotificationsListener";
+import { FestiveLook } from "../../components/layout/FestiveLook";
 import { Avatar } from "../../components/ui/Avatar";
 import { Icon } from "../../components/ui/Icon";
 import { NeonScreen } from "../../components/ui/NeonCat";
@@ -81,6 +82,7 @@ function Conversation() {
       <NotificationsListener />
       <DeviceRequests />
       <LiveToast />
+      <FestiveLook />
       <ConversationScreen />
     </>
   );
