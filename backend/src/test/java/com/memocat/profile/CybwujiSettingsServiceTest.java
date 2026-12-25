@@ -62,24 +62,26 @@ class CybwujiSettingsServiceTest {
     }
 
     @Test
-    void theOtherOnesCompanionAlone_onlyAccountOnesPip() {
+    void theOtherOnesCompanionAlone_eachOnesPip() {
         mia();
         assertThat(service.partnerCompanion("mia")).isEqualTo("none");
+        assertThat(service.partnerCompanion("lou")).isEqualTo("none");
         service.save("lou", new CybwujiSettingsDto(true, "last", "theirs", "pip"));
         assertThat(service.partnerCompanion("mia")).isEqualTo("pip");
-        CybwujiSettings hers = new CybwujiSettings(2L);
-        hers.setCompanion("luna"); // (chosen before: never shown, never visiting)
-        rows.put(2L, hers);
-        assertThat(service.partnerCompanion("lou")).isEqualTo("none");
+        service.save("mia", new CybwujiSettingsDto(true, "last", "theirs", "pip"));
+        assertThat(service.partnerCompanion("lou")).isEqualTo("pip");
     }
 
     @Test
-    void theSecondAccountHasNoCompanion() {
+    void theSecondAccountSwitchesItsOwnOnAndOff() {
         mia();
-        assertThat(service.get("mia").companionAllowed()).isFalse();
+        assertThat(service.get("mia")).isEqualTo(new CybwujiSettingsDto(true, "last", "theirs", "none", true));
         CybwujiSettingsDto saved = service.save("mia", new CybwujiSettingsDto(true, "last", "theirs", "pip"));
-        assertThat(saved).isEqualTo(new CybwujiSettingsDto(true, "last", "theirs", "none", false));
-        assertThat(rows.get(2L).getCompanion()).isEqualTo("none");
+        assertThat(saved).isEqualTo(new CybwujiSettingsDto(true, "last", "theirs", "pip", true));
+        assertThat(rows.get(2L).getCompanion()).isEqualTo("pip");
+        assertThat(rows.get(1L)).isNull(); // (mine untouched)
+        service.save("mia", new CybwujiSettingsDto(true, "last", "theirs", "none"));
+        assertThat(service.get("mia").companion()).isEqualTo("none");
     }
 
     @Test

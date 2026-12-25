@@ -15,8 +15,8 @@ import java.util.Set;
 
 /**
  * Each person's way with the Cybwuji, kept on the server so every device agrees. The companion of the
- * screen: Pip alone, and for account n°1 alone (like the security console); the other account has
- * none, and none of n°1's ever visits it.
+ * screen: Pip alone, for each of us, switched on by each in MemoChat › Options › Expression (none
+ * until then); each one's may visit the other's phone.
  */
 @Service
 public class CybwujiSettingsService {
@@ -36,10 +36,9 @@ public class CybwujiSettingsService {
     @Transactional(readOnly = true)
     public CybwujiSettingsDto get(String username) {
         User me = requireUser(username);
-        boolean allowed = isFirst(me);
         return settings.findById(me.getId())
-                .map(s -> toDto(s, allowed))
-                .orElse(new CybwujiSettingsDto(true, "last", "theirs", "none", allowed));
+                .map(CybwujiSettingsService::toDto)
+                .orElse(new CybwujiSettingsDto(true, "last", "theirs", "none", true));
     }
 
     /**
@@ -52,9 +51,8 @@ public class CybwujiSettingsService {
         return users.findAll().stream()
                 .filter(u -> !u.getId().equals(me))
                 .findFirst()
-                .filter(this::isFirst)
                 .flatMap(u -> settings.findById(u.getId()))
-                .map(s -> companionOf(s, true))
+                .map(CybwujiSettingsService::companionOf)
                 .orElse("none");
     }
 
@@ -75,10 +73,9 @@ public class CybwujiSettingsService {
         CybwujiSettings mine = settings.findById(me).orElseGet(() -> new CybwujiSettings(me));
         mine.set(request.enabled(), request.row(), request.colours());
         if (request.companion() != null) {
-            mine.setCompanion(isFirst(user) ? request.companion() : "none");
+            mine.setCompanion(request.companion());
         }
-        boolean allowed = isFirst(user);
-        return toDto(settings.save(mine), allowed);
+        return toDto(settings.save(mine));
     }
 
     private User requireUser(String username) {
@@ -86,17 +83,13 @@ public class CybwujiSettingsService {
                 .orElseThrow(() -> new ResourceNotFoundException(CommonError.ACCOUNT_NOT_FOUND));
     }
 
-    /** Account n°1 (the first one made). */
-    private boolean isFirst(User user) {
-        return users.findFirstByOrderByIdAsc().map(f -> f.getId().equals(user.getId())).orElse(false);
+    /** Pip, or none: one chosen before (Miko, Luna…) is Pip now. */
+    private static String companionOf(CybwujiSettings s) {
+        return !"none".equals(s.getCompanion()) ? "pip" : "none";
     }
 
-    /** Pip, or none: one chosen before (Miko, Luna…) is Pip now; nothing for an account not allowed one. */
-    private static String companionOf(CybwujiSettings s, boolean allowed) {
-        return allowed && !"none".equals(s.getCompanion()) ? "pip" : "none";
-    }
-
-    private static CybwujiSettingsDto toDto(CybwujiSettings s, boolean allowed) {
-        return new CybwujiSettingsDto(s.isEnabled(), s.getRowMode(), s.getColours(), companionOf(s, allowed), allowed);
+    /** {@code companionAllowed}: true for everyone now (kept for the apps that read it). */
+    private static CybwujiSettingsDto toDto(CybwujiSettings s) {
+        return new CybwujiSettingsDto(s.isEnabled(), s.getRowMode(), s.getColours(), companionOf(s), true);
     }
 }
