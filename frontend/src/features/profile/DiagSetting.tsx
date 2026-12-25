@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { apiRequest } from "../../lib/api/client";
 import { clearDiag, onDiag, readDiag, type DiagEntry } from "../../lib/diag";
 
-/** Account n°1 alone (the server says so with the companion's right, cybwuji settings). */
+/** Account n°1 alone: the server answers Réglages › Comptes to it alone (anyone else: « not found »). */
 export function useIsFirstAccount(): boolean {
   const [first, setFirst] = useState(false);
   useEffect(() => {
     let alive = true;
-    apiRequest<{ companionAllowed?: boolean }>("/api/me/cybwuji")
-      .then((s) => alive && setFirst(!!s.companionAllowed))
+    apiRequest<unknown>("/api/accounts")
+      .then(() => alive && setFirst(true))
       .catch(() => {});
     return () => {
       alive = false;
