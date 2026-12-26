@@ -98,6 +98,8 @@ const restarting = (status: number) => status === 502 || status === 503 || statu
 /** A reading's answer must start within this; a write's within WRITE_LIMIT_MS. */
 const READ_LIMIT_MS = 10_000;
 const WRITE_LIMIT_MS = 30_000;
+/** An answer whose content has not all come this long after it started is noted (Lenteurs). */
+const CONTENT_NOTED_MS = 10_000;
 
 /** fetch(), given up after `limitMs` without an answer (a dead connection never answers). */
 async function fetchWithin(url: string, init: RequestInit, limitMs: number): Promise<Response> {
@@ -136,11 +138,15 @@ async function steadierFetch(url: string, init: RequestInit, limitMs: number): P
   const reading = (init.method ?? "GET").toUpperCase() === "GET";
   for (let attempt = 0; ; attempt++) {
     const last = !reading || attempt >= STEADY_WAITS_MS.length || (typeof navigator !== "undefined" && navigator.onLine === false);
+    const tried = Date.now();
     try {
       const response = await fetchWithin(url, init, reading ? limitMs : WRITE_LIMIT_MS);
       if (last || !restarting(response.status)) return response;
+      noteDiag({ at: tried, kind: "request", what: pathOf(url), ms: Date.now() - tried, result: `${response.status} · réessai` });
     } catch (e) {
       if (last) throw e;
+      // (each try asked again is noted at once: the app is often restarted before the last one)
+      noteDiag({ at: tried, kind: "request", what: pathOf(url), ms: Date.now() - tried, result: "sans réponse · réessai" });
     }
     await new Promise((resolve) => setTimeout(resolve, STEADY_WAITS_MS[attempt]));
   }
@@ -225,7 +231,15 @@ export async function apiRequest<T>(
   if (response.status === 204) {
     return undefined as T;
   }
-  return (await response.json()) as T;
+  // The answer started but its content does not come (a connection stalled midway): noted for
+  // Lenteurs, nothing else changes (only a measure).
+  const watching = Date.now();
+  const watch = setTimeout(() => noteDiag({ at: watching, kind: "request", what: pathOf(path), ms: CONTENT_NOTED_MS, result: "contenu en attente" }), CONTENT_NOTED_MS);
+  try {
+    return (await response.json()) as T;
+  } finally {
+    clearTimeout(watch);
+  }
 }
 
 /**

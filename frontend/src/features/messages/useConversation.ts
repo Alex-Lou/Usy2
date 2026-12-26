@@ -14,6 +14,7 @@ import { emitScene } from "./scene/sceneBus";
 
 const PAGE = 30;
 const SLOW_AFTER_MS = 2500; // « Connexion… » only shows when it takes longer than this
+const WAITING_AFTER_MS = 6000; // the messages not there after this long: « Les messages arrivent… Réessayer »
 const MY_TYPING_MS = 3000; // for the living scene: I stopped typing after this long without a key
 
 /** A message written while the connection was not there yet: it leaves as soon as it is. */
@@ -82,6 +83,28 @@ export function useConversation(myId: number | undefined, reading = true) {
       .catch(() => setFailed(true));
   }, []);
   useEffect(loadLatest, [loadLatest]);
+
+  // Still not there (a request that hung or failed): never an empty screen without a word. After a
+  // few seconds, « Réessayer » (waiting); and asked again by itself when the live connection opens
+  // (the server answers: the first time too) and when the app comes back to the front.
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (loaded) {
+      setWaiting(false);
+      return;
+    }
+    const t = window.setTimeout(() => setWaiting(true), WAITING_AFTER_MS);
+    return () => window.clearTimeout(t);
+  }, [loaded]);
+  const loadedRef = useRef(loaded);
+  loadedRef.current = loaded;
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState === "visible" && !loadedRef.current) loadLatest();
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [loadLatest]);
 
   // A rewritten message keeps what this screen knows better (ticks that moved since).
   // Its files may have changed too: its sender deleted some (media gallery); a call, its state.
@@ -194,6 +217,10 @@ export function useConversation(myId: number | undefined, reading = true) {
     }
     loadLatest();
   }, [connected, loadLatest]);
+  // Connected while the messages are still not there (above, the first connection asks nothing).
+  useEffect(() => {
+    if (connected && !loaded) loadLatest();
+  }, [connected, loaded, loadLatest]);
 
   // On screen, the conversation's banners in the phone's shade are already seen.
   useEffect(() => {
@@ -358,5 +385,5 @@ export function useConversation(myId: number | undefined, reading = true) {
   }, []);
   const callSignal = useCallback((signal: CallSignal) => sendCallSignal(signal), []);
 
-  return { messages, loaded, failed, connected, slow, outbox, hasOlder, typing, loadLatest, loadOlder, send, react, edit, remove, restore, meToo, notifyTyping, onCallSignal, callSignal };
+  return { messages, loaded, failed, waiting, connected, slow, outbox, hasOlder, typing, loadLatest, loadOlder, send, react, edit, remove, restore, meToo, notifyTyping, onCallSignal, callSignal };
 }
