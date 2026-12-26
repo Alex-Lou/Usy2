@@ -27,6 +27,7 @@ import { SkyOptions } from "./scene/SkyOptions";
 import { emitScene } from "./scene/sceneBus";
 import { ScenePicker } from "./scene/ScenePicker";
 import { Neon } from "../../components/ui/Neon";
+import { DiagSetting } from "../profile/DiagSetting";
 
 const COUNTS = [
   { count: 1, label: "1 couleur", hint: "tout pareil" },
@@ -472,12 +473,16 @@ export function OptionsView({ saved, onSave, savedBackground, onSaveBackground, 
           </OptionsGroup>
 
           {owner && (
-            <OptionsGroup title="Rien que pour moi" summary="Sourdine · Bac à sable" open={group === "mine"} onToggle={toggleGroup("mine")}>
+            <OptionsGroup title="Rien que pour moi" summary="Sourdine · Bac à sable · Lenteurs" open={group === "mine"} onToggle={toggleGroup("mine")}>
               <OptionsSection glyph={<Icon name="bellOff" size={19} />} title="Sourdine" summary={owner.muted ? "Activée · ses appels sonnent toujours" : "Désactivée"} open={open === "quiet"} onToggle={toggle("quiet")}>
                 <QuietTools muted={owner.muted} partnerName={partnerName} />
               </OptionsSection>
               <OptionsSection glyph={<MsgIcon name="edit" size={18} />} title="Bac à sable" summary={`Écho ${echo ? "activé" : "désactivé"}`} open={open === "sandbox"} onToggle={toggle("sandbox")}>
                 <SandboxTools echo={echo} onEcho={setEcho} onOpenSandbox={owner.onOpenSandbox} />
+              </OptionsSection>
+              {/* ⏱ What was slow in MemoChat on this phone: its own list (each app keeps its own), as in MemoCat's Réglages. */}
+              <OptionsSection glyph={<Icon name="clock" size={19} />} title="Lenteurs" who="ce téléphone" summary="Ce qui a été lent ici" open={open === "diag"} onToggle={toggle("diag")}>
+                <DiagSetting />
               </OptionsSection>
             </OptionsGroup>
           )}

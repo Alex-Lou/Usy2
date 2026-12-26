@@ -78,7 +78,7 @@ export function DiagSetting() {
               <span className="w-24 shrink-0 tabular-nums text-text-muted">{time(e.at)}</span>
               <span className="min-w-0 flex-1 truncate">{e.kind === "freeze" ? `Écran figé · ${e.what}` : e.what}</span>
               <span className="shrink-0 tabular-nums font-semibold">{secs(e.ms)}</span>
-              {e.result && <span className={"shrink-0 " + (e.result === "coupée" || Number(e.result) >= 500 ? "text-danger" : "text-text-muted")}>{e.result}</span>}
+              {e.result && <span className={"shrink-0 " + (/^(coupée|sans réponse|contenu)/.test(e.result) || parseInt(e.result, 10) >= 500 ? "text-danger" : "text-text-muted")}>{e.result}</span>}
             </li>
           ))}
         </ul>

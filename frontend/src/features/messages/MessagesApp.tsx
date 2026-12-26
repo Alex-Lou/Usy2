@@ -215,9 +215,42 @@ function ConversationScreen() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const keepPlace = useRef<number | null>(null); // the distance from the bottom to keep, while they load
 
+  // Their name and photo: asked again when they did not come (every 10 s after a failure, and at
+  // once when the live connection opens, the app comes back, or « Réessayer »), never « … » for good.
+  const [partnerAsk, setPartnerAsk] = useState(0);
+  const partnerKnown = useRef(false);
+  const askPartnerAgain = useCallback(() => {
+    if (!partnerKnown.current) setPartnerAsk((n) => n + 1);
+  }, []);
   useEffect(() => {
-    getAllProfiles().then((all) => setPartner(all.find((p) => p.userId !== user?.id) ?? null)).catch(() => {});
-  }, [user?.id]);
+    let alive = true;
+    let again = 0;
+    getAllProfiles()
+      .then((all) => {
+        if (!alive) return;
+        partnerKnown.current = true;
+        setPartner(all.find((p) => p.userId !== user?.id) ?? null);
+      })
+      .catch(() => {
+        if (alive) again = window.setTimeout(askPartnerAgain, 10_000);
+      });
+    return () => {
+      alive = false;
+      window.clearTimeout(again);
+    };
+  }, [user?.id, partnerAsk, askPartnerAgain]);
+  useEffect(() => {
+    if (chat.connected) askPartnerAgain();
+  }, [chat.connected, askPartnerAgain]);
+  useEffect(() => {
+    const back = () => document.visibilityState === "visible" && askPartnerAgain();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [askPartnerAgain]);
+  const retryLoading = () => {
+    chat.loadLatest();
+    askPartnerAgain();
+  };
   // In MemoChat: the other one first in Android's share sheet, with their photo.
   useEffect(() => {
     if (partner) void setSharePartner(partner.displayName, partner.avatarAssetId);
@@ -512,9 +545,10 @@ function ConversationScreen() {
             </>
           ) : (
           <>
-          {chat.failed && !chat.loaded && (
-            <p className="m-auto p-6 text-center text-sm text-text-muted">
-              Les messages ne se chargent pas. <button type="button" onClick={chat.loadLatest} className="underline">Réessayer</button>
+          {!chat.loaded && (chat.failed || chat.waiting) && (
+            <p role="status" className="m-auto p-6 text-center text-sm text-text-muted">
+              {chat.failed ? "Les messages ne se chargent pas." : "Les messages arrivent…"}{" "}
+              <button type="button" onClick={retryLoading} className="underline">Réessayer</button>
             </p>
           )}
           {chat.loaded && chat.messages.length === 0 && <p className="m-auto p-6 text-center text-sm text-text-muted">Pas encore de message. Dis bonjour 👋</p>}
