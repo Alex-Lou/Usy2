@@ -12,4 +12,14 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         bridge.addWebViewListener(new PageRescue(this)); // the page dead: the screen again, not the app closed
     }
+
+    /**
+     * Android short of memory (or the app out of sight): the page empties its caches at once
+     * (frontend/src/lib/memory.ts listens to this event).
+     */
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_RUNNING_LOW && bridge != null) bridge.triggerWindowJSEvent("usytrimmemory");
+    }
 }

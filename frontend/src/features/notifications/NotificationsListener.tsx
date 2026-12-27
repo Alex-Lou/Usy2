@@ -135,8 +135,17 @@ export function NotificationsListener() {
       onPetitBac: emitPetitBac,
       onDevices: () => window.dispatchEvent(new Event(DEVICES_CHANGED)), // DeviceRequests, DevicesSetting
     });
+    // Every 20 s while looked at: still looked at → said again (the server forgets a "visible" after 45 s,
+    // in case the phone froze this page before it could say it was hidden); gone idle → said once.
+    // Out of sight: no clock (the change was said on visibilitychange).
+    let idleCheck = 0;
+    const watchIdle = () => {
+      window.clearInterval(idleCheck);
+      idleCheck = document.visibilityState === "visible" ? window.setInterval(() => reportPresence(!isLooking()), 20_000) : 0;
+    };
     const onVisibility = () => {
       if (document.visibilityState === "visible") markActive();
+      watchIdle();
       reportPresence();
     };
     const onActivity = () => {
@@ -146,9 +155,7 @@ export function NotificationsListener() {
     const ACTIVITY = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
     document.addEventListener("visibilitychange", onVisibility);
     for (const type of ACTIVITY) window.addEventListener(type, onActivity, { passive: true });
-    // Every 20 s: still looked at → said again (the server forgets a "visible" after 45 s,
-    // in case the phone froze this page before it could say it was hidden); gone idle → said once.
-    const idleCheck = window.setInterval(() => reportPresence(!isLooking()), 20_000);
+    watchIdle();
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       for (const type of ACTIVITY) window.removeEventListener(type, onActivity);

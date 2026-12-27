@@ -5,6 +5,8 @@
  * scripts/kaomoji_catalogue.py).
  */
 
+import { onMemoryTrim } from "../../lib/memory";
+
 type Segmenter = { segment: (s: string) => Iterable<{ segment: string }> };
 const SegmenterCtor = (Intl as unknown as { Segmenter?: new (locale: string, o: { granularity: string }) => Segmenter }).Segmenter;
 const segmenter = SegmenterCtor ? new SegmenterCtor("fr", { granularity: "grapheme" }) : null;
@@ -43,6 +45,7 @@ function decoRole(x: string, k: string): Role {
 }
 
 const anatomies = new Map<string, { signs: string[]; roles: Role[] }>();
+onMemoryTrim(() => anatomies.clear()); // read again when shown again
 
 /** Each sign and what it is (kept: the same kaomoji is read once). */
 export function anatomy(k: string): { signs: string[]; roles: Role[] } {
