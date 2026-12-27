@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MemoCat vivant — maquette</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #17132e; --bg2: #1d1740; --card: #1c1736; --card2: #221c44; --line: #2e2856; --text: #ece8f7; --muted: #8f88b0;
+  --ac: #5fd0e6; --ac2: #7fb4ff; --gold: #e6c25a; --pink: #f06aa6; --leaf: #1f5a5a;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: #0c0a18; color: var(--text); font: 17px/1.35 "EB Garamond", Georgia, serif; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.stage { display: flex; gap: 36px; justify-content: center; align-items: flex-start; padding: 22px 12px 30px; flex-wrap: wrap; }
+.phone { position: relative; width: 390px; height: 800px; border-radius: 40px; overflow: hidden; background: radial-gradient(120% 60% at 50% 0%, #2a1d4d 0%, var(--bg) 55%, #150f28 100%); box-shadow: 0 0 0 9px #05040b, 0 0 0 10px #2a2545, 0 30px 80px #000a; }
+/* the watermark of paws and hearts, drifting very slowly */
+.paws { position: absolute; inset: -40px; opacity: .07; pointer-events: none; background-image: radial-gradient(circle at 20px 20px, #fff 3px, transparent 4px), radial-gradient(circle at 70px 55px, #fff 2.5px, transparent 3.5px); background-size: 120px 90px; animation: drift 60s linear infinite; }
+@keyframes drift { to { transform: translate(120px, 90px); } }
+.top { position: absolute; inset: 0 0 auto; height: 74px; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 0; z-index: 5; background: linear-gradient(#1a1435f2, #1a1435d0); border-bottom: 1px solid var(--line); }
+.round { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; }
+.round svg { width: 20px; height: 20px; stroke: var(--text); fill: none; stroke-width: 1.8; }
+.bell { position: relative; }
+.bell.ring svg { animation: ring .9s ease-in-out 1; transform-origin: 50% 10%; }
+@keyframes ring { 20%,60% { transform: rotate(14deg); } 40%,80% { transform: rotate(-12deg); } }
+.bell i { position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--pink); transform: scale(0); transition: transform .3s cubic-bezier(.3,1.6,.6,1); }
+.bell.ring i { transform: scale(1); }
+.pages { position: absolute; inset: 74px 0 78px; overflow: hidden; }
+.page { position: absolute; inset: 0; overflow-y: auto; padding: 14px 16px 24px; scrollbar-width: none; transition: transform .38s cubic-bezier(.2,.8,.2,1), opacity .3s; }
+.page::-webkit-scrollbar { display: none; }
+.page.off-l { transform: translateX(-30%); opacity: 0; pointer-events: none; }
+.page.off-r { transform: translateX(30%); opacity: 0; pointer-events: none; }
+.card { background: linear-gradient(180deg, var(--card2), var(--card)); border: 1px solid var(--line); border-radius: 22px; padding: 14px 16px; margin-bottom: 14px; }
+.muted { color: var(--muted); }
+h1 { font-size: 34px; font-weight: 600; line-height: 1.1; }
+
+/* ── Accueil ── */
+.hello { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.hello span { color: var(--muted); font-size: 19px; }
+.wave { display: inline-block; transform-origin: 70% 80%; }
+.wave.go { animation: wave 1.6s ease-in-out 1; }
+@keyframes wave { 10%,30%,50% { transform: rotate(16deg); } 20%,40% { transform: rotate(-8deg); } 60% { transform: none; } }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.seg b { padding: 4px 14px; border-radius: 999px; font-weight: 500; font-size: 16px; color: var(--muted); }
+.seg b.on { background: #2a3e5a; color: var(--ac); }
+.days { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; cursor: pointer; position: relative; }
+.days .h { width: 22px; height: 22px; color: var(--ac); }
+.days .h.beat { animation: beat .7s ease-out 1; }
+@keyframes beat { 15% { transform: scale(1.3); } 30% { transform: scale(.95); } 45% { transform: scale(1.15); } 100% { transform: none; } }
+.days .n { display: inline-block; overflow: hidden; height: 28px; vertical-align: bottom; }
+.days .n span { display: block; transition: transform .7s cubic-bezier(.3,1.3,.5,1); }
+.moods { margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: 24px; }
+.mood { display: inline-block; transition: transform .35s cubic-bezier(.3,1.8,.5,1); }
+.mood.pop { animation: pop .6s cubic-bezier(.3,1.8,.5,1) 1; }
+@keyframes pop { 0% { transform: scale(.3); } 100% { transform: none; } }
+.floaty { position: absolute; pointer-events: none; color: var(--pink); font-size: 14px; animation: rise 1.4s ease-out forwards; }
+@keyframes rise { from { transform: translate(0,0) scale(.6); opacity: 1; } to { transform: translate(var(--dx), -60px) scale(1.1); opacity: 0; } }
+.compose { display: flex; align-items: center; gap: 12px; }
+.av { width: 46px; height: 46px; border-radius: 50%; flex: none; background: radial-gradient(circle at 50% 50%, #2a4a45 0 22%, #8fb7a8 23% 34%, #f3ece6 35% 62%, #d7a28f 63%); box-shadow: 0 0 0 2px #0002; position: relative; }
+.av.her { background: radial-gradient(circle at 40% 35%, #ffd3e4, #c56a99 60%, #6c2d58); }
+.av.on::after { content: ""; position: absolute; right: -1px; bottom: 1px; width: 12px; height: 12px; border-radius: 50%; background: #5fe0a0; box-shadow: 0 0 0 2px var(--card); animation: breathe 3s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 2px var(--card), 0 0 0 6px #5fe0a033; } }
+.compose .ph { color: var(--muted); font-size: 19px; flex: 1; }
+.newpill { position: absolute; left: 50%; top: 84px; z-index: 6; transform: translate(-50%, -24px); opacity: 0; pointer-events: none; padding: 7px 14px; border-radius: 999px; background: linear-gradient(90deg, #5fd0e6, #8aa8ff); color: #10132a; font-weight: 600; font-size: 16px; box-shadow: 0 8px 24px #5fd0e655; transition: transform .45s cubic-bezier(.3,1.4,.5,1), opacity .3s; }
+.newpill.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.post .head { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.post .head b { font-size: 19px; }
+.post .head small { display: block; color: var(--muted); font-size: 14px; }
+.post .img { height: 190px; border-radius: 14px; margin: 10px -4px 8px; background: linear-gradient(160deg, #cfd8ea, #9aa9c9 45%, #6c7aa0); position: relative; overflow: hidden; }
+.post .img.night { background: linear-gradient(170deg, #2b3b63, #4c3f7a 50%, #a1729b); }
+.post .acts { display: flex; justify-content: space-around; border-top: 1px solid var(--line); padding-top: 9px; color: var(--muted); }
+.like { display: inline-flex; gap: 6px; align-items: center; position: relative; }
+.like svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; transition: transform .3s; }
+.like.on { color: var(--pink); }
+.like.on svg { fill: currentColor; animation: beat .6s 1; }
+.post.fresh { animation: unfold .7s cubic-bezier(.2,.9,.3,1) 1, glow 2.2s ease-out 1; }
+@keyframes unfold { from { transform: translateY(-14px) scale(.97); opacity: 0; } }
+@keyframes glow { 0% { box-shadow: 0 0 0 1px var(--ac), 0 0 30px #5fd0e666; } 100% { box-shadow: none; } }
+.lit { animation: lit 1.2s ease-out 1; }
+@keyframes lit { 0% { border-color: #5fd0e6aa; } }
+
+/* ── Albums ── */
+.albrow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.alb { height: 170px; border-radius: 18px; overflow: hidden; position: relative; border: 1px solid var(--line); }
+.alb .pic { position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s ease; }
+.alb .pic.on { opacity: 1; }
+.alb .pic.on.kb { animation: kb 9s ease-out forwards; }
+@keyframes kb { from { transform: scale(1.12) translate(2%, 2%); } to { transform: scale(1); } }
+.alb .t { position: absolute; left: 12px; bottom: 10px; text-shadow: 0 1px 6px #000c; }
+.alb .t b { font-size: 21px; display: block; }
+.alb .t small { font-size: 15px; opacity: .85; }
+.year { display: flex; align-items: center; gap: 12px; }
+.play { margin-left: auto; padding: 8px 16px; border-radius: 999px; color: #10132a; font-weight: 600; background: linear-gradient(90deg, #5fd0e6, #8aa8ff); position: relative; overflow: hidden; }
+.play::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, #fff8 50%, transparent 70%); transform: translateX(-120%); }
+.play.shine::after { animation: shine 1.4s ease-in-out 1; }
+@keyframes shine { to { transform: translateX(120%); } }
+
+/* ── Jeux ── */
+.hero { background: linear-gradient(135deg, #1e3b3b, #1b2f37); border: 0; display: flex; gap: 14px; align-items: center; }
+.orbit { width: 72px; height: 72px; position: relative; flex: none; }
+.orbit span { position: absolute; font-size: 30px; left: 18px; top: 18px; animation: orbit 6s linear infinite; }
+.orbit span + span { animation-delay: -3s; font-size: 24px; }
+@keyframes orbit { from { transform: rotate(0) translateX(14px) rotate(0); } to { transform: rotate(360deg) translateX(14px) rotate(-360deg); } }
+.hero h2 { font-size: 26px; }
+.hero p { font-size: 16px; line-height: 1.25; }
+.jouer { margin-top: 8px; padding: 6px 14px; border-radius: 999px; background: #4f6b6b; font-weight: 600; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.game { padding: 14px; min-height: 160px; position: relative; }
+.game .ic { font-size: 34px; height: 44px; display: block; }
+.game h3 { font-size: 22px; font-weight: 600; margin-top: 4px; }
+.game p { font-size: 15px; color: var(--muted); line-height: 1.2; }
+.turn { position: absolute; top: 10px; right: 10px; font-size: 13px; padding: 3px 9px; border-radius: 999px; background: #5fd0e6; color: #10132a; font-weight: 600; display: flex; gap: 5px; align-items: center; }
+.turn::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #10132a; animation: blink 1.6s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.turn.gold { background: var(--gold); }
+canvas.snake { position: absolute; right: 10px; top: 12px; width: 64px; height: 40px; }
+.prog { height: 5px; border-radius: 4px; background: #ffffff14; margin-top: 8px; overflow: hidden; }
+.prog i { display: block; height: 100%; width: 25%; background: var(--ac); border-radius: 4px; transition: width 1.2s ease; }
+
+/* ── Profil ── */
+.leaves { position: absolute; inset: 0; background: radial-gradient(60% 30% at 0% 20%, #b2307a55, transparent), radial-gradient(50% 30% at 100% 55%, #1f8a8a44, transparent), radial-gradient(60% 30% at 20% 95%, #2a8a7a44, transparent); pointer-events: none; }
+.pcard { border: 1.5px solid var(--gold); padding: 0; overflow: hidden; background: linear-gradient(180deg, #1d1a4f, #181540); }
+.pcard canvas { display: block; width: 100%; height: 190px; }
+.pcard .who { padding: 0 18px 16px; position: relative; }
+.pcard .big { width: 108px; height: 108px; margin-top: -54px; border: 4px solid #181540; }
+.pcard h2 { font-size: 34px; }
+.pcard p { font-size: 18px; margin-top: 6px; }
+
+/* ── The bar ── */
+.bar { position: absolute; inset: auto 0 0; height: 78px; background: linear-gradient(#211b40f0, #1a1534); border-top: 1px solid var(--line); display: flex; justify-content: space-around; align-items: center; z-index: 5; }
+.tab { width: 64px; height: 52px; display: grid; place-items: center; position: relative; z-index: 1; }
+.tab svg { width: 26px; height: 26px; stroke: #b9b3d6; fill: none; stroke-width: 1.7; transition: stroke .3s, transform .3s; }
+.tab.on svg { stroke: #c9f6ff; animation: tick .45s cubic-bezier(.3,1.8,.5,1) 1; }
+@keyframes tick { 40% { transform: scale(1.22) translateY(-2px); } }
+.tab .dot { position: absolute; top: 8px; right: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 0 2px #1d1739; }
+.tab .dot.pulse { animation: dotp 1.4s ease-out 2; }
+@keyframes dotp { 0% { box-shadow: 0 0 0 2px #1d1739, 0 0 0 0 #f06aa6aa; } 100% { box-shadow: 0 0 0 2px #1d1739, 0 0 0 10px #f06aa600; } }
+.pill { position: absolute; top: 13px; width: 70px; height: 54px; border-radius: 18px; background: radial-gradient(120% 120% at 50% 0%, #2f6a77, #1d3c4a); box-shadow: inset 0 0 0 1px #5fd0e688, 0 0 18px #5fd0e644; transition: left .5s cubic-bezier(.3,1.35,.5,1); }
+/* the companion: it follows the chosen tab along the bar, sits by it */
+.cat { position: absolute; bottom: 64px; width: 34px; height: 30px; z-index: 6; transition: left .9s cubic-bezier(.4,.1,.3,1); pointer-events: auto; cursor: pointer; }
+.cat svg { overflow: visible; }
+.cat .tail { transform-origin: 6px 22px; animation: tail 2.4s ease-in-out infinite; }
+@keyframes tail { 50% { transform: rotate(-18deg); } }
+.cat.walk .body { animation: bob .3s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-1.5px); } }
+.cat .say { position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); font-size: 13px; white-space: nowrap; background: #fff; color: #2a2150; padding: 2px 8px; border-radius: 10px; opacity: 0; transition: opacity .3s; }
+.cat .say.on { opacity: 1; }
+.toast { position: absolute; left: 50%; bottom: 92px; transform: translate(-50%, 20px); opacity: 0; transition: .35s; background: #2b2452; border: 1px solid var(--line); padding: 8px 14px; border-radius: 14px; font-size: 16px; z-index: 7; white-space: nowrap; }
+.toast.on { transform: translate(-50%, 0); opacity: 1; }
+
+/* notes */
+.notes { width: 380px; font-family: system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: #c9c4dc; }
+.notes h2 { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #8f88b0; margin: 18px 0 6px; }
+.notes h2:first-child { margin-top: 0; }
+.notes li { margin: 3px 0 3px 18px; }
+.notes .ctl { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.notes .ctl button { font: 600 13px system-ui; padding: 7px 12px; border-radius: 999px; background: #211b3d; box-shadow: inset 0 0 0 1px #2e2856; }
+.notes .ctl button.on { background: #1f4a55; }
+.still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="paws"></div>
+    <div class="top">
+      <div class="round"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div>
+      <div style="display:flex;gap:10px">
+        <div class="round"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></div>
+        <div class="round bell" id="bell"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></svg><i></i></div>
+      </div>
+    </div>
+    <div class="newpill" id="newpill" role="button">↑ Anya vient de publier</div>
+
+    <div class="pages">
+      <!-- Accueil -->
+      <section class="page" id="p-home">
+        <div class="hello"><span id="greet">Coucou Ilya <span class="wave" id="wave">👋</span></span><div class="seg"><b class="on">♡ Nous</b><b>Actus</b></div></div>
+        <div class="card" style="position:relative">
+          <div class="days" id="days" title="Touche-moi">
+            <svg class="h" id="dheart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>
+            <span class="n"><span id="dnum">2 304 jours</span></span>
+            <div class="moods"><span class="mood">😍</span><span class="mood" id="hermood">😍</span><span style="font-size:18px;color:var(--ac)">✉</span></div>
+          </div>
+        </div>
+        <div class="card compose"><div class="av on"></div><div class="ph">Quoi de neuf ?</div><span style="color:var(--muted)">✦</span></div>
+        <div id="feed">
+          <article class="card post"><div class="head"><div class="av"></div><div><b>Ilya</b><small>3 déc.</small></div></div>
+            <p>Trop choupi ❤️</p><div class="img"></div>
+            <div class="acts"><button class="like"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>J'aime</button><span>💬 Commenter</span></div></article>
+          <article class="card post"><div class="head"><div class="av"></div><div><b>Ilya</b><small>3 déc.</small></div></div>
+            <p>Il m'a un peu fait rire lui, j'adore le soin de la vidéo !</p><div class="img night"></div>
+            <div class="acts"><button class="like"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>J'aime</button><span>💬 3 commentaires</span></div></article>
+        </div>
+      </section>
+
+      <!-- Albums -->
+      <section class="page off-r" id="p-albums">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h1>Nos albums</h1><span class="play" style="margin:0">+ Nouvel album</span></div>
+        <div class="card year"><span style="font-size:28px;color:var(--ac)">🎞</span><div><b style="font-size:20px">Notre année</b><div class="muted" style="font-size:15px">Toutes nos photos de l'année.</div></div><span class="play" id="yearbtn">▶ 2026</span></div>
+        <div class="albrow" id="albs"></div>
+      </section>
+
+      <!-- Jeux -->
+      <section class="page off-r" id="p-games">
+        <h1>Jeux</h1><p class="muted" style="font-size:19px;margin-bottom:12px">On joue ensemble ? 💕</p>
+        <div class="card hero"><div class="orbit"><span>💗</span><span>💞</span></div><div><h2>Nous deux</h2><p>Anya a répondu à 3 questions… devine ce qu'elle a mis.</p><button class="jouer">Jouer →</button></div></div>
+        <div class="grid">
+          <div class="card game"><span class="ic">🧠</span><h3>Quiz</h3><p>Niveau 4 · plus que 2 étoiles</p><div class="prog"><i id="qprog"></i></div></div>
+          <div class="card game"><span class="turn gold">Anya est là</span><span class="ic">⚡</span><h3>En direct</h3><p>Un duel ? Elle est en ligne.</p></div>
+          <div class="card game"><span class="turn">À toi</span><span class="ic">🚢</span><h3>Bataille navale</h3><p>Elle a tiré en C4… touché !</p></div>
+          <div class="card game"><span class="ic">⭕</span><h3>Morpion</h3><p>3 – 2 pour toi.</p></div>
+          <div class="card game"><canvas class="snake" id="snake" width="128" height="80"></canvas><span class="ic">🐍</span><h3>Snake</h3><p>Ton record : 41. Le sien : 38.</p></div>
+          <div class="card game"><span class="turn">du jour</span><span class="ic">✏️</span><h3>Mots fléchés</h3><p>Elle en a trouvé 7 sur 12.</p><div class="prog"><i style="width:58%;background:var(--pink)"></i></div></div>
+        </div>
+      </section>
+
+      <!-- Profil -->
+      <section class="page off-r" id="p-profile">
+        <div class="leaves"></div>
+        <div class="seg" style="margin-bottom:12px;position:relative"><b class="on" style="flex:1;text-align:center">Mon profil</b><b style="flex:1;text-align:center">♡ Notre profil</b></div>
+        <div class="card pcard" style="position:relative"><canvas id="city" width="716" height="380"></canvas>
+          <div class="who"><div class="av big"></div><h2>Ilya</h2><div class="muted">@loui</div><p>Amoureux de ma femme, des doux, de la nature bien verte et des grandes oreilles de Didi</p></div></div>
+      </section>
+    </div>
+
+    <div class="toast" id="toast">Messages : MemoChat s'ouvre</div>
+    <div class="cat" id="cat"><span class="say" id="say">miaou</span>
+      <svg viewBox="0 0 34 30" width="34" height="30"><g class="body">
+        <path class="tail" d="M6 22 C0 20 1 12 4 10" stroke="#c9f6ff" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        <ellipse cx="15" cy="22" rx="10" ry="6.5" fill="#1d1739" stroke="#c9f6ff" stroke-width="1.8"/>
+        <circle cx="24" cy="14" r="6.5" fill="#1d1739" stroke="#c9f6ff" stroke-width="1.8"/>
+        <path d="M19.5 10 L20 4.5 L23 8.5 M25 8.5 L28 4.5 L28.6 10" fill="#1d1739" stroke="#c9f6ff" stroke-width="1.6" stroke-linejoin="round"/>
+        <ellipse cx="22" cy="14" rx="1" ry="1.3" fill="#c9f6ff" class="eye"/><ellipse cx="26.2" cy="14" rx="1" ry="1.3" fill="#c9f6ff" class="eye"/>
+      </g></svg></div>
+    <nav class="bar" id="bar">
+      <div class="pill" id="pill"></div>
+      <button class="tab on" data-p="home" aria-label="Accueil"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg></button>
+      <button class="tab" data-p="albums" aria-label="Albums"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.6"/><path d="m4 17 5-5 9 8"/></svg></button>
+      <button class="tab" data-p="chat" aria-label="Messages"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="dot" id="msgdot"></span></button>
+      <button class="tab" data-p="games" aria-label="Jeux"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 11v3M6.5 12.5h3"/><circle cx="16" cy="11.5" r=".9"/><circle cx="18" cy="13.5" r=".9"/></svg><span class="dot" style="background:var(--ac)"></span></button>
+      <button class="tab" data-p="profile" aria-label="Profil"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg></button>
+    </nav>
+  </div>
+
+  <aside class="notes">
+    <h2>MemoCat qui vit</h2>
+    <p>Ta config telle qu'elle est (police, indigo, accent cyan, cadre doré, bannière de ville), avec seulement ce qui dit « il se passe quelque chose, viens voir ». Touche tout : c'est jouable.</p>
+    <h2>Accueil</h2>
+    <ul>
+      <li>« Coucou Ilya 👋 » : la main salue une fois à l'arrivée (et dit bonsoir / bonne nuit selon l'heure).</li>
+      <li>Les jours ensemble : le cœur bat une fois de temps en temps ; à minuit (ou en le touchant) le compteur roule au jour suivant et des petits cœurs montent.</li>
+      <li>Son humeur change : son émoji « pop ». Sa pastille verte respire quand elle est dans l'appli.</li>
+      <li>Elle publie : une pastille « ↑ Anya vient de publier » descend ; la toucher remonte et le post se déplie avec une lueur.</li>
+      <li>« J'aime » : le cœur bat et se remplit.</li>
+    </ul>
+    <h2>Albums</h2>
+    <ul><li>Les couvertures vivent : elles passent doucement d'une photo de l'album à l'autre (lent zoom), seulement celles à l'écran. « Notre année » brille une fois.</li></ul>
+    <h2>Jeux</h2>
+    <ul><li>Chaque carte dit où vous en êtes, en vrai : « À toi », « Anya est là », sa progression aux mots fléchés, vos records au Snake (un petit serpent y file). C'est ça qui donne envie d'y aller.</li></ul>
+    <h2>Profil</h2>
+    <ul><li>Ta bannière de ville vit : la pluie tombe, des fenêtres s'allument et s'éteignent, la lune glisse.</li></ul>
+    <h2>Barre et compagnon</h2>
+    <ul>
+      <li>La pastille glisse d'un onglet à l'autre, l'icône fait un petit saut ; les pages glissent dans le bon sens.</li>
+      <li>Un point rose sur Messages quand elle écrit (il pulse deux fois), un point cyan sur Jeux quand c'est ton tour.</li>
+      <li>Ton compagnon marche sur la barre et suit l'onglet choisi ; touché, il miaule.</li>
+    </ul>
+    <h2>Règles</h2>
+    <p>Rien qui tourne en boucle sans raison : chaque mouvement dit un événement. 30 images/s au plus, rien hors écran, image fixe si le téléphone demande moins d'animations.</p>
+    <div class="ctl"><button id="bEvt">▶ Événements (elle publie, écrit…)</button><button id="bStill">Moins d'animations</button></div>
+  </aside>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const phone = $("phone");
+let still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+
+/* greeting by the hour, the hand waves once */
+const h = new Date().getHours();
+$("greet").firstChild.textContent = (h >= 22 || h < 5 ? "Bonne nuit Ilya " : h >= 18 ? "Bonsoir Ilya " : "Coucou Ilya ");
+setTimeout(() => $("wave").classList.add("go"), 500);
+
+/* the days together */
+let days = 2304;
+function nextDay() {
+  days++;
+  const n = $("dnum");
+  n.style.transform = "translateY(-100%)";
+  setTimeout(() => { n.style.transition = "none"; n.textContent = `${days.toLocaleString("fr-FR")} jours`; n.style.transform = "translateY(100%)"; void n.offsetWidth; n.style.transition = ""; n.style.transform = ""; }, 380);
+  replay($("dheart"), "beat");
+  hearts($("days"), 6);
+}
+function hearts(box, k) {
+  if (still) return;
+  for (let i = 0; i < k; i++) { const s = document.createElement("span"); s.className = "floaty"; s.textContent = "♥"; s.style.left = 20 + Math.random() * 40 + "px"; s.style.top = "0px"; s.style.setProperty("--dx", (Math.random() * 40 - 20) + "px"); s.style.animationDelay = i * 0.08 + "s"; box.appendChild(s); setTimeout(() => s.remove(), 1700); }
+}
+$("days").onclick = nextDay;
+setTimeout(nextDay, 1800);
+setInterval(() => !still && document.visibilityState === "visible" && replay($("dheart"), "beat"), 6000);
+
+/* likes */
+document.addEventListener("click", (e) => { const l = e.target.closest(".like"); if (!l) return; l.classList.toggle("on"); if (l.classList.contains("on")) hearts(l, 4); });
+
+/* posts lit once as they come into view */
+const io = new IntersectionObserver((es) => es.forEach((x) => x.isIntersecting && (x.target.classList.add("lit"), io.unobserve(x.target))), { threshold: 0.4 });
+document.querySelectorAll(".post").forEach((p) => io.observe(p));
+
+/* she posts */
+function herPost() {
+  const pill = $("newpill"); pill.classList.add("show");
+  pill.onclick = () => {
+    pill.classList.remove("show"); go("home");
+    const a = document.createElement("article"); a.className = "card post fresh";
+    a.innerHTML = `<div class="head"><div class="av her on"></div><div><b>Anya</b><small>à l'instant</small></div></div><p>Regarde ce coucher de soleil 🌅</p><div class="img night" style="background:linear-gradient(170deg,#3d2f6e,#c06a7a 60%,#f2b36d)"></div><div class="acts"><button class="like"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>J'aime</button><span>💬 Commenter</span></div>`;
+    $("feed").prepend(a); $("p-home").scrollTo({ top: 0, behavior: "smooth" });
+  };
+}
+function herMood() { const m = $("hermood"); m.textContent = m.textContent === "😍" ? "🥰" : "😍"; replay(m, "pop"); }
+function herWrites() { replay($("msgdot"), "pulse"); }
+function bell() { replay($("bell"), "ring"); }
+
+/* albums: living covers */
+const COVERS = [["#2a2321", "#141110", "#3a2c24"], ["#7fb3d8", "#c9d6c2", "#d7c08f"], ["#3b5b78", "#d07a3a", "#283a4c"], ["#c9a27a", "#e8d9c5", "#8d5a3c"], ["#c8c8c8", "#8e8e8e", "#d9d4cc"], ["#6b4a2e", "#c69c5e", "#3c2a1c"]];
+const NAMES = [["Lucy", "1 photo"], ["Paysages", "8 photos"], ["Livres à lire", "1 photo"], ["Pour la voiture", "2 photos"], ["Nous", "14 photos"], ["Les chats", "23 photos"]];
+$("albs").innerHTML = COVERS.map((c, i) => `<div class="alb">${c.map((col, k) => `<div class="pic${k ? "" : " on"}" style="background:radial-gradient(70% 60% at ${30 + k * 20}% ${40 + k * 10}%, ${col}, #0008), ${col}"></div>`).join("")}<div class="t"><b>${NAMES[i][0]}</b><small>${NAMES[i][1]}</small></div></div>`).join("");
+let coverTick = 0;
+setInterval(() => {
+  if (still || current !== "albums" || document.visibilityState !== "visible") return;
+  const albs = [...document.querySelectorAll(".alb")], a = albs[coverTick++ % albs.length]; // one cover at a time
+  const pics = [...a.querySelectorAll(".pic")], i = pics.findIndex((p) => p.classList.contains("on"));
+  pics[i].classList.remove("on", "kb"); pics[(i + 1) % pics.length].classList.add("on", "kb");
+}, 2200);
+
+/* snake preview (only while the games page is shown) */
+const sg = $("snake").getContext("2d"); let st = 0;
+function snake() {
+  sg.clearRect(0, 0, 128, 80);
+  for (let i = 0; i < 14; i++) { const t = st - i * 0.28, x = 10 + ((t * 18) % 110), y = 40 + Math.sin(t * 2) * 14; sg.fillStyle = `hsl(110 60% ${62 - i * 2}%)`; sg.beginPath(); sg.arc(x, y, 5 - i * 0.2, 0, 7); sg.fill(); }
+  sg.fillStyle = "#f06aa6"; sg.beginPath(); sg.arc(110, 20, 4, 0, 7); sg.fill();
+}
+
+/* profile: the pixel city in the rain */
+const cg = $("city").getContext("2d"), W = 716, H = 380, P = 6;
+const blds = []; { let x = 0; while (x < W) { const w = (6 + Math.floor(Math.random() * 8)) * P, hh = (14 + Math.floor(Math.random() * 26)) * P; blds.push({ x, w, h: hh, wins: [] }); x += w + P; } }
+for (const b of blds) for (let y = H - 70 - b.h + 2 * P; y < H - 80; y += 3 * P) for (let x = b.x + P; x < b.x + b.w - P; x += 2 * P) b.wins.push({ x, y, on: Math.random() < 0.45, warm: Math.random() < 0.8 });
+const drops = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: Math.random() * H, v: 260 + Math.random() * 160 }));
+let moonX = 120;
+function city(dt) {
+  const g = cg; g.fillStyle = "#2b2560"; g.fillRect(0, 0, W, H);
+  const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, "#241f55"); sky.addColorStop(1, "#4a3a7a"); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  moonX += dt * 3; if (moonX > W + 40) moonX = -40;
+  g.fillStyle = "#e9e6ff"; g.fillRect(Math.round(moonX / P) * P, 36, 5 * P, 5 * P); g.fillStyle = "#b9b4e6"; g.fillRect(Math.round(moonX / P) * P + P, 36 + 2 * P, P * 2, P);
+  for (const b of blds) {
+    g.fillStyle = "#2e2a5e"; g.fillRect(b.x, H - 70 - b.h, b.w, b.h);
+    for (const w of b.wins) { if (Math.random() < 0.0015) w.on = !w.on; g.fillStyle = w.on ? (w.warm ? "#ffd27a" : "#9fd7ff") : "#3a3470"; g.fillRect(w.x, w.y, P, P * 1.5); }
+  }
+  g.fillStyle = "#3b3560"; g.fillRect(0, H - 70, W, 70);
+  g.fillStyle = "#4a4372"; for (let x = 0; x < W; x += 4 * P) g.fillRect(x, H - 70, 3 * P, P);
+  g.strokeStyle = "#b9c4ff55"; g.lineWidth = 1.5; g.beginPath();
+  for (const d of drops) { d.y += d.v * dt; d.x -= d.v * dt * 0.12; if (d.y > H) { d.y = -10; d.x = Math.random() * W + 40; } g.moveTo(d.x, d.y); g.lineTo(d.x - 2, d.y + 10); }
+  g.stroke();
+}
+
+/* tabs, the pill, the pages, the companion */
+const ORDER = ["home", "albums", "chat", "games", "profile"];
+let current = "home";
+const tabs = [...document.querySelectorAll(".tab")];
+function place(anim = true) {
+  const t = tabs[ORDER.indexOf(current)], r = t.getBoundingClientRect(), pr = phone.getBoundingClientRect();
+  const left = r.left - pr.left + r.width / 2;
+  $("pill").style.left = left - 35 + "px";
+  const cat = $("cat"); const was = parseFloat(cat.style.left || "0");
+  const cx = Math.min(left + 16, pr.width - 40); // (beside the tab, never out of the screen)
+  cat.style.left = cx + "px";
+  if (anim && !still) { cat.classList.add("walk"); cat.querySelector("svg").style.transform = cx < was ? "scaleX(-1)" : ""; setTimeout(() => cat.classList.remove("walk"), 900); }
+}
+function go(p) {
+  if (p === "chat") { const t = $("toast"); t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 1600); return; }
+  if (p === current) return;
+  const from = ORDER.indexOf(current), to = ORDER.indexOf(p);
+  $("p-" + current).className = "page " + (to > from ? "off-l" : "off-r");
+  const next = $("p-" + p); next.className = "page " + (to > from ? "off-r" : "off-l"); void next.offsetWidth; next.className = "page";
+  current = p;
+  tabs.forEach((t) => t.classList.toggle("on", t.dataset.p === p));
+  place();
+  if (p === "albums") setTimeout(() => replay($("yearbtn"), "shine"), 500);
+  if (p === "games") setTimeout(() => ($("qprog").style.width = "70%"), 400);
+}
+tabs.forEach((t) => (t.onclick = () => go(t.dataset.p)));
+$("cat").onclick = () => { const s = $("say"); s.textContent = ["miaou", "mrrp ?", "♡"][Math.floor(Math.random() * 3)]; s.classList.add("on"); setTimeout(() => s.classList.remove("on"), 1300); };
+addEventListener("resize", () => place(false));
+place(false);
+
+/* events, as they would come */
+function events() { setTimeout(herMood, 600); setTimeout(herWrites, 1800); setTimeout(herPost, 3200); setTimeout(bell, 4200); }
+$("bEvt").onclick = events;
+$("bStill").onclick = () => { still = !still; phone.classList.toggle("still", still); $("bStill").classList.toggle("on", still); };
+if (still) phone.classList.add("still");
+setTimeout(events, 4000);
+
+/* the clock: at most 30 images a second, nothing hidden, a still image with less motion */
+let last = performance.now(), acc = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.visibilityState !== "visible") { last = now; return; }
+  acc += Math.min(0.1, (now - last) / 1000); last = now;
+  if (acc < 1 / 30) return;
+  const dt = still ? 0 : acc; acc = 0; st += dt;
+  if (current === "games") snake();
+  if (current === "profile" || !city.drawn) { city(dt); city.drawn = true; }
+}
+requestAnimationFrame(frame);
+window.__mc = { go, events, nextDay };
+</script>
+</body>
+</html>
