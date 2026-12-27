@@ -114,6 +114,63 @@
 .mojilab-ink--on {
   box-shadow: 0 0 0 2px var(--msg-accent);
 }
+/* « Choisir »: the pieces taken, outlined (still dashes: nothing moves), the loop being drawn. */
+.mojilab-sel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.mojilab-sel path {
+  fill: none;
+  stroke: var(--msg-accent);
+  stroke-width: 2px;
+  stroke-dasharray: 6 4;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 1.5px var(--msg-bg));
+}
+.mojilab-sel .mojilab-sel-loop {
+  stroke: var(--msg-text);
+  stroke-dasharray: 3 4;
+}
+.mojilab-sel-hint {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--msg-muted);
+  pointer-events: none;
+}
+.mojilab-sel-bar {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--msg-text);
+  background: color-mix(in srgb, var(--msg-bg) 85%, transparent);
+  box-shadow: inset 0 0 0 1px var(--msg-line);
+}
+.mojilab-sel-remove {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 14px;
+  background: color-mix(in srgb, var(--msg-danger) 22%, transparent);
+}
 .mojilab-seg {
   display: flex;
   gap: 4px;
