@@ -1,26 +1,32 @@
 package com.memocat.news;
 
+import com.memocat.chat.GuardianOnly;
 import com.memocat.config.JwtProperties;
 import com.memocat.domain.User;
 import com.memocat.link.PageFetcher;
+import com.memocat.news.dto.NewsGiftDto;
 import com.memocat.profile.ProfileService;
 import com.memocat.profile.dto.NewsPrefsDto;
 import com.memocat.profile.dto.NewsPrefsDto.Follow;
 import com.memocat.repository.UserRepository;
 import com.memocat.security.SecretBox;
 import com.memocat.web.ContentValidationException;
+import com.memocat.web.ResourceNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -53,7 +59,7 @@ class NewsServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new NewsService(profiles, fetcher, users, box, Clock.fixed(Instant.parse("2026-09-25T10:00:00Z"), ZoneOffset.UTC));
+        service = new NewsService(profiles, fetcher, users, box, new GuardianOnly(users), Clock.fixed(Instant.parse("2026-09-25T10:00:00Z"), ZoneOffset.UTC));
     }
 
     private static SecretBox box() {
@@ -201,6 +207,67 @@ class NewsServiceTest {
 
         assertThat(service.items("lou")).isEmpty();
         verify(fetcher, never()).fetch(any(), anyInt(), anyString(), anyString());
+    }
+
+    private static User account(long id, String username, String name) {
+        User u = new User(username, "hash", name);
+        ReflectionTestUtils.setField(u, "id", id);
+        return u;
+    }
+
+    private void twoOfUs() {
+        User lou = account(1L, "lou", "Lou");
+        when(users.findFirstByOrderByIdAsc()).thenReturn(Optional.of(lou));
+        when(users.findAll(any(Sort.class))).thenReturn(List.of(lou, account(2L, "anya", "Anya")));
+    }
+
+    @Test
+    void theGuardianGivesHisSitesAddedToHersAndHerTabSwitchedOn() {
+        twoOfUs();
+        when(profiles.newsPrefs("lou")).thenReturn(new NewsPrefsDto(true, List.of("korben", "numerama"), List.of(
+                new Follow("bluesky", "korben.info"), new Follow("reddit", "pcgaming"))));
+        when(profiles.newsPrefs("anya")).thenReturn(new NewsPrefsDto(false, List.of("numerama"), List.of(
+                new Follow("reddit", "PCgaming"), new Follow("mastodon", "Gargron@mastodon.social"))));
+
+        NewsGiftDto gift = service.giveMine("lou");
+
+        assertThat(gift).isEqualTo(new NewsGiftDto("Anya", 1, 1, 0));
+        ArgumentCaptor<NewsPrefsDto> saved = ArgumentCaptor.forClass(NewsPrefsDto.class);
+        verify(profiles).updateNews(eq("anya"), saved.capture());
+        assertThat(saved.getValue().enabled()).isTrue(); // her tab: on
+        assertThat(saved.getValue().sources()).containsExactly("numerama", "korben"); // hers kept, mine added once
+        assertThat(saved.getValue().follows()).containsExactly(
+                new Follow("reddit", "PCgaming"), new Follow("mastodon", "Gargron@mastodon.social"), new Follow("bluesky", "korben.info"));
+        verify(profiles, never()).updateNews(eq("lou"), any()); // mine unchanged
+        verify(users, never()).save(any()); // (his Reddit feed lives on his account: never read or copied)
+    }
+
+    @Test
+    void neverSetForHerYetTheGiftIsAllHersAndPastTheMostTheRestIsCounted() {
+        twoOfUs();
+        List<Follow> mine = new ArrayList<>();
+        for (int i = 0; i < 22; i++) {
+            mine.add(new Follow("reddit", "sub" + i));
+        }
+        when(profiles.newsPrefs("lou")).thenReturn(new NewsPrefsDto(true, List.of("korben"), mine));
+        when(profiles.newsPrefs("anya")).thenReturn(null);
+
+        NewsGiftDto gift = service.giveMine("lou");
+
+        assertThat(gift).isEqualTo(new NewsGiftDto("Anya", 1, NewsService.MAX_FOLLOWS, 2));
+        ArgumentCaptor<NewsPrefsDto> saved = ArgumentCaptor.forClass(NewsPrefsDto.class);
+        verify(profiles).updateNews(eq("anya"), saved.capture());
+        assertThat(saved.getValue().follows()).hasSize(NewsService.MAX_FOLLOWS);
+    }
+
+    @Test
+    void anyoneElseAskingGetsNotFoundAndNothingIsReadOrChanged() {
+        when(users.findFirstByOrderByIdAsc()).thenReturn(Optional.of(account(1L, "lou", "Lou")));
+
+        assertThatThrownBy(() -> service.giveMine("anya")).isInstanceOf(ResourceNotFoundException.class);
+
+        verify(profiles, never()).newsPrefs(any());
+        verify(profiles, never()).updateNews(any(), any());
     }
 
     @Test
