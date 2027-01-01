@@ -1,5 +1,6 @@
 package com.memocat.news;
 
+import com.memocat.news.dto.NewsGiftDto;
 import com.memocat.news.dto.NewsItemDto;
 import com.memocat.news.dto.NewsSourceDto;
 import com.memocat.news.dto.YoutubeChannelDto;
@@ -10,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -51,6 +53,12 @@ public class NewsController {
     @PutMapping("/prefs")
     public NewsPrefsDto savePrefs(Principal principal, @RequestBody NewsPrefsDto prefs) {
         return news.savePrefs(principal.getName(), prefs);
+    }
+
+    /** 🎁 Account n°1 gives the other one his sites (anyone else: « not found »). */
+    @PostMapping("/give")
+    public NewsGiftDto giveMine(Principal principal) {
+        return news.giveMine(principal.getName());
     }
 
     /** YouTube channels matching a few words (to pick one for its Shorts). */

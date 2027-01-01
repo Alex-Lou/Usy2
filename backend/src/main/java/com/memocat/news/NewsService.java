@@ -1,6 +1,8 @@
 package com.memocat.news;
 
+import com.memocat.chat.GuardianOnly;
 import com.memocat.link.PageFetcher;
+import com.memocat.news.dto.NewsGiftDto;
 import com.memocat.news.dto.NewsItemDto;
 import com.memocat.news.dto.NewsSourceDto;
 import com.memocat.news.dto.YoutubeChannelDto;
@@ -9,11 +11,15 @@ import com.memocat.profile.ProfileService;
 import com.memocat.profile.dto.NewsPrefsDto;
 import com.memocat.repository.UserRepository;
 import com.memocat.security.SecretBox;
+import com.memocat.web.CommonError;
 import com.memocat.web.ContentValidationException;
+import com.memocat.web.ResourceNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -95,6 +101,7 @@ public class NewsService {
     private final PageFetcher fetcher;
     private final UserRepository users;
     private final SecretBox box;
+    private final GuardianOnly guardian;
     private final Clock clock;
     /** Recent channel searches (query → channels), so retyping costs nothing; bounded. */
     private final Map<String, List<YoutubeChannelDto>> searches = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
@@ -114,15 +121,16 @@ public class NewsService {
     });
 
     @Autowired
-    public NewsService(ProfileService profiles, PageFetcher fetcher, UserRepository users, SecretBox box) {
-        this(profiles, fetcher, users, box, Clock.systemUTC());
+    public NewsService(ProfileService profiles, PageFetcher fetcher, UserRepository users, SecretBox box, GuardianOnly guardian) {
+        this(profiles, fetcher, users, box, guardian, Clock.systemUTC());
     }
 
-    NewsService(ProfileService profiles, PageFetcher fetcher, UserRepository users, SecretBox box, Clock clock) {
+    NewsService(ProfileService profiles, PageFetcher fetcher, UserRepository users, SecretBox box, GuardianOnly guardian, Clock clock) {
         this.profiles = profiles;
         this.fetcher = fetcher;
         this.users = users;
         this.box = box;
+        this.guardian = guardian;
         this.clock = clock;
     }
 
@@ -159,6 +167,64 @@ public class NewsService {
         NewsPrefsDto saved = new NewsPrefsDto(enabled, List.copyOf(new LinkedHashSet<>(sources)), clean);
         profiles.updateNews(username, saved);
         return saved;
+    }
+
+    /**
+     * 🎁 « Donner mes sites »: account n°1 alone (anyone else: « not found », nothing read or
+     * changed) gives the other one his sites and public accounts. Only added to theirs: nothing of
+     * theirs is removed or changed, the same one is never there twice, and accounts past the most
+     * one may follow ({@link #MAX_FOLLOWS}) are left out (counted). Their tab is switched on; they can
+     * switch it off, and take out or add what they like, as before. Never his own Reddit feed (his
+     * alone, kept apart). Pressed again: only what was added since.
+     */
+    @Transactional
+    public NewsGiftDto giveMine(String username) {
+        User me = guardian.require(username);
+        User other = users.findAll(Sort.by("id")).stream()
+                .filter(u -> !u.getId().equals(me.getId()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException(CommonError.NOT_FOUND));
+        NewsPrefsDto mine = prefs(username);
+        NewsPrefsDto theirs = prefs(other.getUsername());
+
+        LinkedHashSet<String> sources = new LinkedHashSet<>(orEmpty(theirs.sources()));
+        int addedSources = 0;
+        for (String id : orEmpty(mine.sources())) {
+            if (id != null && NewsCatalog.find(id).isPresent() && sources.add(id)) {
+                addedSources++;
+            }
+        }
+        List<NewsPrefsDto.Follow> follows = new ArrayList<>(orEmpty(theirs.follows()));
+        Set<String> followed = new HashSet<>();
+        for (NewsPrefsDto.Follow f : follows) {
+            if (f != null && f.handle() != null) {
+                followed.add(followKey(f));
+            }
+        }
+        int addedFollows = 0;
+        int notFitting = 0;
+        for (NewsPrefsDto.Follow f : orEmpty(mine.follows())) {
+            if (f == null || f.handle() == null || followed.contains(followKey(f))) {
+                continue;
+            }
+            if (follows.size() >= MAX_FOLLOWS) {
+                notFitting++;
+                continue;
+            }
+            follows.add(f);
+            followed.add(followKey(f));
+            addedFollows++;
+        }
+        profiles.updateNews(other.getUsername(), new NewsPrefsDto(true, new ArrayList<>(sources), follows));
+        return new NewsGiftDto(other.getDisplayName(), addedSources, addedFollows, notFitting);
+    }
+
+    private static String followKey(NewsPrefsDto.Follow f) {
+        return f.kind() + ":" + f.handle().toLowerCase();
+    }
+
+    private static <T> List<T> orEmpty(List<T> list) {
+        return list == null ? List.of() : list;
     }
 
     /** My tab: the latest items of everything I turned on, newest first (nothing while the tab is off). */

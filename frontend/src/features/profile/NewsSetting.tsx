@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
-import { getNewsPrefs, getNewsSources, saveNewsPrefs, type NewsPrefs, type NewsSource } from "../news/api";
+import { getNewsPrefs, getNewsSources, giveMyNews, saveNewsPrefs, type NewsGift, type NewsPrefs, type NewsSource } from "../news/api";
 import { NewsSettings } from "../news/NewsSettings";
 import { Icon } from "../../components/ui/Icon";
+import { useAuth } from "../auth/useAuth";
+import { getAllProfiles } from "./api";
+import { useIsFirstAccount } from "./DiagSetting";
 
 /**
  * 📰 "Actus", for me only: off, the feed is just ours; on, a second tab
@@ -61,6 +64,74 @@ export function NewsSetting() {
         </>
       )}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      <GiveMine />
     </section>
+  );
+}
+
+const count = (n: number, one: string) => `${n} ${one}${n > 1 ? "s" : ""}`;
+
+/** What « Donner mes sites » did, in words. */
+function giftWords(g: NewsGift): string {
+  const added = g.sources + g.follows === 0
+    ? `${g.to} avait déjà tous tes sites et tes comptes`
+    : `${[g.sources ? count(g.sources, "site") : "", g.follows ? count(g.follows, "compte") : ""].filter(Boolean).join(" et ")} ajouté${g.sources + g.follows > 1 ? "s" : ""} chez ${g.to}`;
+  const left = g.notFitting ? ` ${count(g.notFitting, "compte")} non ajouté${g.notFitting > 1 ? "s" : ""} : elle en suit déjà le maximum (20).` : "";
+  return `C'est fait : ${added}, et son onglet Actus est allumé.${left}`;
+}
+
+/**
+ * 🎁 Account n°1 alone: his sites and accounts added to the other one's (nothing of theirs removed),
+ * their tab switched on. Theirs stays theirs afterwards: they add, take out or switch off as they like.
+ * Pressed again later: only what he added since. Never his own Reddit feed.
+ */
+function GiveMine() {
+  const first = useIsFirstAccount();
+  const { user } = useAuth();
+  const [partner, setPartner] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!first) return;
+    let alive = true;
+    getAllProfiles()
+      .then((all) => alive && setPartner(all.find((p) => p.userId !== user?.id)?.displayName ?? null))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [first, user?.id]);
+
+  async function give() {
+    setBusy(true);
+    setDone(null);
+    setError(null);
+    try {
+      setDone(giftWords(await giveMyNews()));
+    } catch {
+      setError("Ça n'est pas passé. Réessaie.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!first) return null;
+  const who = partner ?? "l'autre";
+  return (
+    <div className="flex flex-col gap-2 rounded-token border border-border p-3">
+      <p className="flex items-center gap-2 text-sm font-semibold">
+        <Icon name="gift" size={16} className="text-primary" /> Donner mes sites à {who}
+      </p>
+      <p className="text-xs text-text-muted">
+        Tes sites et tes comptes s'ajoutent aux siens, et son onglet Actus s'allume. Rien des siens n'est retiré : ensuite, elle ajoute, retire ou éteint ce qu'elle veut. Ton fil Reddit perso reste à toi. Réappuie plus tard pour lui donner tes nouveaux.
+      </p>
+      <button type="button" onClick={() => void give()} disabled={busy} className="btn-brand press self-start rounded-token px-4 py-1.5 text-sm font-semibold disabled:opacity-60">
+        {busy ? "Envoi…" : `Donner mes sites à ${who}`}
+      </button>
+      {done && <p role="status" className="text-xs text-primary">{done}</p>}
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+    </div>
   );
 }
